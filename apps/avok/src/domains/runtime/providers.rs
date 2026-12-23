@@ -7,7 +7,9 @@ use std::{collections::BTreeMap, time::Duration};
 use async_trait::async_trait;
 use laravel::{config::Env, crypt::Encrypter};
 use net::{RedirectPolicy, SafeClient};
-use opencompany_ai::{AuthMode, Catalog, ChatClient, Credentials, ModelInfo, Provider, Timeouts};
+use opencompany_ai::{
+    AuthMode, Catalog, ChatClient, Credentials, ModelInfo, Provider, ProviderInfo, Timeouts,
+};
 use serde::Deserialize;
 use serde_json::Value;
 use url::Url;
@@ -59,6 +61,26 @@ impl ProviderDefaults {
             .and_then(|entry| nonempty(entry.key.as_deref()))
             .is_some()
     }
+
+    /// The operator's endpoint, or the one from the catalog.
+    fn endpoint<'a>(&'a self, provider: &'a ProviderInfo) -> Option<&'a str> {
+        self.providers
+            .get(&provider.id)
+            .and_then(|entry| nonempty(entry.url.as_deref()))
+            .or(provider.default_url.as_deref())
+    }
+
+    /// Tell whether the installation has a key that this account may use. A
+    /// workspace that chose another endpoint never gets it.
+    pub(crate) fn lends_key(&self, provider: &ProviderInfo, settings: &WorkspaceSettings) -> bool {
+        self.has_key(&provider.id)
+            && nonempty(settings.url.as_deref())
+                .is_none_or(|url| same_endpoint(self.endpoint(provider), url))
+    }
+}
+
+fn same_endpoint(inherited: Option<&str>, target: &str) -> bool {
+    inherited.is_some_and(|url| url.trim_end_matches('/') == target.trim_end_matches('/'))
 }
 
 /// Workspace-scoped request for a Codex access token and account identifier.
@@ -77,6 +99,9 @@ pub(crate) struct WorkspaceSettings {
     pub(crate) models: Value,
     #[serde(default, deserialize_with = "enabled_models")]
     pub(crate) enabled_models: Vec<String>,
+    /// An admin saved this provider for the workspace. Unset for inherited defaults.
+    #[serde(skip)]
+    saved: bool,
 }
 
 /// Load the runtime's default workspace configuration. An absent row means
@@ -90,9 +115,12 @@ pub(crate) async fn workspace_settings(
         Some(row) if !row.enabled => Ok(None),
         Some(row) => {
             let fields = crate::domains::integrations::decrypt_config(encrypter, &row.config)?;
-            let config = serde_json::from_value(Value::Object(fields))
+            let config: WorkspaceSettings = serde_json::from_value(Value::Object(fields))
                 .map_err(|_| laravel::Error::msg("Provider settings are invalid."))?;
-            Ok(Some(config))
+            Ok(Some(WorkspaceSettings {
+                saved: true,
+                ..config
+            }))
         }
         None => Ok(Some(WorkspaceSettings::default())),
     }
@@ -100,25 +128,26 @@ pub(crate) async fn workspace_settings(
 
 /// Check supported configuration modes for the model picker without resolving
 /// remote endpoints, refreshing credentials or exposing their values.
+///
+/// A provider without a key counts once an admin saved it or the operator set
+/// its URL. Its address in the catalog says nothing about a running server.
 pub(crate) fn configured(
-    provider: &opencompany_ai::ProviderInfo,
+    provider: &ProviderInfo,
     defaults: &ProviderDefaults,
     settings: &WorkspaceSettings,
 ) -> bool {
-    let install = defaults.providers.get(&provider.id);
-    let inherited_url = install
-        .and_then(|config| nonempty(config.url.as_deref()))
-        .or(provider.default_url.as_deref());
-    let workspace_url = nonempty(settings.url.as_deref());
     match provider.auth {
-        AuthMode::None => workspace_url.or(inherited_url).is_some(),
+        AuthMode::None => {
+            settings.saved
+                || defaults
+                    .providers
+                    .get(&provider.id)
+                    .is_some_and(|entry| nonempty(entry.url.as_deref()).is_some())
+        }
         AuthMode::Oauth => false,
         AuthMode::ApiKey => {
             nonempty(settings.api_key.as_deref()).is_some()
-                || (workspace_url.is_none_or(|url| {
-                    Some(url.trim_end_matches('/'))
-                        == inherited_url.map(|url| url.trim_end_matches('/'))
-                }) && install.is_some_and(|config| nonempty(config.key.as_deref()).is_some()))
+                || defaults.lends_key(provider, settings)
         }
     }
 }
@@ -267,7 +296,7 @@ impl ProviderResolver<'_> {
     pub(crate) async fn client_for(
         &self,
         scope: &WorkspaceScope,
-        provider: &opencompany_ai::ProviderInfo,
+        provider: &ProviderInfo,
         settings: &WorkspaceSettings,
     ) -> laravel::Result<ChatClient> {
         self.build_client(scope, provider, settings)
@@ -278,7 +307,7 @@ impl ProviderResolver<'_> {
     async fn build_client(
         &self,
         scope: &WorkspaceScope,
-        provider: &opencompany_ai::ProviderInfo,
+        provider: &ProviderInfo,
         settings: &WorkspaceSettings,
     ) -> laravel::Result<(ChatClient, Url)> {
         if self.network.policy().redirect_policy() != RedirectPolicy::None {
@@ -287,9 +316,7 @@ impl ProviderResolver<'_> {
             ));
         }
         let install = self.defaults.providers.get(&provider.id);
-        let install_url = install
-            .and_then(|config| nonempty(config.url.as_deref()))
-            .or(provider.default_url.as_deref());
+        let install_url = self.defaults.endpoint(provider);
         let target = nonempty(settings.url.as_deref())
             .or(install_url)
             .ok_or_else(|| laravel::Error::msg("Agent provider has no configured endpoint."))?;
@@ -298,8 +325,7 @@ impl ProviderResolver<'_> {
         self.network.policy().check_url(&target_url).map_err(|_| {
             laravel::Error::msg("Agent provider endpoint is blocked by network policy.")
         })?;
-        let same_endpoint = install_url
-            .is_some_and(|url| url.trim_end_matches('/') == target.trim_end_matches('/'));
+        let same_endpoint = same_endpoint(install_url, target);
         let workspace_key = nonempty(settings.api_key.as_deref());
         let credentials = match provider.auth {
             AuthMode::Oauth => {
@@ -342,4 +368,62 @@ impl ProviderResolver<'_> {
 /// Blank PHP settings inherit their defaults.
 fn nonempty(value: Option<&str>) -> Option<&str> {
     value.map(str::trim).filter(|text| !text.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{InstallProvider, ProviderDefaults, WorkspaceSettings, configured};
+    use opencompany_ai::Catalog;
+    use std::time::Duration;
+
+    fn defaults(entries: &[(&str, Option<&str>, Option<&str>)]) -> ProviderDefaults {
+        ProviderDefaults {
+            brain: String::new(),
+            timeout: Duration::from_secs(1),
+            providers: entries
+                .iter()
+                .map(|(id, key, url)| {
+                    let entry = InstallProvider {
+                        key: key.map(str::to_owned),
+                        url: url.map(str::to_owned),
+                    };
+                    ((*id).to_owned(), entry)
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn a_provider_without_a_key_counts_only_once_somebody_sets_it_up() {
+        let catalog = Catalog::bundled().unwrap();
+        let ollama = catalog.provider("ollama").unwrap();
+        assert!(ollama.default_url.is_some());
+        let inherited = WorkspaceSettings::default();
+        let saved = WorkspaceSettings {
+            saved: true,
+            ..Default::default()
+        };
+        assert!(!configured(ollama, &defaults(&[]), &inherited));
+        assert!(configured(ollama, &defaults(&[]), &saved));
+        let operator = defaults(&[("ollama", None, Some("http://models.internal:11434"))]);
+        assert!(configured(ollama, &operator, &inherited));
+    }
+
+    #[test]
+    fn the_installation_key_stays_with_the_installation_endpoint() {
+        let catalog = Catalog::bundled().unwrap();
+        let provider = catalog.provider("openrouter").unwrap();
+        let operator = defaults(&[("openrouter", Some("example"), None)]);
+        let settings = |url: Option<String>| WorkspaceSettings {
+            url,
+            ..Default::default()
+        };
+        let own = format!("{}/", provider.default_url.as_deref().unwrap());
+        assert!(operator.lends_key(provider, &settings(None)));
+        assert!(operator.lends_key(provider, &settings(Some(own))));
+        let elsewhere = settings(Some("https://proxy.example/v1".into()));
+        assert!(!operator.lends_key(provider, &elsewhere));
+        assert!(!configured(provider, &operator, &elsewhere));
+        assert!(!defaults(&[]).lends_key(provider, &settings(None)));
+    }
 }

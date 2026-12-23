@@ -16,21 +16,10 @@ import { TextStyle } from '@tiptap/extension-text-style'
 import Highlight from '@tiptap/extension-highlight'
 import { SlashCommands } from '@/areas/docs/components/tiptap/slash-commands'
 import { common, createLowlight } from 'lowlight'
-import { marked } from 'marked'
 import type { ShallowRef } from 'vue'
+import { documentHtml } from './documentHtml'
 
 const lowlight = createLowlight(common)
-
-function convertMarkdownToHtml(markdown: string): string {
-  if (!markdown) return ''
-  try {
-    // Existing documents may still be stored as markdown; TipTap edits HTML, so
-    // convert once at editor creation and let updates emit HTML.
-    return marked.parse(markdown, { async: false }) as string
-  } catch {
-    return markdown
-  }
-}
 
 export interface TipTapEditorOptions {
   content: string
@@ -45,9 +34,9 @@ export function useTipTapEditor(options: TipTapEditorOptions): {
 } {
   // Preserve raw HTML documents, but convert markdown documents before mounting
   // the editor so extension commands operate on ProseMirror nodes.
-  const resolvedContent = options.contentFormat === 'markdown' && options.content
-    ? convertMarkdownToHtml(options.content)
-    : options.content || ''
+  const resolvedContent = options.contentFormat === 'markdown'
+    ? documentHtml(options.content)
+    : options.content
 
   const editor = useEditor({
     content: resolvedContent,

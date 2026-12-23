@@ -75,8 +75,8 @@
                 <Icon name="ph:currency-dollar" class="w-5 h-5 text-green-600 dark:text-green-400" />
               </div>
               <div>
-                <p class="text-2xl font-bold text-neutral-900 dark:text-white tabular-nums">{{ totalCostFormatted }}</p>
-                <p class="text-xs text-neutral-500 dark:text-neutral-400">Estimated Cost</p>
+                <p class="text-lg/8 sm:text-2xl font-bold text-neutral-900 dark:text-white tabular-nums">{{ totalCostFormatted }}</p>
+                <p class="text-xs text-neutral-500 dark:text-neutral-400">Cost</p>
               </div>
             </div>
           </div>
@@ -313,6 +313,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import Icon from '@/components/shared/Icon.vue'
+import { formatCost } from './cost'
 import { useTokenUsage, type UsagePeriod } from './queries'
 import type { TokenUsage } from './types'
 
@@ -347,16 +348,13 @@ function fmtTokens(value: number) {
   return value.toLocaleString()
 }
 
-const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 })
-const formatCost = (cost: number | null | undefined) => cost == null ? '—' : currency.format(cost)
-
 // Summary computeds
 const totalTokens = computed(() => {
   if (!data.value) return 0
   return Number(data.value.summary.prompt_tokens) + Number(data.value.summary.completion_tokens)
 })
 
-const totalCostFormatted = computed(() => formatCost(data.value?.summary.estimated_cost_usd))
+const totalCostFormatted = computed(() => formatCost(data.value?.summary.cost_usd))
 
 const cacheHitRate = computed(() => {
   if (!data.value) return 0
@@ -443,7 +441,7 @@ function shortModelName(model: string | null) {
 }
 
 function modelCost(model: TokenByModel) {
-  return formatCost(model.estimated_cost_usd)
+  return formatCost(model.cost_usd)
 }
 
 // Source helpers

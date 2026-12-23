@@ -22,7 +22,7 @@ import { watch, onBeforeUnmount } from 'vue'
 import { EditorContent } from '@tiptap/vue-3'
 import { BubbleMenu } from '@tiptap/vue-3/menus'
 import { useTipTapEditor } from '@/areas/docs/useTipTapEditor'
-import { marked } from 'marked'
+import { documentHtml } from '@/areas/docs/documentHtml'
 import BubbleMenuBar from './tiptap/BubbleMenuBar.vue'
 
 const props = withDefaults(defineProps<{
@@ -54,15 +54,7 @@ const { editor } = useTipTapEditor({
 watch(() => props.content, (newContent) => {
   if (!editor.value) return
 
-  // Convert markdown to HTML if needed
-  let html = newContent || ''
-  if (props.contentFormat === 'markdown' && html) {
-    try {
-      html = marked.parse(html, { async: false }) as string
-    } catch {
-      // keep raw
-    }
-  }
+  const html = props.contentFormat === 'markdown' ? documentHtml(newContent) : newContent
 
   // Only update if content actually differs (prevents cursor jump)
   const currentHtml = editor.value.getHTML()

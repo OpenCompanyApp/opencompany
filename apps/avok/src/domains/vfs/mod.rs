@@ -1,6 +1,7 @@
 //! Workspace VFS host. Mount adapters translate virtual names into domain calls,
 //! and the facade is the single audited boundary used by the shell and tools.
 
+mod access;
 mod agents;
 mod approvals;
 mod audit;
@@ -26,6 +27,7 @@ mod tasks;
 mod tools;
 mod workspace;
 
+pub(crate) use access::agent_access;
 pub(crate) use code::CodeStage;
 pub use tools::register_tools;
 

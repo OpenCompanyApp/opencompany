@@ -231,7 +231,11 @@ impl Memory {
                     && !cloud.contains_key(&provider.id)
             }) {
                 let row = providers::selected(scope, &provider.id, None).await?;
-                let resource = providers::resource(&providers::definition(provider), row.as_ref())?;
+                let resource = providers::resource(
+                    &providers::definition(provider),
+                    row.as_ref(),
+                    Default::default(),
+                )?;
                 let configured = providers::configured(ai, codex, scope, &provider.id).await?;
                 if let Some(models) = resource["models"].as_object() {
                     let provider_name = format!("{} (LLM)", provider.name);
@@ -262,7 +266,7 @@ pub(crate) async fn summary_providers(
     for provider in ai.catalog.providers() {
         let definition = providers::definition(provider);
         let row = providers::selected(scope, &provider.id, None).await?;
-        let detail = providers::resource(&definition, row.as_ref())?;
+        let detail = providers::resource(&definition, row.as_ref(), Default::default())?;
         let models = detail["models"]
             .as_object()
             .into_iter()

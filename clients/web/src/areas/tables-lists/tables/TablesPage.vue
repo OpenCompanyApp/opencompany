@@ -9,7 +9,7 @@
             Create and manage structured data tables
           </p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex shrink-0 items-center gap-2">
           <WorkspaceTrash area="tables" @restored="retry" />
           <Button @click="showCreateModal = true">
             <Icon name="ph:plus" class="w-4 h-4 mr-1.5" />

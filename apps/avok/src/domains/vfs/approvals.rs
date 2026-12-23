@@ -12,7 +12,7 @@ use crate::{domains::work::approvals::RequestedApprovals, models::runtime::Runti
 use super::{
     Binding,
     mounts::{
-        ListChunk, Mount, content, domain_error, entry, generated_entry, listing_content,
+        ListChunk, Mount, Reach, content, domain_error, entry, generated_entry, listing_content,
         not_found, not_readable, pretty_json,
     },
 };
@@ -176,6 +176,14 @@ fn markdown(path: &str, row: &RuntimeApproval) -> Result<Vec<u8>> {
 impl Mount for ApprovalsMount {
     fn description(&self) -> &'static str {
         "Your approval requests (read-only)."
+    }
+
+    fn reach(&self) -> Reach {
+        Reach {
+            label: "Approvals",
+            scope: "Approval requests the agent made.",
+            writes: Vec::new(),
+        }
     }
 
     async fn stat(&self, actor: &Binding<'_>, path: &str, relative: &str) -> Result<Entry> {

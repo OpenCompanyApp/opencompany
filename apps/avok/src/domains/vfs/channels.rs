@@ -15,7 +15,8 @@ use crate::{
 use super::{
     Binding,
     mounts::{
-        Mount, ReadChunk, content, domain_error, entry, not_found, not_readable, slug, suffix,
+        Mount, Reach, ReadChunk, content, domain_error, entry, not_found, not_readable, slug,
+        suffix,
     },
 };
 
@@ -26,6 +27,14 @@ pub(super) struct ChannelsMount;
 impl Mount for ChannelsMount {
     fn description(&self) -> &'static str {
         "Channel transcripts by day (read-only)."
+    }
+
+    fn reach(&self) -> Reach {
+        Reach {
+            label: "Channels",
+            scope: "Messages in the channels the agent may read.",
+            writes: Vec::new(),
+        }
     }
 
     async fn stat(

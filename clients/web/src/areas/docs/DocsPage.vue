@@ -65,7 +65,7 @@
         :selected-id="selectedId"
         title="Documents"
         @select="handleSelectDocumentMobile"
-        @create="handleCreateDocument"
+        @create="handleCreateDocument()"
         @create-folder="handleCreateFolder"
         @delete="handleDeleteDocument"
         @rename="handleRenameDocument"
@@ -189,6 +189,20 @@
       @restore="handleRestoreFromDiff"
     />
 
+    <ConfirmDialog
+      :open="!!newFolder"
+      title="New folder"
+      :description="newFolder?.parent ? `The folder is created in “${newFolder.parent.title}”.` : 'The folder is created at the top level.'"
+      icon="ph:folder-plus"
+      confirm-label="Create folder"
+      require-input
+      input-label="Name"
+      input-placeholder="Folder name"
+      :loading="creatingFolder"
+      @update:open="open => { if (!open) newFolder = undefined }"
+      @confirm="handleNameFolder"
+    />
+
     <!-- Attachments Sidebar -->
     <Transition name="slide-left">
       <aside v-if="showAttachmentsSidebar && selectedDoc && workspaceId" class="fixed inset-0 top-14 z-30 md:relative md:inset-auto w-full md:w-80 bg-olympus-surface md:border-l border-olympus-border flex flex-col shrink-0">
@@ -295,6 +309,7 @@ import { computed, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { isUnavailableResource } from '@/api/errors'
 import AgentAvatar from '@/components/shared/AgentAvatar.vue'
+import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
 import Icon from '@/components/shared/Icon.vue'
 import { useToast } from '@/composables/useToast'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
@@ -392,23 +407,47 @@ const currentFolderId = computed(() => {
   return documents.value.some(doc => doc.id === folderId && doc.isSystem) ? undefined : folderId
 })
 
-async function createDocument(folder: boolean, parentId = currentFolderId.value) {
+async function handleCreateDocument(parentId = currentFolderId.value) {
   const workspace = workspaceId.value
   if (!workspace || readOnly.value) return
   try {
     const created = await documentsApi.create.mutateAsync({
-      workspace,
-      body: { title: folder ? 'New Folder' : 'Untitled Document', is_folder: folder, parent_id: parentId },
+      workspace, body: { title: 'Untitled Document', is_folder: false, parent_id: parentId },
     })
-    if (!folder && workspaceId.value === workspace) handleSelectDocumentMobile(toDocumentItem(created))
+    if (workspaceId.value === workspace) handleSelectDocumentMobile(toDocumentItem(created))
   } catch (error) {
-    notifyFailure(folder ? 'Could not create folder' : 'Could not create document', error)
+    notifyFailure('Could not create document', error)
   }
 }
 
-const handleCreateDocument = () => createDocument(false)
-const handleCreateFolder = () => createDocument(true)
-const handleCreateChildDocument = (folder: DocumentItem) => createDocument(false, folder.id)
+const handleCreateChildDocument = (folder: DocumentItem) => handleCreateDocument(folder.id)
+
+// The dialog keeps the place where it was opened and the typed name until the folder exists.
+const newFolder = ref<{ workspace: string; parent?: DocumentItem }>()
+const creatingFolder = ref(false)
+
+function handleCreateFolder() {
+  const workspace = workspaceId.value
+  if (!workspace || readOnly.value) return
+  newFolder.value = { workspace, parent: documents.value.find(doc => doc.id === currentFolderId.value) }
+}
+
+async function handleNameFolder({ inputValue }: { inputValue?: string }) {
+  const title = inputValue?.trim()
+  const target = newFolder.value
+  if (!title || !target || creatingFolder.value) return
+  creatingFolder.value = true
+  try {
+    await documentsApi.create.mutateAsync({
+      workspace: target.workspace, body: { title, is_folder: true, parent_id: target.parent?.id },
+    })
+    newFolder.value = undefined
+  } catch (error) {
+    notifyFailure('Could not create folder', error)
+  } finally {
+    creatingFolder.value = false
+  }
+}
 
 // The shell's New Document command and the legacy shortcut use this query.
 watch(() => [workspaceId.value, route.query.action] as const, async ([workspace, action]) => {

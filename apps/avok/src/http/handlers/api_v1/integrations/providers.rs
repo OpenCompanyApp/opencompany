@@ -102,7 +102,7 @@ pub(crate) async fn index(
     let mut data = Vec::with_capacity(entries.data.len());
     for definition in entries.data {
         let row = settings::provider_settings(workspace.scope(), definition.id).await?;
-        data.push(describe(&definition, row.as_ref(), &codex).await?);
+        data.push(describe(kind, &ai, &definition, row.as_ref(), &codex).await?);
     }
     Ok(Json(CursorPage {
         data,
@@ -120,10 +120,13 @@ pub(crate) async fn show(
     request: Request,
 ) -> laravel::Result<Json<Value>> {
     authorize(&workspace, &principal, "settings.read")?;
-    let definition = Kind::from_request(&request)?.find(&ai, &target.provider)?;
+    let kind = Kind::from_request(&request)?;
+    let definition = kind.find(&ai, &target.provider)?;
     let alias = query_alias(&request)?;
     let row = providers::selected(workspace.scope(), definition.id, alias.as_deref()).await?;
-    Ok(Json(describe(&definition, row.as_ref(), &codex).await?))
+    Ok(Json(
+        describe(kind, &ai, &definition, row.as_ref(), &codex).await?,
+    ))
 }
 
 /// Apply only the fields declared by this provider.
@@ -136,7 +139,8 @@ pub(crate) async fn patch(
     request: Request,
 ) -> laravel::Result<Json<Value>> {
     authorize(&workspace, &principal, "settings.update")?;
-    let definition = Kind::from_request(&request)?.find(&ai, &target.provider)?;
+    let kind = Kind::from_request(&request)?;
+    let definition = kind.find(&ai, &target.provider)?;
     let alias = query_alias(&request)?;
     let row = providers::save(
         workspace.scope(),
@@ -145,7 +149,9 @@ pub(crate) async fn patch(
         parse(input(&request, false)?)?,
     )
     .await?;
-    Ok(Json(describe(&definition, Some(&row), &codex).await?))
+    Ok(Json(
+        describe(kind, &ai, &definition, Some(&row), &codex).await?,
+    ))
 }
 
 /// List the aliases belonging to this provider and workspace.
@@ -235,11 +241,23 @@ pub(crate) async fn set_default(
 
 /// Expose only installation connection presence in the ordinary directory.
 async fn describe(
+    kind: Kind,
+    ai: &AiSettings,
     definition: &Definition<'_>,
     row: Option<&settings::ProviderSettings>,
     codex: &Codex,
 ) -> laravel::Result<Value> {
-    let mut resource = providers::resource(definition, row)?;
+    let installation = match kind {
+        Kind::Ai => {
+            let provider = ai
+                .catalog
+                .provider(definition.id)
+                .ok_or_else(|| laravel::abort(404))?;
+            ai.installation(provider, row)?
+        }
+        Kind::Web | Kind::Chat => Default::default(),
+    };
+    let mut resource = providers::resource(definition, row, installation)?;
     if definition
         .fields
         .iter()

@@ -8,7 +8,10 @@ use serde_json::{Map, Value, json};
 use url::Url;
 
 use crate::{
-    domains::runtime::providers::{CodexCredentials, ProviderDefaults, ProviderResolver},
+    domains::runtime::providers::{
+        CodexCredentials, ProviderDefaults, ProviderResolver, WorkspaceSettings,
+        configured as usable, workspace_settings,
+    },
     http::api_v1::{ApiError, ErrorCode, ErrorEnvelope},
     models::{
         integrations::settings::{self, ProviderSettings},
@@ -54,6 +57,24 @@ impl AiSettings {
         }
     }
 
+    /// Describe what the operator's environment gives this account. Only the
+    /// presence of a key leaves this method.
+    pub fn installation(
+        &self,
+        provider: &ProviderInfo,
+        row: Option<&ProviderSettings>,
+    ) -> laravel::Result<Installation> {
+        let saved = match row {
+            Some(row) => serde_json::from_value(Value::Object(config(&row.config)?))
+                .map_err(|_| laravel::Error::msg("Provider settings are invalid."))?,
+            None => WorkspaceSettings::default(),
+        };
+        Ok(Installation {
+            key: self.defaults.lends_key(provider, &saved),
+            enabled: usable(provider, &self.defaults, &WorkspaceSettings::default()),
+        })
+    }
+
     /// Probe the selected model through the AI crate. Draft changes stay in
     /// memory and provider errors are replaced with a fixed validation error.
     pub async fn check(
@@ -87,6 +108,15 @@ impl AiSettings {
         .map_err(|_| failure())?;
         Ok(())
     }
+}
+
+/// Defaults from the operator's environment for one provider account.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Installation {
+    /// The account can use the installation's key.
+    key: bool,
+    /// The provider works in a workspace that saved no settings for it.
+    enabled: bool,
 }
 
 /// Public metadata and input schema for a catalog entry.
@@ -334,9 +364,11 @@ pub(crate) async fn save(
 }
 
 /// Return only public catalog metadata, credential presence, and safe endpoints.
+/// Without a saved row the account runs on the installation's defaults.
 pub(crate) fn resource(
     definition: &Definition<'_>,
     row: Option<&ProviderSettings>,
+    installation: Installation,
 ) -> laravel::Result<Value> {
     let value = row
         .map(|row| config(&row.config))
@@ -379,8 +411,9 @@ pub(crate) fn resource(
     Ok(json!({
         "id": definition.id, "name": definition.name, "description": definition.description,
         "icon": definition.icon, "api_format": definition.api_format, "api_key_url": definition.api_key_url,
-        "models": models, "enabled": row.is_some_and(|row| row.enabled),
-        "configured": has_secret(&value), "fields": fields, "config": visible, "credentials": credentials
+        "models": models, "enabled": row.map_or(installation.enabled, |row| row.enabled),
+        "configured": has_secret(&value) || installation.key, "installation_key": installation.key,
+        "fields": fields, "config": visible, "credentials": credentials
     }))
 }
 
@@ -532,9 +565,10 @@ pub(crate) async fn discover(
         .await
         .map_err(|_| failure())?;
     let models = client.discover_models().await.map_err(|_| failure())?;
+    let installation = ai.installation(provider, row.as_ref())?;
     let mut definition = definition(provider);
     if models.is_empty() {
-        return resource(&definition, row.as_ref());
+        return resource(&definition, row.as_ref(), installation);
     }
     definition.models = models
         .iter()
@@ -550,11 +584,11 @@ pub(crate) async fn discover(
             fields.insert("models".into(), Value::Object(definition.models.clone()));
             let enabled = row.enabled;
             settings::replace(scope, &mut row, encrypt(&fields)?, enabled).await?;
-            resource(&definition, Some(&row))
+            resource(&definition, Some(&row), installation)
         })
         .await;
     }
-    resource(&definition, None)
+    resource(&definition, None, installation)
 }
 
 /// Report credential presence without opening the provider connection.
@@ -564,7 +598,6 @@ pub(crate) async fn configured(
     scope: &WorkspaceScope,
     id: &str,
 ) -> laravel::Result<bool> {
-    use crate::domains::runtime::providers::{configured, workspace_settings};
     let Some(provider) = ai.catalog.provider(id) else {
         return Ok(ai.defaults.has_key(id));
     };
@@ -572,5 +605,5 @@ pub(crate) async fn configured(
         return codex.presence().await.map(|(_, live)| live);
     }
     let settings = workspace_settings(scope, id, &encrypter()?).await?;
-    Ok(settings.is_some_and(|settings| configured(provider, &ai.defaults, &settings)))
+    Ok(settings.is_some_and(|settings| usable(provider, &ai.defaults, &settings)))
 }

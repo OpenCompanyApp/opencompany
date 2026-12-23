@@ -722,6 +722,23 @@ async fn runtime_views_and_reports_use_durable_records(app: Application) {
         .await
         .unwrap();
     }
+    // One provider bills an amount, the other has only a catalog price.
+    for (estimated, actual) in [
+        (None, Some(0.25)),
+        (Some(0.5), None),
+        (Some(9.0), Some(0.125)),
+    ] {
+        let id = Uuid::new_v4();
+        laravel::db::query!(
+            "INSERT INTO llm_usage_events
+                 (id, workspace_id, purpose, resolved_model, estimated_cost_usd, actual_cost_usd, occurred_at)
+             VALUES ({id}, {workspace}, 'assigned_task', 'priced', CAST({estimated} AS double precision),
+                 CAST({actual} AS double precision), CURRENT_TIMESTAMP - INTERVAL '1 minute')"
+        )
+        .insert()
+        .await
+        .unwrap();
+    }
 
     let path = format!("{base}/agent-runs/{run}");
     let list = acting(app.get(format!("{base}/agent-runs")), actor).await;
@@ -794,6 +811,12 @@ async fn runtime_views_and_reports_use_durable_records(app: Application) {
     let usage = acting(app.get(format!("{base}/token-usage?period=all")), actor).await;
     assert_work(&usage, "get", "/token-usage", 200);
     assert_eq!(usage.json()["summary"]["prompt_tokens"], 3);
+    // The billed amount wins over the estimate, and unknown is not zero.
+    assert_eq!(usage.json()["summary"]["cost_usd"], 0.875);
+    for model in usage.json()["models"].as_array().unwrap() {
+        let priced = model["model"] == "priced";
+        assert_eq!(model["cost_usd"], json!(priced.then_some(0.875)));
+    }
     acting(
         app.get(format!("{base}/token-usage?period=yesterday")),
         actor,

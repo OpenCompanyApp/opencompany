@@ -10,7 +10,8 @@ use crate::domains::workspace_view::WorkspaceView;
 use super::{
     Binding,
     mounts::{
-        Mount, MountRegistry, ReadChunk, content, domain_error, entry, not_found, not_readable,
+        Mount, MountRegistry, Reach, ReadChunk, content, domain_error, entry, not_found,
+        not_readable,
     },
 };
 
@@ -23,6 +24,14 @@ const FILES: &[&str] = &["members.json", "changes.ndjson", "settings.json"];
 impl Mount for WorkspaceMount {
     fn description(&self) -> &'static str {
         "Workspace members and settings (read-only)."
+    }
+
+    fn reach(&self) -> Reach {
+        Reach {
+            label: "Workspace",
+            scope: "Members, settings and recent changes.",
+            writes: Vec::new(),
+        }
     }
 
     async fn stat(

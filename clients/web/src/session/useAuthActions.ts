@@ -24,7 +24,15 @@ export function useAuthActions() {
     }
 
     async function signedOut() {
-        await runtime.api.POST('/auth/logout')
+        // The answers of running requests are not needed anymore.
+        await runtime.queries.cancelQueries()
+        try {
+            await runtime.api.POST('/auth/logout')
+        } catch (error) {
+            // Still signed in. Load what was cancelled, so no view waits forever.
+            void runtime.queries.invalidateQueries()
+            throw error
+        }
         runtime.clearSession()
         await router.replace({ name: 'login' })
     }

@@ -126,7 +126,7 @@ const templates: { name: string; icon: string; description: string; columns: Non
     description: 'Track work items',
     columns: [
       { name: 'Title', type: 'text' },
-      { name: 'Status', type: 'select' },
+      { name: 'Status', type: 'select', options: { choices: ['To do', 'In progress', 'Done'] } },
       { name: 'Due Date', type: 'date' },
       { name: 'Assignee', type: 'user' },
     ],

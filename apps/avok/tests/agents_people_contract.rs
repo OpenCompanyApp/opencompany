@@ -132,6 +132,14 @@ const FILE: &str = "/workspaces/{workspace}/agents/{agent}/identity-files/{kind}
 const TOOLS: &str = "/workspaces/{workspace}/agents/{agent}/grants/tools";
 const GRANTS: &str = "/workspaces/{workspace}/agents/{agent}/grants/{scope}";
 
+/// Offer a model that needs no key or network access.
+async fn enable_ollama(app: &Application, base: &str) {
+    acting(app.patch(format!("{base}/ai-providers/ollama")), "admin")
+        .json(json!({"enabled":true}))
+        .await
+        .assert_status(200);
+}
+
 #[laravel::test]
 async fn agent_management_and_replay_use_current_policy_and_scoped_records(app: Application) {
     let workspace = Uuid::new_v4();
@@ -157,12 +165,20 @@ async fn agent_management_and_replay_use_current_policy_and_scoped_records(app: 
     ).insert().await.unwrap();
     let base = format!("/api/v1/workspaces/{workspace}");
     let agents = format!("{base}/agents");
-    let models = acting(app.get(format!("{base}/agent-models")), "manager").await;
-    assert_response(&models, "get", MODELS, 200);
-    let brain = models.json()["models"][0]["id"]
-        .as_str()
-        .expect("bundled no-auth model")
-        .to_owned();
+    let ollama = async || {
+        let models = acting(app.get(format!("{base}/agent-models")), "manager").await;
+        assert_response(&models, "get", MODELS, 200);
+        models.json()["models"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|model| model["provider"] == "ollama")
+            .map(|model| model["id"].as_str().unwrap().to_owned())
+    };
+    // A local model server is offered only after an admin turns it on.
+    assert_eq!(ollama().await, None);
+    enable_ollama(&app, &base).await;
+    let brain = ollama().await.expect("bundled no-auth model");
     let input = json!({"agent_type":"writer", "name":"New Agent", "brain":brain, "manager_id":"manager",
         "identity":{"identity":"- **Name**: Worker", "instructions":"Write clearly"}});
     let viewer_write = acting(app.post(&agents), "viewer")
@@ -263,7 +279,40 @@ async fn agent_management_and_replay_use_current_policy_and_scoped_records(app: 
         TOOLS,
         403,
     );
-    assert_response(&acting(app.put(&tools), "admin").json(json!({"grants":[{"scope_key":"read_channel","permission":"deny","requires_approval":false}]})).await, "put", TOOLS, 204);
+    let docs = async || {
+        let overview = acting(app.get(format!("{url}/overview")), "admin").await;
+        assert_response(&overview, "get", OVERVIEW, 200)
+            .assert_json_path("vfs_policy.interface_enabled", true);
+        overview.json()["vfs_policy"]["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["path"] == "/docs")
+            .cloned()
+            .unwrap()
+    };
+    let free = docs().await;
+    assert_eq!(free["actions"], json!(["read", "create", "edit", "delete"]));
+    assert_eq!(free["status"], "enabled");
+    let rule = |tool, permission, asks| json!({"scope_key":tool, "permission":permission, "requires_approval":asks});
+    assert_response(
+        &acting(app.put(&tools), "admin")
+            .json(json!({"grants":[
+                rule("read_channel", "deny", false),
+                rule("delete_document", "deny", false),
+                rule("create_document", "allow", true),
+            ]}))
+            .await,
+        "put",
+        TOOLS,
+        204,
+    );
+    // The settings page reports the same grants that a run is checked against.
+    let limited = docs().await;
+    assert_eq!(limited["actions"], json!(["read", "create", "edit"]));
+    assert_eq!(limited["approval"], "To create");
+    assert_eq!(limited["status"], "limited");
+    assert_eq!(limited["reason"], "An admin rule denies: delete.");
     let setup = format!("{url}/grants");
     for scope in [
         "channels",
@@ -414,6 +463,7 @@ async fn identity_and_memory_are_limited_to_the_manager_and_admins(app: Applicat
         .unwrap();
     let base = format!("/api/v1/workspaces/{workspace}");
     let agents = format!("{base}/agents");
+    enable_ollama(&app, &base).await;
     let brain = acting(app.get(format!("{base}/agent-models")), "admin")
         .await
         .json()["models"][0]["id"]

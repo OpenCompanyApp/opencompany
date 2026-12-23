@@ -208,7 +208,7 @@ const computedConfirmVariant = computed(() => {
 const canConfirm = computed(() => {
   if (props.countdown && props.countdown > 0) return false
   if (!props.requireInput) return true
-  if (!props.expectedInput) return inputValue.value.length > 0
+  if (!props.expectedInput) return inputValue.value.trim().length > 0
   return inputValue.value === props.expectedInput
 })
 

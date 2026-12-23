@@ -16,8 +16,8 @@ use crate::{
 use super::{
     Binding,
     mounts::{
-        Anchor, Changed, Mount, Write, WriteMode, content, domain_error, entry, not_found,
-        not_readable, not_writable, slug, suffix,
+        Anchor, Changed, Mount, Reach, ReachWrite, Write, WriteMode, content, domain_error, entry,
+        not_found, not_readable, not_writable, slug, suffix,
     },
 };
 
@@ -27,6 +27,18 @@ pub(super) struct DocsMount;
 impl Mount for DocsMount {
     fn description(&self) -> &'static str {
         "Documents and folders by title."
+    }
+
+    fn reach(&self) -> Reach {
+        Reach {
+            label: "Documents",
+            scope: "Documents the agent may read. It writes only in the folders it has access to.",
+            writes: vec![
+                ReachWrite::edit("create", "create_document"),
+                ReachWrite::edit("edit", "update_document"),
+                ReachWrite::trash("delete_document"),
+            ],
+        }
     }
 
     async fn stat(

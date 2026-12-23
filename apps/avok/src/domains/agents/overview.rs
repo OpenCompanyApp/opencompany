@@ -6,7 +6,9 @@ use std::collections::BTreeMap;
 use serde_json::{Value, json};
 
 use crate::{
-    domains::{chat::ChatAccess, docs::Documents, runtime::chat_tools::chat_tool_specs},
+    domains::{
+        chat::ChatAccess, docs::Documents, runtime::chat_tools::chat_tool_specs, vfs::agent_access,
+    },
     models::{
         agents::{
             Agent,
@@ -101,6 +103,7 @@ pub(crate) async fn overview(access: &AgentAccess<'_>, id: &str) -> laravel::Res
     }
 
     let tools = tool_decisions(&rules);
+    let vfs_policy = agent_access(scope, id, &rules).await?;
     Ok(json!({
         "identity": identity, "manager": manager, "direct_reports": direct_reports,
         "tools": tools,
@@ -108,11 +111,7 @@ pub(crate) async fn overview(access: &AgentAccess<'_>, id: &str) -> laravel::Res
             "name": "Chat", "description": "Read and reply in the current conversation.",
             "icon": "ph:chat-circle", "is_integration": false, "logo_url": null,
         }],
-        "vfs_policy": {
-            "interface_enabled": false,
-            "summary": ["The Avok runtime has no workspace VFS tool bindings configured."],
-            "rows": [],
-        },
+        "vfs_policy": vfs_policy,
         "grants": {
             "integration_keys": allowed("integration"),
             "channel_ids": channel_grants,
