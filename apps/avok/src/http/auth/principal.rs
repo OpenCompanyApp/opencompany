@@ -251,7 +251,7 @@ fn stamp(account: &Account) -> String {
 impl<S: Send + Sync> FromRequestParts<S> for Principal {
     type Rejection = laravel::Error;
 
-    async fn from_request_parts(parts: &mut Parts, _state: &S) -> laravel::Result<Self> {
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> laravel::Result<Self> {
         if let Some(principal) = parts.extensions.get::<Self>() {
             return Ok(principal.clone());
         }
@@ -263,8 +263,9 @@ impl<S: Send + Sync> FromRequestParts<S> for Principal {
             let session = parts
                 .extensions
                 .get::<Session>()
+                .cloned()
                 .ok_or_else(unauthenticated)?;
-            let account = Auth::<Account>::of(parts)
+            let account = Auth::<Account>::from_request_parts(parts, state)
                 .await?
                 .user()
                 .await?

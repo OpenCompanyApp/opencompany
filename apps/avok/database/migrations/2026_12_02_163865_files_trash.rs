@@ -1,10 +1,10 @@
 //! Persist a purge claim across storage failures and enforce same-tenant file trees.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Keep historical versions and derive their owner from the existing file
 /// foreign key. PHP stored the redundant version workspace ID as text.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "ALTER TABLE public.workspace_files
             ADD COLUMN IF NOT EXISTS purge_started_at timestamp(0);

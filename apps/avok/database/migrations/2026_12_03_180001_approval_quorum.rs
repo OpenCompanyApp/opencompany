@@ -1,10 +1,10 @@
 //! Add durable decisions without changing the legacy single-reviewer write shape.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Defaults keep PHP inserts writable. Single-reviewer PHP updates are
 /// projected from their original responder fields when Avok reads them.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         r#"
         ALTER TABLE public.approval_requests

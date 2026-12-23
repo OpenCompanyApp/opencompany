@@ -1,10 +1,10 @@
 //! Add a non-null cursor key while preserving original task timestamps.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Match creation-time order for dated tasks. Routine history still excludes
 /// undated imports, and other task readers retain their original timestamps.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "ALTER TABLE public.tasks
          ADD COLUMN routine_history_at timestamp(0)

@@ -4,9 +4,8 @@ mod support;
 
 use app::{
     domains::events::{Actor, ActorType, Causality, EventAudience, EventEnvelope, EventLog},
-    models::workspace_scope::WorkspaceScope,
+    models::workspace_scope::{WorkspaceScope, listener::Listener},
 };
-use laravel::db::sqlx::{self, postgres::PgListener};
 use std::time::Duration;
 use support::ScratchDatabase;
 use uuid::Uuid;
@@ -34,19 +33,21 @@ async fn append_serializes_commits_and_only_notifies_committed_events() {
             "{}",
             String::from_utf8_lossy(&migration.stderr)
         );
-        let pool = &scratch.pool;
+        let connection = &scratch.connection;
         let workspace = Uuid::new_v4();
         let other = Uuid::new_v4();
-        sqlx::query("INSERT INTO workspaces (id, name, slug) VALUES ($1,'A','a'),($2,'B','b')")
+        connection
+            .query("INSERT INTO workspaces (id, name, slug) VALUES ($1,'A','a'),($2,'B','b')")
             .bind(workspace)
             .bind(other)
-            .execute(pool)
+            .statement()
             .await
             .unwrap();
         let (scope, foreign) = (WorkspaceScope::new(workspace), WorkspaceScope::new(other));
-        let connection = scratch.connection();
-        let mut listener = PgListener::connect_with(pool).await.unwrap();
-        listener.listen("oc_workspace_event").await.unwrap();
+        let database = scratch.url().parse().unwrap();
+        let mut listener = Listener::connect(&database, "oc_workspace_event")
+            .await
+            .unwrap();
         let log = EventLog::default();
         let mut first = connection.begin().await.unwrap();
         let mut original = event("once");
@@ -88,7 +89,7 @@ async fn append_serializes_commits_and_only_notifies_committed_events() {
                 .await
                 .unwrap()
                 .unwrap();
-            assert_eq!(notification.payload(), appended.id.to_string());
+            assert_eq!(notification, appended.id.to_string());
         }
         drop(listener);
 
@@ -106,21 +107,22 @@ async fn append_serializes_commits_and_only_notifies_committed_events() {
         assert_ne!(a.id, b.id);
         assert_eq!(b.cursor.position(), 1);
         retry.commit().await.unwrap();
-        let data = sqlx::query_scalar::<_, String>(
-            "SELECT payload::text FROM workspace_events WHERE id = $1",
-        )
-        .bind(a.id)
-        .fetch_one(pool)
-        .await
-        .unwrap();
+        let data = connection
+            .query("SELECT payload::text FROM workspace_events WHERE id = $1")
+            .bind(a.id)
+            .scalar::<String>()
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(
             serde_json::from_str::<serde_json::Value>(&data).unwrap(),
             serde_json::json!({"x": 1})
         );
         assert!(
-            sqlx::query("UPDATE workspace_events SET type = 'task.deleted' WHERE id = $1")
+            connection
+                .query("UPDATE workspace_events SET type = 'task.deleted' WHERE id = $1")
                 .bind(a.id)
-                .execute(pool)
+                .statement()
                 .await
                 .is_err()
         );

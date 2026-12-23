@@ -28,9 +28,10 @@ fn main() -> ExitCode {
     }
 }
 
-/// Laravel 0.1.4 constructs Tokio internally for every CLI command. Pass the
-/// stack floor to a fresh process before Rust or the framework starts workers.
-/// On Unix, replacing the process preserves the supervisor's PID and signals.
+/// Laravel constructs Tokio internally for every CLI command and has no setting for the worker
+/// stack. Debug builds of some API requests overflow Tokio's 2 MiB default. Pass the stack floor
+/// to a fresh process before Rust or the framework starts workers. On Unix, replacing the process
+/// preserves the supervisor's PID and signals.
 fn restart_with_stack_floor() -> ExitCode {
     let binary = match std::env::current_exe() {
         Ok(binary) => binary,

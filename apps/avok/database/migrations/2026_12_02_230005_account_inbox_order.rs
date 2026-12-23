@@ -1,10 +1,10 @@
 //! Preserve the PHP inbox order for imports and clean up recipients' items on account deletion.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Index the personal projection and release its foreign key when a confirmed
 /// account deletion removes the recipient. Workspace event evidence is retained.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "ALTER TABLE public.notifications
             DROP CONSTRAINT notifications_user_id_foreign,

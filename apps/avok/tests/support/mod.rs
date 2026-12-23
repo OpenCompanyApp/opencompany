@@ -6,16 +6,27 @@ use std::{
     process::{Command, Output},
 };
 
-use laravel::db::sqlx::{self, PgPool};
+use laravel::{
+    config::database::ConnectionConfig,
+    db::{AssertSqlSafe, Connection, DatabaseManager},
+};
 use url::Url;
 use uuid::Uuid;
+
+/// A connection outside the application's global resolver.
+fn connect(url: &Url) -> Connection {
+    DatabaseManager::new(&Default::default(), ".")
+        .connect(ConnectionConfig::new(url.as_str()))
+        .expect("scratch connection")
+}
 
 /// A database created from template0 and removed after the test, with no
 /// application transaction around it. The URL stays private to this process.
 #[derive(Clone)]
 pub struct ScratchDatabase {
+    /// A pool of its own, so its queries never join the application's transaction.
     #[allow(dead_code)]
-    pub pool: PgPool,
+    pub connection: Connection,
     url: Url,
 }
 
@@ -27,65 +38,42 @@ impl ScratchDatabase {
         F: Future<Output = T> + Send + 'static,
         T: Send + 'static,
     {
-        let env = app::testing::environment();
+        let env = app::testing::environment(Vec::new());
         let base = env
             .get::<String>("DATABASE_URL")
             .expect("tests require DATABASE_URL");
         let mut url =
             app::config::database::validate_url(&base, true).expect("unsafe test database URL");
-        let admin = PgPool::connect(url.as_str())
-            .await
-            .expect("connect to test base");
+        let admin = connect(&url);
 
         let random = Uuid::new_v4().simple().to_string();
         let name = format!("avok_scratch_{}_test", &random[..20]);
         // The identifier is wholly generated from a fixed prefix and hex UUID.
-        let create = sqlx::AssertSqlSafe(format!("CREATE DATABASE {name} TEMPLATE template0"));
-        sqlx::raw_sql(create)
-            .execute(&admin)
+        let create = AssertSqlSafe(format!("CREATE DATABASE {name} TEMPLATE template0"));
+        admin
+            .query(create)
+            .unprepared()
             .await
             .expect("create scratch database");
 
         url.set_path(&name);
-        let setup = PgPool::connect(url.as_str()).await;
-        let result = if let Ok(pool) = &setup {
-            let scratch = Self {
-                pool: pool.clone(),
-                url,
-            };
-            let result = tokio::spawn(operation(scratch)).await;
-            pool.close().await;
-            Some(result)
-        } else {
-            None
+        let scratch = Self {
+            connection: connect(&url),
+            url,
         };
+        let result = tokio::spawn(operation(scratch)).await;
 
-        let drop = sqlx::AssertSqlSafe(format!("DROP DATABASE {name} WITH (FORCE)"));
-        sqlx::raw_sql(drop)
-            .execute(&admin)
+        let drop = AssertSqlSafe(format!("DROP DATABASE {name} WITH (FORCE)"));
+        admin
+            .query(drop)
+            .unprepared()
             .await
             .expect("drop scratch database");
-        match result.expect("connect to scratch database") {
+        match result {
             Ok(_) => (),
             Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
             Err(error) => panic!("scratch database test did not finish: {error}"),
         }
-    }
-
-    /// Return a Laravel connection without changing the app's global resolver.
-    #[allow(dead_code)]
-    pub fn connection(&self) -> laravel::db::AnyConnection {
-        let options = self
-            .url
-            .as_str()
-            .parse()
-            .expect("scratch PostgreSQL options");
-        let manager = laravel::db::DatabaseManager::new(&Default::default(), ".");
-        manager
-            .connect(laravel::config::database::ConnectionConfig::postgres(
-                options,
-            ))
-            .expect("scratch connection")
     }
 
     /// Dedicated scratch URL for an application under test. Never log it.
@@ -106,8 +94,7 @@ impl ScratchDatabase {
             "{}",
             String::from_utf8_lossy(&migration.stderr)
         );
-        let mut env = app::testing::environment();
-        env.set(vec![
+        let env = app::testing::environment(vec![
             ("APP_ENV".into(), "testing".into()),
             ("APP_URL".into(), "http://localhost".into()),
             ("DATABASE_URL".into(), self.url().into()),

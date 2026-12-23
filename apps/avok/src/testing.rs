@@ -6,16 +6,18 @@ use laravel::config::Env;
 use laravel::foundation::{Application, ApplicationBuilder};
 use laravel_core::config::EnvInternals;
 
-/// Load the test dotenv files with process variables taking precedence.
-pub fn environment() -> Env {
-    Env::from_testing_dir(Path::new(env!("CARGO_MANIFEST_DIR")))
+/// Load the test dotenv files with process variables taking precedence, then
+/// replace or add the given variables.
+pub fn environment(vars: Vec<(String, String)>) -> Env {
+    let mut env = Env::from_testing_dir(Path::new(env!("CARGO_MANIFEST_DIR")));
+    env.set(vars);
+    env
 }
 
 /// Entry point for #[laravel::test]. The base URL is validated before refresh_database
 /// can derive or open a numbered test copy.
 pub fn configure() -> ApplicationBuilder {
-    let mut env = environment();
-    env.set(vec![
+    let env = environment(vec![
         ("APP_ENV".into(), "testing".into()),
         ("APP_URL".into(), "http://localhost".into()),
         ("QUEUE_CONNECTION".into(), "sync".into()),

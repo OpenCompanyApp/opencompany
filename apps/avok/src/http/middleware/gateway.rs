@@ -2,6 +2,7 @@
 
 use laravel::{
     config::Env,
+    errors::Errors,
     http::{Json, Middleware, Next, Request, Response, StatusCode},
     rate_limit::{self, Limit, TooManyAttempts},
     str::Uuid,
@@ -50,9 +51,7 @@ impl Authenticate {
         let failures = format!("ai-gateway-auth-failures:{}", request.ip());
         // Check before looking up any bearer, even if a blocked IP presents a
         // valid key. A valid key does not reset a prior guessing run.
-        if let Err(limit) = rate_limit::check(&failures, self.failures).await? {
-            return Ok(Err(limited(limit)));
-        }
+        rate_limit::check(&failures, self.failures).await??;
         let candidate = match request
             .bearer_token()
             .filter(|token| !token.is_empty() && token.len() <= 512)
@@ -65,11 +64,7 @@ impl Authenticate {
             && row.revoked_at.is_none()
             && row.expires_at.is_some_and(|ts| ts > Timestamp::now())
         {
-            if let Err(limit) =
-                rate_limit::attempt(&format!("ai-gateway-key:{id}"), self.calls).await?
-            {
-                return Ok(Err(limited(limit)));
-            }
+            rate_limit::attempt(&format!("ai-gateway-key:{id}"), self.calls).await??;
             gateway::touch(&scope, id).await?;
             return Ok(Ok(Session { scope, key: id }));
         }
@@ -91,20 +86,29 @@ impl Middleware for Authenticate {
                 Ok(next.run(request).await)
             }
             Ok(Err(response)) => Ok(response),
+            Err(error) if error.downcast_ref::<TooManyAttempts>().is_some() => Err(error),
             Err(_) => Ok(internal()),
         }
     }
 }
 
-fn limited(limit: TooManyAttempts) -> Response {
-    let mut response = problem(
-        StatusCode::TOO_MANY_REQUESTS,
-        "rate_limit_error",
-        "rate_limit_exceeded",
-        "Too many requests. Retry later.",
-    );
-    response.headers_mut().extend(limit.headers());
-    response
+/// Render rate limits on the gateway in the OpenAI error shape. Laravel adds
+/// the retry and rate-limit headers.
+pub(crate) fn register_errors(errors: &mut Errors) {
+    errors.render(|_: &TooManyAttempts, request, status| {
+        request
+            .uri()
+            .path()
+            .starts_with("/api/ai-gateway/")
+            .then(|| {
+                problem(
+                    status,
+                    "rate_limit_error",
+                    "rate_limit_exceeded",
+                    "Too many requests. Retry later.",
+                )
+            })
+    });
 }
 
 pub(crate) fn body(kind: &str, code: &str, message: &str) -> Value {

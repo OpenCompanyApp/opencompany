@@ -20,7 +20,7 @@ pub(crate) struct Hit {
 }
 
 impl FromRow for Hit {
-    fn from_row(row: &db::AnyRow) -> laravel::Result<Self> {
+    fn from_row(row: &db::Row) -> laravel::Result<Self> {
         Ok(Self {
             id: row.try_get::<Uuid>("id")?.to_string(),
             document_id: row.try_get("document_id")?,

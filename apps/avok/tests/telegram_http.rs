@@ -35,7 +35,6 @@ use async_trait::async_trait;
 use laravel::{
     config::{Env, app::App},
     crypt::{Cipher, Encrypter},
-    db::sqlx,
     testing::{MakesConsoleRequests, MakesHttpRequests},
     time::Timestamp,
 };
@@ -300,53 +299,56 @@ async fn seed(
     encrypted: &str,
     other_encrypted: &str,
 ) {
-    sqlx::query("INSERT INTO workspaces (id,name,slug,governance_preset) VALUES ($1,'Primary','primary-team','personal'),($2,'Other','other','personal')")
-        .bind(workspace).bind(other).execute(&db.pool).await.unwrap();
+    db.connection.query("INSERT INTO workspaces (id,name,slug,governance_preset) VALUES ($1,'Primary','primary-team','personal'),($2,'Other','other','personal')")
+        .bind(workspace).bind(other).statement().await.unwrap();
     // The historical users table defaults to offline. This agent must be
     // available so the worker can admit its queued Telegram run.
-    sqlx::query(
+    db.connection.query(
         "INSERT INTO users (id,name,type,status,workspace_id) VALUES
         ('tg-human','Telegram Human','human','offline',NULL),('tg-foreign','Other Human','human','offline',NULL),
         ('tg-member','Telegram Member','human','offline',NULL),
         ('tg-agent','Telegram Agent','agent','idle',$1)",
     )
     .bind(workspace)
-    .execute(&db.pool)
+    .statement()
     .await
     .unwrap();
-    sqlx::query(
-        "INSERT INTO workspace_members (id,workspace_id,user_id,role) VALUES
+    db.connection
+        .query(
+            "INSERT INTO workspace_members (id,workspace_id,user_id,role) VALUES
         (gen_random_uuid(),$1,'tg-human','admin'),(gen_random_uuid(),$2,'tg-foreign','admin'),
         (gen_random_uuid(),$1,'tg-member','member')",
-    )
-    .bind(workspace)
-    .bind(other)
-    .execute(&db.pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO integration_settings (id,workspace_id,integration_id,config,enabled)
-        VALUES ('tg-setting',$1,'telegram',$2,true),('tg-other-setting',$3,'telegram',$4,true)",
-    )
-    .bind(workspace)
-    .bind(encrypted)
-    .bind(other)
-    .bind(other_encrypted)
-    .execute(&db.pool)
-    .await
-    .unwrap();
-    sqlx::query("UPDATE users SET email_verified_at = timezone('UTC', now()) WHERE type = 'human'")
-        .execute(&db.pool)
+        )
+        .bind(workspace)
+        .bind(other)
+        .statement()
         .await
         .unwrap();
-    sqlx::query("INSERT INTO agent_permissions (id,agent_id,scope_type,scope_key,permission,requires_approval)
+    db.connection
+        .query(
+            "INSERT INTO integration_settings (id,workspace_id,integration_id,config,enabled)
+        VALUES ('tg-setting',$1,'telegram',$2,true),('tg-other-setting',$3,'telegram',$4,true)",
+        )
+        .bind(workspace)
+        .bind(encrypted)
+        .bind(other)
+        .bind(other_encrypted)
+        .statement()
+        .await
+        .unwrap();
+    db.connection
+        .query("UPDATE users SET email_verified_at = timezone('UTC', now()) WHERE type = 'human'")
+        .statement()
+        .await
+        .unwrap();
+    db.connection.query("INSERT INTO agent_permissions (id,agent_id,scope_type,scope_key,permission,requires_approval)
         VALUES ('tg-fixture-gate','tg-agent','tool','telegram_fixture_gate','allow',true)")
-        .execute(&db.pool).await.unwrap();
-    sqlx::query(
+        .statement().await.unwrap();
+    db.connection.query(
         "INSERT INTO user_external_identities (id,user_id,provider,external_id)
         VALUES ('tg-link','tg-human','telegram','12'),('tg-member-link','tg-member','telegram','14')",
     )
-    .execute(&db.pool)
+    .statement()
     .await
     .unwrap();
 }
@@ -378,17 +380,20 @@ async fn wait_for_queue(db: &support::ScratchDatabase, expected: i64) {
         let mut tick = tokio::time::interval(Duration::from_millis(50));
         loop {
             tick.tick().await;
-            let (queued, due, deferred): (i64, i64, bool) = sqlx::query_as(
-                "SELECT count(*), count(*) FILTER (
+            let (queued, due, deferred): (i64, i64, bool) = db
+                .connection
+                .query(
+                    "SELECT count(*), count(*) FILTER (
                     WHERE reserved_at IS NULL AND available_at <= timezone('UTC', now())
                  ), EXISTS (
                     SELECT 1 FROM telegram_deliveries
                     WHERE status = 'pending' AND available_at > timezone('UTC', now())
                  ) FROM web_jobs",
-            )
-            .fetch_one(&db.pool)
-            .await
-            .unwrap();
+                )
+                .select_one_as()
+                .await
+                .unwrap()
+                .unwrap();
             assert_eq!(
                 queued, expected,
                 "Expected durable queue jobs before draining"
@@ -405,8 +410,9 @@ async fn wait_for_queue(db: &support::ScratchDatabase, expected: i64) {
 /// Capture committed progress without printing job payloads, message text,
 /// signed link URLs or callback tokens.
 async fn pipeline_state(db: &support::ScratchDatabase) -> String {
-    sqlx::query_scalar(
-        "SELECT jsonb_build_object(
+    db.connection
+        .query(
+            "SELECT jsonb_build_object(
             'agent_status', (SELECT status FROM users WHERE id = 'tg-agent'),
             'runs', (SELECT jsonb_agg(run) FROM (
                 SELECT id, status FROM agent_runs ORDER BY created_at, id
@@ -425,10 +431,13 @@ async fn pipeline_state(db: &support::ScratchDatabase) -> String {
                 FROM telegram_update_receipts ORDER BY update_id
             ) receipt)
         )::text",
-    )
-    .fetch_one(&db.pool)
-    .await
-    .unwrap_or_else(|error| format!("Pipeline state unavailable ({error})"))
+        )
+        .scalar::<String>()
+        .await
+        .map_or_else(
+            |error| format!("Pipeline state unavailable ({error})"),
+            Option::unwrap_or_default,
+        )
 }
 
 #[tokio::test]
@@ -466,43 +475,43 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
             app.post(HOOK).header("x-telegram-bot-api-secret-token", SECRET)
                 .json(update).await.assert_status(200);
         }
-        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM telegram_update_receipts")
-            .fetch_one(&db.pool).await.unwrap();
+        let count: i64 = db.connection.query("SELECT count(*) FROM telegram_update_receipts")
+            .scalar().await.unwrap().unwrap();
         assert_eq!(count, 3);
         wait_for_queue(&db, 3).await;
         // Three receipt jobs, one model run and one delivery attempt. Stop
         // before consuming the retry, even if the CI runner stalls.
         let worker = app.command("queue:work --stop-when-empty --max-jobs=5").await;
         worker.assert_successful();
-        let runs: Vec<(String, Option<String>)> = sqlx::query_as(
+        let runs: Vec<(String, Option<String>)> = db.connection.query(
             "SELECT status,last_error FROM agent_runs ORDER BY created_at",
-        ).fetch_all(&db.pool).await.unwrap();
+        ).select_as().await.unwrap();
         assert_eq!(
             runs, [("completed".into(), None)],
             "Telegram run did not complete. Worker stdout: {}. Worker stderr: {}",
             worker.output(), worker.error_output(),
         );
-        let delivery: Option<(String, i32, bool)> = sqlx::query_as(
+        let delivery: Option<(String, i32, bool)> = db.connection.query(
             "SELECT status,attempts,available_at IS NOT NULL FROM telegram_deliveries",
-        ).fetch_optional(&db.pool).await.unwrap();
+        ).select_one_as().await.unwrap();
         assert_eq!(delivery, Some(("pending".into(), 1, true)), "First Bot API send must persist a retry");
         wait_for_queue(&db, 1).await;
         app.command("queue:work --stop-when-empty").await.assert_successful();
 
-        let sent: (String, i32, Option<String>) = sqlx::query_as(
+        let sent: (String, i32, Option<String>) = db.connection.query(
             "SELECT status,attempts,telegram_message_id FROM telegram_deliveries",
-        ).fetch_one(&db.pool).await.unwrap();
+        ).select_one_as().await.unwrap().unwrap();
         assert_eq!(sent, ("sent".into(), 2, Some("88".into())));
-        let reply_alias: i64 = sqlx::query_scalar(
+        let reply_alias: i64 = db.connection.query(
             "SELECT count(*) FROM telegram_message_mappings WHERE telegram_message_id='88' AND mapping_type='avok_outbound'",
-        ).fetch_one(&db.pool).await.unwrap();
+        ).scalar().await.unwrap().unwrap();
         assert_eq!(reply_alias, 1, "The successful reply is a Telegram thread anchor");
-        let receipts: Vec<(String, String, i32)> = sqlx::query_as(
+        let receipts: Vec<(String, String, i32)> = db.connection.query(
             "SELECT update_id,status,duplicate_count FROM telegram_update_receipts ORDER BY update_id",
-        ).fetch_all(&db.pool).await.unwrap();
+        ).select_as().await.unwrap();
         assert_eq!(receipts, [("100".into(),"processed".into(),1),("101".into(),"processed".into(),0),("102".into(),"untrusted".into(),0)]);
-        let messages: i64 = sqlx::query_scalar("SELECT count(*) FROM messages")
-            .fetch_one(&db.pool).await.unwrap();
+        let messages: i64 = db.connection.query("SELECT count(*) FROM messages")
+            .scalar().await.unwrap().unwrap();
         assert_eq!(messages, 2);
         {
             let writes = writes.lock().unwrap();
@@ -528,10 +537,10 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
 
         // The signed actor sees the same documents as Docs, with a bounded
         // plain-text detail and a workspace bookmark. A foreign ID is hidden.
-        sqlx::query("INSERT INTO documents (id, workspace_id, title, content, content_format, author_id)
+        db.connection.query("INSERT INTO documents (id, workspace_id, title, content, content_format, author_id)
             VALUES ('tg-doc', $1, 'Telegram document', '<p>Review notes</p>', 'html', 'tg-human'),
                    ('tg-other-doc', $2, 'Other document', '', 'markdown', 'tg-foreign')")
-            .bind(workspace).bind(other).execute(&db.pool).await.unwrap();
+            .bind(workspace).bind(other).statement().await.unwrap();
         let docs = format!("{prefix}/{workspace}/panels/docs");
         let listed = app.post(&docs).json(launch.clone()).await;
         openapi::assert_response(&listed, "post", PANEL, 200);
@@ -550,9 +559,9 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
         let bad = app.post(prefix).json(json!({"init_data":"hash=bad"})).await;
         openapi::assert_response(&bad, "post", WORKSPACES, 401);
 
-        let receipt_id: Uuid = sqlx::query_scalar(
+        let receipt_id: Uuid = db.connection.query(
             "SELECT id FROM telegram_update_receipts WHERE update_id='100'",
-        ).fetch_one(&db.pool).await.unwrap();
+        ).scalar().await.unwrap().unwrap();
         let listed = app.get(format!("/api/v1/workspaces/{workspace}/telegram/receipts"))
             .with_session(app.scope(async || app::testing::acting_as("tg-human")).await).await;
         openapi::assert_response(&listed, "get", RECEIPTS, 200);
@@ -599,12 +608,12 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
                 }
             })).await.assert_status(200);
             app.command("queue:work --stop-when-empty").await.assert_successful();
-            let (state, exception): (String, Option<String>) = sqlx::query_as(
+            let (state, exception): (String, Option<String>) = db.connection.query(
                 "SELECT a.status, a.tool_execution_context->>'decision_scope'
                  FROM approval_requests a JOIN agent_runs r
                  ON a.tool_execution_context->'runtime'->>'run_id' = r.id::text
                  WHERE r.on_behalf_of_user_id = 'tg-human'",
-            ).fetch_one(&db.pool).await.unwrap();
+            ).select_one_as().await.unwrap().unwrap();
             assert_eq!(state, expected);
             assert_eq!(exception, None, "Telegram answers must not persist a reusable exception");
         }
@@ -630,9 +639,9 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
         app.get(format!("{path}&tampered=1")).with_session(human_session.clone())
             .await.assert_status(403);
         app.get(&path).with_session(human_session).await.assert_status(302);
-        let owner: String = sqlx::query_scalar(
+        let owner: String = db.connection.query(
             "SELECT user_id FROM user_external_identities WHERE provider='telegram' AND external_id='15'"
-        ).fetch_one(&db.pool).await.unwrap();
+        ).scalar().await.unwrap().unwrap();
         assert_eq!(owner, "tg-human");
         // #65's normalized operations return the shared timestamp shape.
         let human_session = app.scope(async || app::testing::acting_as("tg-human")).await;

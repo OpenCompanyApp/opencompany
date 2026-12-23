@@ -1,9 +1,9 @@
 //! Add Avok bearer and device credentials without touching legacy gateway keys.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Install the credential store on fresh and adopted PHP databases alike.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "CREATE TABLE public.identity_tokens (
             id uuid PRIMARY KEY,

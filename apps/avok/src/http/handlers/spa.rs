@@ -8,7 +8,7 @@ use std::{
 use laravel::{
     config::{Env, app::App},
     container::Inject,
-    http::{File, Method, Redirect, Request, Response, StatusCode},
+    http::{File, Redirect, Request, Response, StatusCode},
 };
 use percent_encoding::percent_decode_str;
 use tower::ServiceExt;
@@ -76,9 +76,10 @@ impl Spa {
 }
 
 /// Serve files from the build directory, falling back only for frontend navigation.
+/// Laravel runs this fallback for GET and HEAD requests outside the /api prefix.
 pub(crate) async fn serve(spa: Inject<Spa>, request: Request) -> laravel::Result<Response> {
     let path = request.uri().path();
-    if path == "/api" || path.starts_with("/api/") || path == "/up" || path.starts_with("/up/") {
+    if path.starts_with("/up/") {
         return Err(laravel::abort(404));
     }
     if path == avatar::PREFIX
@@ -88,10 +89,7 @@ pub(crate) async fn serve(spa: Inject<Spa>, request: Request) -> laravel::Result
     {
         return Ok(Response::new(StatusCode::NOT_FOUND));
     }
-    if path == "/telegram/mini-app"
-        && spa.base_path() != "/"
-        && matches!(*request.method(), Method::GET | Method::HEAD)
-    {
+    if path == "/telegram/mini-app" && spa.base_path() != "/" {
         let query = request
             .uri()
             .query()
@@ -102,10 +100,7 @@ pub(crate) async fn serve(spa: Inject<Spa>, request: Request) -> laravel::Result
             spa.base_path()
         ))));
     }
-    if spa.base_path() == "/"
-        && matches!(*request.method(), Method::GET | Method::HEAD)
-        && (path == "/next" || path.starts_with("/next/"))
-    {
+    if spa.base_path() == "/" && (path == "/next" || path.starts_with("/next/")) {
         // Preserve the wire path and query. The absolute origin keeps a
         // double slash after /next from being interpreted as another host.
         let suffix = request
@@ -138,9 +133,6 @@ pub(crate) async fn serve(spa: Inject<Spa>, request: Request) -> laravel::Result
         path
     };
     let html_navigation = is_navigation(path, request.header("accept"));
-    if !matches!(*request.method(), Method::GET | Method::HEAD) {
-        return Err(laravel::abort(404));
-    }
     let mut file_request = axum::http::Request::builder()
         .method(request.method().clone())
         .uri(path)

@@ -19,8 +19,8 @@ repository = "https://github.com/OpenCompanyApp/opencompany"
 
 [workspace.dependencies]
 # Pinned exactly: every laravel-rust sub-crate resolves to the same version.
-laravel-rust = { version = "=0.1.4", default-features = false }
-laravel-core = { package = "laravel-rust-core", version = "=0.1.4", default-features = false }
+laravel-rust = { version = "=0.5.0", default-features = false }
+laravel-core = { package = "laravel-rust-core", version = "=0.5.0", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

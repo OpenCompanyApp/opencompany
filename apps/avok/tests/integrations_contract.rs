@@ -1,7 +1,6 @@
 //! Exercise the Avok integration routes against the same bundle as PHP.
 
 use laravel::{
-    config::Env,
     crypt::Encrypter,
     str::Uuid,
     testing::{TestRequest, TestResponse, prelude::*},
@@ -510,8 +509,7 @@ fn rate_limited_app() -> Application {
 }
 
 fn integration_app(per_key: u32, auth_failures: u32) -> Application {
-    let mut env: Env = app::testing::environment();
-    env.set(vec![
+    let env = app::testing::environment(vec![
         ("APP_ENV".into(), "testing".into()),
         ("APP_URL".into(), "http://localhost".into()),
         ("SESSION_DRIVER".into(), "memory".into()),

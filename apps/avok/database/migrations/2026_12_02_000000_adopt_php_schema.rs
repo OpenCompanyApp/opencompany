@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 const CATALOG: &str = include_str!("../baseline/catalog.sql");
 const PHP_DDL: &str = include_str!("../baseline/initial.sql");
@@ -15,7 +15,7 @@ const MISMATCH: &str = "Database does not match the empty or current PHP schema 
 
 /// Install a new schema or adopt the exact PHP baseline. Laravel writes the
 /// migration row on this same transaction after the catalog and history checks.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     // The migrator creates its empty repository before entering this transaction.
     // Serialize baseline checks against any other migrator writing the repository.
     tx.query(
@@ -88,7 +88,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             .filter(|line| !line.starts_with("COMMENT ON EXTENSION "))
             .collect::<Vec<_>>()
             .join("\n");
-        tx.query(laravel::db::sqlx::AssertSqlSafe(ddl))
+        tx.query(laravel::db::AssertSqlSafe(ddl))
             .unprepared()
             .await?;
     } else {

@@ -15,6 +15,7 @@ use tokio::{
     sync::{mpsc, watch},
     task::AbortHandle,
 };
+use url::Url;
 
 use super::{
     EventAudience,
@@ -32,7 +33,7 @@ pub(crate) use connection::Session;
 pub struct Gateway(Arc<Inner>);
 
 struct Inner {
-    database: String,
+    database: Url,
     listener: OnceLock<AbortHandle>,
     wake: watch::Sender<()>,
     controls: Mutex<HashMap<(Uuid, Id), Control>>,
@@ -70,7 +71,7 @@ pub(crate) enum ControlError {
 impl Gateway {
     /// Construct the app singleton before opening connections. The listener
     /// starts with the first connection and lives for the process.
-    pub(crate) fn new(database: String, peer: Option<Peer>) -> Self {
+    pub(crate) fn new(database: Url, peer: Option<Peer>) -> Self {
         Self(Arc::new(Inner {
             database,
             listener: OnceLock::new(),

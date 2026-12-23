@@ -1,7 +1,10 @@
 //! Route plug-ins mirror api/openapi/areas. Each plug-in owns its paths relative
 //! to /api/v1 even when it also groups routes under an authorized workspace.
 
-use crate::http::{auth::browser::VerifyXsrf, middleware::ApiThrottle};
+use crate::http::{
+    auth::browser::VerifyXsrf,
+    middleware::{ApiThrottle, MatchedRoute},
+};
 use laravel::{
     cookie::EncryptCookies,
     http::Method,
@@ -75,7 +78,8 @@ pub(crate) fn viewer_allowed(method: &Method, route: Option<&CurrentRoute>) -> b
         })
 }
 
-/// Mount each area and render unknown paths using the API error contract.
+/// Mount each area. Laravel answers unknown paths under /api without a session,
+/// and `register_errors` renders that 404 using the API error contract.
 pub(crate) fn register(router: &mut Router, throttle: ApiThrottle) {
     telegram_mini_app::register_legacy(router);
     router
@@ -99,14 +103,12 @@ pub(crate) fn register(router: &mut Router, throttle: ApiThrottle) {
             .middleware(StartSession)
             .middleware(VerifyXsrf)
             .middleware(throttle)
+            .middleware(MatchedRoute)
             .group(|router| {
                 for register_area in AREAS {
                     register_area(router);
                 }
             });
-        // Unmatched paths preserve the API envelope even before the app has
-        // access to its session or cache tables.
-        router.fallback(crate::http::handlers::api_v1::not_found);
     });
 }
 

@@ -1,10 +1,10 @@
 //! Add the shared Work and trash lifecycle fields for governed purge.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Use the same columns as the PHP application so pending decisions can be
 /// carried across cutover.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "ALTER TABLE public.approval_requests
             ADD COLUMN IF NOT EXISTS expires_at timestamp(0),

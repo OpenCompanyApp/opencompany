@@ -1,9 +1,9 @@
 //! Scope VFS replay receipts through their owning agent.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Enforce ownership for all new receipts without rewriting old expired rows.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "ALTER TABLE public.vfs_idempotency_keys
          ADD CONSTRAINT vfs_idempotency_keys_agent_fk

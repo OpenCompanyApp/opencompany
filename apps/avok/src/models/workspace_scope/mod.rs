@@ -400,6 +400,7 @@ impl<M: ScopedModel> ScopedChanges<M> {
 }
 
 pub(crate) mod event_store;
+pub mod listener;
 
 /// Explicit caller transaction for domain writes and their event-log entry.
-pub type WorkspaceTransaction<'a> = laravel::db::AnyTransaction<'a>;
+pub type WorkspaceTransaction<'a> = laravel::db::Transaction<'a>;

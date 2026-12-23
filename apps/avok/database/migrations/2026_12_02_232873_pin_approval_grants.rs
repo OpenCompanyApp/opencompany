@@ -1,11 +1,11 @@
 //! Store the call fingerprint separately from the legacy administrator tool grants.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Existing rows keep their administrator-issued, tool-level scope. Index
 /// runtime cards by slot because fresh tool claims must honor earlier answers.
 /// PHP installs the same pin constraint before Avok adopts its database.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         r#"DO $pin$
          BEGIN

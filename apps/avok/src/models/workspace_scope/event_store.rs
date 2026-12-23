@@ -3,8 +3,9 @@
 
 use laravel::{Result, str::Uuid};
 use opencompany_stream::{ActorType, Cursor};
+use url::Url;
 
-use super::{WorkspaceScope, WorkspaceTransaction};
+use super::{WorkspaceScope, WorkspaceTransaction, listener::Listener};
 use crate::domains::events::{AppendedEvent, EventEnvelope};
 
 /// The only notification payload is the new event ID. The listener treats this
@@ -147,7 +148,7 @@ fn cursor(namespace: Uuid, position: i64) -> Result<Cursor> {
 // The scan reads only the fields that can appear in the client projection.
 // Legacy rows participate in pagination but have no trusted audience.
 use crate::domains::events::{EventAudience, EventRoute};
-use laravel::db::AnyRow;
+use laravel::db::Row;
 use opencompany_stream::{Actor, EventEnvelope as Projection};
 
 /// Workspace history and earliest safe resume position.
@@ -261,7 +262,7 @@ fn missing_log() -> laravel::Error {
 }
 
 /// Typed current generation and floor.
-fn decode_state(row: &AnyRow) -> Result<LogState> {
+fn decode_state(row: &Row) -> Result<LogState> {
     Ok(LogState {
         high: cursor(row.try_get("namespace")?, row.try_get("high")?)?,
         floor: u64::try_from(row.try_get::<i64>("retention_floor")?).map_err(|_| bad_metadata())?,
@@ -270,7 +271,7 @@ fn decode_state(row: &AnyRow) -> Result<LogState> {
 
 /// Decode the audience and bounded projection candidates. Historical rows
 /// came from PHP and have no trusted access scope, so their body stays private.
-fn decode_event(scope: &WorkspaceScope, row: &AnyRow, position: i64) -> Result<ScannedRow> {
+fn decode_event(scope: &WorkspaceScope, row: &Row, position: i64) -> Result<ScannedRow> {
     let position = u64::try_from(position).map_err(|_| bad_metadata())?;
     let Some(audience) = decode_json::<EventAudience>(row, "audience")? else {
         return Ok(ScannedRow {
@@ -363,29 +364,26 @@ fn decode_event(scope: &WorkspaceScope, row: &AnyRow, position: i64) -> Result<S
 }
 
 /// Decode only a fixed known projection column. The DB error carries no fields.
-fn decode_json<T: serde::de::DeserializeOwned>(row: &AnyRow, column: &str) -> Result<Option<T>> {
+fn decode_json<T: serde::de::DeserializeOwned>(row: &Row, column: &str) -> Result<Option<T>> {
     row.try_get::<Option<String>>(column)?
         .map(|value| serde_json::from_str(&value).map_err(|_| bad_metadata()))
         .transpose()
 }
 // Reconnection and periodic wakeups never advance a log cursor. Only a
 // successful committed-position scan can do so.
-pub(crate) async fn listen(database: String, wake: tokio::sync::watch::Sender<()>) {
-    use laravel::db::sqlx::postgres::PgListener;
+pub(crate) async fn listen(database: Url, wake: tokio::sync::watch::Sender<()>) {
     use tokio::time::{Duration, sleep};
 
     loop {
-        if let Ok(mut listener) = PgListener::connect(&database).await
-            && listener.listen(NOTIFY_CHANNEL).await.is_ok()
-        {
+        if let Ok(mut listener) = Listener::connect(&database, NOTIFY_CHANNEL).await {
+            // Commits made while no session was listening sent no wakeup.
             wake.send_replace(());
-            // try_recv also yields after replacing a lost connection, even
-            // when no new notification arrived during the reconnect.
-            while listener.try_recv().await.is_ok() {
+            while listener.recv().await.is_some() {
                 wake.send_replace(());
             }
+        } else {
+            sleep(Duration::from_secs(5)).await;
         }
-        sleep(Duration::from_secs(5)).await;
     }
 }
 // Retention and rebuild are explicit catalog operations. They share the append

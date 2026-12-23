@@ -33,9 +33,11 @@ use crate::{
     routes,
 };
 
-/// Validate database and ingress settings before Laravel or sqlx sees the environment.
+laravel::db::migrations!(fn migrations = "database/migrations");
+
+/// Validate database and ingress settings before Laravel sees the environment.
 /// The framework runs each migration plus its history insert in a single transaction.
-pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
+pub fn configure(env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
     let testing = env
         .get::<String>("APP_ENV")
         .is_some_and(|value| value.eq_ignore_ascii_case("testing"));
@@ -53,7 +55,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
         codex: Arc::clone(&codex),
     };
     let code = config::code::Code::from_env(&env);
-    let stream_gateway = Gateway::new(database.to_string(), Peer::from_env(&env)?);
+    let stream_gateway = Gateway::new(database.clone(), Peer::from_env(&env)?);
     let vault = Arc::new(config::vault::Vault::from_env(&env));
     let file_settings = config::files::FileSettings::from_env(&env);
     let vfs_settings = config::vfs::Settings::from_env(&env);
@@ -68,25 +70,23 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
     let admin_settings =
         crate::domains::workspace_admin::settings::SettingsDefaults::from_env(&env)?;
 
-    env.set(vec![
-        ("DATABASE_URL".into(), database.into()),
-        ("DB_CONNECTION".into(), "pgsql".into()),
-    ]);
-    for (key, value) in [
+    let defaults = [
         ("APP_NAME", "OpenCompany"),
         ("SESSION_DRIVER", "database"),
         ("FEATURE_STORE", "memory"),
         ("SESSION_COOKIE", "avok_session"),
         ("CACHE_STORE", "database"),
         ("QUEUE_CONNECTION", "database"),
-    ] {
-        if env.get::<String>(key).is_none() {
-            env.set(vec![(key.into(), value.into())]);
-        }
-    }
+    ]
+    .into_iter()
+    .filter(|(key, _)| env.get::<String>(key).is_none())
+    .collect::<Vec<_>>();
 
     Ok(Application::configure()
         .replace_env(env)
+        .with_env("DATABASE_URL", database)
+        .with_env("DB_CONNECTION", "pgsql")
+        .with_envs(defaults)
         .with_config(move |config, env| {
             config::apply(config, env);
             config.cors = Cors {
@@ -153,7 +153,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
         .with_auth(|auth, _| {
             auth.session::<Accounts>();
         })
-        .with_migrations(laravel::db::migrations!("database/migrations"))
+        .with_migrations(migrations())
         .with_routing(move |routing, _| {
             routing
                 .health("/up")
@@ -231,5 +231,8 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .hourly()
                 .without_overlapping();
         })
-        .with_errors(|errors, _| http::api_v1::register_errors(errors)))
+        .with_errors(|errors, _| {
+            http::api_v1::register_errors(errors);
+            http::middleware::gateway::register_errors(errors);
+        }))
 }

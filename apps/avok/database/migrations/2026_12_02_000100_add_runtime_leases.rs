@@ -1,9 +1,9 @@
 //! Add durable lease fencing to the existing agent-run control plane.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// PHP rows have no Rust lease. The reconciler handles abandoned pre-cutover runs.
-pub async fn migrate(transaction: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(transaction: &mut Transaction<'_>) -> laravel::Result<()> {
     transaction
         .query(
             "ALTER TABLE public.agent_runs

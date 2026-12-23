@@ -404,18 +404,17 @@ async fn verify_queued_dm(
         let run = app.scope(async || ProcessAgentRun::queue_chat(&scope, &trigger).await).await.unwrap();
         let duplicate = app.scope(async || ProcessAgentRun::queue_chat(&scope, &trigger).await).await.unwrap();
         assert_eq!(duplicate, run);
-        let queued: i64 = laravel::db::sqlx::query_scalar("SELECT count(*) FROM web_jobs")
-            .fetch_one(&db.pool).await.unwrap();
+        let queued: i64 = db.connection.query("SELECT count(*) FROM web_jobs")
+            .scalar().await.unwrap().unwrap();
         assert_eq!(queued, 1, "Duplicate dispatch creates just one physical job");
         tokio::time::timeout(Duration::from_secs(180), app.command("queue:work --stop-when-empty"))
             .await.expect("runtime worker deadline").assert_successful();
 
-        use laravel::db::sqlx;
-        let status: String = sqlx::query_scalar("SELECT status FROM agent_runs WHERE id = $1")
-            .bind(run).fetch_one(&db.pool).await.unwrap();
+        let status: String = db.connection.query("SELECT status FROM agent_runs WHERE id = $1")
+            .bind(run).scalar().await.unwrap().unwrap();
         assert_eq!(status, "completed");
-        let content: String = sqlx::query_scalar("SELECT content FROM messages WHERE agent_run_id = $1")
-            .bind(run).fetch_one(&db.pool).await.unwrap();
+        let content: String = db.connection.query("SELECT content FROM messages WHERE agent_run_id = $1")
+            .bind(run).scalar().await.unwrap().unwrap();
         assert!(content.contains(TOKEN), "The delivered DM must use the tool's verified content");
         let updates = delta_count.load(Ordering::SeqCst);
         if matches!(mode, FixtureMode::Collected) {
@@ -423,70 +422,74 @@ async fn verify_queued_dm(
         } else {
             assert!(updates > 0, "Text streamed incrementally");
         }
-        let tool_completed: bool = sqlx::query_scalar(
+        let tool_completed: bool = db.connection.query(
             "SELECT EXISTS(SELECT 1 FROM agent_tool_executions WHERE agent_run_id = $1 AND tool_name = 'read_channel' AND status = 'completed')"
-        ).bind(run).fetch_one(&db.pool).await.unwrap();
+        ).bind(run).scalar().await.unwrap().unwrap();
         assert!(tool_completed, "The model's read_channel call must pass the durable tool ledger");
-        let usage_rows: i64 = sqlx::query_scalar("SELECT count(*) FROM llm_usage_events WHERE task_id = (SELECT task_id::text FROM agent_runs WHERE id = $1)")
-            .bind(run).fetch_one(&db.pool).await.unwrap();
+        let usage_rows: i64 = db.connection.query("SELECT count(*) FROM llm_usage_events WHERE task_id = (SELECT task_id::text FROM agent_runs WHERE id = $1)")
+            .bind(run).scalar().await.unwrap().unwrap();
         assert!(usage_rows >= 2, "The tool turn and the answer both incur usage");
     }).await;
 }
 
 /// Seed an isolated, existing-schema DM with a trigger and an earlier message.
 async fn sql_seed(db: &support::ScratchDatabase, workspace: Uuid, credentials: Option<String>) {
-    use laravel::db::sqlx;
-    sqlx::query(
-        "INSERT INTO workspaces (id, name, slug) VALUES ($1, 'Runtime live', 'runtime-live')",
-    )
-    .bind(workspace)
-    .execute(&db.pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO users (id, name, type, status, workspace_id) VALUES
+    db.connection
+        .query(
+            "INSERT INTO workspaces (id, name, slug) VALUES ($1, 'Runtime live', 'runtime-live')",
+        )
+        .bind(workspace)
+        .statement()
+        .await
+        .unwrap();
+    db.connection
+        .query(
+            "INSERT INTO users (id, name, type, status, workspace_id) VALUES
         ('glm-agent', 'Runtime Agent', 'agent', 'idle', $1),
         ('glm-human', 'Runtime Human', 'human', 'idle', NULL)",
-    )
-    .bind(workspace)
-    .execute(&db.pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO workspace_members (id, workspace_id, user_id)
+        )
+        .bind(workspace)
+        .statement()
+        .await
+        .unwrap();
+    db.connection
+        .query(
+            "INSERT INTO workspace_members (id, workspace_id, user_id)
         VALUES (gen_random_uuid(), $1, 'glm-human')",
-    )
-    .bind(workspace)
-    .execute(&db.pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO channels (id, name, type, workspace_id)
+        )
+        .bind(workspace)
+        .statement()
+        .await
+        .unwrap();
+    db.connection
+        .query(
+            "INSERT INTO channels (id, name, type, workspace_id)
         VALUES ('glm-dm', 'Runtime DM', 'dm', $1)",
-    )
-    .bind(workspace)
-    .execute(&db.pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO messages (id, content, author_id, channel_id, timestamp)
+        )
+        .bind(workspace)
+        .statement()
+        .await
+        .unwrap();
+    db.connection
+        .query(
+            "INSERT INTO messages (id, content, author_id, channel_id, timestamp)
         VALUES ('glm-code', $1, 'glm-human', 'glm-dm', now() - interval '1 minute'),
                ('glm-trigger', $2, 'glm-human', 'glm-dm', now())",
-    )
-    .bind(TOKEN)
-    .bind(QUESTION)
-    .execute(&db.pool)
-    .await
-    .unwrap();
+        )
+        .bind(TOKEN)
+        .bind(QUESTION)
+        .statement()
+        .await
+        .unwrap();
     if let Some(credentials) = credentials {
-        sqlx::query(
+        db.connection.query(
             "INSERT INTO integration_settings (id, workspace_id, integration_id, config, enabled)
             VALUES ('glm-provider', $1, $2, $3, true)",
         )
         .bind(workspace)
         .bind(MODEL_PROVIDER)
         .bind(credentials)
-        .execute(&db.pool)
+        .statement()
         .await
         .unwrap();
     }

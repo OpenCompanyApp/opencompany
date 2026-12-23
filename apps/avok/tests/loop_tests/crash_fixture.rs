@@ -67,8 +67,7 @@ assert read_frame()['ok']
     );
     fs::write(&guest, &source).expect("fixture guest");
     fs::set_permissions(&guest, fs::Permissions::from_mode(0o700)).expect("fixture mode");
-    let mut env = app::testing::environment();
-    env.set(vec![
+    let env = app::testing::environment(vec![
         ("APP_ENV".into(), "testing".into()),
         ("APP_URL".into(), "http://localhost".into()),
         ("QUEUE_CONNECTION".into(), "sync".into()),

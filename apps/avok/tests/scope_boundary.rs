@@ -1,5 +1,5 @@
 //! CI guard for ORM execution. Models may declare columns and relationships,
-//! but the framework's generated unscoped methods are still public in 0.1.4.
+//! but the framework's generated unscoped methods are public.
 
 use std::{
     collections::BTreeSet,
@@ -123,9 +123,12 @@ impl Audit<'_> {
         // qualified type so this cannot exempt an ORM delete.
         let storage_delete = segments == ["laravel", "storage", "Disk", "delete"];
         if (db_path && !safe_descriptor)
-            || segments
-                .iter()
-                .any(|name| matches!(*name, "sqlx" | "laravel_database" | "laravel_rust_database"))
+            || segments.iter().any(|name| {
+                matches!(
+                    *name,
+                    "tokio_postgres" | "laravel_database" | "laravel_rust_database"
+                )
+            })
             || segments == ["laravel"]
             || (!self.inside_models && matches!(symbol, "model" | "ScopedQuery" | "ScopedChanges"))
             || (associated_io && !scoped_entry_point && !storage_delete)
@@ -214,7 +217,7 @@ impl<'ast> Visit<'ast> for Audit<'_> {
         // spelling produced by proc_macro2, including its delimiter spacing.
         if [
             "db ::",
-            "sqlx ::",
+            "tokio_postgres ::",
             "laravel_database ::",
             "laravel_rust_database ::",
         ]
@@ -315,6 +318,9 @@ fn runtime_database_access_is_confined_to_scoped_repositories() {
         // The event store's fixed queries take a WorkspaceScope and use an explicit
         // PostgreSQL transaction to hold its workspace counter lock through commit.
         "models/workspace_scope/event_store.rs",
+        // LISTEN needs a session that Laravel's connections do not offer. It
+        // receives wakeups and never reads or writes a row.
+        "models/workspace_scope/listener.rs",
         // Fixed, tenant-bound pgvector and full-text operations need native SQL.
         "models/workspace_scope/memory_index.rs",
         "models/global_tables.rs",

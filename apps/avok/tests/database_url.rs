@@ -1,4 +1,4 @@
-//! Protect the boundary before a connection URL reaches the framework or sqlx.
+//! Protect the boundary before a connection URL reaches the framework.
 
 use app::config::database::validate_url;
 

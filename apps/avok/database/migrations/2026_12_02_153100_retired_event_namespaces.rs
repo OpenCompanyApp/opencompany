@@ -1,10 +1,10 @@
 //! Preserve retired workspace namespaces so replay distinguishes a rebuild
 //! from a cursor presented against a different workspace.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Install the workspace-scoped generation history used by resume validation.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "CREATE TABLE public.workspace_event_retired_namespaces (
             namespace uuid PRIMARY KEY,

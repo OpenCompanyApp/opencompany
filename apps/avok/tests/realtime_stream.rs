@@ -16,7 +16,6 @@ use app::{
 use futures_util::{SinkExt, StreamExt};
 use laravel::{
     crypt::{Cipher, Encrypter},
-    db::sqlx,
     foundation::Application,
     testing::MakesConsoleRequests,
 };
@@ -84,8 +83,7 @@ impl Running {
         );
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
-        let mut env = app::testing::environment();
-        env.set(vec![
+        let mut vars = vec![
             ("DATABASE_URL".into(), db.url().into()),
             ("APP_URL".into(), origin.clone()),
             ("APP_ENV".into(), "testing".into()),
@@ -93,16 +91,18 @@ impl Running {
             ("APP_KEY".into(), Encrypter::generate_key(Cipher::Aes256Cbc)),
             ("SESSION_DRIVER".into(), "database".into()),
             ("CACHE_STORE".into(), "memory".into()),
-            ("QUEUE_CONNECTION".into(), "sync".into()),
-        ]);
+        ];
         if let Some(provider) = provider {
-            env.set(vec![
+            vars.extend([
                 ("QUEUE_CONNECTION".into(), "database".into()),
                 ("AI_DEFAULT_FOR_AGENTS".into(), "z:glm-5.1".into()),
                 ("ZAI_API_KEY".into(), "fixture-key".into()),
                 ("Z_URL".into(), provider.origin.clone()),
             ]);
+        } else {
+            vars.push(("QUEUE_CONNECTION".into(), "sync".into()));
         }
+        let env = app::testing::environment(vars);
         let app = {
             let builder = app::app::configure(env).unwrap();
             if let Some(provider) = provider {
@@ -158,11 +158,13 @@ impl Running {
             "setup status {status}: {}",
             setup.text().await.unwrap()
         );
-        let (workspace, user): (Uuid, String) =
-            sqlx::query_as("SELECT id, owner_id FROM public.workspaces")
-                .fetch_one(&db.pool)
-                .await
-                .unwrap();
+        let (workspace, user): (Uuid, String) = db
+            .connection
+            .query("SELECT id, owner_id FROM public.workspaces")
+            .select_one_as()
+            .await
+            .unwrap()
+            .unwrap();
         Web {
             client,
             origin: self.origin.clone(),
@@ -534,8 +536,8 @@ async fn human_dm_streams_a_worker_reply_and_persists_it_in_chat() {
         let app = Running::start_with_provider(&db, Some(&provider)).await;
         let web = app.setup(&db).await;
         let agent = id("realtime-dm-agent");
-        sqlx::query("INSERT INTO users (id,name,type,status,workspace_id) VALUES ($1,'Relay','agent','idle',$2)")
-            .bind(agent.as_str()).bind(web.workspace).execute(&db.pool).await.unwrap();
+        db.connection.query("INSERT INTO users (id,name,type,status,workspace_id) VALUES ($1,'Relay','agent','idle',$2)")
+            .bind(agent.as_str()).bind(web.workspace).statement().await.unwrap();
         let chat = |method, path: &str| {
             web.client.request(method, format!("{}{}{path}", web.origin, web.path))
                 .header("Cookie", &web.cookie)
@@ -571,9 +573,9 @@ async fn human_dm_streams_a_worker_reply_and_persists_it_in_chat() {
         let worker = async {
             app.application.command("queue:work --max-jobs=1 --stop-when-empty")
                 .await.assert_successful();
-            let (status, error): (String, Option<String>) = sqlx::query_as(
+            let (status, error): (String, Option<String>) = db.connection.query(
                 "SELECT status, last_error FROM agent_runs WHERE workspace_id = $1 AND trigger_message_id = $2"
-            ).bind(web.workspace).bind(trigger).fetch_one(&db.pool).await.unwrap();
+            ).bind(web.workspace).bind(trigger).select_one_as().await.unwrap().unwrap();
             assert_eq!(status, "completed", "queued DM turn did not complete: {error:?}");
         };
         let reply_stream = async {
@@ -628,7 +630,7 @@ async fn websocket_fences_do_not_lose_racing_commits_and_replay_pages_through_th
         let web = app.setup(&db).await;
         let log = EventLog::default();
         let scope = WorkspaceScope::new(web.workspace);
-        let connection = db.connection();
+        let connection = db.connection.clone();
         let topic = topic("task.updated");
         let mut tx = connection.begin().await.unwrap();
         let seed = log.append(&scope, event("task.updated", EventAudience::Workspace), &mut tx).await.unwrap();
@@ -679,10 +681,10 @@ async fn websocket_fences_do_not_lose_racing_commits_and_replay_pages_through_th
         assert_eq!(error["code"], "cursor_expired");
         openapi::assert_json_body("get", "/workspaces/{workspace}/events", 410, &error);
         let foreign_id = Uuid::new_v4();
-        sqlx::query("INSERT INTO workspaces (id,name,slug) VALUES ($1,'Other','other')")
-            .bind(foreign_id).execute(&db.pool).await.unwrap();
-        let other_namespace: Uuid = sqlx::query_scalar("SELECT namespace FROM workspace_event_logs WHERE workspace_id = $1")
-            .bind(foreign_id).fetch_one(&db.pool).await.unwrap();
+        db.connection.query("INSERT INTO workspaces (id,name,slug) VALUES ($1,'Other','other')")
+            .bind(foreign_id).statement().await.unwrap();
+        let other_namespace: Uuid = db.connection.query("SELECT namespace FROM workspace_event_logs WHERE workspace_id = $1")
+            .bind(foreign_id).scalar().await.unwrap().unwrap();
         let foreign = Cursor::new(*other_namespace.as_bytes(), 0);
         let replay = web.replay(&topic, foreign, through, 25).await;
         assert_eq!(replay.status(), StatusCode::UNPROCESSABLE_ENTITY);
@@ -744,7 +746,7 @@ async fn sse_controls_and_volatile_frames_and_per_recipient_filtering() {
         let before = fence(recv_sse(&mut response, &mut buffer).await, "notifications");
 
         let log = EventLog::default();
-        let connection = db.connection();
+        let connection = db.connection.clone();
         let scope = WorkspaceScope::new(web.workspace);
         let mut tx = connection.begin().await.unwrap();
         let mut hidden = event("notification.created", EventAudience::Recipient { user_id: id("other-user") });
@@ -791,8 +793,8 @@ async fn sse_controls_and_volatile_frames_and_per_recipient_filtering() {
             if stream == stream_id && seq.get() == 3 && user_id == id(&web.user)));
 
         let channel = id("private-stream-channel");
-        sqlx::query("INSERT INTO public.channels (id, name, type, workspace_id) VALUES ($1,'Private','private',$2)")
-            .bind(channel.as_str()).bind(scope.id()).execute(&db.pool).await.unwrap();
+        db.connection.query("INSERT INTO public.channels (id, name, type, workspace_id) VALUES ($1,'Private','private',$2)")
+            .bind(channel.as_str()).bind(scope.id()).statement().await.unwrap();
         let unavailable = web.command(&connection_id, subscribe(
             "private-denied", Topic::ChatTyping { channel_id: channel.clone() }, None,
         )).await;
@@ -801,8 +803,8 @@ async fn sse_controls_and_volatile_frames_and_per_recipient_filtering() {
             subscription_id: Some(lane), code: ErrorCode::Forbidden, ..
         } if lane == id("private-denied")));
 
-        sqlx::query("INSERT INTO public.channel_members (id, channel_id, user_id, role) VALUES ($1,$2,$3,'member')")
-            .bind(Uuid::new_v4()).bind(channel.as_str()).bind(&web.user).execute(&db.pool).await.unwrap();
+        db.connection.query("INSERT INTO public.channel_members (id, channel_id, user_id, role) VALUES ($1,$2,$3,'member')")
+            .bind(Uuid::new_v4()).bind(channel.as_str()).bind(&web.user).statement().await.unwrap();
         // A personal credential's workspace read scope still intersects
         // with current private-channel membership in the shared engine.
         {
@@ -810,10 +812,10 @@ async fn sse_controls_and_volatile_frames_and_per_recipient_filtering() {
 
             let token = format!("oc_pat_{}", laravel_core::str::try_random(48).unwrap());
             let hash = hex::encode(Sha256::digest(token.as_bytes()));
-            sqlx::query("INSERT INTO identity_tokens (id,workspace_id,user_id,kind,name,secret_hash,scopes,expires_at)
+            db.connection.query("INSERT INTO identity_tokens (id,workspace_id,user_id,kind,name,secret_hash,scopes,expires_at)
                 VALUES ($1,$2,$3,'personal','stream fixture',$4,to_jsonb(ARRAY['workspace.read']::text[]),now() + interval '1 minute')")
                 .bind(Uuid::new_v4()).bind(scope.id()).bind(&web.user).bind(hash)
-                .execute(&db.pool).await.unwrap();
+                .statement().await.unwrap();
             let mut native = web.connect_ws(Some(&token)).await;
             assert!(matches!(recv(&mut native).await, ServerFrame::Hello { .. }));
             send(&mut native, subscribe("native-channel", Topic::ChatTyping { channel_id: channel.clone() }, None)).await;
@@ -838,10 +840,10 @@ async fn sse_controls_and_volatile_frames_and_per_recipient_filtering() {
         let EventAudience::Channel { channel_id } = &typing_audience else { panic!("channel audience"); };
         let task = Uuid::new_v4();
         let run = Uuid::new_v4();
-        sqlx::query("INSERT INTO tasks (id,title,description,requester_id,channel_id,workspace_id) VALUES ($1,'Run task','Fixture',$2,$3,$4)")
-            .bind(task).bind(&web.user).bind(channel_id.as_str()).bind(scope.id()).execute(&db.pool).await.unwrap();
-        sqlx::query("INSERT INTO agent_runs (id,workspace_id,task_id,channel_id,kind) VALUES ($1,$2,$3,$4,'chat')")
-            .bind(run).bind(scope.id()).bind(task).bind(channel_id.as_str()).execute(&db.pool).await.unwrap();
+        db.connection.query("INSERT INTO tasks (id,title,description,requester_id,channel_id,workspace_id) VALUES ($1,'Run task','Fixture',$2,$3,$4)")
+            .bind(task).bind(&web.user).bind(channel_id.as_str()).bind(scope.id()).statement().await.unwrap();
+        db.connection.query("INSERT INTO agent_runs (id,workspace_id,task_id,channel_id,kind) VALUES ($1,$2,$3,$4,'chat')")
+            .bind(run).bind(scope.id()).bind(task).bind(channel_id.as_str()).statement().await.unwrap();
         let reply_topic = Topic::ChatReplyStream { channel_id: channel_id.clone() };
         let accepted = web.command(&connection_id, subscribe("reply", reply_topic.clone(), None)).await;
         assert_eq!(accepted.status(), StatusCode::ACCEPTED);
@@ -903,8 +905,8 @@ async fn sse_controls_and_volatile_frames_and_per_recipient_filtering() {
             ServerFrame::Error { code: ErrorCode::DuplicateSubscription, .. }));
         // A committed event wakes the gateway after session revocation.
         // The stream closes before a queued projection can be dispatched.
-        sqlx::query("DELETE FROM web_sessions WHERE user_id = $1")
-            .bind(&web.user).execute(&db.pool).await.unwrap();
+        db.connection.query("DELETE FROM web_sessions WHERE user_id = $1")
+            .bind(&web.user).statement().await.unwrap();
         let mut tx = connection.begin().await.unwrap();
         let mut private = event("notification.created", EventAudience::Recipient { user_id: id(&web.user) });
         private.route = Some(EventRoute::Notification);
@@ -999,7 +1001,7 @@ async fn spa_adapter_applies_a_committed_event_from_avok() {
         .await
         .expect("wait for the live SPA subscription fence");
 
-        let connection = db.connection();
+        let connection = db.connection.clone();
         let mut tx = connection.begin().await.unwrap();
         let scope = WorkspaceScope::new(web.workspace);
         let mut notification = event(

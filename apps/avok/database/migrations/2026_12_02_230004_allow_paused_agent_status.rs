@@ -1,9 +1,9 @@
 //! Support the paused agent status already used by workspace command policy.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Both historical PHP databases and fresh Avok installs need the same check.
-pub async fn migrate(transaction: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(transaction: &mut Transaction<'_>) -> laravel::Result<()> {
     transaction
         .query(
             "ALTER TABLE public.users DROP CONSTRAINT IF EXISTS users_status_check;
