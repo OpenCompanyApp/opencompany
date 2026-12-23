@@ -40,9 +40,25 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             (Some("schema"), Some("public"), Some("")) | (_, Some("public"), Some("migrations"))
         )
     };
+    // Operators often pre-install the baseline's extensions, because `vector`
+    // is not a trusted extension and an application role without superuser
+    // cannot create it. The baseline DDL uses `CREATE EXTENSION IF NOT EXISTS`,
+    // so a fresh database may already hold any of the baseline's own extension
+    // entries: the extension itself and its namespace dependency. Any other
+    // object still makes the database non-empty.
+    let is_baseline_extension = |entry: &&str| {
+        let mut fields = entry.splitn(4, '\t');
+        let extension = match (fields.next(), fields.nth(2)) {
+            (Some("extension"), _) => true,
+            (Some("named object"), Some(definition)) => definition.starts_with("[\"extension\", "),
+            _ => false,
+        };
+        extension && PHP_CATALOG.lines().any(|line| line == *entry)
+    };
     let empty_schema = catalog
         .iter()
         .map(String::as_str)
+        .filter(|entry| !is_baseline_extension(entry))
         .eq(PHP_CATALOG.lines().filter(is_repository));
     let php_schema = catalog.iter().map(String::as_str).eq(PHP_CATALOG.lines());
     // Installations can still be on the immediately preceding PHP revision.
@@ -63,7 +79,18 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .select()
         .await?;
     if empty_schema && history.is_empty() {
-        tx.query(PHP_DDL).unprepared().await?;
+        // `COMMENT ON EXTENSION` requires owning the extension, which fails for
+        // an extension the operator pre-installed under another role. The
+        // frozen comments repeat each extension's default and the catalog
+        // check does not compare them, so skip those statements.
+        let ddl = PHP_DDL
+            .lines()
+            .filter(|line| !line.starts_with("COMMENT ON EXTENSION "))
+            .collect::<Vec<_>>()
+            .join("\n");
+        tx.query(laravel::db::sqlx::AssertSqlSafe(ddl))
+            .unprepared()
+            .await?;
     } else {
         let mut expected: BTreeSet<_> = PHP_HISTORY
             .lines()
