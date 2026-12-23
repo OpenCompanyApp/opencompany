@@ -74,8 +74,9 @@ pub struct StoredToken {
     /// The scopes that were granted.
     #[serde(default)]
     pub scopes: Vec<String>,
-    /// The authorization server that issued the token, when its metadata named one.
-    /// A token is not reused with a different issuer.
+    /// The authorization server that issued the token: its issuer, or its token
+    /// endpoint when its metadata names no issuer. A token is not reused or refreshed
+    /// with a different server, or when none is recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub issuer: Option<String>,
     /// Every other member of the token response, kept so a refresh round-trips
@@ -223,6 +224,10 @@ pub struct PendingAuthorization {
     pub expected_issuer: Option<String>,
     /// Whether a callback without that `iss` is refused.
     pub require_issuer: bool,
+    /// The token endpoint the authorization was started for. The code is exchanged
+    /// there and nowhere else, so an attempt without one cannot be finished.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token_endpoint: Option<String>,
     /// The scopes that were requested.
     #[serde(default)]
     pub requested_scopes: Vec<String>,
@@ -252,14 +257,22 @@ impl PendingAuthorization {
     }
 
     /// The state as `rmcp` stored it, for the exchange to read back.
+    ///
+    /// Invariant: every field `rmcp` saved comes back. It compares the issuer and
+    /// the token endpoint with the server it is about to send the code to, and
+    /// refuses a state that lost them.
     pub(crate) fn to_state(&self) -> StoredAuthorizationState {
-        StoredAuthorizationState::new_with_expected_issuer(
+        let mut state = StoredAuthorizationState::new_with_expected_issuer(
             &PkceCodeVerifier::new(self.pkce_verifier.clone()),
             &CsrfToken::new(self.csrf_token.clone()),
             self.expected_issuer.clone(),
             self.require_issuer,
         )
         .with_requested_scopes(self.requested_scopes.clone())
+        .with_token_endpoint(self.token_endpoint.clone())
+        .with_redirect_uri(self.redirect_uri.clone());
+        state.created_at = self.created_at;
+        state
     }
 
     /// Captures what `rmcp` stored when it built the authorization URL.
@@ -279,6 +292,7 @@ impl PendingAuthorization {
             pkce_verifier: state.pkce_verifier.clone(),
             expected_issuer: state.expected_issuer.clone(),
             require_issuer: state.require_issuer,
+            token_endpoint: state.token_endpoint.clone(),
             requested_scopes: state.requested_scopes.clone(),
             created_at: state.created_at,
         }
@@ -680,6 +694,7 @@ mod tests {
             pkce_verifier: "verifier-secret".to_owned(),
             expected_issuer: None,
             require_issuer: false,
+            token_endpoint: None,
             requested_scopes: vec![],
             created_at: 0,
         };
@@ -696,6 +711,38 @@ mod tests {
         }
     }
 
+    /// The application stores a pending authorization as JSON. Whatever `rmcp`
+    /// saved must come back unchanged, or it refuses to exchange the code.
+    #[test]
+    fn a_pending_authorization_returns_the_state_rmcp_saved() {
+        let mut state = StoredAuthorizationState::new_with_expected_issuer(
+            &PkceCodeVerifier::new("verifier-1".to_owned()),
+            &CsrfToken::new("csrf-1".to_owned()),
+            Some("https://as.example".to_owned()),
+            true,
+        )
+        .with_requested_scopes(vec!["mcp:tools".to_owned()])
+        .with_token_endpoint(Some("https://as.example/token".to_owned()))
+        .with_redirect_uri("https://app.example/callback");
+        state.created_at = 1_000;
+        let server = Url::parse("https://mcp.example/mcp").expect("a URL");
+        let pending = PendingAuthorization::new(
+            &server,
+            "client-1",
+            None,
+            "https://app.example/callback",
+            &state,
+        );
+
+        let stored = serde_json::to_string(&pending).expect("JSON");
+        let loaded: PendingAuthorization = serde_json::from_str(&stored).expect("JSON");
+
+        assert_eq!(
+            serde_json::to_value(loaded.to_state()).expect("JSON"),
+            serde_json::to_value(&state).expect("JSON")
+        );
+    }
+
     #[test]
     fn a_pending_authorization_expires() {
         let mut pending = PendingAuthorization {
@@ -707,6 +754,7 @@ mod tests {
             pkce_verifier: String::new(),
             expected_issuer: None,
             require_issuer: false,
+            token_endpoint: None,
             requested_scopes: vec![],
             created_at: 1_000,
         };

@@ -430,15 +430,15 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
         roots.push(cx.run.session.cwd.clone());
     }
     let key = format!(
-        "{}#{:x}",
+        "{}#{}",
         roots.join("|"),
-        Sha256::digest(cx.argv.join("\0"))
+        hex::encode(Sha256::digest(cx.argv.join("\0")))
     );
     let scope = cx
         .run
         .filesystem
         .shell_identity()
-        .map(|(workspace, agent)| format!("{:x}", Sha256::digest(format!("{workspace}|{agent}"))));
+        .map(|(workspace, agent)| hex::encode(Sha256::digest(format!("{workspace}|{agent}"))));
     let binding = CursorBinding {
         path: &key,
         adapter: ADAPTER,

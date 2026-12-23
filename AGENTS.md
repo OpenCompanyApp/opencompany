@@ -21,7 +21,9 @@
   lints. Pin Laravel for Rust and its directly imported core crate exactly to 0.5.0 in the workspace.
   Framework upgrades get a dedicated PR, a review of the guide in the crate's `docs/upgrade.md` and
   the full suite. Keep one reqwest 0.13, one rustls 0.23 and one tokio-postgres 0.7, the driver
-  inside the framework, and no sqlx. `apps/avok` enables `serde_json/arbitrary_precision` for the
+  inside the framework, and no sqlx. A dependency that two or more crates use goes in
+  `[workspace.dependencies]`, and each crate adds the features it needs. Say in the manifest why a
+  dependency stays on an older major version. `apps/avok` enables `serde_json/arbitrary_precision` for the
   application graph, and exact decimals in the API depend on it. Test JSON parsing crates with
   their normal features and with that feature.
 - `src/app.rs` assembles the application and `src/services.rs` registers its services. Put HTTP

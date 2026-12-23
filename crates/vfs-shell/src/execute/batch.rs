@@ -210,7 +210,7 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
             digest.update(arg.len().to_le_bytes());
             digest.update(arg);
         }
-        let key = format!("xargs:{:x}", digest.finalize());
+        let key = format!("xargs:{}", hex::encode(digest.finalize()));
         let stage = cx.stage;
         let mut failed_output = None;
         let run = cx.run_item(&key, |outer| {

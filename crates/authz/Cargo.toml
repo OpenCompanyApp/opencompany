@@ -11,8 +11,8 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-chrono = { version = "0.4", default-features = false, features = ["std"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order", "raw_value", "float_roundtrip"] }
-sha2 = "0.11"
-unicode-width = "0.2"
+chrono.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["preserve_order", "raw_value", "float_roundtrip"] }
+sha2.workspace = true
+unicode-width.workspace = true

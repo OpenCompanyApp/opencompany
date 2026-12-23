@@ -8,20 +8,21 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-bytes = "1"
-calamine = { version = "0.39", default-features = false, features = ["chrono"] }
+bytes.workspace = true
+calamine = { workspace = true, features = ["chrono"] }
 datafusion = { version = "56", default-features = false, features = ["sql"] }
 futures = "0.3"
+hex.workspace = true
 parquet = { version = "60.1", default-features = false, features = ["arrow", "snap", "flate2-zlib-rs", "zstd"] }
-serde_json = { version = "1", features = ["raw_value"] }
-sha2 = "0.10"
-thiserror = "2"
-tokio = { version = "1", features = ["rt", "sync", "time"] }
-url = "2"
-zip = { version = "9.9", default-features = false }
+serde_json = { workspace = true, features = ["raw_value"] }
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+url.workspace = true
+zip.workspace = true
 
 [dev-dependencies]
-tokio = { version = "1", features = ["macros"] }
+tokio = { workspace = true, features = ["macros"] }
 
 [lints]
 workspace = true
