@@ -14,6 +14,8 @@ use serde_json::{Value, json};
 mod identity;
 #[path = "support/openapi.rs"]
 mod openapi;
+#[path = "tables_lists/row_versions.rs"]
+mod row_versions;
 use openapi::assert_response as conforms;
 
 struct Browser {
@@ -82,6 +84,19 @@ impl Browser {
         }
     }
 
+    /// Edit a row that was read at `version`.
+    async fn edit_row(&self, row: &Value, version: &str, status: u16, body: Value) -> Value {
+        let path = format!("/tables/{}/rows/{}", text(row, "table_id"), text(row, "id"));
+        let response = self
+            .request("patch", &path)
+            .header("if-match", format!("\"{version}\""))
+            .json(body)
+            .await;
+        let template = "/workspaces/{workspace}/tables/{table}/rows/{row}";
+        conforms(&response, "patch", template, status);
+        response.json()
+    }
+
     async fn simple(&self, method: &str, path: &str, status: u16, body: Value) -> Value {
         self.call(method, path, path, status, body).await
     }
@@ -92,6 +107,28 @@ fn text(value: &Value, key: &str) -> String {
         .as_str()
         .unwrap_or_else(|| panic!("missing {key} in {value}"))
         .to_owned()
+}
+
+/// Give a new agent one running task for the workspace owner.
+async fn agent_run(api: &Browser, agent: &str) -> Uuid {
+    let tenant = Uuid::parse_str(&api.tenant).unwrap();
+    let human = &api.actor;
+    let run = Uuid::new_v4();
+    let task = Uuid::new_v4();
+    laravel::db::query!(
+        "INSERT INTO users (id,name,type,workspace_id) VALUES ({agent},'Inventory Agent','agent',{tenant})"
+    ).statement().await.unwrap();
+    laravel::db::query!(
+        "INSERT INTO tasks (id,workspace_id,title,description,requester_id) VALUES ({task},{tenant},'Inventory edit','',{human})"
+    ).statement().await.unwrap();
+    laravel::db::query!(
+        "INSERT INTO agent_runs (id,workspace_id,task_id,agent_id,kind,status)
+         VALUES ({run},{tenant},{task},{agent},'task','running')"
+    )
+    .statement()
+    .await
+    .unwrap();
+    run
 }
 
 #[laravel::test]
@@ -240,12 +277,12 @@ async fn table_schema_rows_history_and_trash(app: Application) {
 
     let row_path = format!("{rows}/{row}");
     let row_template = "/tables/{table}/rows/{row}";
-    api.call("get", &row_path, row_template, 200, json!(null))
+    let read = api
+        .call("get", &row_path, row_template, 200, json!(null))
         .await;
-    api.call(
-        "patch",
-        &row_path,
-        row_template,
+    api.edit_row(
+        &read,
+        &text(&read, "version"),
         200,
         json!({"data":{column.clone():"Monitor"}}),
     )
@@ -918,7 +955,7 @@ async fn run_revert_preserves_human_row_edits(app: Application) {
             events::{Causality, EventLog},
             tables_lists::{
                 AgentRunEdit, Editor, revert,
-                rows::{self, CellEdit},
+                rows::{self, CellEdit, RowBase},
             },
         },
         http::auth::{AuthorizedWorkspace, runtime_facts},
@@ -929,22 +966,7 @@ async fn run_revert_preserves_human_row_edits(app: Application) {
     let tenant = Uuid::parse_str(&api.tenant).unwrap();
     let scope = WorkspaceScope::new(tenant);
     let agent = "inventory-agent";
-    let run = Uuid::new_v4();
-    let task = Uuid::new_v4();
-    laravel::db::query!(
-        "INSERT INTO users (id,name,type,workspace_id) VALUES ({agent},'Inventory Agent','agent',{tenant})"
-    ).statement().await.unwrap();
-    let human_id = &api.actor;
-    laravel::db::query!(
-        "INSERT INTO tasks (id,workspace_id,title,description,requester_id) VALUES ({task},{tenant},'Inventory edit','',{human_id})"
-    ).statement().await.unwrap();
-    laravel::db::query!(
-        "INSERT INTO agent_runs (id,workspace_id,task_id,agent_id,kind,status)
-         VALUES ({run},{tenant},{task},{agent},'task','running')"
-    )
-    .statement()
-    .await
-    .unwrap();
+    let run = agent_run(&api, agent).await;
 
     let table = text(
         &api.simple(
@@ -994,10 +1016,9 @@ async fn run_revert_preserves_human_row_edits(app: Application) {
         .await
         .unwrap();
     let patch = format!("{base}/rows/{}", edited.id);
-    api.call(
-        "patch",
-        &patch,
-        "/tables/{table}/rows/{row}",
+    api.edit_row(
+        &json!({"id": edited.id, "table_id": table}),
+        &edited.version.to_string(),
         200,
         json!({"data":{column.clone():"Human updated"}}),
     )
@@ -1028,7 +1049,7 @@ async fn run_revert_preserves_human_row_edits(app: Application) {
         edited.id,
         Default::default(),
         CellEdit::Replace,
-        None,
+        RowBase::Version(edited.version),
     )
     .await
     .err()

@@ -104,7 +104,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  updateCell: [rowId: string, columnId: string, value: unknown]
   deleteRow: [rowId: string]
   addRow: []
   configChange: [config: DataTableViewConfig]

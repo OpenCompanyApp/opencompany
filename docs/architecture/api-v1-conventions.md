@@ -90,6 +90,13 @@ Chat reaction POST ensures a single row for the message, authenticated actor, an
 
 For editable records with lost-update protection, return a strong `ETag` encoding the current version, such as `"7"`, and a `version` field if the area needs to carry the value in JSON or realtime. The mutating operation sends `If-Match: "7"`. Check it against the current version in the same transaction as the write. A missing required precondition returns `428 precondition_required`. A stale `If-Match` returns `412 precondition_failed`. A domain-level conflict independent of the HTTP precondition returns `409 conflict`. Return the new version and ETag after the write.
 
+Table rows check `If-Match` per cell. An edit may change a cell when the cell still holds the value from the version in `If-Match`, or already holds the new value. Edits to different cells of a row are merged, and sending a saved edit again succeeds. Otherwise nothing is saved, and the `412` body has the current row and the IDs of the columns in conflict, so a client can show both values. Two rules say who wins:
+
+- **A person's edit wins over an agent's.** It replaces a value that only agents changed since the version it is based on. The row history keeps the agent's value. If another person changed the cell since then, the edit is a conflict.
+- **An agent never replaces a value it has not read.** This also holds for an edit that waited for approval, and when the newer value came from another agent. Agents edit rows through the [VFS](vfs.md#writes), which applies the same rule.
+
+Moving a row to the trash and restoring it need no `If-Match`, because the row keeps its cells. Both give the row a new version, and the check for a later edit still sees every change from before.
+
 Documents share an opaque token with the VFS. Each change to the stored document advances its persisted revision as part of the row update, including format and metadata changes.
 
 ## File transport

@@ -41,7 +41,11 @@ Point reads and bounded listings include staged records. A staged table
 export can be read in one page when it fits the read budget. A continuation
 or an oversized staged collection yields `staged_read_limit`. Publication
 compares first observations under the workspace lock and the affected
-table locks, then applies through the scoped domain APIs.
+table locks, then applies through the scoped domain APIs. A row that the
+script only edited is compared in the edited cells. A row edit must show that
+the agent read the cells it replaces: with `base`, with `version`, or because
+a row query returned the row to the same script. Observing a row does not
+count, because every write observes its row.
 
 A write failure invalidates the run's staged items even if the script handles
 the error in a conditional. Dry-run discards the view and reports its staged

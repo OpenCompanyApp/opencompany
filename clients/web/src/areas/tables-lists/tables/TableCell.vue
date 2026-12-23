@@ -1,10 +1,10 @@
 <template>
-  <div class="min-h-[28px] flex items-center">
+  <div class="min-h-[28px] flex items-center" @focusin="startEditing" @input="keepDraft" @focusout="stopEditing">
     <!-- Text -->
     <input
       v-if="column.type === 'text'"
       type="text"
-      :value="String(value || '')"
+      :value="draft ?? String(value || '')"
       class="w-full bg-transparent border-0 p-0 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:ring-0 focus:outline-none"
       placeholder="Enter text..."
       @blur="handleUpdate($event.target as HTMLInputElement)"
@@ -15,7 +15,7 @@
     <input
       v-else-if="column.type === 'number'"
       type="number"
-      :value="value ?? ''"
+      :value="draft ?? value ?? ''"
       class="w-full bg-transparent border-0 p-0 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:ring-0 focus:outline-none"
       placeholder="0"
       @blur="handleNumberUpdate($event.target as HTMLInputElement)"
@@ -26,7 +26,7 @@
     <input
       v-else-if="column.type === 'date'"
       type="date"
-      :value="formatDate(value)"
+      :value="draft ?? formatDate(value)"
       class="w-full bg-transparent border-0 p-0 text-sm text-neutral-900 dark:text-white focus:ring-0 focus:outline-none cursor-pointer"
       @change="handleDateUpdate($event.target as HTMLInputElement)"
     >
@@ -35,16 +35,16 @@
     <div v-else-if="column.type === 'checkbox'" class="flex items-center">
       <Checkbox
         :checked="Boolean(value)"
-        @update:checked="$emit('update', $event)"
+        @update:checked="save"
       />
     </div>
 
     <!-- Select -->
     <div v-else-if="column.type === 'select'" class="w-full">
       <select
-        :value="String(value || '')"
+        :value="draft ?? String(value || '')"
         class="w-full bg-transparent border-0 p-0 text-sm text-neutral-900 dark:text-white focus:ring-0 focus:outline-none cursor-pointer appearance-none pr-6"
-        @change="$emit('update', ($event.target as HTMLSelectElement).value)"
+        @change="save(($event.target as HTMLSelectElement).value)"
       >
         <option value="" class="dark:bg-neutral-800">Select...</option>
         <option
@@ -118,12 +118,12 @@
         v-else
         ref="urlInputRef"
         type="url"
-        :value="String(value || '')"
+        :value="draft ?? String(value || '')"
         placeholder="Enter URL..."
         class="w-full bg-transparent border-0 p-0 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:ring-0 focus:outline-none"
         @blur="handleUrlUpdate"
         @keydown.enter="($event.target as HTMLInputElement).blur()"
-        @keydown.escape="isEditingUrl = false"
+        @keydown.escape="isEditingUrl = false; stopEditing()"
       >
     </div>
 
@@ -151,12 +151,12 @@
         v-else
         ref="emailInputRef"
         type="email"
-        :value="String(value || '')"
+        :value="draft ?? String(value || '')"
         placeholder="Enter email..."
         class="w-full bg-transparent border-0 p-0 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:ring-0 focus:outline-none"
         @blur="handleEmailUpdate"
         @keydown.enter="($event.target as HTMLInputElement).blur()"
-        @keydown.escape="isEditingEmail = false"
+        @keydown.escape="isEditingEmail = false; stopEditing()"
       >
     </div>
 
@@ -168,27 +168,51 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick } from 'vue'
+import { ref, shallowRef, computed, nextTick } from 'vue'
 import Icon from '@/components/shared/Icon.vue'
 import Checkbox from '@/components/shared/Checkbox.vue'
 import Badge from '@/components/shared/Badge.vue'
 import DropdownMenu from '@/components/shared/DropdownMenu.vue'
-import type { DataTableColumn } from '../types'
+import type { DataTableColumn, DataTableRow } from '../types'
+import type { CellEdit } from './useCellEdits'
 
 const props = defineProps<{
   column: DataTableColumn
-  value: unknown
+  row: DataTableRow
 }>()
 
 const emit = defineEmits<{
-  update: [value: unknown]
+  update: [edit: CellEdit]
 }>()
+
+// While a field has focus, a newer row does not replace the text in it. The
+// edit is based on the row that the person saw when they started.
+const editing = shallowRef<DataTableRow>()
+const draft = ref<string>()
+const value = computed(() => (editing.value ?? props.row).data?.[props.column.id])
+
+function startEditing(event: FocusEvent) {
+  if ((event.target as HTMLElement).matches('input, select')) editing.value = props.row
+}
+
+function keepDraft(event: Event) {
+  if (editing.value) draft.value = (event.target as HTMLInputElement).value
+}
+
+function stopEditing() {
+  editing.value = undefined
+  draft.value = undefined
+}
+
+function save(next: unknown) {
+  emit('update', { row: editing.value ?? props.row, column: props.column.id, value: next })
+}
 
 // Edit states
 const webUrl = computed(() => {
-  if (typeof props.value !== 'string') return undefined
+  if (typeof value.value !== 'string') return undefined
   try {
-    const url = new URL(props.value)
+    const url = new URL(value.value)
     return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : undefined
   } catch {
     return undefined
@@ -201,8 +225,8 @@ const emailInputRef = ref<HTMLInputElement | null>(null)
 
 // Multiselect computed
 const selectedMultiselectItems = computed(() => {
-  if (!Array.isArray(props.value)) return []
-  return props.value as string[]
+  if (!Array.isArray(value.value)) return []
+  return value.value as string[]
 })
 
 const availableMultiselectOptions = computed(() => {
@@ -219,34 +243,35 @@ const multiselectMenuItems = computed(() => {
 
 // Handlers
 const handleUpdate = (input: HTMLInputElement) => {
-  if (input.value !== props.value) {
-    emit('update', input.value)
+  if (input.value !== String(value.value || '')) {
+    save(input.value)
   }
 }
 
 const handleNumberUpdate = (input: HTMLInputElement) => {
+  if (input.value === String(value.value ?? '')) return
   const num = parseFloat(input.value)
-  if (!isNaN(num) && num !== props.value) {
-    emit('update', num)
-  } else if (input.value === '' && props.value !== 0) {
-    emit('update', 0)
+  if (!isNaN(num) && num !== value.value) {
+    save(num)
+  } else if (input.value === '' && value.value !== 0) {
+    save(0)
   }
 }
 
 const handleDateUpdate = (input: HTMLInputElement) => {
-  emit('update', input.value)
+  save(input.value)
 }
 
 // Multiselect handlers
 const handleAddMultiselectItem = (item: string) => {
-  const current = Array.isArray(props.value) ? [...props.value] : []
+  const current = Array.isArray(value.value) ? [...value.value] : []
   current.push(item)
-  emit('update', current)
+  save(current)
 }
 
 const handleRemoveMultiselectItem = (item: string) => {
-  const current = Array.isArray(props.value) ? props.value.filter(v => v !== item) : []
-  emit('update', current)
+  const current = Array.isArray(value.value) ? value.value.filter(v => v !== item) : []
+  save(current)
 }
 
 // URL handlers
@@ -257,8 +282,8 @@ const startEditingUrl = () => {
 
 const handleUrlUpdate = (event: FocusEvent) => {
   const input = event.target as HTMLInputElement
-  if (input.value !== props.value) {
-    emit('update', input.value)
+  if (input.value !== String(value.value || '')) {
+    save(input.value)
   }
   isEditingUrl.value = false
 }
@@ -271,8 +296,8 @@ const startEditingEmail = () => {
 
 const handleEmailUpdate = (event: FocusEvent) => {
   const input = event.target as HTMLInputElement
-  if (input.value !== props.value) {
-    emit('update', input.value)
+  if (input.value !== String(value.value || '')) {
+    save(input.value)
   }
   isEditingEmail.value = false
 }

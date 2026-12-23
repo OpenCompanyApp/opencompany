@@ -37,6 +37,7 @@ struct Observed<T> {
 #[derive(Default)]
 pub(super) struct Journal {
     rows: BTreeMap<RowKey, Observed<DataTableRow>>,
+    returned: BTreeSet<RowKey>,
     items: BTreeMap<String, Observed<ListItem>>,
     operations: Vec<Operation>,
     bytes: usize,
@@ -106,6 +107,35 @@ impl Journal {
             );
         }
         Ok(())
+    }
+
+    /// Note that a tool returned this observed row to the script. An
+    /// observation alone is no proof, because a write observes its row too.
+    pub(super) fn return_row(&mut self, key: RowKey) {
+        self.returned.insert(key);
+    }
+
+    /// Columns that `next` changes although the script has not shown that it
+    /// read them. It knows the rows a tool returned to it, the rows it created
+    /// and the cells it already changed.
+    pub(super) fn unseen_columns(
+        &self,
+        row: &DataTableRow,
+        next: &rows::Cells,
+    ) -> BTreeSet<String> {
+        let key = (row.table_id, row.id);
+        let current = rows::cells(&row.data);
+        let changed = rows::changed_columns(&current, next);
+        if self.returned.contains(&key) {
+            return BTreeSet::new();
+        }
+        match self.rows.get(&key).map(|seen| &seen.base) {
+            Some(Some(base)) => {
+                &changed - &rows::changed_columns(&rows::cells(&base.data), &current)
+            }
+            Some(None) => BTreeSet::new(),
+            None => changed,
+        }
     }
 
     pub(super) fn observe_item(&mut self, row: &ListItem) -> Result<(), ShellError> {
@@ -304,9 +334,33 @@ impl Journal {
 }
 
 impl PreparedRecords {
+    /// The cells merged into each edited row. A row that the script also
+    /// replaced, trashed or restored has none, because that covers every cell.
+    fn merged_cells(&self) -> BTreeMap<RowKey, Option<rows::Cells>> {
+        let mut merged = BTreeMap::new();
+        for op in &self.operations {
+            match op {
+                Operation::EditRow(key, data) => {
+                    if let Some(cells) = merged
+                        .entry(*key)
+                        .or_insert_with(|| Some(rows::Cells::new()))
+                    {
+                        cells.extend(data.clone());
+                    }
+                }
+                Operation::ReplaceRow(key, _) | Operation::TrashRow(key, _) => {
+                    merged.insert(*key, None);
+                }
+                _ => {}
+            }
+        }
+        merged
+    }
+
     /// Validate under the workspace lock before any mounts publish. Table
     /// editors also use table locks directly, so acquire those in ID order
-    /// before comparing row snapshots. Hold them through publication.
+    /// before comparing rows. Hold them through publication. An edited row may
+    /// have changed in other cells; every other row must be as it was read.
     pub(super) async fn validate(&self, actor: &Binding<'_>) -> AppResult<()> {
         if self.rows.is_empty() && self.items.is_empty() {
             return Ok(());
@@ -323,12 +377,16 @@ impl PreparedRecords {
             lock_existing(&view, table, &path).await?;
             live.insert(table, views::live_table(&view, table).await?);
         }
+        let merged = self.merged_cells();
         for &((table, id), ref base) in &self.rows {
             let Some(base) = base else { continue };
             let path = format!("/tables/by-id/{table}/rows/by-id/{id}.json");
             let current =
                 optional(views::row(&view, &live[&table], id, base.deleted_at.is_some()).await)?;
-            compare(&path, base, current.as_ref())?;
+            match (merged.get(&(table, id)), &current) {
+                (Some(Some(edit)), Some(current)) => compare_cells(&path, base, current, edit)?,
+                _ => compare(&path, base, current.as_ref())?,
+            }
         }
         for (id, base) in &self.items {
             let Some(base) = base else { continue };
@@ -385,17 +443,18 @@ impl PreparedRecords {
                     rows::create_row_at(&editor, table, id, data).await?;
                 }
                 Operation::EditRow((table, id), data) => {
-                    rows::update_row(&editor, table, id, data, rows::CellEdit::Merge, None).await?;
+                    let (edit, base) = (rows::CellEdit::Merge, rows::RowBase::Compared);
+                    rows::update_row(&editor, table, id, data, edit, base).await?;
                 }
                 Operation::ReplaceRow((table, id), data) => {
-                    rows::update_row(&editor, table, id, data, rows::CellEdit::Replace, None)
-                        .await?;
+                    let (edit, base) = (rows::CellEdit::Replace, rows::RowBase::Compared);
+                    rows::update_row(&editor, table, id, data, edit, base).await?;
                 }
                 Operation::TrashRow((table, id), true) => {
-                    rows::trash_row(&editor, table, id, None).await?
+                    rows::trash_row(&editor, table, id).await?
                 }
                 Operation::TrashRow((table, id), false) => {
-                    rows::restore_row(&editor, table, id, None).await?;
+                    rows::restore_row(&editor, table, id).await?;
                 }
                 Operation::CreateItem(id, input) => {
                     items::create_item_at(&editor, input, None, Some(id)).await?;
@@ -470,11 +529,39 @@ fn compare<T: Serialize>(path: &str, before: &T, current: Option<&T>) -> AppResu
             )
         })
         .collect::<serde_json::Map<_, _>>();
-    Err(abort(ShellError::new(
+    Err(changed_meanwhile(path, &json!(changes)))
+}
+
+/// Compare only the cells that an edit replaces, by the rule for all row edits.
+fn compare_cells(
+    path: &str,
+    base: &DataTableRow,
+    current: &DataTableRow,
+    edit: &rows::Cells,
+) -> AppResult<()> {
+    let (read, saved) = (rows::cells(&base.data), rows::cells(&current.data));
+    let mut next = saved.clone();
+    next.extend(edit.clone());
+    let stale = rows::unread_columns(&read, &saved, &next);
+    if stale.is_empty() {
+        return Ok(());
+    }
+    let pick = |cells: &rows::Cells| -> rows::Cells {
+        stale
+            .iter()
+            .map(|column| (column.clone(), bounded(rows::cell(cells, column))))
+            .collect()
+    };
+    let diff = json!({"data": {"base": pick(&read), "current": pick(&saved)}});
+    Err(changed_meanwhile(path, &diff))
+}
+
+fn changed_meanwhile(path: &str, diff: &Value) -> laravel::Error {
+    abort(ShellError::new(
         "conflict",
         "The record changed while the script was running.",
-        json!({"path": path, "diff": changes}),
-    )))
+        json!({"path": path, "diff": diff}),
+    ))
 }
 
 fn bounded(value: &Value) -> Value {

@@ -7,7 +7,7 @@ import type { DataTableColumn, DataTableRow } from '../types'
 
 const column: DataTableColumn = { id: 'value', table_id: 'table', name: 'Value', type: 'number', order: 0, required: false, options: null }
 const row = (id: string, value: number | null): DataTableRow => ({
-  id, table_id: 'table', data: { value }, created_at: null, updated_at: null, deleted_at: null, created_by: null,
+  id, table_id: 'table', version: 'v1', data: { value }, created_at: null, updated_at: null, deleted_at: null, created_by: null,
 })
 
 describe('TableGrid', () => {

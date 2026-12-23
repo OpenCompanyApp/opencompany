@@ -814,3 +814,101 @@ async fn vfs_direct_hard_deny_creates_no_review(_app: Application) -> Result<()>
     assert_eq!(row.try_get::<i64>("approvals")?, 0);
     Ok(())
 }
+
+/// An agent must show that it read a cell before it replaces the value. A
+/// person's newer edit to another cell of the row stays.
+#[laravel::test]
+async fn vfs_row_edits_never_replace_an_unread_value(_app: Application) -> Result<()> {
+    let mut world = World::seed(&[]).await?;
+    let mut step = 0;
+    let mut next_call = |tool: &str, arguments: serde_json::Value| {
+        step += 1;
+        script_call(tool, arguments, step)
+    };
+    let path = world.interpolate("/tables/customers/rows/by-id/{{row.globex}}.json", "");
+    let read = world
+        .call(false, &next_call("vfs_read", json!({"path":path})))
+        .await?;
+    let version = tool_output(&read)["version"].clone();
+    world
+        .human_edit("Customers", "row.globex", json!({"MRR":310}))
+        .await?;
+
+    let write = format!(r#"printf '{{"data":{{"MRR":0}}}}' > {path}"#);
+    for blind in [
+        next_call(
+            "vfs_patch",
+            json!({"path":path, "patch":r#"{"data":{"MRR":0}}"#}),
+        ),
+        next_call(
+            "vfs_patch",
+            json!({"path":path, "patch":r#"{"data":{"MRR":0,"Status":"churned"},"base":{"Status":"active"}}"#}),
+        ),
+        next_call("vfs_exec", json!({"command":write})),
+        next_call(
+            "vfs_exec",
+            json!({"command":format!("cat {path} > /dev/null; {write}")}),
+        ),
+    ] {
+        let refused = world.call(false, &blind).await?;
+        let refused = tool_output(&refused);
+        assert_eq!(refused["error"]["code"], "invalid_request", "{refused}");
+    }
+
+    let stale = json!({"path":path, "version":version, "patch":r#"{"data":{"MRR":0}}"#});
+    let conflict = world.call(false, &next_call("vfs_patch", stale)).await?;
+    let conflict = tool_output(&conflict);
+    assert_eq!(conflict["error"]["code"], "conflict", "{conflict}");
+    assert_eq!(
+        conflict["error"]["context"]["changed_fields"],
+        json!(["MRR"])
+    );
+
+    let other = json!({"path":path, "version":version, "patch":r#"{"data":{"Status":"churned"}}"#});
+    let merged = world.call(false, &next_call("vfs_patch", other)).await?;
+    let merged = tool_output(&merged);
+    assert_eq!(merged["status"], "updated", "{merged}");
+    // The version in the answer is good for the next edit.
+    let next = json!({"path":path, "version":merged["version"], "patch":r#"{"data":{"MRR":0}}"#});
+    let next = world.call(false, &next_call("vfs_patch", next)).await?;
+    assert_eq!(tool_output(&next)["status"], "updated", "{next:?}");
+    assert_eq!(
+        world.saved_row("Customers", "row.globex").await?,
+        json!({"Name":"Globex","Status":"churned","Plan":"team","MRR":0})
+    );
+    Ok(())
+}
+
+/// A person can edit a row while an agent's edit waits for approval. The
+/// approved edit is saved next to an edit of another cell. It is refused when
+/// the person changed the same cell.
+#[laravel::test]
+async fn vfs_approved_row_edit_keeps_a_newer_human_edit(app: Application) -> Result<()> {
+    for (human, code, expected) in [
+        (
+            json!({"Plan":"pro plus"}),
+            json!(null),
+            json!({"Plan":"pro plus","Price":109}),
+        ),
+        (
+            json!({"Price":120}),
+            json!("conflict"),
+            json!({"Plan":"pro","Price":120}),
+        ),
+    ] {
+        let mut world = World::seed(&["pricing_gated".into()]).await?;
+        let path = world.interpolate("/tables/pricing/rows/by-id/{{row.price_pro}}.json", "");
+        let edit = script_call(
+            "vfs_patch",
+            json!({"path":path, "patch":r#"{"data":{"Price":109},"base":{"Price":99}}"#}),
+            0,
+        );
+        let parked = world.call(false, &edit).await?;
+        world.human_edit("Pricing", "row.price_pro", human).await?;
+        let replay = world.approve_atlas_call(&app, &edit, &parked).await?;
+        let replay = tool_output(&replay);
+        assert_eq!(replay["error"]["code"], code, "{replay}");
+        assert_eq!(world.saved_row("Pricing", "row.price_pro").await?, expected);
+    }
+    Ok(())
+}

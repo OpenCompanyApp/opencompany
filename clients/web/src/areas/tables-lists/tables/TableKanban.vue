@@ -30,7 +30,7 @@
         class="w-72 shrink-0 flex flex-col bg-neutral-50 dark:bg-neutral-800/50 rounded-xl"
         @dragover.prevent="handleDragOver($event, group.value)"
         @dragleave="handleDragLeave(group.value)"
-        @drop="handleDrop($event, group.value)"
+        @drop="handleDrop(group.value)"
       >
         <!-- Column header -->
         <div class="flex items-center gap-2 px-3 py-2.5 border-b border-neutral-200/50 dark:border-neutral-700/50">
@@ -73,7 +73,7 @@
               >
                 <span class="text-xs text-neutral-400 w-16 shrink-0 truncate">{{ col.name }}</span>
                 <span class="text-xs text-neutral-600 dark:text-neutral-300 truncate">
-                  {{ formatCellValue(row.data[col.id], col) }}
+                  {{ formatCellValue(row.data[col.id], col.type) }}
                 </span>
               </div>
             </div>
@@ -97,9 +97,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, shallowRef, computed } from 'vue'
 import Icon from '@/components/shared/Icon.vue'
 import type { DataTableColumn, DataTableRow, DataTableViewConfig } from '../types'
+import { formatCellValue } from './formatCellValue'
+import type { CellEdit } from './useCellEdits'
 
 const props = defineProps<{
   columns: DataTableColumn[]
@@ -108,14 +110,14 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  updateCell: [rowId: string, columnId: string, value: unknown]
+  updateCell: [edit: CellEdit]
   deleteRow: [rowId: string]
   addRow: []
   configChange: [config: DataTableViewConfig]
 }>()
 
 const dragOverGroup = ref<string | null>(null)
-const draggingRowId = ref<string | null>(null)
+const draggedRow = shallowRef<DataTableRow | null>(null)
 
 const groupableColumns = computed(() =>
   props.columns.filter(c => c.type === 'select' || c.type === 'multiselect')
@@ -170,16 +172,6 @@ const getCardFields = (row: DataTableRow): DataTableColumn[] => {
     .slice(0, 3)
 }
 
-const formatCellValue = (value: unknown, col: DataTableColumn): string => {
-  if (value === null || value === undefined) return '-'
-  if (col.type === 'checkbox') return value ? 'Yes' : 'No'
-  if (col.type === 'multiselect' && Array.isArray(value)) return value.join(', ')
-  if (col.type === 'date') {
-    try { return new Date(String(value)).toLocaleDateString() } catch { return String(value) }
-  }
-  return String(value)
-}
-
 const selectGroupByColumn = (columnId: string) => {
   emit('configChange', { ...props.config, group_by_column_id: columnId })
 }
@@ -194,7 +186,7 @@ const handleDragStart = (event: DragEvent, row: DataTableRow) => {
   if (event.dataTransfer) {
     event.dataTransfer.setData('rowId', row.id)
     event.dataTransfer.effectAllowed = 'move'
-    draggingRowId.value = row.id
+    draggedRow.value = row
   }
 }
 
@@ -209,15 +201,15 @@ const handleDragLeave = (groupValue: string) => {
   }
 }
 
-const handleDrop = (event: DragEvent, newGroupValue: string) => {
-  const rowId = event.dataTransfer?.getData('rowId')
+const handleDrop = (newGroupValue: string) => {
+  const row = draggedRow.value
   dragOverGroup.value = null
-  draggingRowId.value = null
+  draggedRow.value = null
 
-  if (!rowId || !groupByColumn.value) return
+  if (!row || !groupByColumn.value) return
 
   // Update the cell value to move the card to the new group
   const value = newGroupValue === '' ? null : newGroupValue
-  emit('updateCell', rowId, groupByColumn.value.id, value)
+  emit('updateCell', { row, column: groupByColumn.value.id, value })
 }
 </script>

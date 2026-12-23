@@ -261,7 +261,6 @@ impl Target<'_> {
                     &editor,
                     self.table.ok_or_else(|| laravel::abort(404))?,
                     parse_id(self.id)?,
-                    None,
                 )
                 .await
             }

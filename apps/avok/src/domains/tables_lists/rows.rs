@@ -1,16 +1,19 @@
 //! Row writes serialize schema validation, cell changes, history and delivery.
+//!
+//! People and agents share one rule for concurrent edits. An edit may change a
+//! cell when the cell still holds the value the writer read. Edits to different
+//! cells of a row are merged.
+
+use std::{collections::BTreeSet, fmt};
 
 use laravel::{Result, http::StatusCode, str::Uuid};
 use opencompany_authz::policy::ActionClass;
 use serde_json::{Map, Value, json};
 
 use super::{Editor, ROW, now};
-use crate::{
-    http::api_v1::{ErrorCode, problem},
-    models::{
-        tables::{DataTableRow, repository},
-        workspace_scope::WorkspaceScope,
-    },
+use crate::models::{
+    tables::{DataTableRow, DataTableRowVersion, repository},
+    workspace_scope::WorkspaceScope,
 };
 
 /// A column-ID map. Values are opaque JSON, including null for a cleared cell.
@@ -21,6 +24,96 @@ pub type Cells = Map<String, Value>;
 pub enum CellEdit {
     Merge,
     Replace,
+}
+
+/// What a writer read before it edited a row. There is no variant for a writer
+/// that read nothing, so no caller can skip the check by accident.
+#[derive(Clone, Copy)]
+pub enum RowBase {
+    /// The version the writer read.
+    Version(Uuid),
+    /// The caller holds the table lock and compared the cells itself.
+    Compared,
+}
+
+/// A refused edit: these columns hold values the writer has not read.
+#[derive(Debug)]
+pub struct RowConflict {
+    pub current: DataTableRow,
+    pub columns: Vec<String>,
+}
+
+impl fmt::Display for RowConflict {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.write_str("Someone else changed this row. Nothing was saved.")
+    }
+}
+
+impl std::error::Error for RowConflict {}
+
+/// Read a cell. A missing cell is null.
+pub(crate) fn cell<'a>(cells: &'a Cells, column: &str) -> &'a Value {
+    cells.get(column).unwrap_or(&Value::Null)
+}
+
+/// Columns whose value differs between two cell maps.
+pub(crate) fn changed_columns(before: &Cells, after: &Cells) -> BTreeSet<String> {
+    before
+        .keys()
+        .chain(after.keys())
+        .filter(|column| cell(before, column) != cell(after, column))
+        .cloned()
+        .collect()
+}
+
+/// Columns where `next` replaces a value that is not in `read`. A cell that
+/// already has its new value is not in the way, so a repeated edit succeeds.
+pub(crate) fn unread_columns(read: &Cells, current: &Cells, next: &Cells) -> BTreeSet<String> {
+    let mut columns = changed_columns(current, next);
+    columns.retain(|column| cell(current, column) != cell(read, column));
+    columns
+}
+
+/// Apply the shared rule to an edit based on `version`. An unknown version
+/// proves nothing about what the writer read, so every change conflicts.
+pub(crate) async fn stale_columns(
+    scope: &WorkspaceScope,
+    row: &DataTableRow,
+    next: &Cells,
+    version: Uuid,
+    by_agent: bool,
+) -> Result<BTreeSet<String>> {
+    if row.version == version {
+        return Ok(BTreeSet::new());
+    }
+    let current = cells(&row.data);
+    let history = repository::versions_since(scope, row.id, version).await?;
+    let Some(base) = history.first() else {
+        return Ok(changed_columns(&current, next));
+    };
+    let mut stale = unread_columns(&cells(&base.data), &current, next);
+    if !by_agent {
+        // A person's edit wins over an agent's. Only another person's change
+        // since that version is in the way. The history keeps the agent's value.
+        let people = changed_by_people(&history, &current);
+        stale.retain(|column| people.contains(column));
+    }
+    Ok(stale)
+}
+
+/// Columns that people changed in these entries. Each entry has the cells from
+/// before its change, so the next entry, or the row itself, has the result.
+fn changed_by_people(history: &[DataTableRowVersion], current: &Cells) -> BTreeSet<String> {
+    let mut after = current.clone();
+    let mut columns = BTreeSet::new();
+    for entry in history.iter().rev() {
+        let before = cells(&entry.data);
+        if entry.run_id.is_none() {
+            columns.extend(changed_columns(&before, &after));
+        }
+        after = before;
+    }
+    columns
 }
 
 /// Read a legacy cell map. PHP can store an empty map as an empty JSON array.
@@ -127,15 +220,15 @@ pub(super) async fn insert_locked(
     Ok(row)
 }
 
-/// Merge against the latest committed cells or replace them. A VFS caller can
-/// supply the version token it read, checked while holding the table lock.
+/// Change the supplied cells, or replace all of them, when the writer has read
+/// the values it replaces. Otherwise the error carries a [`RowConflict`].
 pub async fn update_row(
     editor: &Editor<'_>,
     table: Uuid,
     id: Uuid,
     data: Cells,
     edit: CellEdit,
-    expected_version: Option<&str>,
+    base: RowBase,
 ) -> Result<DataTableRow> {
     let scope = editor.scope();
     WorkspaceScope::transaction(|| {
@@ -143,13 +236,25 @@ pub async fn update_row(
             repository::lock_table(scope, table).await?;
             let row = repository::row(scope, table, id, false).await?;
             editor.authorize(id.to_string(), ActionClass::ReversibleEdit)?;
-            check_version(scope, id, expected_version).await?;
             validate_cells(scope, table, &data).await?;
             let mut next = match edit {
                 CellEdit::Merge => cells(&row.data),
                 CellEdit::Replace => Cells::new(),
             };
             next.extend(data);
+            if let RowBase::Version(version) = base {
+                let stale =
+                    stale_columns(scope, &row, &next, version, editor.run.is_some()).await?;
+                if !stale.is_empty() {
+                    return Err(laravel::Error::new(
+                        StatusCode::PRECONDITION_FAILED,
+                        RowConflict {
+                            current: row,
+                            columns: stale.into_iter().collect(),
+                        },
+                    ));
+                }
+            }
             if next == cells(&row.data) {
                 return Ok(row);
             }
@@ -161,25 +266,16 @@ pub async fn update_row(
     .await
 }
 
-/// Soft-delete one row while retaining the before version and actor.
-pub async fn trash_row(
-    editor: &Editor<'_>,
-    table: Uuid,
-    id: Uuid,
-    expected_version: Option<&str>,
-) -> Result<()> {
-    change_trash(editor, table, id, true, expected_version).await?;
+/// Soft-delete one row while retaining the before version and actor. The row
+/// keeps its cells, so this loses no edit and needs no [`RowBase`].
+pub async fn trash_row(editor: &Editor<'_>, table: Uuid, id: Uuid) -> Result<()> {
+    change_trash(editor, table, id, true).await?;
     Ok(())
 }
 
 /// Restore a row from the same authorized table.
-pub async fn restore_row(
-    editor: &Editor<'_>,
-    table: Uuid,
-    id: Uuid,
-    expected_version: Option<&str>,
-) -> Result<DataTableRow> {
-    change_trash(editor, table, id, false, expected_version).await
+pub async fn restore_row(editor: &Editor<'_>, table: Uuid, id: Uuid) -> Result<DataTableRow> {
+    change_trash(editor, table, id, false).await
 }
 
 /// Atomically trash a batch of live rows from one table.
@@ -189,7 +285,7 @@ pub async fn trash_rows(editor: &Editor<'_>, table: Uuid, ids: &[Uuid]) -> Resul
         Box::pin(async {
             repository::lock_table(scope, table).await?;
             for &id in ids {
-                change_trash_locked(editor, table, id, true, None).await?;
+                change_trash_locked(editor, table, id, true).await?;
             }
             Ok(())
         })
@@ -202,12 +298,11 @@ async fn change_trash(
     table: Uuid,
     id: Uuid,
     trashed: bool,
-    expected: Option<&str>,
 ) -> Result<DataTableRow> {
     WorkspaceScope::transaction(|| {
         Box::pin(async {
             repository::lock_table(editor.scope(), table).await?;
-            change_trash_locked(editor, table, id, trashed, expected).await
+            change_trash_locked(editor, table, id, trashed).await
         })
     })
     .await
@@ -218,7 +313,6 @@ async fn change_trash_locked(
     table: Uuid,
     id: Uuid,
     trashed: bool,
-    expected: Option<&str>,
 ) -> Result<DataTableRow> {
     let scope = editor.scope();
     let row = repository::row(scope, table, id, !trashed).await?;
@@ -230,7 +324,6 @@ async fn change_trash_locked(
             ActionClass::ReversibleEdit
         },
     )?;
-    check_version(scope, id, expected).await?;
     let result = repository::set_row_trash(scope, &row, Some(editor.actor), trashed, now()).await?;
     version_and_event(
         editor,
@@ -240,22 +333,6 @@ async fn change_trash_locked(
     )
     .await?;
     Ok(result)
-}
-
-async fn check_version(scope: &WorkspaceScope, id: Uuid, expected: Option<&str>) -> Result<()> {
-    if let Some(expected) = expected {
-        let actual = repository::latest_version(scope, id)
-            .await?
-            .and_then(|version| version.after_version);
-        if actual.as_deref() != Some(expected) {
-            return Err(problem(
-                StatusCode::CONFLICT,
-                ErrorCode::Conflict,
-                "The row has changed.",
-            ));
-        }
-    }
-    Ok(())
 }
 
 /// Record a complete row-cell before image. Merge conflicts are decided
@@ -341,19 +418,4 @@ pub(crate) async fn import_rows(
         })
     })
     .await
-}
-
-/// Resolve a row's current opaque history token for mount preconditions.
-/// The caller has already authorized reading this workspace and table.
-pub async fn version_token(
-    scope: &WorkspaceScope,
-    table: Uuid,
-    row: Uuid,
-    trashed: bool,
-) -> Result<Option<String>> {
-    repository::live_table(scope, table).await?;
-    repository::row(scope, table, row, trashed).await?;
-    Ok(repository::latest_version(scope, row)
-        .await?
-        .and_then(|version| version.after_version))
 }

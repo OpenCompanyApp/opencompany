@@ -148,6 +148,7 @@ async fn table_rows(actor: &Binding<'_>, view: &WorkspaceView, args: &Value) -> 
         let row = if let Some(journal) = &actor.record_drafts {
             let mut journal = journal.lock().await;
             journal.observe_row(&row).map_err(shell_error)?;
+            journal.return_row((table.id, row.id));
             match journal.row((table.id, row.id), false, "/tables") {
                 Some(Ok(draft)) => draft,
                 Some(Err(_)) => continue,
@@ -248,7 +249,8 @@ async fn projects(view: &WorkspaceView, args: &Value) -> Result<Value> {
 }
 
 /// Stage the already-authorized row edit with the same conflict and event
-/// boundary used by the VFS. Schema edits require their own capability.
+/// boundary used by the VFS. The tool takes no version, so the script must get
+/// the row from a row query first. Schema edits require their own capability.
 async fn update_row(actor: &Binding<'_>, view: &WorkspaceView, args: &Value) -> Result<Value> {
     let stage = actor
         .context
@@ -274,8 +276,17 @@ async fn update_row(actor: &Binding<'_>, view: &WorkspaceView, args: &Value) -> 
         .transpose()
         .map_err(shell_error)?
         .unwrap_or(row);
+    let replace = args["merge"] == false;
+    let mut next = changes.clone();
+    if !replace {
+        next = rows::cells(&row.data);
+        next.extend(changes.clone());
+    }
+    if !journal.unseen_columns(&row, &next).is_empty() {
+        return Err(shell_error(table_mount::unread_row(&path)));
+    }
     let before = table_mount::drafted_row(&table, &row, &path, "unchanged");
-    let row = if args["merge"] == false {
+    let row = if replace {
         journal.replace_row(row, changes)
     } else {
         journal.edit_row(row, changes)

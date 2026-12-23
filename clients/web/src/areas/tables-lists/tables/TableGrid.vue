@@ -77,8 +77,8 @@
           >
             <TableCell
               :column="column"
-              :value="row.data?.[column.id]"
-              @update="(value) => $emit('updateCell', row.id, column.id, value)"
+              :row="row"
+              @update="$emit('updateCell', $event)"
             />
           </td>
           <td class="px-2 py-2 border-b border-neutral-200 dark:border-neutral-700">
@@ -170,6 +170,7 @@ import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
 import TableCell from './TableCell.vue'
 import type { DataTableColumn, DataTableRow } from '../types'
 import type { RowSort } from './sortRows'
+import type { CellEdit } from './useCellEdits'
 
 const props = defineProps<{
   columns: DataTableColumn[]
@@ -177,7 +178,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  updateCell: [rowId: string, columnId: string, value: unknown]
+  updateCell: [edit: CellEdit]
   deleteRow: [rowId: string]
   updateColumn: [columnId: string, updates: Partial<DataTableColumn>]
   deleteColumn: [columnId: string]

@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use laravel::{
     Result,
-    http::{Json, Request, StatusCode},
+    http::{IntoResponse, Json, Request, Response, StatusCode},
     str::Uuid,
 };
 use serde::{Deserialize, Serialize};
@@ -19,12 +19,12 @@ use crate::{
         events::EventLog,
         tables_lists::{
             Editor, invalid,
-            rows::{self, CellEdit, Cells},
+            rows::{self, CellEdit, Cells, RowBase, RowConflict},
             schema,
         },
     },
     http::{
-        api_v1::CursorPage,
+        api_v1::{CursorPage, ErrorCode, problem},
         auth::{AuthorizedWorkspace, Principal},
     },
     models::tables::{
@@ -64,10 +64,51 @@ pub(super) fn column_resource(column: DataTableColumn) -> Value {
 
 pub(super) fn row_resource(row: DataTableRow) -> Value {
     json!({
-        "id": row.id, "table_id": row.table_id, "data": rows::cells(&row.data), "created_by": row.created_by,
+        "id": row.id, "table_id": row.table_id, "version": row.version,
+        "data": rows::cells(&row.data), "created_by": row.created_by,
         "created_at": timestamp(row.created_on), "updated_at": timestamp(row.updated_on),
         "deleted_at": timestamp(row.deleted_at),
     })
+}
+
+/// One row with its version as the strong ETag that a later edit sends back.
+fn row_response((status, Json(row)): Body) -> Response {
+    let tag = row_tag(&row);
+    (status, tag, Json(row)).into_response()
+}
+
+fn row_tag(row: &Value) -> [(&'static str, String); 1] {
+    // A UUID needs no escaping, so its JSON form is also the quoted tag.
+    [("etag", row["version"].to_string())]
+}
+
+/// Parse exactly one strong row ETag. An edit without one is refused, because
+/// it could replace values its author never saw.
+fn row_base(request: &Request) -> Result<Uuid> {
+    let header = request.header("if-match").ok_or_else(|| {
+        problem(
+            StatusCode::PRECONDITION_REQUIRED,
+            ErrorCode::PreconditionRequired,
+            "Row updates must include the row version they are based on.",
+        )
+    })?;
+    header
+        .strip_prefix('"')
+        .and_then(|value| value.strip_suffix('"'))
+        .filter(|value| value.len() == 36)
+        .and_then(|value| Uuid::parse_str(value).ok())
+        .ok_or_else(|| invalid("if_match", "Supply the strong ETag returned for this row."))
+}
+
+/// Return the row as it is now, so the client can show both values.
+fn row_conflict(conflict: &RowConflict) -> Response {
+    let current = row_resource(conflict.current.clone());
+    let tag = row_tag(&current);
+    let body = json!({
+        "message": conflict.to_string(), "code": ErrorCode::PreconditionFailed,
+        "current": current, "conflicts": conflict.columns,
+    });
+    (StatusCode::PRECONDITION_FAILED, tag, Json(body)).into_response()
 }
 
 fn view_resource(view: DataTableView) -> Value {
@@ -285,8 +326,7 @@ pub(crate) async fn purge(
     principal: Principal,
     path: Path,
     headers: laravel::http::HeaderMap,
-) -> Result<axum::response::Response> {
-    use axum::response::IntoResponse;
+) -> Result<Response> {
     let (status, body) = crate::domains::work::purge::request_table(
         &workspace,
         &principal,
@@ -297,7 +337,7 @@ pub(crate) async fn purge(
     if status == 204 {
         return Ok(StatusCode::NO_CONTENT.into_response());
     }
-    Ok((StatusCode::ACCEPTED, axum::Json(body)).into_response())
+    Ok((StatusCode::ACCEPTED, Json(body)).into_response())
 }
 
 pub(crate) async fn duplicate(
@@ -516,9 +556,9 @@ pub(crate) async fn rows_index(
     ))
 }
 
-pub(crate) async fn row_show(workspace: AuthorizedWorkspace, path: Path) -> Result<Body> {
+pub(crate) async fn row_show(workspace: AuthorizedWorkspace, path: Path) -> Result<Response> {
     repository::live_table(workspace.scope(), uuid(&path, "table")?).await?;
-    Ok(response(row_resource(
+    Ok(row_response(response(row_resource(
         repository::row(
             workspace.scope(),
             uuid(&path, "table")?,
@@ -526,7 +566,7 @@ pub(crate) async fn row_show(workspace: AuthorizedWorkspace, path: Path) -> Resu
             false,
         )
         .await?,
-    )))
+    ))))
 }
 
 fn row_cells(input: &Input) -> Result<Cells> {
@@ -542,7 +582,7 @@ pub(crate) async fn row_store(
     principal: Principal,
     path: Path,
     request: Request,
-) -> Result<Body> {
+) -> Result<Response> {
     let input = Input::request(&request)?;
     let cells = row_cells(&input)?;
     let log = laravel::resolve::<EventLog>().await?;
@@ -567,6 +607,7 @@ pub(crate) async fn row_store(
         },
     )
     .await
+    .map(row_response)
 }
 
 pub(crate) async fn row_patch(
@@ -574,7 +615,8 @@ pub(crate) async fn row_patch(
     principal: Principal,
     path: Path,
     request: Request,
-) -> Result<Body> {
+) -> Result<Response> {
+    let base = RowBase::Version(row_base(&request)?);
     let input = Input::request(&request)?;
     let cells = row_cells(&input)?;
     let mode = if input.optional::<bool>("replace")?.unwrap_or(false) {
@@ -589,10 +631,16 @@ pub(crate) async fn row_patch(
         uuid(&path, "row")?,
         cells,
         mode,
-        None,
+        base,
     )
-    .await?;
-    Ok(response(row_resource(result)))
+    .await;
+    match result {
+        Ok(row) => Ok(row_response(response(row_resource(row)))),
+        Err(error) => match error.downcast_ref::<RowConflict>() {
+            Some(conflict) => Ok(row_conflict(conflict)),
+            None => Err(error),
+        },
+    }
 }
 
 pub(crate) async fn row_destroy(
@@ -619,16 +667,15 @@ pub(crate) async fn row_restore(
     workspace: AuthorizedWorkspace,
     principal: Principal,
     path: Path,
-) -> Result<Body> {
+) -> Result<Response> {
     let log = laravel::resolve::<EventLog>().await?;
     let result = rows::restore_row(
         &Editor::human(&workspace, principal.id(), &log),
         uuid(&path, "table")?,
         uuid(&path, "row")?,
-        None,
     )
     .await?;
-    Ok(response(row_resource(result)))
+    Ok(row_response(response(row_resource(result))))
 }
 
 pub(crate) async fn bulk_create(

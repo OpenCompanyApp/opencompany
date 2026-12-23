@@ -14,8 +14,6 @@ use crate::{
     },
 };
 
-use super::rows;
-
 /// Load a bounded page in the catalog's stable name order.
 pub(crate) async fn tables(view: &WorkspaceView, limit: u32) -> Result<Vec<DataTable>> {
     Ok(
@@ -82,23 +80,12 @@ pub(crate) async fn row(
 }
 
 /// Format one row with names for display and stable UUID keys for changes.
-pub(crate) async fn row_payload(
-    view: &WorkspaceView,
-    table: &DataTable,
-    row: &DataTableRow,
-    columns: &[DataTableColumn],
-) -> Result<Value> {
-    let version =
-        rows::version_token(view.scope(), table.id, row.id, row.deleted_at.is_some()).await?;
-    Ok(render_row(table, row, columns, version))
-}
-
-/// Render a persisted row or its staged counterpart from the same fields.
+/// The caller picks the version because a staged row has its own.
 pub(crate) fn render_row(
     table: &DataTable,
     row: &DataTableRow,
     columns: &[DataTableColumn],
-    version: Option<String>,
+    version: &str,
 ) -> Value {
     let mut duplicates = std::collections::BTreeSet::new();
     let mut data = serde_json::Map::new();

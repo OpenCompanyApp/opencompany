@@ -33,8 +33,8 @@
               <div class="flex-1 min-w-0">
                 <TableCell
                   :column="col"
-                  :value="row.data[col.id]"
-                  @update="(val: unknown) => emit('updateCell', row.id, col.id, val)"
+                  :row="row"
+                  @update="emit('updateCell', $event)"
                 />
               </div>
             </div>
@@ -74,6 +74,7 @@ import Icon from '@/components/shared/Icon.vue'
 import Button from '@/components/shared/Button.vue'
 import TableCell from './TableCell.vue'
 import type { DataTableColumn, DataTableRow, DataTableViewConfig } from '../types'
+import type { CellEdit } from './useCellEdits'
 import { computed } from 'vue'
 
 const props = defineProps<{
@@ -83,7 +84,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  updateCell: [rowId: string, columnId: string, value: unknown]
+  updateCell: [edit: CellEdit]
   deleteRow: [rowId: string]
   addRow: []
   configChange: [config: DataTableViewConfig]
