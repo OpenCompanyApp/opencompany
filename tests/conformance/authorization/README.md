@@ -1,11 +1,10 @@
 # Authorization conformance vectors
 
-Language-neutral test cases for the OpenCompany authorization engine
-(`App\Domain\Authorization\Engine\PolicyEngine`). Each case is
-`facts + request → expected effect + reason code`. The PHP engine runs them in
-`tests/Unit/Authorization/ConformanceVectorsTest.php`. A later Rust governance
-crate (GIN-2057) must pass the same files unchanged. Change a vector only
-together with a rule change and a `PolicyEngine::VERSION` bump.
+Language-neutral test cases for the OpenCompany authorization engine in
+`crates/authz`. Each case is `facts + request → expected effect + reason code`.
+`crates/authz/tests/conformance.rs` runs every file and checks that each action
+has a case. Change a vector only together with a rule change and a new `VERSION`
+in `crates/authz/src/lib.rs`.
 
 ## File format (`format: opencompany.authz.vectors/v1`)
 
@@ -51,7 +50,7 @@ Resource facts by `type` (every resource has `id` and `workspace_id`):
 - `workspace`: the workspace itself (`workspace_id` = its id).
 - `channel`: `channel_type` (`public`, `private`, `dm`, `external`), `members` (map user id → channel role `admin` \| `member`).
 - `message` / `reaction`: `owner_id` (author or reacting user) and `channel` (channel facts).
-- `document`: `is_folder`, `is_system`, `author_id`, `chain` (the document then its ancestors, nearest first; each `{ "id", "author_id", "shares": { user id → "viewer" \| "editor" } }`).
+- `document`: `is_folder`, `is_system` (an agent's identity or memory, or a document inside such a folder), `agent_managers` (user ids that manage the agents a system document belongs to), `author_id`, `chain` (the document then its ancestors, nearest first; each `{ "id", "author_id", "shares": { user id → "viewer" \| "editor" } }`).
 - `document_comment`: `owner_id` and `document` (document facts).
 - `agent`: `manager_id`.
 - `member`: `user_id`, `role`.
@@ -69,5 +68,5 @@ Context keys:
 
 ## Decision order
 
-Fixed and documented in `PolicyEngine`: known action → workspace boundary →
+Fixed and documented in `crates/authz/src/engine.rs`: known action → workspace boundary →
 hard-deny floor → actor kind → the action's rule → on-behalf-of intersection.

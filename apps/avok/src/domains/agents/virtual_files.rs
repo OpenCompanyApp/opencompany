@@ -6,6 +6,8 @@ use crate::{
     models::{agents, docs::Document, workspace_scope::WorkspaceScope},
 };
 
+use super::access::human_reads_identity;
+
 /// Resolve a relative notes/todo path under the target's owned system root.
 /// Read relationship checks apply separately from the self-only write rule.
 pub(crate) struct AgentArea {
@@ -15,6 +17,9 @@ pub(crate) struct AgentArea {
 }
 
 impl AgentArea {
+    /// Check that the actor may open the target's area. An agent always reads
+    /// its own files. Those of its manager or a direct report also need the
+    /// represented human's access.
     pub(crate) async fn resolve(
         scope: &WorkspaceScope,
         actor: &str,
@@ -28,11 +33,16 @@ impl AgentArea {
         let agent = agents::find_agent(scope, target)
             .await?
             .ok_or_else(not_found)?;
-        if current.id != agent.id
-            && current.manager_id.as_deref() != Some(&agent.id)
-            && agent.manager_id.as_deref() != Some(&current.id)
-        {
-            return Err(laravel::abort(403));
+        if current.id != agent.id {
+            let related = current.manager_id.as_deref() == Some(&agent.id)
+                || agent.manager_id.as_deref() == Some(&current.id);
+            let permitted = match represented {
+                Some(human) => human_reads_identity(scope, actor, human, &agent).await?,
+                None => true,
+            };
+            if !related || !permitted {
+                return Err(laravel::abort(403));
+            }
         }
         Ok(Self {
             scope: *scope,

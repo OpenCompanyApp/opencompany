@@ -12,9 +12,9 @@ use serde_json::Value;
 use crate::{
     http::{
         api_v1::{ErrorCode, problem},
-        auth::{AuthorizationLedger, AuthorizedWorkspace, Principal},
+        auth::{AuthorizationLedger, AuthorizedWorkspace, Principal, runtime_facts},
     },
-    models::agents::Agent,
+    models::{agents::Agent, workspace_scope::WorkspaceScope},
 };
 
 /// Request facts used by all agent operations, with the authenticated actor
@@ -77,16 +77,15 @@ impl AgentAccess<'_> {
         Ok(())
     }
 
+    /// Check an action that only shapes a response, without an audit row.
+    pub fn allows(&self, action: &str, agent: &Agent) -> bool {
+        self.decide(action, Some(agent), Context::None).effect == Effect::Allow
+    }
+
     fn decide(&self, action: &str, agent: Option<&Agent>, context: Context) -> Decision {
         let mut facts = self.workspace.facts().clone();
         if let Some(agent) = agent {
-            facts.resource = Some(Resource {
-                id: agent.id.clone(),
-                workspace_id: Some(agent.workspace_id.to_string()),
-                kind: ResourceKind::Agent {
-                    manager_id: agent.manager_id.clone(),
-                },
-            });
+            facts.resource = Some(resource(agent));
         }
         facts.context = context;
         opencompany_authz::decide(
@@ -138,5 +137,37 @@ impl AgentAccess<'_> {
             trace: None,
             occurred_at: laravel::time::Timestamp::now().to_string(),
         })
+    }
+}
+
+/// Whether the human an agent acts for may read another agent's identity and
+/// memory. An agent never widens that human's access to its colleagues.
+pub(super) async fn human_reads_identity(
+    scope: &WorkspaceScope,
+    actor: &str,
+    human: &str,
+    agent: &Agent,
+) -> laravel::Result<bool> {
+    let mut facts = runtime_facts(scope, actor, Some(human)).await?;
+    facts.resource = Some(resource(agent));
+    let decision = opencompany_authz::decide(
+        &Request {
+            actor: Some(human.into()),
+            workspace: Some(facts.workspace.id.clone()),
+            action: "agent.read_identity".into(),
+            ..Request::default()
+        },
+        &facts,
+    );
+    Ok(decision.effect == Effect::Allow)
+}
+
+fn resource(agent: &Agent) -> Resource {
+    Resource {
+        id: agent.id.clone(),
+        workspace_id: Some(agent.workspace_id.to_string()),
+        kind: ResourceKind::Agent {
+            manager_id: agent.manager_id.clone(),
+        },
     }
 }

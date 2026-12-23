@@ -15,6 +15,7 @@ use super::Documents;
 use crate::{
     http::api_v1::{ErrorCode, problem},
     models::{
+        agents,
         docs::{self, DocumentHeader},
         workspace_scope::WorkspaceScope,
     },
@@ -25,10 +26,13 @@ use crate::{
 pub(super) struct Tree {
     documents: BTreeMap<String, DocumentHeader>,
     shares: BTreeMap<String, BTreeMap<String, ShareRole>>,
+    /// Managers of the agents that use each agent document folder.
+    agents: BTreeMap<String, Vec<String>>,
 }
 
 impl Tree {
-    /// Load document rows and shares in bounded query count, regardless of depth.
+    /// Load document rows, shares and agent managers in bounded query count,
+    /// regardless of depth.
     pub(super) async fn scoped(scope: &WorkspaceScope) -> laravel::Result<Self> {
         let mut shares = BTreeMap::<_, BTreeMap<_, _>>::new();
         // Keep the hierarchy and its shares on the same side of each mutation.
@@ -50,6 +54,7 @@ impl Tree {
                 .map(|doc| (doc.id.clone(), doc))
                 .collect(),
             shares,
+            agents: agents::folder_managers(scope).await?,
         })
     }
 
@@ -168,13 +173,21 @@ impl Tree {
             .collect()
     }
 
+    /// Describe one document to the policy engine. Memory files imported without
+    /// the system flag inherit it from the agent folder that holds them.
     pub(super) fn facts(&self, doc: &DocumentHeader) -> laravel::Result<DocumentFacts> {
+        let ancestry = self.ancestry(&doc.id)?;
+        let is_system = ancestry.iter().any(|node| node.is_system);
         Ok(DocumentFacts {
             is_folder: doc.is_folder,
-            is_system: doc.is_system,
+            is_system,
+            agent_managers: if is_system {
+                self.agent_managers(&ancestry)
+            } else {
+                Vec::new()
+            },
             author_id: Some(doc.author_id.clone()),
-            chain: self
-                .ancestry(&doc.id)?
+            chain: ancestry
                 .into_iter()
                 .map(|node| DocumentNode {
                     id: node.id.clone(),
@@ -183,6 +196,25 @@ impl Tree {
                 })
                 .collect(),
         })
+    }
+
+    /// Name the managers a system document belongs to. A document inside an
+    /// agent's folder belongs to that agent. A folder above agent folders
+    /// belongs to all of them. Any other system document has no manager, which
+    /// leaves it to workspace admins.
+    fn agent_managers(&self, ancestry: &[&DocumentHeader]) -> Vec<String> {
+        if let Some(managers) = ancestry.iter().find_map(|node| self.agents.get(&node.id)) {
+            return managers.clone();
+        }
+        let contains = |folder: &str| {
+            self.ancestry(folder)
+                .is_ok_and(|path| path.iter().any(|node| node.id == ancestry[0].id))
+        };
+        self.agents
+            .iter()
+            .filter(|(folder, _)| contains(folder))
+            .flat_map(|(_, managers)| managers.iter().cloned())
+            .collect()
     }
 }
 

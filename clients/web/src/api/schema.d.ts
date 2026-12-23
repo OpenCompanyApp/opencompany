@@ -337,7 +337,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Read related settings and task previews for an agent */
+        /**
+         * Read related settings and task previews for an agent
+         * @description The identity summary quotes the agent's identity document for its manager and workspace admins. Other members get the profile's name and type with default values for the rest.
+         */
         get: operations["getAgentOverview"];
         put?: never;
         post?: never;
@@ -358,7 +361,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Read the fixed prompt document set */
+        /**
+         * Read the fixed prompt document set
+         * @description Only the agent's manager and workspace admins may read an agent's identity, instructions and memory.
+         */
         get: operations["getAgentIdentityFiles"];
         put?: never;
         post?: never;

@@ -25,7 +25,7 @@ use crate::{
         api_v1::CursorPage,
         auth::{AuthorizedWorkspace, Principal},
     },
-    models::agents::{self as records, identity},
+    models::agents as records,
 };
 
 use super::directory_page::{PageQuery, page};
@@ -177,25 +177,23 @@ pub(crate) async fn remove(
     Ok(NoContent)
 }
 
-/// List the fixed files for the agent's authorized prompt tree.
+/// List the fixed files of the agent's prompt tree for its manager or an admin.
 pub(crate) async fn files(
     workspace: AuthorizedWorkspace,
     principal: Principal,
     Params(path): Params<AgentPath>,
 ) -> laravel::Result<Json<Value>> {
-    let row = agents::read(
+    let files = agents::identity_files(
         &AgentAccess {
             workspace: &workspace,
             principal: &principal,
         },
         &path.agent,
     )
-    .await?;
-    let files = identity::files(workspace.scope(), &row)
-        .await?
-        .into_iter()
-        .map(resources::file)
-        .collect::<Vec<_>>();
+    .await?
+    .into_iter()
+    .map(resources::file)
+    .collect::<Vec<_>>();
     Ok(Json(json!({"files": files})))
 }
 

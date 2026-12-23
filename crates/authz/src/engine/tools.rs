@@ -54,24 +54,35 @@ impl Evaluation<'_> {
                 trace,
             ),
             Rule::AgentManaged => {
-                self.require(WorkspaceWrite, trace)?;
-                if self.has(AgentManage) {
-                    return Ok(allow(
-                        "agent_manage_capability",
-                        format!("Role {} manages every agent.", self.role_name()),
-                    ));
-                }
-                if manager_id.as_deref() == Some(self.id) {
-                    return Ok(allow("agent_manager", "The actor manages this agent."));
-                }
-                Err(deny(
-                    "agent_manager_required",
-                    "Only this agent's manager or a workspace admin can change it.",
-                ))
+                let access = if self.request.action == "agent.read_identity" {
+                    WorkspaceRead
+                } else {
+                    WorkspaceWrite
+                };
+                self.require(access, trace)?;
+                self.agent_manager(manager_id.as_slice())
             }
             Rule::AgentDelegate => self.delegate(id, manager_id.as_deref()),
             _ => Err(deny("unknown_action", "This is not an agent action.")),
         }
+    }
+
+    /// Admins manage every agent, and a member manages the agents assigned to
+    /// them. Agent profiles and system documents share this check.
+    pub(super) fn agent_manager(&self, managers: &[String]) -> RuleResult {
+        if self.has(AgentManage) {
+            return Ok(allow(
+                "agent_manage_capability",
+                format!("Role {} manages every agent.", self.role_name()),
+            ));
+        }
+        if managers.iter().any(|manager| manager == self.id) {
+            return Ok(allow("agent_manager", "The actor manages this agent."));
+        }
+        Err(deny(
+            "agent_manager_required",
+            "Only this agent's manager or a workspace admin can do this.",
+        ))
     }
 
     /// The manager chain comes before target or wildcard contact rules.

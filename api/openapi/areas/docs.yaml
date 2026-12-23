@@ -1,6 +1,6 @@
 tags:
   - name: Documents
-    description: Workspace document trees, content, comments, history and attachments.
+    description: Workspace document trees, content, comments, history and attachments. System documents hold agent identity and memory. Only the agent's manager and workspace admins see them. For other callers they do not exist.
 paths:
   /workspaces/{workspace}/documents:
     parameters:

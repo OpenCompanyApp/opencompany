@@ -272,8 +272,14 @@ pub enum ChannelRole {
 pub struct Document {
     #[serde(default)]
     pub is_folder: bool,
+    /// The document holds an agent's identity or memory, or sits in a folder
+    /// that does.
     #[serde(default)]
     pub is_system: bool,
+    /// Managers of the agents a system document belongs to. A folder shared by
+    /// several agents lists each of their managers.
+    #[serde(default)]
+    pub agent_managers: Vec<String>,
     pub author_id: Option<String>,
     #[serde(default)]
     pub chain: Vec<DocumentNode>,

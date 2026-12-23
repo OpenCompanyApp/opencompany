@@ -151,6 +151,19 @@ pub(crate) async fn read(access: &AgentAccess<'_>, id: &str) -> laravel::Result<
     Ok(agent)
 }
 
+/// Read the prompt and memory files of a visible agent. Only its manager and
+/// workspace admins may.
+pub(crate) async fn identity_files(
+    access: &AgentAccess<'_>,
+    id: &str,
+) -> laravel::Result<Vec<identity::IdentityDoc>> {
+    let agent = read(access, id).await?;
+    access
+        .authorize("agent.read_identity", Some(&agent), Context::None)
+        .await??;
+    identity::files(access.workspace.scope(), &agent).await
+}
+
 /// Check manager authority under the target lock and audit actual reassignments.
 pub(crate) async fn edit_profile(
     access: &AgentAccess<'_>,

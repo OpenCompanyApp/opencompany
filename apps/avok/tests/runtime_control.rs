@@ -325,6 +325,8 @@ async fn pause_drains_before_resume_and_keeps_attempt(_app: Application) -> lara
 
 mod loop_tests {
     #[cfg(target_os = "linux")]
+    mod agent_files;
+    #[cfg(target_os = "linux")]
     mod vfs_data;
 
     use std::sync::{

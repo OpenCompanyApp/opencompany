@@ -204,11 +204,7 @@ async fn agent_management_and_replay_use_current_policy_and_scoped_records(app: 
     assert_eq!(avatar.header("content-type"), Some("image/svg+xml"));
     assert!(avatar.text().starts_with("<svg "));
 
-    for (path, template) in [
-        (url.clone(), AGENT),
-        (format!("{url}/overview"), OVERVIEW),
-        (format!("{url}/identity-files"), FILES),
-    ] {
+    for (path, template) in [(url.clone(), AGENT), (format!("{url}/overview"), OVERVIEW)] {
         assert_response(
             &acting(app.get(&path), "viewer").await,
             "get",
@@ -376,4 +372,245 @@ async fn agent_management_and_replay_use_current_policy_and_scoped_records(app: 
             .iter()
             .any(|row| row.try_get::<String>("event_type").unwrap() == "agent.status.updated")
     );
+}
+
+const DOCUMENTS: &str = "/workspaces/{workspace}/documents";
+const DOCUMENT: &str = "/workspaces/{workspace}/documents/{document}";
+const DOCUMENT_SEARCH: &str = "/workspaces/{workspace}/documents/search";
+const COMMENTS: &str = "/workspaces/{workspace}/documents/{document}/comments";
+const VERSIONS: &str = "/workspaces/{workspace}/documents/{document}/versions";
+const VERSION: &str = "/workspaces/{workspace}/documents/{document}/versions/{version}";
+const ATTACHMENTS: &str = "/workspaces/{workspace}/documents/{document}/attachments";
+const ATTACHMENT: &str = "/workspaces/{workspace}/documents/{document}/attachments/{attachment}";
+const PALETTE: &str = "/workspaces/{workspace}/search";
+
+/// The IDs on the first page of a collection.
+fn ids(response: &laravel::testing::TestResponse) -> Vec<String> {
+    response.json()["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// An agent's identity and memory belong to its manager and the workspace
+/// admins, whichever endpoint serves them. Documents conceal them from others.
+#[laravel::test]
+async fn identity_and_memory_are_limited_to_the_manager_and_admins(app: Application) {
+    let workspace = Uuid::new_v4();
+    let foreign = Uuid::new_v4();
+    for (actor, role) in [
+        ("admin", "admin"),
+        ("manager", "member"),
+        ("member", "member"),
+        ("approver", "approver"),
+        ("viewer", "viewer"),
+    ] {
+        actor_in_workspace(actor, workspace, role).await.unwrap();
+    }
+    actor_in_workspace("outsider", foreign, "admin")
+        .await
+        .unwrap();
+    let base = format!("/api/v1/workspaces/{workspace}");
+    let agents = format!("{base}/agents");
+    let brain = acting(app.get(format!("{base}/agent-models")), "admin")
+        .await
+        .json()["models"][0]["id"]
+        .clone();
+    let mut created = Vec::new();
+    for (name, manager) in [("Scribe", "manager"), ("Clerk", "admin")] {
+        let response = acting(app.post(&agents), "admin")
+            .header("idempotency-key", name)
+            .json(json!({
+                "agent_type": "writer", "name": name, "brain": brain, "manager_id": manager,
+                "identity": {
+                    "identity": format!("- **Name**: {name} the lighthouse keeper\n- **Vibe**: lighthouse"),
+                    "instructions": "Keep the lighthouse lit",
+                    "memory": "The lighthouse key is under the mat",
+                },
+            }))
+            .await;
+        assert_response(&response, "post", AGENTS, 201);
+        created.push((
+            response.json()["id"].as_str().unwrap().to_owned(),
+            response.json()["docs_folder_id"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
+        ));
+    }
+    let (agent, folder) = created.remove(0);
+    let (_, other_folder) = created.remove(0);
+    let agent_url = format!("{agents}/{agent}");
+    let files_url = format!("{agent_url}/identity-files");
+    let documents = format!("{base}/documents");
+    let files = acting(app.get(&files_url), "manager").await;
+    assert_response(&files, "get", FILES, 200);
+    let protected = files.json()["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|file| file["id"].as_str().unwrap().to_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(protected.len(), 3);
+
+    // Children of a protected document, and a memory file from an older
+    // installation that never carried the system flag.
+    let memory = protected[2].clone();
+    let imported = Uuid::new_v4().to_string();
+    let comment = Uuid::new_v4().to_string();
+    let version = Uuid::new_v4().to_string();
+    let attachment = Uuid::new_v4().to_string();
+    laravel::db::query!(
+        "INSERT INTO documents (id, workspace_id, title, content, author_id, parent_id)
+         SELECT {imported}, workspace_id, 'lighthouse.md', 'An imported lighthouse topic', {agent}, parent_id
+           FROM documents WHERE id = {memory}"
+    )
+    .insert()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO document_comments (id, document_id, author_id, content)
+         VALUES ({comment}, {memory}, 'member', 'Written while the file was visible')"
+    )
+    .insert()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO document_versions (id, document_id, title, content, content_format, author_id, version_number)
+         VALUES ({version}, {memory}, 'MEMORY.md', 'An older lighthouse key', 'markdown', {agent}, 1)"
+    )
+    .insert()
+    .await
+    .unwrap();
+    let stored = format!("{workspace}/document-attachments/plan.txt");
+    laravel::db::query!(
+        "INSERT INTO document_attachments (id, document_id, filename, original_name, mime_type, size, url, uploaded_by_id)
+         VALUES ({attachment}, {memory}, 'plan.txt', 'plan.txt', 'text/plain', 4, {stored}, {agent})"
+    )
+    .insert()
+    .await
+    .unwrap();
+    let document = format!("{documents}/{memory}");
+    let search = format!("{documents}/search?query=lighthouse");
+    let palette = format!("{base}/search?type=documents&q=MEMORY");
+
+    for actor in ["admin", "manager"] {
+        assert_response(&acting(app.get(&files_url), actor).await, "get", FILES, 200);
+        let overview = acting(app.get(format!("{agent_url}/overview")), actor).await;
+        assert_response(&overview, "get", OVERVIEW, 200)
+            .assert_json_path("identity.description", "lighthouse");
+        let listed = acting(app.get(format!("{documents}?limit=100")), actor).await;
+        assert_response(&listed, "get", DOCUMENTS, 200);
+        let listed = ids(&listed);
+        for id in protected.iter().chain([&folder, &imported]) {
+            assert!(listed.contains(id), "{actor}");
+        }
+        // The shared folder keeps the manager's tree connected. Another
+        // agent's folder stays with its own manager and the admins.
+        assert_eq!(listed.contains(&other_folder), actor == "admin");
+        let hits = acting(app.get(&search), actor).await;
+        assert_response(&hits, "get", DOCUMENT_SEARCH, 200);
+        assert!(ids(&hits).contains(&memory) && ids(&hits).contains(&imported));
+        let hits = acting(app.get(&palette), actor).await;
+        assert_response(&hits, "get", PALETTE, 200);
+        assert!(ids(&hits).contains(&memory));
+        for (path, template) in [
+            (document.clone(), DOCUMENT),
+            (format!("{documents}/{imported}"), DOCUMENT),
+            (format!("{document}/comments"), COMMENTS),
+            (format!("{document}/versions"), VERSIONS),
+            (format!("{document}/versions/{version}"), VERSION),
+            (format!("{document}/attachments"), ATTACHMENTS),
+            (format!("{document}/attachments/{attachment}"), ATTACHMENT),
+        ] {
+            assert_response(&acting(app.get(&path), actor).await, "get", template, 200);
+        }
+        // Visibility never makes the files editable through Docs.
+        let write = acting(app.patch(&document), actor)
+            .json(json!({"title": "Renamed"}))
+            .await;
+        assert_response(&write, "patch", DOCUMENT, 403).assert_json_path("code", "system_document");
+    }
+
+    for actor in ["member", "approver", "viewer"] {
+        let refused = acting(app.get(&files_url), actor).await;
+        assert_response(&refused, "get", FILES, 403)
+            .assert_json_path("code", "agent_manager_required");
+        let overview = acting(app.get(format!("{agent_url}/overview")), actor).await;
+        assert_response(&overview, "get", OVERVIEW, 200)
+            .assert_json_path("identity.name", "Scribe")
+            .assert_json_path("identity.description", "");
+        assert!(!overview.text().contains("lighthouse"));
+        for (path, template) in [
+            (format!("{documents}?limit=100"), DOCUMENTS),
+            (search.clone(), DOCUMENT_SEARCH),
+            (palette.clone(), PALETTE),
+        ] {
+            let page = acting(app.get(&path), actor).await;
+            assert_response(&page, "get", template, 200);
+            assert!(ids(&page).is_empty(), "{actor}: {path}");
+        }
+        for (path, template) in [
+            (format!("{documents}?parent_id={folder}"), DOCUMENTS),
+            (document.clone(), DOCUMENT),
+            (format!("{documents}/{imported}"), DOCUMENT),
+            (format!("{document}/comments"), COMMENTS),
+            (format!("{document}/versions"), VERSIONS),
+            (format!("{document}/versions/{version}"), VERSION),
+            (format!("{document}/attachments"), ATTACHMENTS),
+            (format!("{document}/attachments/{attachment}"), ATTACHMENT),
+        ] {
+            let response = acting(app.get(&path), actor).await;
+            assert_response(&response, "get", template, 404).assert_json_path("code", "not_found");
+        }
+        // A viewer's write is refused before any lookup, so a hidden document
+        // and one that never existed give the same answer to everyone.
+        let refusal = if actor == "viewer" { 403 } else { 404 };
+        let missing = format!("{documents}/{}", Uuid::new_v4());
+        let mut answers = Vec::new();
+        for target in [&document, &missing] {
+            let comment = acting(app.post(format!("{target}/comments")), actor)
+                .json(json!({"content": "Still here?"}))
+                .await;
+            assert_response(&comment, "post", COMMENTS, refusal);
+            let rename = acting(app.patch(target), actor)
+                .json(json!({"title": "Renamed"}))
+                .await;
+            assert_response(&rename, "patch", DOCUMENT, refusal);
+            answers.push([comment.json(), rename.json()]);
+        }
+        assert_eq!(answers[0], answers[1], "{actor}");
+    }
+    // Another workspace's admin learns nothing about either resource.
+    for (path, template) in [(&files_url, FILES), (&document, DOCUMENT)] {
+        assert_response(
+            &acting(app.get(path), "outsider").await,
+            "get",
+            template,
+            404,
+        );
+    }
+    let denials = laravel::db::query!(
+        "SELECT count(*) AS total FROM authorization_ledger_entries
+          WHERE workspace_id = {workspace} AND action = 'agent.read_identity' AND effect = 'deny'"
+    )
+    .select_one()
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(denials.try_get::<i64>("total").unwrap(), 3);
+
+    // Access follows the current manager.
+    let moved = acting(app.patch(&agent_url), "admin")
+        .json(json!({"manager_id": "member"}))
+        .await;
+    assert_response(&moved, "patch", AGENT, 200);
+    for (actor, files_status, document_status) in [("member", 200, 200), ("manager", 403, 404)] {
+        let response = acting(app.get(&files_url), actor).await;
+        assert_response(&response, "get", FILES, files_status);
+        let response = acting(app.get(&document), actor).await;
+        assert_response(&response, "get", DOCUMENT, document_status);
+    }
 }
