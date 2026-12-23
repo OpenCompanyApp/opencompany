@@ -24,6 +24,9 @@ updates:
           # The types follow the Node.js major in .node-version.
           - dependency-name: '@types/node'
             update-types: ['version-update:semver-major']
+          # vue-tsc and typescript-eslint don't support TypeScript 7 yet.
+          - dependency-name: typescript
+            update-types: ['version-update:semver-major']
       groups:
           # Every @tiptap package needs the same version, so a major moves them together.
           tiptap:
