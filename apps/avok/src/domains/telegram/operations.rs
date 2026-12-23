@@ -19,11 +19,7 @@ use crate::{
 
 /// Evaluate the shared policy against current workspace facts. The caller has
 /// already established a browser or Telegram identity and any token scopes.
-pub(crate) fn require(
-    workspace: &AuthorizedWorkspace,
-    actor: &str,
-    action: &str,
-) -> laravel::Result<()> {
+pub(crate) fn require(workspace: &AuthorizedWorkspace, actor: &str, action: &str) -> laravel::Result<()> {
     let facts = workspace.facts();
     let decision = opencompany_authz::decide(
         &opencompany_authz::Request {
@@ -103,8 +99,7 @@ pub(crate) async fn replay(scope: &WorkspaceScope, setting: &str, id: Uuid) -> l
                 .await?
                 .filter(|row| row.integration_setting_id == setting)
                 .ok_or_else(|| laravel::abort(404))?;
-            if row.avok_event.is_none() || matches!(row.status.as_str(), "processed" | "untrusted")
-            {
+            if row.avok_event.is_none() || matches!(row.status.as_str(), "processed" | "untrusted") {
                 return Err(conflict("This Telegram receipt cannot be replayed."));
             }
             telegram::replay(scope, &row).await?;
@@ -131,8 +126,7 @@ pub(crate) async fn retry(scope: &WorkspaceScope, setting: &str, id: Uuid) -> la
             if row.avok_key.is_none() || !matches!(row.status.as_str(), "failed" | "blocked") {
                 return Err(conflict("This Telegram delivery cannot be safely retried."));
             }
-            telegram::delivery_state(scope, row.id, "pending", Some(Timestamp::now()), None)
-                .await?;
+            telegram::delivery_state(scope, row.id, "pending", Some(Timestamp::now()), None).await?;
             SendDelivery {
                 workspace: scope.id(),
                 id,
@@ -145,11 +139,7 @@ pub(crate) async fn retry(scope: &WorkspaceScope, setting: &str, id: Uuid) -> la
 }
 
 /// Execute only local repairs here. Every target remains in the verified bot's workspace.
-pub(crate) async fn repair_local(
-    scope: &WorkspaceScope,
-    setting: &str,
-    actions: &[String],
-) -> laravel::Result<()> {
+pub(crate) async fn repair_local(scope: &WorkspaceScope, setting: &str, actions: &[String]) -> laravel::Result<()> {
     scope
         .serialize(async || {
             for action in actions {
@@ -185,11 +175,7 @@ pub(crate) async fn require_recovery_target(
             .await?
             .is_some_and(|row| row.integration_setting_id == setting)
     };
-    if exists {
-        Ok(())
-    } else {
-        Err(laravel::abort(404))
-    }
+    if exists { Ok(()) } else { Err(laravel::abort(404)) }
 }
 
 fn conflict(message: &'static str) -> laravel::Error {
@@ -227,9 +213,7 @@ pub(crate) async fn queue_test(
                 let Some(channel) = &lane.channel_id else {
                     continue;
                 };
-                ChatAccess::human(workspace, human)
-                    .readable_channel(channel)
-                    .await?;
+                ChatAccess::human(workspace, human).readable_channel(channel).await?;
                 let delivery = super::deliver::record_digest(
                     scope,
                     setting,

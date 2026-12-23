@@ -31,10 +31,7 @@ pub(crate) struct StartInput {
 }
 
 /// Start a sign-in for a device that has no credential yet.
-pub(crate) async fn start(
-    spa: Inject<Spa>,
-    Json(input): Json<StartInput>,
-) -> laravel::Result<Response> {
+pub(crate) async fn start(spa: Inject<Spa>, Json(input): Json<StartInput>) -> laravel::Result<Response> {
     let name = identity::name("device_name", &input.device_name, 100)?;
     if name.chars().any(unsafe_in_name) {
         return Err(InvalidInput::new()
@@ -45,10 +42,7 @@ pub(crate) async fn start(
     let requested = scopes.len();
     scopes.sort();
     scopes.dedup();
-    if scopes.is_empty()
-        || scopes.len() != requested
-        || scopes.iter().any(|scope| personal_scope(scope).is_none())
-    {
+    if scopes.is_empty() || scopes.len() != requested || scopes.iter().any(|scope| personal_scope(scope).is_none()) {
         return Err(InvalidInput::new()
             .with("scopes", "Supply one or more distinct, known scopes.")
             .into());
@@ -82,8 +76,7 @@ pub(crate) async fn start(
 /// A device name reaches the approval page and the audit log. Refuse the
 /// characters that could hide or reorder the text around it.
 fn unsafe_in_name(letter: char) -> bool {
-    letter.is_control()
-        || matches!(letter, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+    letter.is_control() || matches!(letter, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 
 /// The secret half of a sign-in, known to the device only.
@@ -111,14 +104,8 @@ pub(crate) async fn token(Json(input): Json<DeviceCodeInput>) -> laravel::Result
             )
                 .into_response());
         }
-        DevicePoll::Pending => (
-            ErrorCode::AuthorizationPending,
-            "The person has not answered yet.",
-        ),
-        DevicePoll::SlowDown => (
-            ErrorCode::SlowDown,
-            "Wait 5 seconds longer between requests.",
-        ),
+        DevicePoll::Pending => (ErrorCode::AuthorizationPending, "The person has not answered yet."),
+        DevicePoll::SlowDown => (ErrorCode::SlowDown, "Wait 5 seconds longer between requests."),
         DevicePoll::Denied => (ErrorCode::AccessDenied, "The sign-in was refused."),
         DevicePoll::Expired => (
             ErrorCode::ExpiredToken,
@@ -148,10 +135,7 @@ async fn user_code(principal: &Principal, request: &Request) -> laravel::Result<
 }
 
 /// Show the signed-in person what a code asks for, before they answer.
-pub(crate) async fn look_up(
-    principal: Principal,
-    request: Request,
-) -> laravel::Result<Json<PendingDevice>> {
+pub(crate) async fn look_up(principal: Principal, request: Request) -> laravel::Result<Json<PendingDevice>> {
     let code = user_code(&principal, &request).await?;
     DeviceAuthorization::pending(&principal, &code)
         .await?

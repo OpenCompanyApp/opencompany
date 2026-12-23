@@ -67,12 +67,7 @@ pub(super) struct PreparedRecords {
 
 impl Journal {
     /// Return the current point view, including draft trash and canonical IDs.
-    pub(super) fn row(
-        &self,
-        key: RowKey,
-        trashed: bool,
-        path: &str,
-    ) -> Option<Result<DataTableRow, ShellError>> {
+    pub(super) fn row(&self, key: RowKey, trashed: bool, path: &str) -> Option<Result<DataTableRow, ShellError>> {
         self.rows
             .get(&key)
             .map(|seen| point(seen, trashed, path, |r| r.deleted_at.is_some()))
@@ -82,12 +77,7 @@ impl Journal {
         self.rows.get(&key).is_some_and(|seen| seen.draft.is_some())
     }
 
-    pub(super) fn item(
-        &self,
-        id: &str,
-        trashed: bool,
-        path: &str,
-    ) -> Option<Result<ListItem, ShellError>> {
+    pub(super) fn item(&self, id: &str, trashed: bool, path: &str) -> Option<Result<ListItem, ShellError>> {
         self.items
             .get(id)
             .map(|seen| point(seen, trashed, path, |r| r.deleted_at.is_some()))
@@ -118,11 +108,7 @@ impl Journal {
     /// Columns that `next` changes although the script has not shown that it
     /// read them. It knows the rows a tool returned to it, the rows it created
     /// and the cells it already changed.
-    pub(super) fn unseen_columns(
-        &self,
-        row: &DataTableRow,
-        next: &rows::Cells,
-    ) -> BTreeSet<String> {
+    pub(super) fn unseen_columns(&self, row: &DataTableRow, next: &rows::Cells) -> BTreeSet<String> {
         let key = (row.table_id, row.id);
         let current = rows::cells(&row.data);
         let changed = rows::changed_columns(&current, next);
@@ -130,9 +116,7 @@ impl Journal {
             return BTreeSet::new();
         }
         match self.rows.get(&key).map(|seen| &seen.base) {
-            Some(Some(base)) => {
-                &changed - &rows::changed_columns(&rows::cells(&base.data), &current)
-            }
+            Some(Some(base)) => &changed - &rows::changed_columns(&rows::cells(&base.data), &current),
             Some(None) => BTreeSet::new(),
             None => changed,
         }
@@ -162,10 +146,7 @@ impl Journal {
     }
 
     pub(super) fn item_drafts(&self) -> Vec<ListItem> {
-        self.items
-            .values()
-            .filter_map(|seen| seen.draft.clone())
-            .collect()
+        self.items.values().filter_map(|seen| seen.draft.clone()).collect()
     }
 
     /// Stage an insert with a stable server-generated ID.
@@ -180,11 +161,7 @@ impl Journal {
         self.stage_row(row, Operation::CreateRow((table, id), data))
     }
 
-    pub(super) fn edit_row(
-        &mut self,
-        mut row: DataTableRow,
-        data: rows::Cells,
-    ) -> Result<DataTableRow, ShellError> {
+    pub(super) fn edit_row(&mut self, mut row: DataTableRow, data: rows::Cells) -> Result<DataTableRow, ShellError> {
         let key = (row.table_id, row.id);
         let mut next = rows::cells(&row.data);
         next.extend(data.clone());
@@ -194,11 +171,7 @@ impl Journal {
     }
 
     /// Stage a full replacement while retaining the legacy journal shape for merges.
-    pub(super) fn replace_row(
-        &mut self,
-        mut row: DataTableRow,
-        data: rows::Cells,
-    ) -> Result<DataTableRow, ShellError> {
+    pub(super) fn replace_row(&mut self, mut row: DataTableRow, data: rows::Cells) -> Result<DataTableRow, ShellError> {
         let key = (row.table_id, row.id);
         row.data = Value::Object(data.clone());
         row.updated_on = Some(now());
@@ -230,30 +203,17 @@ impl Journal {
         Ok(row)
     }
 
-    pub(super) fn create_item(
-        &mut self,
-        row: ListItem,
-        input: items::NewItem,
-    ) -> Result<ListItem, ShellError> {
+    pub(super) fn create_item(&mut self, row: ListItem, input: items::NewItem) -> Result<ListItem, ShellError> {
         let id = row.id.clone();
         self.stage_item(row, Operation::CreateItem(id, input))
     }
 
-    pub(super) fn edit_item(
-        &mut self,
-        row: ListItem,
-        input: items::ItemEdit,
-    ) -> Result<ListItem, ShellError> {
+    pub(super) fn edit_item(&mut self, row: ListItem, input: items::ItemEdit) -> Result<ListItem, ShellError> {
         let id = row.id.clone();
         self.stage_item(row, Operation::EditItem(id, input))
     }
 
-    pub(super) fn trash_item(
-        &mut self,
-        mut row: ListItem,
-        trashed: bool,
-        actor: &str,
-    ) -> Result<ListItem, ShellError> {
+    pub(super) fn trash_item(&mut self, mut row: ListItem, trashed: bool, actor: &str) -> Result<ListItem, ShellError> {
         let id = row.id.clone();
         row.deleted_at = trashed.then(now);
         row.deleted_by = trashed.then(|| actor.to_owned());
@@ -302,9 +262,7 @@ impl Journal {
 
     fn reserve(&mut self, bytes: usize) -> Result<(), ShellError> {
         self.bytes = self.bytes.saturating_add(bytes.saturating_add(256));
-        if self.bytes > 64 * 1024 * 1024
-            || self.rows.len() + self.items.len() + self.tasks.len() > 10_000
-        {
+        if self.bytes > 64 * 1024 * 1024 || self.rows.len() + self.items.len() + self.tasks.len() > 10_000 {
             return Err(ShellError::new(
                 "limit_exceeded",
                 "VFS record overlay exceeds its snapshot budget.",
@@ -317,16 +275,8 @@ impl Journal {
     /// Drop draft views while keeping every original record observation.
     pub(super) fn prepare(self) -> PreparedRecords {
         PreparedRecords {
-            rows: self
-                .rows
-                .into_iter()
-                .map(|(key, seen)| (key, seen.base))
-                .collect(),
-            items: self
-                .items
-                .into_iter()
-                .map(|(id, seen)| (id, seen.base))
-                .collect(),
+            rows: self.rows.into_iter().map(|(key, seen)| (key, seen.base)).collect(),
+            items: self.items.into_iter().map(|(id, seen)| (id, seen.base)).collect(),
             operations: self.operations,
             tasks: self.tasks.into_values().collect(),
         }
@@ -341,10 +291,7 @@ impl PreparedRecords {
         for op in &self.operations {
             match op {
                 Operation::EditRow(key, data) => {
-                    if let Some(cells) = merged
-                        .entry(*key)
-                        .or_insert_with(|| Some(rows::Cells::new()))
-                    {
+                    if let Some(cells) = merged.entry(*key).or_insert_with(|| Some(rows::Cells::new())) {
                         cells.extend(data.clone());
                     }
                 }
@@ -366,11 +313,7 @@ impl PreparedRecords {
             return Ok(());
         }
         let view = workspace(actor, "/").await.map_err(abort)?;
-        let tables = self
-            .rows
-            .iter()
-            .map(|((table, _), _)| *table)
-            .collect::<BTreeSet<_>>();
+        let tables = self.rows.iter().map(|((table, _), _)| *table).collect::<BTreeSet<_>>();
         let mut live = BTreeMap::<Uuid, DataTable>::new();
         for table in tables {
             let path = format!("/tables/by-id/{table}");
@@ -381,8 +324,7 @@ impl PreparedRecords {
         for &((table, id), ref base) in &self.rows {
             let Some(base) = base else { continue };
             let path = format!("/tables/by-id/{table}/rows/by-id/{id}.json");
-            let current =
-                optional(views::row(&view, &live[&table], id, base.deleted_at.is_some()).await)?;
+            let current = optional(views::row(&view, &live[&table], id, base.deleted_at.is_some()).await)?;
             match (merged.get(&(table, id)), &current) {
                 (Some(Some(edit)), Some(current)) => compare_cells(&path, base, current, edit)?,
                 _ => compare(&path, base, current.as_ref())?,
@@ -399,19 +341,17 @@ impl PreparedRecords {
                 .any(|op| matches!(op, Operation::TrashItem(key, _) if key == id))
             {
                 // A leaf must remain a leaf even for malformed historical data.
-                items::require_leaf(actor.scope(), id)
-                    .await
-                    .map_err(|error| {
-                        if error.status().as_u16() == 409 {
-                            abort(ShellError::new(
-                                "conflict",
-                                "The list item's children changed.",
-                                json!({"path": path, "diff": {"children": "present"}}),
-                            ))
-                        } else {
-                            error
-                        }
-                    })?;
+                items::require_leaf(actor.scope(), id).await.map_err(|error| {
+                    if error.status().as_u16() == 409 {
+                        abort(ShellError::new(
+                            "conflict",
+                            "The list item's children changed.",
+                            json!({"path": path, "diff": {"children": "present"}}),
+                        ))
+                    } else {
+                        error
+                    }
+                })?;
             }
         }
         Ok(())
@@ -432,9 +372,7 @@ impl PreparedRecords {
                     change.before.id.to_string(),
                     opencompany_authz::policy::ActionClass::ReversibleEdit,
                 )?;
-                tasks
-                    .publish(change, actor.events, actor.causality())
-                    .await?;
+                tasks.publish(change, actor.events, actor.causality()).await?;
             }
         }
         for op in self.operations {
@@ -450,9 +388,7 @@ impl PreparedRecords {
                     let (edit, base) = (rows::CellEdit::Replace, rows::RowBase::Compared);
                     rows::update_row(&editor, table, id, data, edit, base).await?;
                 }
-                Operation::TrashRow((table, id), true) => {
-                    rows::trash_row(&editor, table, id).await?
-                }
+                Operation::TrashRow((table, id), true) => rows::trash_row(&editor, table, id).await?,
                 Operation::TrashRow((table, id), false) => {
                     rows::restore_row(&editor, table, id).await?;
                 }
@@ -486,11 +422,7 @@ fn point<T: Clone>(
         .ok_or_else(|| not_found(path))
 }
 
-async fn lock_existing(
-    view: &crate::domains::workspace_view::WorkspaceView,
-    table: Uuid,
-    path: &str,
-) -> AppResult<()> {
+async fn lock_existing(view: &crate::domains::workspace_view::WorkspaceView, table: Uuid, path: &str) -> AppResult<()> {
     if optional(views::lock_table(view, table).await)?.is_none() {
         return Err(abort(ShellError::new(
             "conflict",
@@ -533,12 +465,7 @@ fn compare<T: Serialize>(path: &str, before: &T, current: Option<&T>) -> AppResu
 }
 
 /// Compare only the cells that an edit replaces, by the rule for all row edits.
-fn compare_cells(
-    path: &str,
-    base: &DataTableRow,
-    current: &DataTableRow,
-    edit: &rows::Cells,
-) -> AppResult<()> {
+fn compare_cells(path: &str, base: &DataTableRow, current: &DataTableRow, edit: &rows::Cells) -> AppResult<()> {
     let (read, saved) = (rows::cells(&base.data), rows::cells(&current.data));
     let mut next = saved.clone();
     next.extend(edit.clone());
@@ -581,9 +508,7 @@ pub(super) fn abort(error: ShellError) -> laravel::Error {
 pub(super) fn draft_row_version(row: &DataTableRow) -> String {
     format!(
         "staged:{}",
-        hex::encode(Sha256::digest(
-            json!([row.id, row.data, row.deleted_at]).to_string()
-        ))
+        hex::encode(Sha256::digest(json!([row.id, row.data, row.deleted_at]).to_string()))
     )
 }
 

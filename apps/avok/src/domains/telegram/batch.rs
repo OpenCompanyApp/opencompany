@@ -5,10 +5,7 @@ use opencompany_channels::{ConversationKind, Event, EventKind};
 /// Conversation address and sender must both match. Replies, media, bots and
 /// commands are independent intents and never enter an existing text batch.
 pub fn key(event: &Event) -> Option<String> {
-    let actor = event
-        .actor
-        .as_ref()
-        .filter(|actor| !actor.is_chat && !actor.is_bot)?;
+    let actor = event.actor.as_ref().filter(|actor| !actor.is_chat && !actor.is_bot)?;
     let to = event
         .destination
         .as_ref()

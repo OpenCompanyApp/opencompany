@@ -1,10 +1,7 @@
 //! Grep and rg search full content through the VFS. Read and display budgets
 //! apply independently, so a display cut never changes a piped result.
 
-use super::{
-    CommandContext, Result, Segment, browse::attach_truncation, glob::Pattern, mutation::output,
-    registry,
-};
+use super::{CommandContext, Result, Segment, browse::attach_truncation, glob::Pattern, mutation::output, registry};
 use crate::{FileKind, LiteralSearch, Options, ShellError};
 use pcre2::bytes::{Regex, RegexBuilder};
 use serde_json::json;
@@ -28,16 +25,11 @@ pub(super) fn normalize_rg(
     let literal_at = |index: usize| literal.get(index).copied().unwrap_or(false);
     let value_option = |word: &str| {
         let key = word.split('=').next().unwrap_or(word);
-        let canonical = spec
-            .long_aliases
-            .get(key)
-            .and_then(|v| v.as_str())
-            .unwrap_or(key);
+        let canonical = spec.long_aliases.get(key).and_then(|v| v.as_str()).unwrap_or(key);
         spec.value_options.iter().any(|option| option == canonical)
     };
     let pattern_from_option = words.iter().enumerate().any(|(i, word)| {
-        !literal_at(i)
-            && (word.starts_with("-e") || word == "--regexp" || word.starts_with("--regexp="))
+        !literal_at(i) && (word.starts_with("-e") || word == "--regexp" || word.starts_with("--regexp="))
     });
     let count_operands = |start: usize| {
         let mut count = 0;
@@ -109,7 +101,8 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
             &normalized.glob,
         )?;
         let mut result = search(cx, &args)?;
-        let note = "rg: ignored -r/-R: rg always recurses (in ripgrep -r means --replace, which the VFS does not support).";
+        let note =
+            "rg: ignored -r/-R: rg always recurses (in ripgrep -r means --replace, which the VFS does not support).";
         result.stderr = if result.stderr.is_empty() {
             note.to_owned()
         } else {
@@ -133,9 +126,13 @@ fn search(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment
     } else if let Some(values) = args.values.get("-e") {
         (values.clone(), 0)
     } else {
-        let pattern = args.operands.first().ok_or_else(|| ShellError::new("invalid_request",
-            format!("{} requires a pattern.", cx.name),
-            json!({"hint":format!("{} PATTERN [PATH ...], or {} -e PATTERN", cx.name, cx.name)})))?;
+        let pattern = args.operands.first().ok_or_else(|| {
+            ShellError::new(
+                "invalid_request",
+                format!("{} requires a pattern.", cx.name),
+                json!({"hint":format!("{} PATTERN [PATH ...], or {} -e PATTERN", cx.name, cx.name)}),
+            )
+        })?;
         (vec![*pattern], 1)
     };
     let matcher = if paths_only {
@@ -144,8 +141,7 @@ fn search(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment
         Some(matcher(cx, args, &patterns)?)
     };
     let mut paths = cx.run.paths(args, offset)?;
-    let recursive =
-        paths_only || rg && !(paths.is_empty() && cx.has_stdin) || args.has("-r") || args.has("-R");
+    let recursive = paths_only || rg && !(paths.is_empty() && cx.has_stdin) || args.has("-r") || args.has("-R");
     let display_cap = if cx.displaying {
         cx.run.limits.max_matches
     } else {
@@ -182,19 +178,16 @@ fn search(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment
             }
         }
         walk.stdin_count = stdin_count;
-        walk.sources
-            .extend((0..stdin_count).map(|_| Source::stdin(true)));
+        walk.sources.extend((0..stdin_count).map(|_| Source::stdin(true)));
         let hint_roots: Vec<_> = entries
             .iter()
             .filter(|entry| entry.kind == FileKind::Directory)
             .map(|entry| entry.path.clone())
             .collect();
         walk.breadth_first(cx, entries.into_iter())?;
-        walk_truncated =
-            walk.truncated_files || walk.truncated_depth && walk.explicit_depth.is_none();
-        let literal = args.has("-F")
-            || cx.invocation == "fgrep"
-            || (!rg && !args.has("-E") && cx.invocation != "egrep");
+        walk_truncated = walk.truncated_files || walk.truncated_depth && walk.explicit_depth.is_none();
+        let literal =
+            args.has("-F") || cx.invocation == "fgrep" || (!rg && !args.has("-E") && cx.invocation != "egrep");
         if literal
             && !paths_only
             && !args.has("-v")
@@ -247,10 +240,7 @@ fn search(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment
         }));
     }
     if paths_only {
-        let lines: Vec<_> = sources
-            .into_iter()
-            .filter_map(|source| source.label)
-            .collect();
+        let lines: Vec<_> = sources.into_iter().filter_map(|source| source.label).collect();
         let status = u8::from(lines.is_empty());
         let mut result = output(lines, "read");
         result.status = status;
@@ -303,11 +293,7 @@ fn search(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment
         if args.has("-I") && (std::str::from_utf8(&content).is_err() || content.contains(&0)) {
             continue;
         }
-        let label = if with_filename {
-            source.label.as_deref()
-        } else {
-            None
-        };
+        let label = if with_filename { source.label.as_deref() } else { None };
         let lines_before = lines.rows.len();
         let count = render.matches(
             cx,
@@ -389,19 +375,13 @@ fn search(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment
     };
     if display_truncated {
         diagnostic(
-            format!(
-                "showed {shown} of ≥{} matching lines",
-                shown.saturating_add(1)
-            ),
+            format!("showed {shown} of ≥{} matching lines", shown.saturating_add(1)),
             "maxMatches",
         );
     }
     if walk_truncated {
         diagnostic(
-            format!(
-                "searched {} files without finishing the walk",
-                cx.run.limits.max_files
-            ),
+            format!("searched {} files without finishing the walk", cx.run.limits.max_files),
             "maxFiles/maxDepth",
         );
     }
@@ -459,11 +439,7 @@ fn compressed(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Seg
         }
     }
     Ok(Segment {
-        stdout: if args.has("-q") {
-            Vec::new()
-        } else {
-            lines.into_bytes()
-        },
+        stdout: if args.has("-q") { Vec::new() } else { lines.into_bytes() },
         status: u8::from(!matched),
         class: Some("read-transform"),
         ..Segment::default()
@@ -535,9 +511,7 @@ impl Walk {
                 "xml" => &["xml"],
                 "json" => &["json"],
                 _ => {
-                    return Err(ShellError::invalid(format!(
-                        "rg: unsupported file type {value}."
-                    )));
+                    return Err(ShellError::invalid(format!("rg: unsupported file type {value}.")));
                 }
             };
             types.extend(extensions.iter().map(|value| (*value).to_owned()));
@@ -585,11 +559,11 @@ impl Walk {
                 continue;
             }
             self.has_directory = true;
-            let entries = match cx.run.filesystem.list_bounded(
-                &directory.path,
-                1000,
-                cx.run.limits.max_files.max(100),
-            ) {
+            let entries = match cx
+                .run
+                .filesystem
+                .list_bounded(&directory.path, 1000, cx.run.limits.max_files.max(100))
+            {
                 Ok(entries) => entries,
                 Err(_) => continue,
             };
@@ -602,11 +576,8 @@ impl Walk {
                     directories.push_back((entry, depth + 1));
                 } else {
                     if self.accepts(&entry)
-                        && self.sources.len().saturating_sub(self.stdin_count)
-                            >= cx.run.limits.max_files
-                        && !self
-                            .seen
-                            .contains(entry.canonical_path.as_ref().unwrap_or(&entry.path))
+                        && self.sources.len().saturating_sub(self.stdin_count) >= cx.run.limits.max_files
+                        && !self.seen.contains(entry.canonical_path.as_ref().unwrap_or(&entry.path))
                     {
                         self.truncated_files = true;
                         return Ok(());
@@ -619,16 +590,14 @@ impl Walk {
     }
 
     fn accepts(&self, entry: &crate::Entry) -> bool {
-        let matches =
-            |pattern: &Pattern| pattern.matches(&entry.name) || pattern.matches(&entry.path);
+        let matches = |pattern: &Pattern| pattern.matches(&entry.name) || pattern.matches(&entry.path);
         (self.includes.is_empty() || self.includes.iter().any(matches))
             && !self.excludes.iter().any(matches)
             && (self.types.is_empty()
-                || entry.name.rsplit_once('.').is_some_and(|(_, ext)| {
-                    self.types
-                        .iter()
-                        .any(|value| value.eq_ignore_ascii_case(ext))
-                }))
+                || entry
+                    .name
+                    .rsplit_once('.')
+                    .is_some_and(|(_, ext)| self.types.iter().any(|value| value.eq_ignore_ascii_case(ext))))
     }
 
     /// Keep a friendly path for the output and deduplicate by canonical identity.
@@ -676,12 +645,7 @@ fn matcher(cx: &CommandContext<'_, '_>, args: &Options<'_>, patterns: &[&str]) -
     }
     // Prevent expensive regexes from making one line an unbounded operation.
     let pattern = format!("(*LIMIT_MATCH=1000000)(*LIMIT_DEPTH=1000){body}");
-    let build = |utf| {
-        RegexBuilder::new()
-            .utf(utf)
-            .caseless(args.has("-i"))
-            .build(&pattern)
-    };
+    let build = |utf| RegexBuilder::new().utf(utf).caseless(args.has("-i")).build(&pattern);
     let invalid = || {
         ShellError::new(
             "invalid_request",
@@ -692,9 +656,7 @@ fn matcher(cx: &CommandContext<'_, '_>, args: &Options<'_>, patterns: &[&str]) -
         )
     };
     let binary = build(false).map_err(|_| invalid())?;
-    let text = build(true)
-        .or_else(|_| build(false))
-        .map_err(|_| invalid())?;
+    let text = build(true).or_else(|_| build(false)).map_err(|_| invalid())?;
     Ok(Matcher { text, binary })
 }
 
@@ -769,16 +731,11 @@ impl SearchOptions {
         out: &mut SearchOutput,
     ) -> Result<usize> {
         let binary = std::str::from_utf8(content).is_err();
-        let matcher = if binary {
-            &matcher.binary
-        } else {
-            &matcher.text
-        };
+        let matcher = if binary { &matcher.binary } else { &matcher.text };
         let initial = out.rows.len();
         let mut selected = Vec::new();
         let lines: Vec<_> = byte_lines(content).collect();
-        let regex_error =
-            || ShellError::invalid("Search regular expression exceeded its evaluation budget.");
+        let regex_error = || ShellError::invalid("Search regular expression exceeded its evaluation budget.");
         if self.max == 0 {
             return Ok(0);
         }
@@ -828,10 +785,7 @@ impl SearchOptions {
         let mut ranges: Vec<(usize, usize)> = Vec::new();
         for &index in &selected {
             let lower = index.saturating_sub(self.before);
-            let upper = index
-                .saturating_add(self.after)
-                .saturating_add(1)
-                .min(lines.len());
+            let upper = index.saturating_add(self.after).saturating_add(1).min(lines.len());
             if let Some(range) = ranges.last_mut().filter(|range| lower <= range.1) {
                 range.1 = upper;
             } else {

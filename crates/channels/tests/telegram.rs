@@ -6,12 +6,11 @@ use std::time::Duration;
 
 use http::{HeaderMap, HeaderValue, Method};
 use opencompany_channels::{
-    Adapter, Block, Button, ButtonAction, Card, CardKind, Content, ConversationKind, Destination,
-    Error, EventKind, FileRef, MessageRef, Outbound, RichText, SendOptions, Span, StreamPhase,
-    Upload, Webhook,
+    Adapter, Block, Button, ButtonAction, Card, CardKind, Content, ConversationKind, Destination, Error, EventKind,
+    FileRef, MessageRef, Outbound, RichText, SendOptions, Span, StreamPhase, Upload, Webhook,
     telegram::{
-        Config, SECRET_HEADER, Telegram, legacy_card_html, legacy_markdown_html, mini_app,
-        render_html, render_markdown_v2,
+        Config, SECRET_HEADER, Telegram, legacy_card_html, legacy_markdown_html, mini_app, render_html,
+        render_markdown_v2,
     },
 };
 use serde_json::{Value, json};
@@ -86,27 +85,14 @@ async fn reproduces_php_webhook_projections() {
     assert!(cases.len() >= 18);
     for case in cases {
         let wire = serde_json::to_vec(&case["update"]).unwrap();
-        let event = receive(&adapter, &headers, &wire)
-            .await
-            .unwrap()
-            .events
-            .remove(0);
-        let redelivery = receive(&adapter, &headers, &wire)
-            .await
-            .unwrap()
-            .events
-            .remove(0);
+        let event = receive(&adapter, &headers, &wire).await.unwrap().events.remove(0);
+        let redelivery = receive(&adapter, &headers, &wire).await.unwrap().events.remove(0);
         assert_eq!(event, redelivery);
         let expected = &case["php"];
-        assert_eq!(
-            event.idempotency_key,
-            case["update"]["update_id"].to_string()
-        );
+        assert_eq!(event.idempotency_key, case["update"]["update_id"].to_string());
         assert_eq!(event.provider_kind, expected["update_kind"]);
         let message = match &event.kind {
-            EventKind::Message { message }
-            | EventKind::Edit { message }
-            | EventKind::File { message } => {
+            EventKind::Message { message } | EventKind::Edit { message } | EventKind::File { message } => {
                 assert_eq!(expected["is_command"], false);
                 Some(message)
             }
@@ -127,10 +113,16 @@ async fn reproduces_php_webhook_projections() {
         };
         if let Some(message) = message {
             assert_eq!(message.text, expected["text"]);
-            let files = message.files.iter().map(|file| json!({
-                "kind": file.kind, "file_id": file.file_id, "file_unique_id": file.file_unique_id,
-                "file_name": file.file_name, "mime_type": file.mime_type,
-            })).collect::<Vec<_>>();
+            let files = message
+                .files
+                .iter()
+                .map(|file| {
+                    json!({
+                        "kind": file.kind, "file_id": file.file_id, "file_unique_id": file.file_unique_id,
+                        "file_name": file.file_name, "mime_type": file.mime_type,
+                    })
+                })
+                .collect::<Vec<_>>();
             assert_eq!(json!(files), expected["media"]);
             let destination = event.destination.unwrap();
             assert_eq!(destination.thread.as_deref(), Some("4"));
@@ -147,10 +139,7 @@ async fn reproduces_php_webhook_projections() {
                 "callback_query" => {
                     assert_eq!(projected["type"], "button");
                     assert_eq!(projected["interaction_id"], event.payload["id"]);
-                    assert_eq!(
-                        projected["inline_message_id"],
-                        event.payload["inline_message_id"]
-                    );
+                    assert_eq!(projected["inline_message_id"], event.payload["inline_message_id"]);
                 }
                 "message_reaction" => assert_eq!(projected["added"], json!(["👍"])),
                 "message_reaction_count" => {
@@ -460,10 +449,7 @@ async fn routes_direct_message_topics_and_validates_upload_limits() {
 }
 
 /// Serve a single Bot API response over loopback and capture the JSON request.
-fn serve_once(
-    status: &'static str,
-    response: Value,
-) -> (reqwest::Url, std::thread::JoinHandle<(String, Value)>) {
+fn serve_once(status: &'static str, response: Value) -> (reqwest::Url, std::thread::JoinHandle<(String, Value)>) {
     use std::{
         io::{BufRead, BufReader, Read, Write},
         net::TcpListener,
@@ -477,18 +463,13 @@ fn serve_once(
         let mut stream = loop {
             match listener.accept() {
                 Ok((stream, _)) => break stream,
-                Err(error)
-                    if error.kind() == std::io::ErrorKind::WouldBlock
-                        && std::time::Instant::now() < until =>
-                {
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock && std::time::Instant::now() < until => {
                     thread::sleep(Duration::from_millis(5))
                 }
                 Err(error) => panic!("test server failed to accept connection: {error}"),
             }
         };
-        stream
-            .set_read_timeout(Some(Duration::from_secs(5)))
-            .unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
         let mut reader = BufReader::new(&stream);
         let mut request_line = String::new();
         reader.read_line(&mut request_line).unwrap();
@@ -539,9 +520,6 @@ async fn exposes_php_rate_limit_delay_without_retrying() {
         }),
     );
     let (request, payload) = worker.join().unwrap();
-    assert_eq!(
-        request,
-        "POST /bot123:fixture-token/answerCallbackQuery HTTP/1.1\r\n"
-    );
+    assert_eq!(request, "POST /bot123:fixture-token/answerCallbackQuery HTTP/1.1\r\n");
     assert_eq!(payload, fixture["calls"][6]["payload"]);
 }

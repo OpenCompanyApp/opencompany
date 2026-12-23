@@ -31,17 +31,10 @@ where
     K: Serialize + DeserializeOwned + laravel::db::IntoExpr + Clone,
 {
     let request = PageRequest::parse_required(limit, cursor)?;
-    page_by(
-        query,
-        request,
-        ordering,
-        M::META.key.expr(),
-        descending,
-        |row| {
-            let (sort, id) = key(row);
-            (Some(sort), id)
-        },
-    )
+    page_by(query, request, ordering, M::META.key.expr(), descending, |row| {
+        let (sort, id) = key(row);
+        (Some(sort), id)
+    })
     .await
 }
 
@@ -52,8 +45,5 @@ pub(crate) fn invalid(field: &str, message: &str) -> laravel::Error {
 
 /// Treat user-supplied LIKE metacharacters as literal text in PostgreSQL.
 fn escape_like(value: &str) -> String {
-    value
-        .replace('\\', "\\\\")
-        .replace('%', "\\%")
-        .replace('_', "\\_")
+    value.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
 }

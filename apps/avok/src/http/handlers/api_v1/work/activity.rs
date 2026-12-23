@@ -68,10 +68,7 @@ pub(crate) async fn index(
         .as_deref()
         .map(|date| {
             if date.len() != 10 || date.parse::<Date>().is_err() {
-                return Err(invalid(
-                    "since",
-                    "Expected a UTC date in YYYY-MM-DD format.",
-                ));
+                return Err(invalid("since", "Expected a UTC date in YYYY-MM-DD format."));
             }
             format!("{date}T00:00:00Z")
                 .parse::<Timestamp>()
@@ -96,8 +93,7 @@ pub(crate) async fn index(
             kind,
             actor: input.actor_id.as_deref(),
             since,
-            hidden_approvals: &crate::domains::work::trash::hidden(&workspace, principal.id())
-                .await?,
+            hidden_approvals: &crate::domains::work::trash::hidden(&workspace, principal.id()).await?,
         },
         limit,
     )

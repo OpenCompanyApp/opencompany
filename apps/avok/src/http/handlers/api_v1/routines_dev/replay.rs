@@ -8,8 +8,7 @@ use laravel::{
 use serde_json::Value;
 
 use crate::{
-    domains::runtime::worker::ProcessAgentRun, http::handlers::api_v1::replay,
-    models::workspace_scope::WorkspaceScope,
+    domains::runtime::worker::ProcessAgentRun, http::handlers::api_v1::replay, models::workspace_scope::WorkspaceScope,
 };
 
 /// Hold the routine workspace fence inside the shared receipt transaction.
@@ -33,10 +32,7 @@ pub(super) async fn execute<'a>(
     .await?;
     for run in runs {
         // The sync queue can enter the full runtime in this HTTP request.
-        if Box::pin(ProcessAgentRun::publish(scope, run))
-            .await
-            .is_err()
-        {
+        if Box::pin(ProcessAgentRun::publish(scope, run)).await.is_err() {
             // The committed runtime row remains eligible for reconciliation.
             eprintln!("Routine run publication deferred to reconciliation.");
         }

@@ -73,9 +73,7 @@ pub(crate) async fn page(
     if cursor.is_none_or(|edge| edge.next) {
         query.order_by(Agent::name.asc()).order_by(Agent::id.asc())
     } else {
-        query
-            .order_by(Agent::name.desc())
-            .order_by(Agent::id.desc())
+        query.order_by(Agent::name.desc()).order_by(Agent::id.desc())
     }
     .limit(u64::from(limit))
     .get()
@@ -112,10 +110,7 @@ pub(crate) struct NewAgent<'a> {
 }
 
 /// Insert a provisioned account owned by this workspace.
-pub(crate) async fn insert_agent(
-    scope: &WorkspaceScope,
-    data: NewAgent<'_>,
-) -> laravel::Result<Agent> {
+pub(crate) async fn insert_agent(scope: &WorkspaceScope, data: NewAgent<'_>) -> laravel::Result<Agent> {
     let now = Timestamp::now();
     WorkspaceScope::create::<Agent>(
         scope,
@@ -175,26 +170,18 @@ pub(crate) async fn write_profile(
         sleeping_reason
     );
     WorkspaceScope::update(scope, agent.id.clone(), changes).await?;
-    find_agent(scope, &agent.id)
-        .await?
-        .ok_or_else(|| laravel::abort(404))
+    find_agent(scope, &agent.id).await?.ok_or_else(|| laravel::abort(404))
 }
 
 /// Attach the freshly created identity tree and reload the canonical profile.
-pub(crate) async fn attach_identity(
-    scope: &WorkspaceScope,
-    agent: &Agent,
-    folder: &str,
-) -> laravel::Result<Agent> {
+pub(crate) async fn attach_identity(scope: &WorkspaceScope, agent: &Agent, folder: &str) -> laravel::Result<Agent> {
     WorkspaceScope::update(
         scope,
         agent.id.clone(),
         ScopedChanges::default().set(Agent::docs_folder_id, folder)?,
     )
     .await?;
-    find_agent(scope, &agent.id)
-        .await?
-        .ok_or_else(|| laravel::abort(404))
+    find_agent(scope, &agent.id).await?.ok_or_else(|| laravel::abort(404))
 }
 
 /// Remove the account only after the domain has removed its identity and chat lookup.
@@ -219,9 +206,7 @@ pub(crate) async fn reports(scope: &WorkspaceScope, manager: &str) -> laravel::R
 
 /// Map each agent document folder to the managers of the agents that use it.
 /// Document policy decides with it who sees identity and memory documents.
-pub(crate) async fn folder_managers(
-    scope: &WorkspaceScope,
-) -> laravel::Result<BTreeMap<String, Vec<String>>> {
+pub(crate) async fn folder_managers(scope: &WorkspaceScope) -> laravel::Result<BTreeMap<String, Vec<String>>> {
     let mut folders = BTreeMap::<_, Vec<_>>::new();
     for agent in resident_agents(scope)
         .filter(Agent::docs_folder_id.is_not_null())
@@ -236,10 +221,7 @@ pub(crate) async fn folder_managers(
 }
 
 /// Fixture-only lookup by name. API record reads use stable agent IDs.
-pub(crate) async fn fixture_agent(
-    scope: &WorkspaceScope,
-    name: &str,
-) -> laravel::Result<Option<Agent>> {
+pub(crate) async fn fixture_agent(scope: &WorkspaceScope, name: &str) -> laravel::Result<Option<Agent>> {
     scope
         .query::<Agent>()
         .filter(Agent::kind.eq("agent"))
@@ -250,8 +232,6 @@ pub(crate) async fn fixture_agent(
 }
 
 /// Start a query with both workspace ownership and the agent discriminator.
-pub(crate) fn resident_agents(
-    scope: &WorkspaceScope,
-) -> super::workspace_scope::ScopedQuery<Agent> {
+pub(crate) fn resident_agents(scope: &WorkspaceScope) -> super::workspace_scope::ScopedQuery<Agent> {
     scope.query::<Agent>().filter(Agent::kind.eq("agent"))
 }

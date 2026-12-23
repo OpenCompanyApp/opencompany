@@ -48,11 +48,8 @@ impl RateLimit {
         let remaining = text(headers, "x-ratelimit-remaining").and_then(|value| value.parse().ok());
         let reset_at = text(headers, "x-ratelimit-reset")
             .and_then(|value| seconds_str(&value))
-            .and_then(|value| {
-                OffsetDateTime::from_unix_timestamp_nanos(value.as_nanos() as i128).ok()
-            });
-        let reset_after =
-            text(headers, "x-ratelimit-reset-after").and_then(|value| seconds_str(&value));
+            .and_then(|value| OffsetDateTime::from_unix_timestamp_nanos(value.as_nanos() as i128).ok());
+        let reset_after = text(headers, "x-ratelimit-reset-after").and_then(|value| seconds_str(&value));
         let scope = match text(headers, "x-ratelimit-scope").as_deref() {
             Some("user") => Some(RateLimitScope::User),
             Some("global") => Some(RateLimitScope::Global),
@@ -60,8 +57,7 @@ impl RateLimit {
             _ => None,
         };
         let global = scope == Some(RateLimitScope::Global)
-            || text(headers, "x-ratelimit-global")
-                .is_some_and(|value| value.trim().eq_ignore_ascii_case("true"));
+            || text(headers, "x-ratelimit-global").is_some_and(|value| value.trim().eq_ignore_ascii_case("true"));
         let present = [
             bucket.is_some(),
             limit.is_some(),
@@ -162,17 +158,13 @@ mod tests {
         let limit = RateLimit::parse(&headers).unwrap();
         assert_eq!(limit.bucket.as_deref(), Some("abcd1234"));
         assert_eq!((limit.limit, limit.remaining), (Some(5), Some(0)));
-        let reset_at = OffsetDateTime::from_unix_timestamp(1_796_223_601).unwrap()
-            + time::Duration::milliseconds(250);
+        let reset_at = OffsetDateTime::from_unix_timestamp(1_796_223_601).unwrap() + time::Duration::milliseconds(250);
         assert_eq!(limit.reset_at, Some(reset_at));
         assert_eq!(limit.scope, Some(RateLimitScope::Shared));
         assert!(limit.exhausted());
         assert_eq!(retry_after(&headers, None), Some(Duration::from_secs(2)));
         let body = serde_json::json!({ "retry_after": 1.25, "global": false });
-        assert_eq!(
-            retry_after(&headers, Some(&body)),
-            Some(Duration::from_millis(1250))
-        );
+        assert_eq!(retry_after(&headers, Some(&body)), Some(Duration::from_millis(1250)));
     }
 
     #[test]

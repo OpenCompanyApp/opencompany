@@ -74,21 +74,18 @@ pub(crate) async fn workspace_search(
 ) -> laravel::Result<Page<SearchHit>> {
     let scope = workspace.scope();
     let id_page = || {
-        PageRequest::<String, String>::parse(limit, cursor)?
-            .validate_keys(|key, id| valid_id(id) && key == Some(id))
+        PageRequest::<String, String>::parse(limit, cursor)?.validate_keys(|key, id| valid_id(id) && key == Some(id))
     };
     match kind {
         SearchKind::Users => {
             let page = id_page()?;
             let people = global_tables::search_workspace_people(scope, term, user_type).await?;
             Ok(
-                page_directory(people, page, |row| (row.id.clone(), row.id.clone()))?.project(
-                    |row| {
-                        let mut hit = SearchHit::new(row.id, "user", Some(row.name), None);
-                        hit.user_type = Some(row.kind);
-                        hit
-                    },
-                ),
+                page_directory(people, page, |row| (row.id.clone(), row.id.clone()))?.project(|row| {
+                    let mut hit = SearchHit::new(row.id, "user", Some(row.name), None);
+                    hit.user_type = Some(row.kind);
+                    hit
+                }),
             )
         }
         SearchKind::Channels => {
@@ -101,13 +98,11 @@ pub(crate) async fn workspace_search(
         SearchKind::Messages => {
             let page = id_page()?;
             let readable = readable_channels(workspace, principal).await?;
-            Ok(search::messages(scope, &readable, term, page)
-                .await?
-                .project(|row| {
-                    let mut hit = SearchHit::new(row.id, "message", None, Some(row.content));
-                    hit.channel_id = Some(row.channel_id);
-                    hit
-                }))
+            Ok(search::messages(scope, &readable, term, page).await?.project(|row| {
+                let mut hit = SearchHit::new(row.id, "message", None, Some(row.content));
+                hit.channel_id = Some(row.channel_id);
+                hit
+            }))
         }
         SearchKind::Documents => {
             let page = id_page()?;
@@ -122,22 +117,16 @@ pub(crate) async fn workspace_search(
                 .project(|row| SearchHit::new(row.id, "document", Some(row.title), None)))
         }
         SearchKind::Tasks => {
-            let page = PageRequest::<Uuid, Uuid>::parse(limit, cursor)?
-                .validate_keys(|key, id| key == Some(id))?;
+            let page = PageRequest::<Uuid, Uuid>::parse(limit, cursor)?.validate_keys(|key, id| key == Some(id))?;
             let readable = readable_channels(workspace, principal).await?;
             Ok(search::tasks(scope, term, &readable, page)
                 .await?
-                .project(|row| {
-                    SearchHit::new(row.id.to_string(), "task", Some(row.title), row.description)
-                }))
+                .project(|row| SearchHit::new(row.id.to_string(), "task", Some(row.title), row.description)))
         }
     }
 }
 
-async fn readable_channels(
-    workspace: &AuthorizedWorkspace,
-    principal: &Principal,
-) -> laravel::Result<Vec<String>> {
+async fn readable_channels(workspace: &AuthorizedWorkspace, principal: &Principal) -> laravel::Result<Vec<String>> {
     Ok(ChatAccess::human(workspace, principal.id())
         .readable_channels(None, None)
         .await?

@@ -8,9 +8,7 @@ use laravel::{
 };
 use serde_json::Value;
 
-use crate::models::workspace_scope::{
-    Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope,
-};
+use crate::models::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
 
 /// Telegram identity link or interactive card action.
 #[model(table = "telegram_interactions")]
@@ -52,9 +50,7 @@ pub(crate) async fn issue_link(
             .set(Interaction::interaction_type, "identity_link")?
             .set(
                 Interaction::payload,
-                Some(
-                    serde_json::json!({"telegram_user_id": external_id, "display_name": username}),
-                ),
+                Some(serde_json::json!({"telegram_user_id": external_id, "display_name": username})),
             )?
             .set(Interaction::expires_at, Some(expires))?,
     )
@@ -63,10 +59,7 @@ pub(crate) async fn issue_link(
 }
 
 /// Load a link inside the workspace already authorized for the human.
-pub(crate) async fn link(
-    scope: &WorkspaceScope,
-    token: &str,
-) -> laravel::Result<Option<Interaction>> {
+pub(crate) async fn link(scope: &WorkspaceScope, token: &str) -> laravel::Result<Option<Interaction>> {
     scope
         .query::<Interaction>()
         .filter(Interaction::token.eq(token) & Interaction::interaction_type.eq("identity_link"))
@@ -93,15 +86,10 @@ pub(crate) async fn expired_count(scope: &WorkspaceScope, setting: &str) -> lara
     expired(scope, setting).count().await
 }
 
-fn expired(
-    scope: &WorkspaceScope,
-    setting: &str,
-) -> crate::models::workspace_scope::ScopedQuery<Interaction> {
+fn expired(scope: &WorkspaceScope, setting: &str) -> crate::models::workspace_scope::ScopedQuery<Interaction> {
     scope
         .query::<Interaction>()
-        .filter(
-            Interaction::integration_setting_id.eq(setting) & Interaction::resolved_at.is_null(),
-        )
+        .filter(Interaction::integration_setting_id.eq(setting) & Interaction::resolved_at.is_null())
         .filter(Interaction::expires_at.le(Some(Timestamp::now())))
 }
 
@@ -155,10 +143,7 @@ pub(crate) async fn open_approval(
 ) -> laravel::Result<Option<Interaction>> {
     scope
         .query::<Interaction>()
-        .filter(
-            Interaction::integration_setting_id.eq(setting)
-                & Interaction::interaction_type.eq("approval"),
-        )
+        .filter(Interaction::integration_setting_id.eq(setting) & Interaction::interaction_type.eq("approval"))
         .filter(Interaction::token.eq(token) & Interaction::resolved_at.is_null())
         .filter(Interaction::expires_at.gt(Some(Timestamp::now())))
         .first()
@@ -166,12 +151,7 @@ pub(crate) async fn open_approval(
 }
 
 /// Close a button after Work consumes its decision in the same commit.
-pub(crate) async fn close_approval(
-    scope: &WorkspaceScope,
-    id: Uuid,
-    actor: &str,
-    status: &str,
-) -> laravel::Result<()> {
+pub(crate) async fn close_approval(scope: &WorkspaceScope, id: Uuid, actor: &str, status: &str) -> laravel::Result<()> {
     WorkspaceScope::update::<Interaction>(
         scope,
         id,

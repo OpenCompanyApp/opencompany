@@ -24,17 +24,12 @@ pub async fn disk(scope: &WorkspaceScope, id: &str) -> laravel::Result<Workspace
     if !valid_id(id) {
         return Err(laravel::abort(404));
     }
-    rows::disk(scope, id)
-        .await?
-        .ok_or_else(|| laravel::abort(404))
+    rows::disk(scope, id).await?.ok_or_else(|| laravel::abort(404))
 }
 
 /// Resolve the requested disk or lazily create a private local default.
 /// The caller holds the Files lock, including when a workspace has no disk yet.
-pub(super) async fn choose(
-    scope: &WorkspaceScope,
-    selected: Option<&str>,
-) -> laravel::Result<WorkspaceDisk> {
+pub(super) async fn choose(scope: &WorkspaceScope, selected: Option<&str>) -> laravel::Result<WorkspaceDisk> {
     if let Some(id) = selected {
         let disk = disk(scope, id).await?;
         if !disk.enabled {
@@ -44,9 +39,7 @@ pub(super) async fn choose(
     }
     let disks = rows::disks(scope).await?;
     if let Some(default) = disks.iter().find(|disk| disk.is_default && disk.enabled) {
-        return rows::disk(scope, &default.id)
-            .await?
-            .ok_or_else(|| laravel::abort(404));
+        return rows::disk(scope, &default.id).await?.ok_or_else(|| laravel::abort(404));
     }
     if let Some(disk) = disks.into_iter().find(|disk| disk.enabled) {
         return Ok(disk);
@@ -65,17 +58,14 @@ pub(crate) fn options(value: Option<&Value>) -> laravel::Result<Map<String, Valu
     for (name, value) in map {
         let valid = match name.as_str() {
             "endpoint" | "root" | "port" if value.is_null() => true,
-            "key" | "secret" | "region" | "bucket" | "endpoint" | "host" | "port" | "username"
-            | "password" | "private_key" | "passphrase" | "root" => value
+            "key" | "secret" | "region" | "bucket" | "endpoint" | "host" | "port" | "username" | "password"
+            | "private_key" | "passphrase" | "root" => value
                 .as_str()
                 .is_some_and(|text| !text.trim().is_empty() && text.chars().count() <= 16_384),
             _ => false,
         };
         if !valid {
-            return Err(invalid(
-                "config",
-                "A storage option is unsupported or invalid.",
-            ));
+            return Err(invalid("config", "A storage option is unsupported or invalid."));
         }
     }
     Ok(map.clone())
@@ -118,10 +108,7 @@ fn s3(settings: &FileSettings, config: &Map<String, Value>) -> laravel::Result<S
     let dns_label = |text: &str, dots: bool| {
         (1..=63).contains(&text.len())
             && text.bytes().all(|byte| {
-                byte.is_ascii_lowercase()
-                    || byte.is_ascii_digit()
-                    || byte == b'-'
-                    || (dots && byte == b'.')
+                byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || (dots && byte == b'.')
             })
     };
     if !dns_label(bucket, true) || !dns_label(region, false) {
@@ -129,15 +116,10 @@ fn s3(settings: &FileSettings, config: &Map<String, Value>) -> laravel::Result<S
     }
     let endpoint = if let Some(endpoint) = config.get("endpoint").and_then(Value::as_str) {
         let endpoint = endpoint.trim_end_matches('/');
-        if !settings
-            .s3_endpoints
-            .iter()
-            .any(|allowed| allowed == endpoint)
-        {
+        if !settings.s3_endpoints.iter().any(|allowed| allowed == endpoint) {
             return Err(invalid("config", "The S3 endpoint is unavailable."));
         }
-        let url = url::Url::parse(endpoint)
-            .map_err(|_| invalid("config", "The S3 endpoint is invalid."))?;
+        let url = url::Url::parse(endpoint).map_err(|_| invalid("config", "The S3 endpoint is invalid."))?;
         if !matches!(url.scheme(), "http" | "https")
             || url.host_str().is_none()
             || !url.username().is_empty()
@@ -159,11 +141,7 @@ fn s3(settings: &FileSettings, config: &Map<String, Value>) -> laravel::Result<S
         .path_style())
 }
 
-fn validate(
-    settings: &FileSettings,
-    driver: &str,
-    config: &Map<String, Value>,
-) -> laravel::Result<()> {
+fn validate(settings: &FileSettings, driver: &str, config: &Map<String, Value>) -> laravel::Result<()> {
     match driver {
         "local" => Ok(()),
         "s3" => s3(settings, config).map(|_| ()),
@@ -220,10 +198,7 @@ pub(crate) async fn create_disk(
     options: &Map<String, Value>,
 ) -> laravel::Result<WorkspaceDisk> {
     validate(settings, driver, options)?;
-    super::mutate(scope, || async {
-        create_locked(scope, name, driver, options).await
-    })
-    .await
+    super::mutate(scope, || async { create_locked(scope, name, driver, options).await }).await
 }
 
 /// Merge supplied settings, preserve masked legacy values and protect the default.
@@ -262,9 +237,7 @@ pub(crate) async fn update_disk(
                 }
             }
             validate(settings, &row.driver, &merged)?;
-            changes.config = Some(laravel::crypt::encrypt_string(&serde_json::to_string(
-                &merged,
-            )?)?);
+            changes.config = Some(laravel::crypt::encrypt_string(&serde_json::to_string(&merged)?)?);
         }
         rows::change_disk(scope, id, changes).await?;
         disk(scope, id).await
@@ -326,12 +299,7 @@ pub(crate) async fn test(settings: &FileSettings, disk: &WorkspaceDisk) -> larav
     use futures_util::StreamExt as _;
     let failure = || invalid("disk", "Could not connect to this storage disk.");
     let disk = open(settings, disk).map_err(|_| failure())?;
-    if disk
-        .directories("")
-        .next()
-        .await
-        .is_some_and(|result| result.is_err())
-    {
+    if disk.directories("").next().await.is_some_and(|result| result.is_err()) {
         return Err(failure());
     }
     Ok(())

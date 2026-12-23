@@ -186,10 +186,8 @@ impl AuthorizationStateStore for OAuthVault {
     async fn save(&self, state: &str, pending: &PendingAuthorization) -> Result<(), Error> {
         let browser = self.browser.as_ref().ok_or_else(failure)?;
         let now = Timestamp::now();
-        let expires_at = Timestamp::from_second(
-            now.as_second() + PendingAuthorization::MAX_AGE.as_secs() as i64,
-        )
-        .map_err(|_| failure())?;
+        let expires_at = Timestamp::from_second(now.as_second() + PendingAuthorization::MAX_AGE.as_secs() as i64)
+            .map_err(|_| failure())?;
         mcp_vault::store_pending(
             &self.scope,
             NewPendingGrant {

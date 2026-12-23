@@ -72,9 +72,7 @@
 //! maps [`PayloadError`] into its own error type.
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-compile_error!(
-    "opencompany-sandbox supports Unix only: Linux in production, macOS for development"
-);
+compile_error!("opencompany-sandbox supports Unix only: Linux in production, macOS for development");
 
 mod child;
 mod error;
@@ -87,18 +85,12 @@ mod seccomp;
 pub mod selftest;
 mod supervisor;
 
-pub use child::{
-    CHILD_SUBCOMMAND, DESCRIPTORS_CLOSED_ENV, LIMITS_ENV, PARENT_PID_ENV, is_child_invocation,
-    run_child,
-};
+pub use child::{CHILD_SUBCOMMAND, DESCRIPTORS_CLOSED_ENV, LIMITS_ENV, PARENT_PID_ENV, is_child_invocation, run_child};
 pub use error::{STDERR_TAIL_BYTES, SandboxError, StderrTail};
 pub use isolation::{
-    EXIT_ADDRESS_SPACE, EXIT_CORE_DUMPS, EXIT_CPU, EXIT_DESCRIPTORS, EXIT_FILE_SIZE,
-    EXIT_OPEN_FILES, EXIT_PARENT_LINK, EXIT_PROTOCOL, EXIT_SYSCALL_FILTER, EXIT_WALL_WATCHDOG,
-    IsolationReport, WALL_TIMEOUT_MARKER,
+    EXIT_ADDRESS_SPACE, EXIT_CORE_DUMPS, EXIT_CPU, EXIT_DESCRIPTORS, EXIT_FILE_SIZE, EXIT_OPEN_FILES, EXIT_PARENT_LINK,
+    EXIT_PROTOCOL, EXIT_SYSCALL_FILTER, EXIT_WALL_WATCHDOG, IsolationReport, WALL_TIMEOUT_MARKER,
 };
-pub use limits::{
-    InvalidLimits, Limits, MIN_ADDRESS_SPACE_BYTES, MIN_OPEN_FILES, MIN_OUTPUT_BYTES,
-};
+pub use limits::{InvalidLimits, Limits, MIN_ADDRESS_SPACE_BYTES, MIN_OPEN_FILES, MIN_OUTPUT_BYTES};
 pub use payload::{ChildContext, PROBE_PAYLOAD, PayloadError, PayloadFn, Registry};
 pub use supervisor::{Sandbox, Worker};

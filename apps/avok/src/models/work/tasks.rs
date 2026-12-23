@@ -34,10 +34,7 @@ fn runs(scope: &WorkspaceScope, readable: &[String]) -> ScopedQuery<AgentRun> {
 }
 
 /// Load the single logical run by task under the tenant predicate.
-pub(crate) async fn task_run(
-    scope: &WorkspaceScope,
-    task: Uuid,
-) -> laravel::Result<Option<AgentRun>> {
+pub(crate) async fn task_run(scope: &WorkspaceScope, task: Uuid) -> laravel::Result<Option<AgentRun>> {
     scope
         .query::<AgentRun>()
         .filter(AgentRun::task_id.eq(task))
@@ -51,11 +48,7 @@ fn steps(scope: &WorkspaceScope, task: Uuid) -> ScopedQuery<ToolStep> {
 }
 
 /// Resolve the requested step only under the task in the URL.
-pub(crate) async fn step(
-    scope: &WorkspaceScope,
-    task: Uuid,
-    id: Uuid,
-) -> laravel::Result<Option<ToolStep>> {
+pub(crate) async fn step(scope: &WorkspaceScope, task: Uuid, id: Uuid) -> laravel::Result<Option<ToolStep>> {
     steps(scope, task).filter(ToolStep::id.eq(id)).first().await
 }
 
@@ -102,11 +95,7 @@ impl TaskDraft {
 }
 
 /// Persist server-owned source and requester with the validated metadata.
-pub(crate) async fn create_task(
-    scope: &WorkspaceScope,
-    actor: &str,
-    draft: &TaskDraft,
-) -> laravel::Result<RunTask> {
+pub(crate) async fn create_task(scope: &WorkspaceScope, actor: &str, draft: &TaskDraft) -> laravel::Result<RunTask> {
     WorkspaceScope::create::<RunTask>(
         scope,
         Uuid::new_v4(),
@@ -124,11 +113,7 @@ pub(crate) async fn create_task(
 }
 
 /// Write only allowed metadata. The caller locks and validates runtime state.
-pub(crate) async fn update_task(
-    scope: &WorkspaceScope,
-    task: Uuid,
-    draft: &TaskDraft,
-) -> laravel::Result<RunTask> {
+pub(crate) async fn update_task(scope: &WorkspaceScope, task: Uuid, draft: &TaskDraft) -> laravel::Result<RunTask> {
     WorkspaceScope::update::<RunTask>(scope, task, draft.changes()?).await?;
     scope
         .find::<RunTask>(task)
@@ -159,11 +144,7 @@ pub(crate) async fn set_state(
                 .set(RunTask::started_at, task.started_at.unwrap_or(now))?
                 .set(RunTask::completed_at, None::<Timestamp>)?
         }
-        "completed" | "failed" => {
-            changes = changes
-                .set(RunTask::completed_at, now)?
-                .set(RunTask::result, result)?
-        }
+        "completed" | "failed" => changes = changes.set(RunTask::completed_at, now)?.set(RunTask::result, result)?,
         "cancelled" => changes = changes.set(RunTask::completed_at, now)?,
         _ => {}
     }
@@ -223,23 +204,13 @@ pub(crate) async fn write_step(
 }
 
 /// Read the task through the runtime model's workspace boundary.
-pub(crate) async fn find_task(
-    scope: &WorkspaceScope,
-    id: Uuid,
-) -> laravel::Result<Option<RunTask>> {
+pub(crate) async fn find_task(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Option<RunTask>> {
     scope.find::<RunTask>(id).await
 }
 
 /// Look up a fixture by its stable title in the fixture scope.
-pub(crate) async fn find_title(
-    scope: &WorkspaceScope,
-    title: &str,
-) -> laravel::Result<Option<RunTask>> {
-    scope
-        .query::<RunTask>()
-        .filter(RunTask::title.eq(title))
-        .first()
-        .await
+pub(crate) async fn find_title(scope: &WorkspaceScope, title: &str) -> laravel::Result<Option<RunTask>> {
+    scope.query::<RunTask>().filter(RunTask::title.eq(title)).first().await
 }
 
 /// Validated filters for a workspace root task listing.
@@ -268,12 +239,8 @@ pub(crate) async fn root_page(
     }
     for condition in [
         filters.agent_id.map(|value| RunTask::agent_id.eq(value)),
-        filters
-            .requester_id
-            .map(|value| RunTask::requester_id.eq(value)),
-        filters
-            .channel_id
-            .map(|value| RunTask::channel_id.eq(value)),
+        filters.requester_id.map(|value| RunTask::requester_id.eq(value)),
+        filters.channel_id.map(|value| RunTask::channel_id.eq(value)),
         filters.kind.map(|value| RunTask::r#type.eq(value)),
         filters.priority.map(|value| RunTask::priority.eq(value)),
         filters.source.map(|value| RunTask::source.eq(value)),
@@ -305,22 +272,13 @@ pub(crate) struct TaskCounts {
 }
 
 /// Count only direct roots, matching the root-task list.
-pub(crate) async fn root_counts(
-    scope: &WorkspaceScope,
-    readable: &[String],
-) -> laravel::Result<TaskCounts> {
+pub(crate) async fn root_counts(scope: &WorkspaceScope, readable: &[String]) -> laravel::Result<TaskCounts> {
     let roots = || tasks(scope, readable).filter(RunTask::parent_task_id.is_null());
     Ok(TaskCounts {
         total: roots().count().await?,
-        pending: roots()
-            .filter(RunTask::status.eq("pending"))
-            .count()
-            .await?,
+        pending: roots().filter(RunTask::status.eq("pending")).count().await?,
         active: roots().filter(RunTask::status.eq("active")).count().await?,
-        completed: roots()
-            .filter(RunTask::status.eq("completed"))
-            .count()
-            .await?,
+        completed: roots().filter(RunTask::status.eq("completed")).count().await?,
     })
 }
 
@@ -362,10 +320,7 @@ pub(crate) async fn related_task(
     readable: &[String],
     task: Uuid,
 ) -> laravel::Result<Option<RunTask>> {
-    tasks(scope, readable)
-        .filter(RunTask::id.eq(task))
-        .first()
-        .await
+    tasks(scope, readable).filter(RunTask::id.eq(task)).first().await
 }
 
 /// Resolve the run on a task detail page under the same channel boundary.
@@ -374,10 +329,7 @@ pub(crate) async fn related_run(
     readable: &[String],
     task: Uuid,
 ) -> laravel::Result<Option<AgentRun>> {
-    runs(scope, readable)
-        .filter(AgentRun::task_id.eq(task))
-        .first()
-        .await
+    runs(scope, readable).filter(AgentRun::task_id.eq(task)).first().await
 }
 
 /// Count visible direct children, steps and completed steps for one summary.

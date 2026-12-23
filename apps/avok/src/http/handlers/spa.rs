@@ -29,9 +29,7 @@ impl Spa {
         let distribution = env
             .get::<PathBuf>("SPA_DIST_DIR")
             .unwrap_or_else(|| PathBuf::from("public"));
-        let base_path = env
-            .get::<String>("SPA_BASE_PATH")
-            .unwrap_or_else(|| "/".into());
+        let base_path = env.get::<String>("SPA_BASE_PATH").unwrap_or_else(|| "/".into());
         let base_path = if base_path == "/" {
             base_path
         } else {
@@ -70,8 +68,7 @@ impl Spa {
         if self.base_path == "/" {
             return Some(path);
         }
-        path.strip_prefix(&self.base_path)
-            .filter(|path| path.starts_with('/'))
+        path.strip_prefix(&self.base_path).filter(|path| path.starts_with('/'))
     }
 }
 
@@ -143,9 +140,7 @@ pub(crate) async fn serve(spa: Inject<Spa>, request: Request) -> laravel::Result
         .oneshot(file_request)
         .await?;
     if response.status() == StatusCode::NOT_FOUND && html_navigation {
-        return Ok(Response::new(File::new(
-            spa.distribution.join("index.html"),
-        )));
+        return Ok(Response::new(File::new(spa.distribution.join("index.html"))));
     }
     Ok(Response::from_http(response.map(axum::body::Body::new)))
 }

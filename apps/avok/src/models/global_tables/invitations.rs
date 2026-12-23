@@ -4,8 +4,7 @@ use laravel::{db, str::Uuid};
 use serde::Serialize;
 
 use super::{
-    WorkspaceSummary, account, account_by_email, attach_member, create_account, lock_onboarding,
-    record_identity_event,
+    WorkspaceSummary, account, account_by_email, attach_member, create_account, lock_onboarding, record_identity_event,
 };
 use crate::models::user::Account;
 
@@ -30,32 +29,38 @@ struct Inviter {
 
 /// The token is the pre-scope credential for reading and accepting an invite.
 /// Only active invites are returned. Redemption locks the row before using it.
-pub(crate) async fn active_invitation(
-    token: &str,
-    lock: bool,
-) -> laravel::Result<Option<Invitation>> {
+pub(crate) async fn active_invitation(token: &str, lock: bool) -> laravel::Result<Option<Invitation>> {
     if token.is_empty() || token.len() > 64 {
         return Ok(None);
     }
     // Both branches use the same transaction-bound connection and exact token predicate.
     let row = if lock {
-        db::query!("SELECT i.id, i.workspace_id, i.email, i.role, i.inviter_id,
+        db::query!(
+            "SELECT i.id, i.workspace_id, i.email, i.role, i.inviter_id,
                            to_char(i.created_at + INTERVAL '7 days', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS expires_at
                     FROM public.workspace_invitations i WHERE i.token = {token} AND i.accepted_at IS NULL
-                    AND i.created_at > timezone('UTC', now()) - INTERVAL '7 days' FOR UPDATE")
-            .select_one().await?
+                    AND i.created_at > timezone('UTC', now()) - INTERVAL '7 days' FOR UPDATE"
+        )
+        .select_one()
+        .await?
     } else {
-        db::query!("SELECT i.id, i.workspace_id, i.email, i.role, i.inviter_id,
+        db::query!(
+            "SELECT i.id, i.workspace_id, i.email, i.role, i.inviter_id,
                            to_char(i.created_at + INTERVAL '7 days', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS expires_at
                     FROM public.workspace_invitations i WHERE i.token = {token} AND i.accepted_at IS NULL
-                    AND i.created_at > timezone('UTC', now()) - INTERVAL '7 days'")
-            .select_one().await?
+                    AND i.created_at > timezone('UTC', now()) - INTERVAL '7 days'"
+        )
+        .select_one()
+        .await?
     };
     let Some(row) = row else { return Ok(None) };
     let workspace_id: Uuid = row.try_get("workspace_id")?;
     let inviter_id: String = row.try_get("inviter_id")?;
-    let summary = db::query!("SELECT id::text AS id, name, slug, icon, color FROM public.workspaces WHERE id = {workspace_id}")
-        .select_one_as().await?.ok_or_else(|| laravel::abort(404))?;
+    let summary =
+        db::query!("SELECT id::text AS id, name, slug, icon, color FROM public.workspaces WHERE id = {workspace_id}")
+            .select_one_as()
+            .await?
+            .ok_or_else(|| laravel::abort(404))?;
     let inviter = db::query!("SELECT name FROM public.users WHERE id = {inviter_id}")
         .select_one()
         .await?

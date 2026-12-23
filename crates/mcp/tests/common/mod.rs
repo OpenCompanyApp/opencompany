@@ -34,8 +34,7 @@ pub fn loopback_policy() -> NetPolicy {
 
 /// A [`SafeClient`] over the loopback policy that resolves no names.
 pub fn safe_client() -> SafeClient {
-    SafeClient::with_lookup(loopback_policy(), Arc::new(StaticLookup::empty()))
-        .expect("the loopback client builds")
+    SafeClient::with_lookup(loopback_policy(), Arc::new(StaticLookup::empty())).expect("the loopback client builds")
 }
 
 /// How long a test waits for anything before failing.
@@ -125,8 +124,7 @@ where
     S: rmcp::ServerHandler + Clone + Send + Sync + 'static,
 {
     let service_cancellation = CancellationToken::new();
-    let config = StreamableHttpServerConfig::default()
-        .with_cancellation_token(service_cancellation.child_token());
+    let config = StreamableHttpServerConfig::default().with_cancellation_token(service_cancellation.child_token());
     let service = StreamableHttpService::new(
         move || Ok(handler.clone()),
         Arc::new(LocalSessionManager::default()),
@@ -257,8 +255,7 @@ pub fn rpc_error(id: Value, code: i64, message: &str) -> Response<Body> {
     respond(
         StatusCode::OK,
         &["content-type=application/json"],
-        json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}})
-            .to_string(),
+        json!({"jsonrpc": "2.0", "id": id, "error": {"code": code, "message": message}}).to_string(),
     )
 }
 

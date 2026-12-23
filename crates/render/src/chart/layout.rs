@@ -122,12 +122,7 @@ impl Legend {
     ///
     /// `flow_width` is the width the entries have to flow along at the
     /// bottom of the plot.
-    fn build(
-        chart: &Chart,
-        entries: Vec<(Colour, String)>,
-        measurer: &mut Measurer,
-        flow_width: f64,
-    ) -> Option<Self> {
+    fn build(chart: &Chart, entries: Vec<(Colour, String)>, measurer: &mut Measurer, flow_width: f64) -> Option<Self> {
         let place = chart.legend?;
         // On the right the legend must leave most of the width to the plot.
         let max_text = match place {
@@ -142,10 +137,7 @@ impl Legend {
             })
             .collect();
         let mut width = |text: &str| measurer.width(text, LEGEND_SIZE, 400);
-        let text_width = entries
-            .iter()
-            .map(|(_, text)| width(text))
-            .fold(0.0, f64::max);
+        let text_width = entries.iter().map(|(_, text)| width(text)).fold(0.0, f64::max);
         let rows = match place {
             Placement::Right => entries.len(),
             Placement::Bottom => {
@@ -176,21 +168,13 @@ impl Legend {
         for (colour, text) in &self.entries {
             let text_width = measurer.width(text, LEGEND_SIZE, 400);
             let item = SWATCH + 8.0 + text_width;
-            let wraps =
-                self.place == Placement::Bottom && cursor_x > x && cursor_x + item > x + flow_width;
+            let wraps = self.place == Placement::Bottom && cursor_x > x && cursor_x + item > x + flow_width;
             if wraps {
                 cursor_x = x;
                 cursor_y += LEGEND_SIZE * LINE_HEIGHT;
             }
             let baseline = cursor_y + CAP * LEGEND_SIZE;
-            svg.rect(
-                cursor_x,
-                baseline + 1.0 - SWATCH,
-                SWATCH,
-                SWATCH,
-                *colour,
-                " rx=\"2\"",
-            );
+            svg.rect(cursor_x, baseline + 1.0 - SWATCH, SWATCH, SWATCH, *colour, " rx=\"2\"");
             svg.text(
                 (cursor_x + SWATCH + 8.0, baseline),
                 text,
@@ -265,12 +249,10 @@ fn label_of(x: &X) -> String {
 /// Draw a chart with axes: bars, lines, areas or points.
 fn draw_axes(chart: &Chart, svg: &mut Svg, measurer: &mut Measurer, top: f64) {
     let categorical = chart.kind == ChartKind::Bar
-        || chart.series.iter().any(|series| {
-            series
-                .points
-                .iter()
-                .any(|(x, _)| matches!(x, X::Category(_)))
-        });
+        || chart
+            .series
+            .iter()
+            .any(|series| series.points.iter().any(|(x, _)| matches!(x, X::Category(_))));
 
     // The categories in order of first appearance, and each series' value
     // per category, `None` where the series has no point there.
@@ -282,8 +264,7 @@ fn draw_axes(chart: &Chart, svg: &mut Svg, measurer: &mut Measurer, top: f64) {
             for (x, _) in &series.points {
                 let label = label_of(x);
                 let next = labels.len();
-                if let std::collections::hash_map::Entry::Vacant(slot) = index.entry(label.clone())
-                {
+                if let std::collections::hash_map::Entry::Vacant(slot) = index.entry(label.clone()) {
                     slot.insert(next);
                     labels.push(label);
                 }
@@ -325,12 +306,8 @@ fn draw_axes(chart: &Chart, svg: &mut Svg, measurer: &mut Measurer, top: f64) {
                 }
             }
             (
-                negative
-                    .iter()
-                    .fold(0.0_f64, |low: f64, total| low.min(*total)),
-                positive
-                    .iter()
-                    .fold(0.0_f64, |high: f64, total| high.max(*total)),
+                negative.iter().fold(0.0_f64, |low: f64, total| low.min(*total)),
+                positive.iter().fold(0.0_f64, |high: f64, total| high.max(*total)),
             )
         }
         _ => (
@@ -366,11 +343,7 @@ fn draw_axes(chart: &Chart, svg: &mut Svg, measurer: &mut Measurer, top: f64) {
         .fold(0.0, f64::max);
     let mut x_labels: Vec<String> = match &horizontal {
         Horizontal::Categories { .. } => labels.clone(),
-        Horizontal::Linear { scale } => scale
-            .ticks
-            .iter()
-            .map(|value| tick(*value, scale.decimals))
-            .collect(),
+        Horizontal::Linear { scale } => scale.ticks.iter().map(|value| tick(*value, scale.decimals)).collect(),
     };
 
     let y_title_space = f64::from(u8::from(chart.y_title.is_some())) * (AXIS_TITLE_SIZE + 8.0);
@@ -387,9 +360,7 @@ fn draw_axes(chart: &Chart, svg: &mut Svg, measurer: &mut Measurer, top: f64) {
         measurer,
         right_edge - x0,
     );
-    let right_legend = legend
-        .as_ref()
-        .filter(|legend| legend.place == Placement::Right);
+    let right_legend = legend.as_ref().filter(|legend| legend.place == Placement::Right);
     let x1 = right_edge - right_legend.map_or(0.0, Legend::width);
 
     // Category labels stay horizontal while each fits its band. Otherwise
@@ -398,10 +369,7 @@ fn draw_axes(chart: &Chart, svg: &mut Svg, measurer: &mut Measurer, top: f64) {
     let (rotate, stride, x_label_height) = match &horizontal {
         Horizontal::Categories { .. } => {
             let band = (x1 - x0) / labels.len() as f64;
-            if x_labels
-                .iter()
-                .all(|label| measure(measurer, label) <= band * 1.05)
-            {
+            if x_labels.iter().all(|label| measure(measurer, label) <= band * 1.05) {
                 (false, 1, TICK_SIZE * LINE_HEIGHT)
             } else {
                 let limit = MAX_DIAGONAL_LABEL.min(chart.height * 0.35 * FRAC_1_SQRT_2);
@@ -419,9 +387,7 @@ fn draw_axes(chart: &Chart, svg: &mut Svg, measurer: &mut Measurer, top: f64) {
         }
         Horizontal::Linear { .. } => (false, 1, TICK_SIZE * LINE_HEIGHT),
     };
-    let bottom_legend = legend
-        .as_ref()
-        .filter(|legend| legend.place == Placement::Bottom);
+    let bottom_legend = legend.as_ref().filter(|legend| legend.place == Placement::Bottom);
     let legend_height = bottom_legend.map_or(0.0, Legend::height);
     // A chart can be too small for everything it must show. The plot is
     // then held at a minimum size and the last elements run off the edge,
@@ -430,8 +396,7 @@ fn draw_axes(chart: &Chart, svg: &mut Svg, measurer: &mut Measurer, top: f64) {
         x0,
         y0: top,
         x1: x1.max(x0 + 8.0),
-        y1: (chart.height - PADDING - legend_height - x_title_space - x_label_height)
-            .max(top + 8.0),
+        y1: (chart.height - PADDING - legend_height - x_title_space - x_label_height).max(top + 8.0),
     };
     let horizontal = match horizontal {
         Horizontal::Categories { .. } => Horizontal::Categories {
@@ -528,10 +493,7 @@ fn draw_frame(
     svg.line((plot.x0, plot.y1), (plot.x1, plot.y1), AXIS, 1.0, crisp);
     // Bars and areas are read against zero, so mark it when it lies inside
     // the plot rather than on the axis.
-    if matches!(chart.kind, ChartKind::Bar | ChartKind::Area)
-        && vertical.min < 0.0
-        && vertical.max > 0.0
-    {
+    if matches!(chart.kind, ChartKind::Bar | ChartKind::Area) && vertical.min < 0.0 && vertical.max > 0.0 {
         let zero = plot.y1 - vertical.ratio(0.0) * height;
         svg.line((plot.x0, zero), (plot.x1, zero), FAINT, 1.0, crisp);
     }
@@ -552,14 +514,7 @@ fn draw_frame(
                         coordinate(anchor_x),
                         coordinate(anchor_y)
                     );
-                    svg.text(
-                        (anchor_x, anchor_y),
-                        label,
-                        (TICK_SIZE, 400),
-                        INK,
-                        Anchor::End,
-                        &turn,
-                    );
+                    svg.text((anchor_x, anchor_y), label, (TICK_SIZE, 400), INK, Anchor::End, &turn);
                 } else {
                     svg.text(
                         (centre, plot.y1 + 5.0 + CAP * TICK_SIZE),
@@ -591,31 +546,13 @@ fn draw_frame(
         let title = cut_to(title, plot.width() / (AXIS_TITLE_SIZE * 0.5));
         let x = plot.x0 + plot.width() / 2.0;
         let y = plot.y1 + x_label_height + CAP * AXIS_TITLE_SIZE;
-        svg.text(
-            (x, y),
-            &title,
-            (AXIS_TITLE_SIZE, 600),
-            INK,
-            Anchor::Middle,
-            "",
-        );
+        svg.text((x, y), &title, (AXIS_TITLE_SIZE, 600), INK, Anchor::Middle, "");
     }
     if let Some(title) = &chart.y_title {
         let title = cut_to(title, plot.height() / (AXIS_TITLE_SIZE * 0.5));
         let (x, y) = (PADDING + CAP * AXIS_TITLE_SIZE, (plot.y0 + plot.y1) / 2.0);
-        let turn = format!(
-            " transform=\"rotate(-90 {} {})\"",
-            coordinate(x),
-            coordinate(y)
-        );
-        svg.text(
-            (x, y),
-            &title,
-            (AXIS_TITLE_SIZE, 600),
-            INK,
-            Anchor::Middle,
-            &turn,
-        );
+        let turn = format!(" transform=\"rotate(-90 {} {})\"", coordinate(x), coordinate(y));
+        svg.text((x, y), &title, (AXIS_TITLE_SIZE, 600), INK, Anchor::Middle, &turn);
     }
 }
 
@@ -678,11 +615,7 @@ fn runs(
                     X::Category(_) => (plot.x0, y_at(*value), *value),
                 })
                 .collect();
-            if points.is_empty() {
-                Vec::new()
-            } else {
-                vec![points]
-            }
+            if points.is_empty() { Vec::new() } else { vec![points] }
         }
     }
 }
@@ -797,11 +730,7 @@ fn draw_areas(
                     match value {
                         Some(value) => {
                             let under = if stacked { bottom[category] } else { 0.0 };
-                            current.push((
-                                horizontal.category(plot, category),
-                                under + value,
-                                under,
-                            ));
+                            current.push((horizontal.category(plot, category), under + value, under));
                         }
                         None if !current.is_empty() => polygons.push(std::mem::take(&mut current)),
                         None => {}
@@ -823,11 +752,7 @@ fn draw_areas(
                     })
                     .collect();
                 // A single point encloses no area.
-                if points.len() < 2 {
-                    Vec::new()
-                } else {
-                    vec![points]
-                }
+                if points.len() < 2 { Vec::new() } else { vec![points] }
             }
         };
         for polygon in &polygons {
@@ -836,23 +761,13 @@ fn draw_areas(
             // top, and close. Zero is in the domain of every area chart, so
             // the bottom always lies inside the plot.
             for (position, (x, _, under)) in polygon.iter().enumerate() {
-                extend(
-                    &mut area,
-                    if position == 0 { "M" } else { " L" },
-                    *x,
-                    y_at(*under),
-                );
+                extend(&mut area, if position == 0 { "M" } else { " L" }, *x, y_at(*under));
             }
             for (x, top, _) in polygon.iter().rev() {
                 extend(&mut area, " L", *x, y_at(*top));
             }
             for (position, (x, top, _)) in polygon.iter().enumerate() {
-                extend(
-                    &mut edge,
-                    if position == 0 { "M" } else { " L" },
-                    *x,
-                    y_at(*top),
-                );
+                extend(&mut edge, if position == 0 { "M" } else { " L" }, *x, y_at(*top));
             }
             area.push_str(" Z");
             svg.path(&area, Some(series.color), Some(fill_opacity), None);
@@ -1010,13 +925,7 @@ fn draw_pie(chart: &Chart, svg: &mut Svg, measurer: &mut Measurer, top: f64) {
     if let Some(legend) = &legend {
         match legend.place {
             Placement::Right => legend.draw(svg, measurer, right + 8.0, top, legend.width()),
-            Placement::Bottom => legend.draw(
-                svg,
-                measurer,
-                PADDING,
-                bottom + 4.0,
-                chart.width - 2.0 * PADDING,
-            ),
+            Placement::Bottom => legend.draw(svg, measurer, PADDING, bottom + 4.0, chart.width - 2.0 * PADDING),
         }
     }
 }

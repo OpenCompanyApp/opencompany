@@ -230,8 +230,8 @@ fn unix_seconds() -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::{
-        App, Cipher, Encrypter, Ephemeral, EphemeralBus, EventAudience, HashMap, MAX_AGE, Mutex,
-        OnceLock, PURPOSE, Packet, Peer, Signal, Topic, Uuid, unix_seconds,
+        App, Cipher, Encrypter, Ephemeral, EphemeralBus, EventAudience, HashMap, MAX_AGE, Mutex, OnceLock, PURPOSE,
+        Packet, Peer, Signal, Topic, Uuid, unix_seconds,
     };
     use crate::domains::events::ephemeral::OriginSequence;
     use opencompany_stream::Id;

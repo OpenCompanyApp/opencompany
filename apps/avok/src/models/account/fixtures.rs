@@ -42,10 +42,7 @@ pub(crate) async fn seed_telegram(
                 ScopedChanges::default()
                     .set(RuntimeApproval::kind, "action")?
                     .set(RuntimeApproval::title, title)?
-                    .set(
-                        RuntimeApproval::description,
-                        "Exercise a signed Telegram approval.",
-                    )?
+                    .set(RuntimeApproval::description, "Exercise a signed Telegram approval.")?
                     .set(RuntimeApproval::requester_id, agent)?
                     .set(RuntimeApproval::channel_id, channel)?
                     .set(RuntimeApproval::created_at, now)?

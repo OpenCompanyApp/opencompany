@@ -22,13 +22,7 @@ impl std::error::Error for InvalidName {}
 #[derive(Clone, Debug, Deserialize, Eq, Hash, JsonSchema, PartialEq, Serialize)]
 #[serde(try_from = "String")]
 #[schemars(!try_from, rename = "StreamId")]
-pub struct Id(
-    #[schemars(
-        length(min = 1, max = 128),
-        regex(pattern = "^[A-Za-z0-9][A-Za-z0-9_-]*$")
-    )]
-    String,
-);
+pub struct Id(#[schemars(length(min = 1, max = 128), regex(pattern = "^[A-Za-z0-9][A-Za-z0-9_-]*$"))] String);
 
 /// Exact namespaced event type in the workspace log.
 #[derive(Clone, Debug, Deserialize, Eq, Hash, JsonSchema, PartialEq, Serialize)]
@@ -171,12 +165,9 @@ impl Topic {
     /// authorize each matched delivery against the actual subscriber and event subject.
     pub fn matches(&self, concrete: &Self) -> bool {
         match (self, concrete) {
-            (
-                Self::TaskUpdated { task_id },
-                Self::TaskUpdated {
-                    task_id: Some(actual),
-                },
-            ) => task_id.as_ref().is_none_or(|id| id == actual),
+            (Self::TaskUpdated { task_id }, Self::TaskUpdated { task_id: Some(actual) }) => {
+                task_id.as_ref().is_none_or(|id| id == actual)
+            }
             (
                 Self::ApprovalUpdated { approval_id },
                 Self::ApprovalUpdated {

@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 use url::Url;
 
 use crate::{
-    Adapter, Capabilities, Delivered, Dialect, Error, FileLimits, Inbound, MessageRef, Outbound,
-    RichText, Streaming, Threads, Webhook, connector_http,
+    Adapter, Capabilities, Delivered, Dialect, Error, FileLimits, Inbound, MessageRef, Outbound, RichText, Streaming,
+    Threads, Webhook, connector_http,
 };
 
 use super::{
@@ -41,11 +41,7 @@ pub struct Teams {
 impl Teams {
     /// Build an adapter for a configured Teams connector route. No credentials
     /// are fetched until an outbound operation is issued.
-    pub fn new(
-        config: Config,
-        keys: Arc<dyn KeySource>,
-        tokens: Arc<dyn TokenSource>,
-    ) -> Result<Self, Error> {
+    pub fn new(config: Config, keys: Arc<dyn KeySource>, tokens: Arc<dyn TokenSource>) -> Result<Self, Error> {
         if config.app_id.is_empty() {
             return Err(Error::Invalid("Teams app id"));
         }
@@ -64,11 +60,7 @@ impl Teams {
     fn request(&self, operation: &Outbound<'_>) -> Result<(Method, Url, Option<Value>), Error> {
         let mut url = self.connector.clone();
         let (to, method, tail, body) = match operation {
-            Outbound::Send {
-                to,
-                content,
-                options,
-            } => {
+            Outbound::Send { to, content, options } => {
                 let mut activity = activity(content);
                 let mut tail = vec!["activities"];
                 if let Some(thread) = to.thread.as_deref() {
@@ -117,10 +109,7 @@ impl Teams {
             .pop_if_empty()
             .extend(["v3", "conversations", &to.channel])
             .extend(tail);
-        if body
-            .as_ref()
-            .is_some_and(|body| body.to_string().len() > MESSAGE_BYTES)
-        {
+        if body.as_ref().is_some_and(|body| body.to_string().len() > MESSAGE_BYTES) {
             return Err(Error::Invalid("Teams message size"));
         }
         Ok((method, url, body))
@@ -217,10 +206,7 @@ mod tests {
                 service_url: "https://example.com/region/".into(),
             },
             Arc::new(OpenIdKeys::new().unwrap()),
-            Arc::new(
-                ClientCredentials::new("botframework.com", "fixture".into(), "fixture".into())
-                    .unwrap(),
-            ),
+            Arc::new(ClientCredentials::new("botframework.com", "fixture".into(), "fixture".into()).unwrap()),
         )
         .unwrap();
         let conversation = Destination {
@@ -260,9 +246,7 @@ mod tests {
                 },
                 Method::POST,
                 "/activities/123",
-                Some(
-                    json!({"type":"message","textFormat":"markdown","text":"Hello","replyToId":"123"}),
-                ),
+                Some(json!({"type":"message","textFormat":"markdown","text":"Hello","replyToId":"123"})),
             ),
             (
                 Outbound::Send {

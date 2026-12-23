@@ -15,10 +15,8 @@ impl Teams {
     /// Verify the Connector JWT and its binding to the Teams channel and
     /// activity service URL before interpreting the activity's routing fields.
     pub(super) async fn inbound(&self, request: Webhook<'_>) -> Result<Inbound, Error> {
-        let (claims, key) =
-            connector_jwt::verify(&request, &self.keys, &[ISSUER], &self.app_id).await?;
-        let payload: Value = serde_json::from_slice(request.body)
-            .map_err(|_| Error::Invalid("Teams activity JSON"))?;
+        let (claims, key) = connector_jwt::verify(&request, &self.keys, &[ISSUER], &self.app_id).await?;
+        let payload: Value = serde_json::from_slice(request.body).map_err(|_| Error::Invalid("Teams activity JSON"))?;
         let address = payload["serviceUrl"].as_str().ok_or(Error::Unauthorized)?;
         if payload["channelId"] != "msteams"
             || !key.endorsements.iter().any(|channel| channel == "msteams")
@@ -36,8 +34,7 @@ fn parse(payload: Value, configured_bot: Option<&str>) -> Result<Inbound, Error>
     let provider_kind = string(&payload, "/type").ok_or(Error::Invalid("Teams activity type"))?;
     let id = string(&payload, "/id");
     let reply_to = string(&payload, "/replyToId");
-    let conversation =
-        string(&payload, "/conversation/id").ok_or(Error::Invalid("Teams conversation"))?;
+    let conversation = string(&payload, "/conversation/id").ok_or(Error::Invalid("Teams conversation"))?;
     let legacy_thread = conversation
         .split_once(";messageid=")
         .filter(|(_, root)| !root.is_empty());
@@ -163,9 +160,7 @@ fn parse(payload: Value, configured_bot: Option<&str>) -> Result<Inbound, Error>
         .map(|kind| {
             let idempotency_key = match &kind {
                 EventKind::MemberChange {
-                    member_id,
-                    new_status,
-                    ..
+                    member_id, new_status, ..
                 } => json!([key, member_id, new_status]).to_string(),
                 _ => key.clone(),
             };
@@ -192,14 +187,10 @@ fn callback(payload: &Value, kind: &str) -> Option<String> {
         ) {
             return None;
         }
-        return string(payload, "/value/action/data/actionId")
-            .or_else(|| string(payload, "/value/action/verb"));
+        return string(payload, "/value/action/data/actionId").or_else(|| string(payload, "/value/action/verb"));
     }
-    if kind == "message"
-        || (kind == "invoke" && matches!(payload["name"].as_str(), None | Some("actionSubmit")))
-    {
-        return string(payload, "/value/actionId")
-            .or_else(|| string(payload, "/value/action/data/actionId"));
+    if kind == "message" || (kind == "invoke" && matches!(payload["name"].as_str(), None | Some("actionSubmit"))) {
+        return string(payload, "/value/actionId").or_else(|| string(payload, "/value/action/data/actionId"));
     }
     None
 }

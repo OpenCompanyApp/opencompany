@@ -25,11 +25,7 @@ static WORKERS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::
 pub(super) async fn worker<T: Send + 'static>(
     job: impl FnOnce() -> Result<T, ShellError> + Send + 'static,
 ) -> Result<T, ShellError> {
-    let permit = WORKERS
-        .clone()
-        .acquire_owned()
-        .await
-        .map_err(|_| failed())?;
+    let permit = WORKERS.clone().acquire_owned().await.map_err(|_| failed())?;
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
         job()
@@ -68,11 +64,7 @@ fn child_only(_: &Value, _: &[u8], _: &ChildContext) -> Result<Value, PayloadErr
 }
 
 /// Run SQL with no in-process decode or fallback.
-pub(super) async fn run_sql(
-    settings: Settings,
-    request: Query,
-    input: Vec<u8>,
-) -> Result<Answer, ShellError> {
+pub(super) async fn run_sql(settings: Settings, request: Query, input: Vec<u8>) -> Result<Answer, ShellError> {
     worker(move || {
         let sandbox = sandbox(&settings)?;
         let mut limits = settings.process;
@@ -86,11 +78,7 @@ pub(super) async fn run_sql(
 }
 
 /// Dispatch rendering without interpreting untrusted templates in the parent.
-pub(super) async fn render(
-    settings: Settings,
-    format: String,
-    input: Vec<u8>,
-) -> Result<RenderOutput, ShellError> {
+pub(super) async fn render(settings: Settings, format: String, input: Vec<u8>) -> Result<RenderOutput, ShellError> {
     worker(move || {
         let sandbox = sandbox(&settings)?;
         sandbox
@@ -123,11 +111,9 @@ pub(super) fn sandbox_error(error: SandboxError) -> ShellError {
         | SandboxError::OutputTooLarge { .. }
         | SandboxError::MemoryLimit
         | SandboxError::CpuLimit
-        | SandboxError::WallTimeout { .. } => ShellError::new(
-            "worker_limit",
-            "File worker resource limit exceeded.",
-            json!({}),
-        ),
+        | SandboxError::WallTimeout { .. } => {
+            ShellError::new("worker_limit", "File worker resource limit exceeded.", json!({}))
+        }
         _ => failed(),
     }
 }

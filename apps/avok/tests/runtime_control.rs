@@ -13,9 +13,7 @@ use app::models::{
 use laravel::{str::Uuid, testing::prelude::Application, time::Timestamp};
 
 #[laravel::test]
-async fn production_host_delivers_to_the_original_thread_once(
-    app: Application,
-) -> laravel::Result<()> {
+async fn production_host_delivers_to_the_original_thread_once(app: Application) -> laravel::Result<()> {
     use app::{domains::runtime::worker::RuntimeWorker, models::chat::message_for_run};
 
     let (scope, foreign, task, _) = fixtures().await?;
@@ -58,18 +56,9 @@ async fn production_host_delivers_to_the_original_thread_once(
     // Framework wiring supplies the concrete messenger, with no fixture host.
     let worker = app.resolve::<RuntimeWorker>().await;
     assert!(worker.host.delivered(&scope, &run).await?.is_none());
-    assert!(
-        worker
-            .host
-            .deliver(&foreign, &run, "Foreign result")
-            .await
-            .is_err()
-    );
+    assert!(worker.host.deliver(&foreign, &run, "Foreign result").await.is_err());
     worker.host.deliver(&scope, &run, "Original result").await?;
-    worker
-        .host
-        .deliver(&scope, &run, "Duplicate result")
-        .await?;
+    worker.host.deliver(&scope, &run, "Duplicate result").await?;
     let message = message_for_run(&scope, "runtime-chat", "runtime-agent", id)
         .await?
         .expect("delivered chat result");
@@ -91,8 +80,7 @@ async fn duplicates_and_overlap_do_not_consume_attempts(_app: Application) -> la
         runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?,
         run,
     );
-    let next =
-        runtime::ensure_run(&scope, next_task, RunKind::AssignedTask, Uuid::new_v4()).await?;
+    let next = runtime::ensure_run(&scope, next_task, RunKind::AssignedTask, Uuid::new_v4()).await?;
     // The same IDs must not resolve or mutate from the other workspace.
     assert!(runtime::find_run(&foreign, run).await?.is_none());
     assert_eq!(runtime::admit(&foreign, run).await?, Admission::Inactive);
@@ -109,13 +97,7 @@ async fn duplicates_and_overlap_do_not_consume_attempts(_app: Application) -> la
     assert_eq!(lease.attempt(), 1);
     assert_eq!(runtime::admit(&scope, run).await?, Admission::Busy);
     assert_eq!(runtime::admit(&scope, next).await?, Admission::Busy);
-    assert_eq!(
-        runtime::find_run(&scope, next)
-            .await?
-            .unwrap()
-            .attempt_count,
-        0
-    );
+    assert_eq!(runtime::find_run(&scope, next).await?.unwrap().attempt_count, 0);
 
     // Cancel is durable before the owner acknowledges it. Until then another
     // run cannot enter while the old worker might still be inside a tool call.
@@ -123,15 +105,9 @@ async fn duplicates_and_overlap_do_not_consume_attempts(_app: Application) -> la
     assert_eq!(runtime::admit(&scope, next).await?, Admission::Busy);
     assert!(!runtime::checkpoint(&scope, lease).await?);
     assert!(runtime::settle(&scope, lease, RunState::Completed, None).await?);
-    assert_eq!(
-        runtime::find_run(&scope, run).await?.unwrap().status,
-        "cancelled"
-    );
+    assert_eq!(runtime::find_run(&scope, run).await?.unwrap().status, "cancelled");
     assert_eq!(runtime::admit(&scope, run).await?, Admission::Inactive);
-    assert!(matches!(
-        runtime::admit(&scope, next).await?,
-        Admission::Acquired(_)
-    ));
+    assert!(matches!(runtime::admit(&scope, next).await?, Admission::Acquired(_)));
     Ok(())
 }
 
@@ -139,8 +115,7 @@ async fn duplicates_and_overlap_do_not_consume_attempts(_app: Application) -> la
 async fn expired_owner_is_fenced_and_reconciled(_app: Application) -> laravel::Result<()> {
     let (scope, foreign, task, next_task) = fixtures().await?;
     let run = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
-    let next =
-        runtime::ensure_run(&scope, next_task, RunKind::AssignedTask, Uuid::new_v4()).await?;
+    let next = runtime::ensure_run(&scope, next_task, RunKind::AssignedTask, Uuid::new_v4()).await?;
     let Admission::Acquired(lease) = runtime::admit(&scope, run).await? else {
         panic!("initial admission");
     };
@@ -152,14 +127,8 @@ async fn expired_owner_is_fenced_and_reconciled(_app: Application) -> laravel::R
     assert!(!runtime::checkpoint(&scope, lease).await?);
     assert!(!runtime::settle(&scope, lease, RunState::Completed, None).await?);
     assert_eq!(runtime::reconcile(&scope).await?, 1);
-    assert_eq!(
-        runtime::find_run(&scope, run).await?.unwrap().status,
-        "failed"
-    );
-    assert!(matches!(
-        runtime::admit(&scope, next).await?,
-        Admission::Acquired(_)
-    ));
+    assert_eq!(runtime::find_run(&scope, run).await?.unwrap().status, "failed");
+    assert!(matches!(runtime::admit(&scope, next).await?, Admission::Acquired(_)));
     Ok(())
 }
 
@@ -194,18 +163,11 @@ async fn fixtures() -> laravel::Result<(WorkspaceScope, WorkspaceScope, Uuid, Uu
     )
     .statement()
     .await?;
-    Ok((
-        WorkspaceScope::new(owner),
-        WorkspaceScope::new(foreign),
-        task,
-        next,
-    ))
+    Ok((WorkspaceScope::new(owner), WorkspaceScope::new(foreign), task, next))
 }
 
 #[laravel::test]
-async fn tool_claims_replay_only_definitive_identical_results(
-    _app: Application,
-) -> laravel::Result<()> {
+async fn tool_claims_replay_only_definitive_identical_results(_app: Application) -> laravel::Result<()> {
     use runtime::{Claim, ToolPosition};
 
     let (scope, foreign, task, _) = fixtures().await?;
@@ -227,8 +189,7 @@ async fn tool_claims_replay_only_definitive_identical_results(
         runtime::claim_tool(&foreign, lease, position(1, &signature)).await?,
         Claim::Inactive
     );
-    let Claim::Fresh(call) = runtime::claim_tool(&scope, lease, position(1, &signature)).await?
-    else {
+    let Claim::Fresh(call) = runtime::claim_tool(&scope, lease, position(1, &signature)).await? else {
         panic!("fresh tool slot");
     };
     assert!(!runtime::finish_tool(&foreign, lease, call, Some("foreign".into())).await?);
@@ -256,12 +217,11 @@ async fn tool_claims_replay_only_definitive_identical_results(
         runtime::claim_tool(&scope, lease, position(2, &signature)).await?,
         Claim::Ambiguous
     );
-    let count =
-        laravel::db::query!("SELECT count(*) AS total FROM task_steps WHERE task_id = {task}")
-            .select_one()
-            .await?
-            .unwrap()
-            .try_get::<i64>("total")?;
+    let count = laravel::db::query!("SELECT count(*) AS total FROM task_steps WHERE task_id = {task}")
+        .select_one()
+        .await?
+        .unwrap()
+        .try_get::<i64>("total")?;
     assert_eq!(count, 1);
     let workspace = scope.id();
     let events = laravel::db::query!(
@@ -301,10 +261,7 @@ async fn pause_drains_before_resume_and_keeps_attempt(_app: Application) -> lara
     // Pause cannot enqueue another owner while the previous call is draining.
     assert!(!runtime::resume(&scope, run).await?);
     assert!(!runtime::checkpoint(&scope, first).await?);
-    assert_eq!(
-        runtime::claim_tool(&scope, first, position(2)).await?,
-        Claim::Inactive,
-    );
+    assert_eq!(runtime::claim_tool(&scope, first, position(2)).await?, Claim::Inactive,);
     assert!(runtime::finish_tool(&scope, first, call, Some("encrypted".into())).await?);
     assert!(runtime::settle(&scope, first, RunState::Completed, None).await?);
     assert!(!runtime::resume(&foreign, run).await?);
@@ -337,10 +294,7 @@ mod loop_tests {
     use app::domains::runtime::{
         approvals::WorkApprovalHook,
         tools::{RunBudgets, Tool, ToolContext, ToolPolicy, ToolRegistry, ToolSource, ToolSpec},
-        turns::{
-            DeltaKind, DeltaSink, ProviderTurn, TurnFailure, TurnIdentity, TurnLoop, TurnOutcome,
-            TurnProvider,
-        },
+        turns::{DeltaKind, DeltaSink, ProviderTurn, TurnFailure, TurnIdentity, TurnLoop, TurnOutcome, TurnProvider},
     };
     use async_trait::async_trait;
     use laravel::{
@@ -350,8 +304,8 @@ mod loop_tests {
         testing::prelude::Application,
     };
     use opencompany_ai::{
-        AiError, AssistantPart, ChatRequest, Event, Message, ReasoningBlock, ReasoningReplay,
-        StopReason, ToolCall, ToolDefinition, Usage,
+        AiError, AssistantPart, ChatRequest, Event, Message, ReasoningBlock, ReasoningReplay, StopReason, ToolCall,
+        ToolDefinition, Usage,
     };
     use opencompany_authz::{facts::ToolContext as PolicyContext, policy::ActionClass};
     use serde_json::{Value, json};
@@ -390,14 +344,7 @@ mod loop_tests {
             let mut events = Vec::new();
             if let Some(Message::Tool { results }) = request.messages.last() {
                 assert_eq!(results.len(), 2);
-                assert_eq!(
-                    results[0].name,
-                    if self.nested {
-                        "vfs_exec"
-                    } else {
-                        "needs_approval"
-                    }
-                );
+                assert_eq!(results[0].name, if self.nested { "vfs_exec" } else { "needs_approval" });
                 if self.nested {
                     assert_eq!(results[0].output["data"]["stdout"], "\"tool content\"\n");
                 }
@@ -425,16 +372,10 @@ mod loop_tests {
                     index: 0,
                     block: ReasoningBlock {
                         text: "Plan.".into(),
-                        replay: Some(ReasoningReplay::AnthropicSignature(
-                            "signed-reasoning".into(),
-                        )),
+                        replay: Some(ReasoningReplay::AnthropicSignature("signed-reasoning".into())),
                     },
                 });
-                let first = if self.nested {
-                    "vfs_exec"
-                } else {
-                    "needs_approval"
-                };
+                let first = if self.nested { "vfs_exec" } else { "needs_approval" };
                 for (index, name) in [first, "read_only"].into_iter().enumerate() {
                     events.push(Event::ToolCallEnd {
                         index: index + 1,
@@ -460,9 +401,9 @@ mod loop_tests {
                 },
             });
             events.push(Event::Stop { reason: stop });
-            Ok(ProviderTurn::Streaming(Box::pin(
-                futures_util::stream::iter(events.into_iter().map(Ok)),
-            )))
+            Ok(ProviderTurn::Streaming(Box::pin(futures_util::stream::iter(
+                events.into_iter().map(Ok),
+            ))))
         }
     }
 
@@ -498,12 +439,7 @@ mod loop_tests {
 
     #[async_trait]
     impl ToolPolicy for FakeGovernance {
-        async fn context(
-            &self,
-            _: &ToolContext<'_>,
-            _: &ToolSpec,
-            _: &ToolCall,
-        ) -> laravel::Result<PolicyContext> {
+        async fn context(&self, _: &ToolContext<'_>, _: &ToolSpec, _: &ToolCall) -> laravel::Result<PolicyContext> {
             Ok(PolicyContext::default())
         }
     }
@@ -571,12 +507,7 @@ mod loop_tests {
                     StopReason::Stop,
                 )
             } else {
-                assert!(
-                    request
-                        .tools
-                        .iter()
-                        .any(|tool| tool.name == "code_read_doc")
-                );
+                assert!(request.tools.iter().any(|tool| tool.name == "code_read_doc"));
                 (
                     Event::ToolCallEnd {
                         index: 0,
@@ -591,38 +522,30 @@ mod loop_tests {
                 )
             };
             let events = [event, Event::Stop { reason }];
-            Ok(ProviderTurn::Streaming(Box::pin(
-                futures_util::stream::iter(events.into_iter().map(Ok)),
-            )))
+            Ok(ProviderTurn::Streaming(Box::pin(futures_util::stream::iter(
+                events.into_iter().map(Ok),
+            ))))
         }
     }
 
     #[laravel::test]
-    async fn code_callbacks_see_drafts_and_publish_one_change_set(
-        app: Application,
-    ) -> laravel::Result<()> {
+    async fn code_callbacks_see_drafts_and_publish_one_change_set(app: Application) -> laravel::Result<()> {
         ruby_overlay(app, RubyCase::Publish).await
     }
 
     #[laravel::test]
-    async fn denied_code_callback_aborts_drafts_even_when_ruby_rescues(
-        app: Application,
-    ) -> laravel::Result<()> {
+    async fn denied_code_callback_aborts_drafts_even_when_ruby_rescues(app: Application) -> laravel::Result<()> {
         ruby_overlay(app, RubyCase::Foreign).await
     }
 
     #[laravel::test]
-    async fn code_writes_park_one_exact_change_set_for_human_review(
-        app: Application,
-    ) -> laravel::Result<()> {
+    async fn code_writes_park_one_exact_change_set_for_human_review(app: Application) -> laravel::Result<()> {
         ruby_overlay(app, RubyCase::Review).await
     }
 
     #[cfg(target_os = "linux")]
     #[laravel::test(app = crash_fixture::app)]
-    async fn completed_code_callback_replays_after_guest_crash(
-        app: Application,
-    ) -> laravel::Result<()> {
+    async fn completed_code_callback_replays_after_guest_crash(app: Application) -> laravel::Result<()> {
         ruby_overlay(app, RubyCase::Restart).await
     }
 
@@ -642,9 +565,7 @@ mod loop_tests {
     /// The normal agent turn registers real tools; the other workspace has
     /// its own document so a mistaken unscoped resolution would mutate it.
     async fn ruby_overlay(app: Application, case: RubyCase) -> laravel::Result<()> {
-        use app::domains::{
-            code_mode, events::EventLog, runtime::worker::ProcessAgentRun, vfs::register_tools,
-        };
+        use app::domains::{code_mode, events::EventLog, runtime::worker::ProcessAgentRun, vfs::register_tools};
         use laravel::testing::MakesHttpRequests;
 
         if std::env::var_os("RUBY_ENGINE_BINARY").is_none() {
@@ -658,11 +579,15 @@ mod loop_tests {
              VALUES ('ruby-folder', {workspace}, 'Knowledge', '', 'runtime-human', NULL, true),
                     ('ruby-local-note', {workspace}, 'Local', 'Original', 'runtime-human', 'ruby-folder', false),
                     ('ruby-foreign-note', {other}, 'Foreign', 'Private', 'runtime-human', NULL, false)"
-        ).statement().await?;
+        )
+        .statement()
+        .await?;
         laravel::db::query!(
             "INSERT INTO agent_permissions (id, agent_id, scope_type, scope_key, permission, requires_approval)
              VALUES ('ruby-folder-grant', 'runtime-agent', 'folder', 'ruby-folder', 'allow', false)"
-        ).statement().await?;
+        )
+        .statement()
+        .await?;
         if matches!(case, RubyCase::Review) {
             laravel::db::query!(
                 "UPDATE workspace_members SET role = 'approver'
@@ -673,7 +598,9 @@ mod loop_tests {
             laravel::db::query!(
                 "INSERT INTO agent_permissions (id, agent_id, scope_type, scope_key, permission, requires_approval)
                  VALUES ('ruby-gated', 'runtime-agent', 'tool', 'vfs_write', 'allow', true)"
-            ).statement().await?;
+            )
+            .statement()
+            .await?;
         }
         laravel::storage::fake("local")?;
         laravel::db::query!(
@@ -734,10 +661,7 @@ mod loop_tests {
             },
         };
         let frame = ChatRequest::new("fixture", vec![Message::user("Work on the documents.")]);
-        let outcome = runner
-            .execute(&scope, lease, frame.clone())
-            .await
-            .map_err(failure)?;
+        let outcome = runner.execute(&scope, lease, frame.clone()).await.map_err(failure)?;
         if matches!(case, RubyCase::Review) {
             let TurnOutcome::Parked(ids) = outcome else {
                 panic!("one staged set should wait for review")
@@ -768,12 +692,12 @@ mod loop_tests {
             );
             let row = laravel::db::query!(
                 "SELECT content FROM documents WHERE workspace_id = {workspace} AND id = 'ruby-local-note'"
-            ).select_one().await?.expect("fixture row");
+            )
+            .select_one()
+            .await?
+            .expect("fixture row");
             assert_eq!(row.try_get::<String>("content")?, "Original");
-            assert!(
-                runtime::settle(&scope, lease, RunState::Waiting, Some("approval_required"))
-                    .await?
-            );
+            assert!(runtime::settle(&scope, lease, RunState::Waiting, Some("approval_required")).await?);
             let path = format!("/api/v1/workspaces/{workspace}/approvals/{approval}/decide");
             let queue = laravel::queue::fake().only::<ProcessAgentRun>();
             app.post(&path)
@@ -787,11 +711,7 @@ mod loop_tests {
             let Admission::Acquired(lease) = runtime::admit(&scope, run).await? else {
                 panic!("approved admission")
             };
-            let TurnOutcome::Ready(_) = runner
-                .execute(&scope, lease, frame)
-                .await
-                .map_err(failure)?
-            else {
+            let TurnOutcome::Ready(_) = runner.execute(&scope, lease, frame).await.map_err(failure)? else {
                 panic!("approved batch must resume");
             };
         } else {
@@ -806,7 +726,10 @@ mod loop_tests {
                     AND type = 'vfs.change_set.applied') AS sets,
                 (SELECT count(*) FROM workspace_events WHERE workspace_id = {workspace} AND run_id = {run}
                     AND type = 'runtime.code.callback' AND payload->'callback'->>'disposition' = 'denied') AS denials"
-        ).select_one().await?.expect("fixture row");
+        )
+        .select_one()
+        .await?
+        .expect("fixture row");
         assert_eq!(row.try_get::<String>("foreign")?, "Private");
         if matches!(case, RubyCase::Foreign) {
             assert_eq!(output["effect_status"], "aborted", "{output}");
@@ -899,32 +822,16 @@ mod loop_tests {
                 }
                 3 => {
                     let result = answers.expect("channel listing");
-                    assert!(
-                        result["stdout"]
-                            .as_str()
-                            .unwrap_or_default()
-                            .contains("Shared room")
-                    );
-                    assert!(
-                        !result["stdout"]
-                            .as_str()
-                            .unwrap_or_default()
-                            .contains("Agent only")
-                    );
+                    assert!(result["stdout"].as_str().unwrap_or_default().contains("Shared room"));
+                    assert!(!result["stdout"].as_str().unwrap_or_default().contains("Agent only"));
                     json!({"command": "cat /channels/by-id/agent-only/messages/2026-01-03.md"})
                 }
                 4 => {
-                    assert_eq!(
-                        answers.expect("concealed direct lookup")["error"]["code"],
-                        "not_found"
-                    );
+                    assert_eq!(answers.expect("concealed direct lookup")["error"]["code"], "not_found");
                     json!({"command": "cat /docs/by-id/foreign-vfs-doc"})
                 }
                 5 => {
-                    assert_eq!(
-                        answers.expect("foreign document lookup")["error"]["code"],
-                        "not_found"
-                    );
+                    assert_eq!(answers.expect("foreign document lookup")["error"]["code"], "not_found");
                     json!({"command": "cat /channels/by-id/shared-room/messages/2026-01-03.md"})
                 }
                 6 => {
@@ -949,10 +856,7 @@ mod loop_tests {
                     different
                 }
                 9 => {
-                    assert_eq!(
-                        answers.expect("conflicting retry")["error"]["code"],
-                        "conflict"
-                    );
+                    assert_eq!(answers.expect("conflicting retry")["error"]["code"], "conflict");
                     tool = "vfs_read";
                     json!({"path": "/docs/knowledge/replay-note", "raw": true})
                 }
@@ -972,12 +876,7 @@ mod loop_tests {
                 12 => {
                     let result = answers.expect("identity and tool mounts");
                     let text = result["stdout"].as_str().expect("identity and tool output");
-                    for wanted in [
-                        "Scoped agent identity",
-                        "runtime-agent",
-                        "workspace_id",
-                        "--json -",
-                    ] {
+                    for wanted in ["Scoped agent identity", "runtime-agent", "workspace_id", "--json -"] {
                         assert!(text.contains(wanted), "{text}");
                     }
                     json!({"command": "printf preview > /docs/knowledge/preview-note && cat /docs/knowledge/preview-note", "dry_run": true})
@@ -989,10 +888,7 @@ mod loop_tests {
                     json!({"command": "cat /docs/knowledge/preview-note"})
                 }
                 14 => {
-                    assert_eq!(
-                        answers.expect("preview left no document")["error"]["code"],
-                        "not_found"
-                    );
+                    assert_eq!(answers.expect("preview left no document")["error"]["code"], "not_found");
                     tool = "vfs_write";
                     json!({"path": "/me/notes/private-plan.md", "content": "My working note"})
                 }
@@ -1002,10 +898,7 @@ mod loop_tests {
                     json!({"command": "cat /agents/by-id/runtime-agent/notes/private-plan.md"})
                 }
                 16 => {
-                    assert_eq!(
-                        answers.expect("working note alias")["stdout"],
-                        "My working note"
-                    );
+                    assert_eq!(answers.expect("working note alias")["stdout"], "My working note");
                     tool = "vfs_read";
                     json!({"path": "/workspace/changes.ndjson"})
                 }
@@ -1067,8 +960,7 @@ mod loop_tests {
                 23 => {
                     let result = answers.expect("working note trash");
                     let output: Value =
-                        serde_json::from_str(result["stdout"].as_str().expect("trash output"))
-                            .expect("trash receipt");
+                        serde_json::from_str(result["stdout"].as_str().expect("trash output")).expect("trash receipt");
                     assert_eq!(output["status"], "trashed", "{output}");
                     let source = output["canonical_path"].as_str().expect("trash path");
                     assert!(source.starts_with("/agents/by-id/runtime-agent/.trash/"));
@@ -1076,17 +968,13 @@ mod loop_tests {
                 }
                 24 => {
                     let result = answers.expect("working note restore");
-                    let output: Value =
-                        serde_json::from_str(result["stdout"].as_str().expect("restore output"))
-                            .expect("restore receipt");
+                    let output: Value = serde_json::from_str(result["stdout"].as_str().expect("restore output"))
+                        .expect("restore receipt");
                     assert_eq!(output["status"], "restored", "{output}");
                     json!({"command": "cat /me/notes/restored-plan.md"})
                 }
                 25 => {
-                    assert_eq!(
-                        answers.expect("restored note")["stdout"],
-                        "Edited working note"
-                    );
+                    assert_eq!(answers.expect("restored note")["stdout"], "Edited working note");
                     // A read from another mount is valid input to the write
                     // overlay. Subsequent reads see append and rename effects.
                     json!({"command": concat!(
@@ -1150,19 +1038,17 @@ mod loop_tests {
                         .as_array()
                         .expect("change-set receipts");
                     assert_eq!(aborted.len(), 3);
-                    assert!(aborted.iter().all(|item| item["status"] == "aborted"
-                        && item["error_code"] == "permission_denied"));
+                    assert!(
+                        aborted
+                            .iter()
+                            .all(|item| item["status"] == "aborted" && item["error_code"] == "permission_denied")
+                    );
                     json!({"command": "rm /docs/knowledge/published > /dev/null; ls /docs/knowledge"})
                 }
                 30 => {
                     let result = answers.expect("same-script trash");
                     assert_eq!(result["ok"], true, "{result}");
-                    assert!(
-                        !result["stdout"]
-                            .as_str()
-                            .expect("list stdout")
-                            .contains("published")
-                    );
+                    assert!(!result["stdout"].as_str().expect("list stdout").contains("published"));
                     json!({"command": concat!(
                         "cat /docs/knowledge/conflict; echo tentative > /docs/knowledge/tentative; ",
                         "inject_human_edit; echo agent >> /docs/knowledge/conflict"
@@ -1177,43 +1063,37 @@ mod loop_tests {
                             .expect("conflict diff")
                             .contains("+Human edited")
                     );
-                    return Ok(ProviderTurn::Streaming(Box::pin(
-                        futures_util::stream::iter([
-                            Ok(Event::TextDelta {
-                                index: 0,
-                                delta: "Done.".into(),
-                            }),
-                            Ok(Event::Stop {
-                                reason: StopReason::Stop,
-                            }),
-                        ]),
-                    )));
+                    return Ok(ProviderTurn::Streaming(Box::pin(futures_util::stream::iter([
+                        Ok(Event::TextDelta {
+                            index: 0,
+                            delta: "Done.".into(),
+                        }),
+                        Ok(Event::Stop {
+                            reason: StopReason::Stop,
+                        }),
+                    ]))));
                 }
                 _ => panic!("unexpected provider turn"),
             };
-            Ok(ProviderTurn::Streaming(Box::pin(
-                futures_util::stream::iter([
-                    Ok(Event::ToolCallEnd {
-                        index: 0,
-                        call: ToolCall {
-                            id: format!("shell_{call}"),
-                            name: tool.into(),
-                            arguments,
-                            signature: None,
-                        },
-                    }),
-                    Ok(Event::Stop {
-                        reason: StopReason::ToolCalls,
-                    }),
-                ]),
-            )))
+            Ok(ProviderTurn::Streaming(Box::pin(futures_util::stream::iter([
+                Ok(Event::ToolCallEnd {
+                    index: 0,
+                    call: ToolCall {
+                        id: format!("shell_{call}"),
+                        name: tool.into(),
+                        arguments,
+                        signature: None,
+                    },
+                }),
+                Ok(Event::Stop {
+                    reason: StopReason::ToolCalls,
+                }),
+            ]))))
         }
     }
 
     #[laravel::test]
-    async fn model_can_use_a_scoped_vfs_shell_across_turns(
-        app: Application,
-    ) -> laravel::Result<()> {
+    async fn model_can_use_a_scoped_vfs_shell_across_turns(app: Application) -> laravel::Result<()> {
         use app::domains::{events::EventLog, vfs::register_tools};
         use laravel::testing::MakesHttpRequests;
 
@@ -1272,11 +1152,15 @@ mod loop_tests {
             "INSERT INTO public.messages (id, workspace_id, channel_id, author_id, content, timestamp, created_at)
              VALUES ('vfs-message', {workspace}, 'shared-room', 'runtime-human', 'Team message',
                      '2026-01-03 03:04:05', '2026-01-03 03:04:05')"
-        ).statement().await?;
+        )
+        .statement()
+        .await?;
         let table = Uuid::new_v4();
         laravel::db::query!(
             "INSERT INTO public.data_tables (id, workspace_id, name) VALUES ({table}, {workspace}, 'Inventory')"
-        ).statement().await?;
+        )
+        .statement()
+        .await?;
         let label_column = Uuid::new_v4();
         laravel::db::query!(
             "INSERT INTO public.data_table_columns (id, table_id, name, type)
@@ -1295,11 +1179,9 @@ mod loop_tests {
                     ('vfs-agent-identity', {workspace}, 'identity', '', 'runtime-agent', 'vfs-agent-root', true, true),
                     ('vfs-agent-identity-leaf', {workspace}, 'IDENTITY.md', 'Scoped agent identity', 'runtime-agent', 'vfs-agent-identity', false, true)"
         ).statement().await?;
-        laravel::db::query!(
-            "UPDATE public.users SET docs_folder_id = 'vfs-agent-root' WHERE id = 'runtime-agent'"
-        )
-        .statement()
-        .await?;
+        laravel::db::query!("UPDATE public.users SET docs_folder_id = 'vfs-agent-root' WHERE id = 'runtime-agent'")
+            .statement()
+            .await?;
         let run = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
         laravel::db::query!(
             "UPDATE public.agent_runs SET on_behalf_of_user_id = 'runtime-human'
@@ -1369,11 +1251,10 @@ mod loop_tests {
         assert_eq!(rows[0].try_get::<String>("content")?, "Human edited");
         assert_eq!(rows[1].try_get::<String>("title")?, "published");
         assert!(rows[1].try_get::<bool>("trashed")?);
-        let table_rows = laravel::db::query!(
-            "SELECT id, data::text AS cells FROM public.data_table_rows WHERE table_id = {table}"
-        )
-        .select()
-        .await?;
+        let table_rows =
+            laravel::db::query!("SELECT id, data::text AS cells FROM public.data_table_rows WHERE table_id = {table}")
+                .select()
+                .await?;
         // Only the successful script publishes. The preview and denied script
         // each staged a different value and must leave no extra row.
         assert_eq!(table_rows.len(), 1);
@@ -1402,7 +1283,9 @@ mod loop_tests {
               WHERE mutation.workspace_id = {workspace} AND mutation.run_id = {run}
                 AND mutation.type = 'vfs.record.created' AND mutation.payload->'subject'->>'backend_id' = {row_id}
                 AND receipt.type = 'vfs.change_set.applied'"
-        ).select().await?;
+        )
+        .select()
+        .await?;
         assert_eq!(receipts.len(), 1, "the row belongs to one publish receipt");
         assert_eq!(receipts[0].try_get::<i32>("mutation_count")?, 2);
 
@@ -1418,11 +1301,12 @@ mod loop_tests {
         let bundles = laravel::db::query!(
             "SELECT count(*) AS total FROM public.workspace_events
              WHERE workspace_id = {workspace} AND run_id = {run} AND type = 'vfs.change_set.applied'"
-        ).select_one().await?.expect("bundle count").try_get::<i64>("total")?;
-        assert_eq!(
-            bundles, 4,
-            "three writing scripts and one idempotent direct write"
-        );
+        )
+        .select_one()
+        .await?
+        .expect("bundle count")
+        .try_get::<i64>("total")?;
+        assert_eq!(bundles, 4, "three writing scripts and one idempotent direct write");
         let version = laravel::db::query!(
             "SELECT version.content AS previous, note.content AS current
                FROM public.document_versions version
@@ -1454,13 +1338,7 @@ mod loop_tests {
             .await;
         undone.assert_status(200);
         assert_eq!(undone.json()["reverted"], 8, "{}", undone.json());
-        assert_eq!(
-            undone.json()["conflicts"]
-                .as_array()
-                .expect("conflicts")
-                .len(),
-            1
-        );
+        assert_eq!(undone.json()["conflicts"].as_array().expect("conflicts").len(), 1);
         assert_eq!(undone.json()["conflicts"][0]["subject_id"], "vfs-guide");
         let durable = laravel::db::query!(
             "SELECT
@@ -1618,14 +1496,11 @@ mod loop_tests {
                 assert_eq!(result["error"]["code"], "conflict", "{result}");
                 let stdout = result["stdout"].as_str().expect("shell stdout");
                 assert!(
-                    stdout.contains("unrelated write committed")
-                        && stdout.contains("agent overlay"),
+                    stdout.contains("unrelated write committed") && stdout.contains("agent overlay"),
                     "{result}"
                 );
                 assert!(
-                    result["error"]["context"]["diff"]
-                        .to_string()
-                        .contains("human edit"),
+                    result["error"]["context"]["diff"].to_string().contains("human edit"),
                     "{result}"
                 );
                 vec![
@@ -1639,10 +1514,8 @@ mod loop_tests {
                 ]
             } else {
                 let path = format!("/tables/inventory/rows/by-id/{}.json", self.row);
-                let patch =
-                    json!({"data": {"Label": "agent overlay"}, "base": {"Label": "original"}});
-                let command =
-                    format!("printf '%s' '{patch}' > {path}; test_concurrent_writer; cat {path}");
+                let patch = json!({"data": {"Label": "agent overlay"}, "base": {"Label": "original"}});
+                let command = format!("printf '%s' '{patch}' > {path}; test_concurrent_writer; cat {path}");
                 vec![
                     Event::ToolCallEnd {
                         index: 0,
@@ -1658,9 +1531,9 @@ mod loop_tests {
                     },
                 ]
             };
-            Ok(ProviderTurn::Streaming(Box::pin(
-                futures_util::stream::iter(events.into_iter().map(Ok)),
-            )))
+            Ok(ProviderTurn::Streaming(Box::pin(futures_util::stream::iter(
+                events.into_iter().map(Ok),
+            ))))
         }
     }
 
@@ -1699,9 +1572,7 @@ mod loop_tests {
     /// One local live grant authorizes the first side effect. A foreign row
     /// and a local row pinned to different inputs cannot authorize the next run.
     #[laravel::test]
-    async fn stored_grant_is_consumed_only_for_its_fresh_execution(
-        _app: Application,
-    ) -> laravel::Result<()> {
+    async fn stored_grant_is_consumed_only_for_its_fresh_execution(_app: Application) -> laravel::Result<()> {
         let (scope, foreign, task, next) = fixtures().await?;
         let owner = scope.id();
         let other = foreign.id();
@@ -1714,7 +1585,9 @@ mod loop_tests {
              VALUES ({once},{owner},'runtime-agent','needs_approval','once',NULL,now()),
                     ({outside_grant},{other},'runtime-agent','needs_approval','always',NULL,now()),
                     ({wrong_pin},{owner},'runtime-agent','needs_approval','always',{digest},now())"
-        ).insert().await?;
+        )
+        .insert()
+        .await?;
         // These once allowed the same call, but neither is in force any more.
         let revoked = Uuid::new_v4();
         let expired = Uuid::new_v4();
@@ -1722,7 +1595,9 @@ mod loop_tests {
             "INSERT INTO policy_grants (id,workspace_id,agent_id,tool_slug,scope,created_at,revoked_at,expires_at)
              VALUES ({revoked},{owner},'runtime-agent','needs_approval','always',now(),now(),NULL),
                     ({expired},{owner},'runtime-agent','needs_approval','always',now(),NULL,now() - interval '1 day')"
-        ).insert().await?;
+        )
+        .insert()
+        .await?;
         let gated = Arc::new(FakeTool {
             name: "needs_approval",
             class: ActionClass::ExternalSend,
@@ -1762,19 +1637,14 @@ mod loop_tests {
         let Admission::Acquired(first) = runtime::admit(&scope, run).await? else {
             panic!("initial admission");
         };
-        let outcome = runner
-            .execute(&scope, first, frame.clone())
-            .await
-            .map_err(failure)?;
+        let outcome = runner.execute(&scope, first, frame.clone()).await.map_err(failure)?;
         assert!(matches!(outcome, TurnOutcome::Ready(_)));
         assert_eq!(gated.calls.load(Ordering::SeqCst), 1);
         assert!(
-            laravel::db::query!(
-                "SELECT consumed_at IS NOT NULL FROM policy_grants WHERE id = {once}"
-            )
-            .scalar::<bool>()
-            .await?
-            .unwrap_or(false)
+            laravel::db::query!("SELECT consumed_at IS NOT NULL FROM policy_grants WHERE id = {once}")
+                .scalar::<bool>()
+                .await?
+                .unwrap_or(false)
         );
         assert!(runtime::settle(&scope, first, RunState::Completed, None).await?);
 
@@ -1782,10 +1652,7 @@ mod loop_tests {
         let Admission::Acquired(second) = runtime::admit(&scope, next).await? else {
             panic!("second admission");
         };
-        let outcome = runner
-            .execute(&scope, second, frame)
-            .await
-            .map_err(failure)?;
+        let outcome = runner.execute(&scope, second, frame).await.map_err(failure)?;
         assert!(matches!(outcome, TurnOutcome::Parked(_)));
         assert_eq!(gated.calls.load(Ordering::SeqCst), 1);
         Ok(())
@@ -1834,13 +1701,7 @@ mod loop_tests {
                         assert_eq!(lines.next(), Some("trashed /docs/knowledge/review-delete"));
                         assert_eq!(lines.next(), Some("Original Agent edit"));
                         assert_eq!(lines.next(), None);
-                        assert_eq!(
-                            output["data"]["change_set"]["receipts"]
-                                .as_array()
-                                .unwrap()
-                                .len(),
-                            4
-                        );
+                        assert_eq!(output["data"]["change_set"]["receipts"].as_array().unwrap().len(), 4);
                     }
                     ChangeSetDecision::Conflict => {
                         assert_eq!(output["data"]["error"]["code"], "conflict", "{output}");
@@ -1888,40 +1749,29 @@ mod loop_tests {
                     },
                 ]
             };
-            Ok(ProviderTurn::Streaming(Box::pin(
-                futures_util::stream::iter(events.into_iter().map(Ok)),
-            )))
+            Ok(ProviderTurn::Streaming(Box::pin(futures_util::stream::iter(
+                events.into_iter().map(Ok),
+            ))))
         }
     }
 
     #[laravel::test]
-    async fn shell_approval_covers_one_frozen_set_and_reverts_as_a_run(
-        app: Application,
-    ) -> laravel::Result<()> {
+    async fn shell_approval_covers_one_frozen_set_and_reverts_as_a_run(app: Application) -> laravel::Result<()> {
         change_set_review(app, ChangeSetDecision::Apply).await
     }
 
     #[laravel::test]
-    async fn approved_shell_draft_conflicts_after_a_human_edits_its_base(
-        app: Application,
-    ) -> laravel::Result<()> {
+    async fn approved_shell_draft_conflicts_after_a_human_edits_its_base(app: Application) -> laravel::Result<()> {
         change_set_review(app, ChangeSetDecision::Conflict).await
     }
 
     #[laravel::test]
-    async fn rejected_shell_draft_leaves_no_changes_and_records_receipts(
-        app: Application,
-    ) -> laravel::Result<()> {
+    async fn rejected_shell_draft_leaves_no_changes_and_records_receipts(app: Application) -> laravel::Result<()> {
         change_set_review(app, ChangeSetDecision::Reject).await
     }
 
-    async fn change_set_review(
-        app: Application,
-        decision: ChangeSetDecision,
-    ) -> laravel::Result<()> {
-        use app::domains::{
-            events::EventLog, runtime::worker::ProcessAgentRun, vfs::register_tools,
-        };
+    async fn change_set_review(app: Application, decision: ChangeSetDecision) -> laravel::Result<()> {
+        use app::domains::{events::EventLog, runtime::worker::ProcessAgentRun, vfs::register_tools};
         use laravel::testing::{MakesHttpRequests, TestRequest};
 
         let (scope, foreign, task, _) = fixtures().await?;
@@ -1947,11 +1797,9 @@ mod loop_tests {
         .await?;
         // The Company delete preset and two independent tool rules are folded
         // into one review. Before approval the producer holds only drafts.
-        laravel::db::query!(
-            "UPDATE workspaces SET governance_preset = 'company' WHERE id = {workspace}"
-        )
-        .statement()
-        .await?;
+        laravel::db::query!("UPDATE workspaces SET governance_preset = 'company' WHERE id = {workspace}")
+            .statement()
+            .await?;
         laravel::db::query!(
             "INSERT INTO documents (id, workspace_id, title, content, author_id, parent_id, is_folder)
              VALUES ('vfs-review-root', {workspace}, 'Knowledge', '', 'runtime-human', NULL, true),
@@ -1963,12 +1811,16 @@ mod loop_tests {
              VALUES ('review-folder', 'runtime-agent', 'folder', 'vfs-review-root', 'allow', false),
                     ('review-doc', 'runtime-agent', 'tool', 'update_document', 'allow', true),
                     ('review-row', 'runtime-agent', 'tool', 'add_table_row', 'allow', true)"
-        ).statement().await?;
+        )
+        .statement()
+        .await?;
         let table = Uuid::new_v4();
         let column = Uuid::new_v4();
         laravel::db::query!(
             "INSERT INTO data_tables (id, workspace_id, name) VALUES ({table}, {workspace}, 'Inventory')"
-        ).statement().await?;
+        )
+        .statement()
+        .await?;
         laravel::db::query!(
             "INSERT INTO data_table_columns (id, table_id, name, type)
              VALUES ({column}, {table}, 'Label', 'text')"
@@ -1999,27 +1851,15 @@ mod loop_tests {
                 max_delegation_depth: 2,
             },
         };
-        let frame = ChatRequest::new(
-            "fake-model",
-            vec![Message::user("Stage the workspace changes.")],
-        );
-        let TurnOutcome::Parked(ids) = runner
-            .execute(&scope, first, frame.clone())
-            .await
-            .map_err(failure)?
-        else {
+        let frame = ChatRequest::new("fake-model", vec![Message::user("Stage the workspace changes.")]);
+        let TurnOutcome::Parked(ids) = runner.execute(&scope, first, frame.clone()).await.map_err(failure)? else {
             panic!("one staged set should wait for review");
         };
         assert_eq!(ids.len(), 1);
         let id = ids[0].to_string();
-        let approval = scope
-            .find::<runtime::RuntimeApproval>(id.clone())
-            .await?
-            .unwrap();
+        let approval = scope.find::<runtime::RuntimeApproval>(id.clone()).await?.unwrap();
         let stored = approval.tool_execution_context.unwrap();
-        let items = stored["vfs_change_set"]["items"]
-            .as_array()
-            .expect("approval items");
+        let items = stored["vfs_change_set"]["items"].as_array().expect("approval items");
         assert_eq!(items.len(), 4);
         let row_id = items[2]["object_id"].as_str().expect("staged row ID");
         let doc_id = items[1]["object_id"].as_str().expect("staged document ID");
@@ -2028,12 +1868,7 @@ mod loop_tests {
         let foreign_path = format!("/api/v1/workspaces/{other}/approvals/{id}");
         acting(app.get(&foreign_path)).await.assert_status(404);
         let card = acting(app.get(&path)).await;
-        crate::openapi::assert_response(
-            &card,
-            "get",
-            "/workspaces/{workspace}/approvals/{approval}",
-            200,
-        );
+        crate::openapi::assert_response(&card, "get", "/workspaces/{workspace}/approvals/{approval}", 200);
         let review = card.json();
         let details = review["details"].as_str().expect("review details");
         assert_eq!(details.lines().count(), 4);
@@ -2059,9 +1894,7 @@ mod loop_tests {
         assert_eq!(pending.try_get::<Option<bool>>("active_doc")?, None);
         assert_eq!(pending.try_get::<Option<bool>>("active_row")?, None);
         assert_eq!(pending.try_get::<i64>("published")?, 0);
-        assert!(
-            runtime::settle(&scope, first, RunState::Waiting, Some("approval_required")).await?
-        );
+        assert!(runtime::settle(&scope, first, RunState::Waiting, Some("approval_required")).await?);
         if decision == ChangeSetDecision::Conflict {
             laravel::db::query!(
                 "UPDATE documents SET content = 'Human edit', updated_at = now()
@@ -2128,11 +1961,9 @@ mod loop_tests {
             "{details}"
         );
         if applied {
-            let response = acting(app.post(format!(
-                "/api/v1/workspaces/{workspace}/agent-runs/{run}/revert"
-            )))
-            .header("Idempotency-Key", "review-revert")
-            .await;
+            let response = acting(app.post(format!("/api/v1/workspaces/{workspace}/agent-runs/{run}/revert")))
+                .header("Idempotency-Key", "review-revert")
+                .await;
             response.assert_status(200);
             assert_eq!(response.json(), json!({"reverted":4,"conflicts":[]}));
             let reverted = state().await?.unwrap();
@@ -2145,25 +1976,19 @@ mod loop_tests {
     }
 
     #[laravel::test]
-    async fn pending_tool_parks_its_step_and_resumes_with_original_reasoning(
-        _app: Application,
-    ) -> laravel::Result<()> {
+    async fn pending_tool_parks_its_step_and_resumes_with_original_reasoning(_app: Application) -> laravel::Result<()> {
         approval_roundtrip(false).await
     }
 
     #[laravel::test]
-    async fn standalone_bin_tool_parks_and_resumes_the_original_shell_slot(
-        _app: Application,
-    ) -> laravel::Result<()> {
+    async fn standalone_bin_tool_parks_and_resumes_the_original_shell_slot(_app: Application) -> laravel::Result<()> {
         approval_roundtrip(true).await
     }
 
     /// The lease is renewed every 5 seconds, and the renewal needs the workspace lock that this
     /// tool holds. The tool must go on in the meantime, or neither ever finishes.
     #[laravel::test]
-    async fn a_slow_workspace_transaction_survives_a_lease_renewal(
-        _app: Application,
-    ) -> laravel::Result<()> {
+    async fn a_slow_workspace_transaction_survives_a_lease_renewal(_app: Application) -> laravel::Result<()> {
         let (scope, _, task, _) = fixtures().await?;
         let id = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
         let Admission::Acquired(lease) = runtime::admit(&scope, id).await? else {
@@ -2199,10 +2024,7 @@ mod loop_tests {
             },
         };
         let frame = ChatRequest::new("fake-model", vec![Message::user("Take your time.")]);
-        let outcome = runner
-            .execute(&scope, lease, frame)
-            .await
-            .map_err(failure)?;
+        let outcome = runner.execute(&scope, lease, frame).await.map_err(failure)?;
         assert!(matches!(outcome, TurnOutcome::Ready(text) if text == "Done."));
         Ok(())
     }
@@ -2296,11 +2118,7 @@ mod loop_tests {
             ..App::default()
         })?;
         if nested {
-            app::domains::vfs::register_tools(
-                &mut registry,
-                app::domains::events::EventLog::default(),
-                key.clone(),
-            )?;
+            app::domains::vfs::register_tools(&mut registry, app::domains::events::EventLog::default(), key.clone())?;
         }
         let deltas = CaptureDeltas::default();
         let runner = TurnLoop {
@@ -2320,10 +2138,7 @@ mod loop_tests {
         let frame = ChatRequest::new("fake-model", vec![Message::user("Run both tools.")]);
 
         assert!(!runtime::save_journal(&foreign, first, "foreign".into(), None).await?);
-        let parked = runner
-            .execute(&scope, first, frame.clone())
-            .await
-            .map_err(failure)?;
+        let parked = runner.execute(&scope, first, frame.clone()).await.map_err(failure)?;
         let TurnOutcome::Parked(ids) = parked else {
             panic!("pending approval");
         };
@@ -2337,15 +2152,9 @@ mod loop_tests {
         );
         assert_eq!(gated.calls.load(Ordering::SeqCst), 0);
         assert_eq!(read.calls.load(Ordering::SeqCst), 1);
-        let ciphertext = runtime::find_run(&scope, id)
-            .await?
-            .unwrap()
-            .runtime_journal
-            .unwrap();
+        let ciphertext = runtime::find_run(&scope, id).await?.unwrap().runtime_journal.unwrap();
         assert!(!ciphertext.contains("signed-reasoning"));
-        assert!(
-            runtime::settle(&scope, first, RunState::Waiting, Some("approval_required")).await?
-        );
+        assert!(runtime::settle(&scope, first, RunState::Waiting, Some("approval_required")).await?);
 
         // A human resolution can resume this step without repeating its sibling
         // or losing the signature carried by the assistant's reasoning block.
@@ -2353,7 +2162,9 @@ mod loop_tests {
         let now = laravel::time::Timestamp::now();
         laravel::db::query!(
             "INSERT INTO users (id, name, type, status) VALUES ('runtime-approver', 'Reviewer', 'human', 'idle')"
-        ).statement().await?;
+        )
+        .statement()
+        .await?;
         laravel::db::query!(
             "INSERT INTO workspace_members (id, workspace_id, user_id, role)
              VALUES (gen_random_uuid(), {owner}, 'runtime-approver', 'approver')"
@@ -2390,9 +2201,7 @@ mod loop_tests {
 }
 
 #[laravel::test]
-async fn delegation_rejects_cycles_depth_and_foreign_targets(
-    _app: Application,
-) -> laravel::Result<()> {
+async fn delegation_rejects_cycles_depth_and_foreign_targets(_app: Application) -> laravel::Result<()> {
     let (scope, foreign, task, next) = fixtures().await?;
     let owner = scope.id();
     let outside = foreign.id();
@@ -2439,10 +2248,7 @@ async fn delegation_rejects_cycles_depth_and_foreign_targets(
     .await?;
     let child_id = runtime::ensure_run(&scope, next, RunKind::Subagent, Uuid::new_v4()).await?;
     let child_run = runtime::find_run(&scope, child_id).await?.unwrap();
-    assert_eq!(
-        child_run.on_behalf_of_user_id.as_deref(),
-        Some("runtime-human")
-    );
+    assert_eq!(child_run.on_behalf_of_user_id.as_deref(), Some("runtime-human"));
     assert!(
         runtime::check_delegation(&scope, &child_run, "runtime-agent", 2)
             .await
@@ -2465,27 +2271,18 @@ async fn identity_prompt_cannot_follow_a_foreign_folder(_app: Application) -> la
          ('owner-identity', 'identity', '', 'owner-root', true, true, {owner}, 'runtime-human'),
          ('owner-doc', 'IDENTITY.md', 'local identity', 'owner-identity', false, true, {owner}, 'runtime-human')"
     ).statement().await?;
-    laravel::db::query!(
-        "UPDATE users SET docs_folder_id = 'foreign-root' WHERE id = 'runtime-agent'"
-    )
-    .statement()
-    .await?;
+    laravel::db::query!("UPDATE users SET docs_folder_id = 'foreign-root' WHERE id = 'runtime-agent'")
+        .statement()
+        .await?;
     let id = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
     let run = runtime::find_run(&scope, id).await?.unwrap();
     // An imported agent setting can contain a globally valid foreign folder
     // key. Neither selecting the foreign scope nor a foreign root leaks it.
     assert!(runtime::agent_identity(&foreign, &run).await.is_err());
-    assert!(
-        runtime::agent_identity(&scope, &run)
-            .await?
-            .documents
-            .is_empty()
-    );
-    laravel::db::query!(
-        "UPDATE users SET docs_folder_id = 'owner-root' WHERE id = 'runtime-agent'"
-    )
-    .statement()
-    .await?;
+    assert!(runtime::agent_identity(&scope, &run).await?.documents.is_empty());
+    laravel::db::query!("UPDATE users SET docs_folder_id = 'owner-root' WHERE id = 'runtime-agent'")
+        .statement()
+        .await?;
     assert_eq!(
         runtime::agent_identity(&scope, &run).await?.documents,
         vec!["local identity"]
@@ -2498,10 +2295,7 @@ struct Disconnected;
 
 #[async_trait::async_trait]
 impl app::domains::runtime::providers::CodexCredentials for Disconnected {
-    async fn credentials(
-        &self,
-        _: &WorkspaceScope,
-    ) -> laravel::Result<Option<opencompany_ai::Credentials>> {
+    async fn credentials(&self, _: &WorkspaceScope) -> laravel::Result<Option<opencompany_ai::Credentials>> {
         Ok(None)
     }
 }
@@ -2519,9 +2313,7 @@ fn test_encrypter() -> laravel::Result<laravel::crypt::Encrypter> {
 }
 
 #[laravel::test]
-async fn provider_settings_never_fall_back_to_another_workspace(
-    _app: Application,
-) -> laravel::Result<()> {
+async fn provider_settings_never_fall_back_to_another_workspace(_app: Application) -> laravel::Result<()> {
     use app::domains::runtime::providers::{ProviderDefaults, ProviderResolver};
     use laravel::config::Env;
     use net::{NetPolicy, SafeClient};
@@ -2648,10 +2440,14 @@ async fn chat_cursors_page_dated_scoped_rows(_app: Application) -> laravel::Resu
     let now = Timestamp::now();
     laravel::db::query!(
         "INSERT INTO channels (id, name, workspace_id) VALUES ('runtime-channel', 'Runtime channel', {owner})"
-    ).statement().await?;
+    )
+    .statement()
+    .await?;
     laravel::db::query!(
         "UPDATE tasks SET source = 'chat', channel_id = 'runtime-channel' WHERE id IN ({task}, {undated})"
-    ).statement().await?;
+    )
+    .statement()
+    .await?;
     laravel::db::query!("UPDATE tasks SET created_at = {now} WHERE id = {task}")
         .statement()
         .await?;
@@ -2664,17 +2460,10 @@ async fn chat_cursors_page_dated_scoped_rows(_app: Application) -> laravel::Resu
     // A real paginator must accept the timestamp sort and keep workspace
     // ownership and the legacy NULL filter throughout the query.
     let tasks = runtime::response_tasks(&scope, "runtime-channel", 10).await?;
-    assert_eq!(
-        tasks.items().iter().map(|row| row.id).collect::<Vec<_>>(),
-        vec![task]
-    );
+    assert_eq!(tasks.items().iter().map(|row| row.id).collect::<Vec<_>>(), vec![task]);
     let approvals = runtime::approval_cards(&scope, "runtime-channel", 10).await?;
     assert_eq!(
-        approvals
-            .items()
-            .iter()
-            .map(|row| row.id.as_str())
-            .collect::<Vec<_>>(),
+        approvals.items().iter().map(|row| row.id.as_str()).collect::<Vec<_>>(),
         vec!["dated-approval"]
     );
     assert!(

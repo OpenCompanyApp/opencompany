@@ -193,9 +193,7 @@ pub enum DocumentProblem {
         level: u8,
     },
     /// A row with more cells than the table has columns.
-    #[error(
-        "block {block}, row {row}: the row has {found} cells but the table has {expected} columns"
-    )]
+    #[error("block {block}, row {row}: the row has {found} cells but the table has {expected} columns")]
     RowTooWide {
         /// Position of the block, counting from 1.
         block: usize,
@@ -207,9 +205,7 @@ pub enum DocumentProblem {
         found: usize,
     },
     /// A list level deeper than 2.
-    #[error(
-        "block {block}, item {item}: list level {level} does not exist; levels run from 0 to 2"
-    )]
+    #[error("block {block}, item {item}: list level {level} does not exist; levels run from 0 to 2")]
     ListLevel {
         /// Position of the block, counting from 1.
         block: usize,
@@ -220,9 +216,7 @@ pub enum DocumentProblem {
     },
     /// An image that is not a PNG, JPEG, GIF, WebP or BMP file, or that is
     /// damaged.
-    #[error(
-        "block {block}: the image cannot be read; it must be a valid PNG, JPEG, GIF, WebP or BMP file"
-    )]
+    #[error("block {block}: the image cannot be read; it must be a valid PNG, JPEG, GIF, WebP or BMP file")]
     UnreadableImage {
         /// Position of the block, counting from 1.
         block: usize,
@@ -431,11 +425,7 @@ impl Plan {
                         rows: table_rows.clone(),
                     }
                 }
-                Block::Image {
-                    data,
-                    width,
-                    caption,
-                } => {
+                Block::Image { data, width, caption } => {
                     pictures += 1;
                     Prepared::Image(Box::new(Picture::decode(
                         pictures,
@@ -499,12 +489,11 @@ fn write_block(docx: docx::Docx, block: &Prepared) -> docx::Docx {
         }
         Prepared::Table { header, rows } => write_table(docx, header, rows),
         Prepared::Image(picture) => {
-            let pic =
-                docx::Pic::new_with_dimensions(picture.png.clone(), picture.width, picture.height)
-                    .size(picture.shown.0 * EMU_PER_PX, picture.shown.1 * EMU_PER_PX)
-                    // Set explicitly: the writer would otherwise draw the id
-                    // from a process-wide counter, and two runs would differ.
-                    .id(format!("rIdPicture{}", picture.index));
+            let pic = docx::Pic::new_with_dimensions(picture.png.clone(), picture.width, picture.height)
+                .size(picture.shown.0 * EMU_PER_PX, picture.shown.1 * EMU_PER_PX)
+                // Set explicitly: the writer would otherwise draw the id
+                // from a process-wide counter, and two runs would differ.
+                .id(format!("rIdPicture{}", picture.index));
             let mut paragraph = docx::Paragraph::new()
                 .align(docx::AlignmentType::Center)
                 .add_run(docx::Run::new().add_image(pic));
@@ -520,9 +509,9 @@ fn write_block(docx: docx::Docx, block: &Prepared) -> docx::Docx {
             }
             docx.add_paragraph(paragraph)
         }
-        Prepared::PageBreak => docx.add_paragraph(
-            docx::Paragraph::new().add_run(docx::Run::new().add_break(docx::BreakType::Page)),
-        ),
+        Prepared::PageBreak => {
+            docx.add_paragraph(docx::Paragraph::new().add_run(docx::Run::new().add_break(docx::BreakType::Page)))
+        }
     }
 }
 
@@ -624,9 +613,7 @@ impl Picture {
             ImageReader::new(Cursor::new(data))
                 .with_guessed_format()
                 .ok()
-                .filter(|reader| {
-                    IMAGE_FORMATS.contains(&reader.format().unwrap_or(ImageFormat::Png))
-                })
+                .filter(|reader| IMAGE_FORMATS.contains(&reader.format().unwrap_or(ImageFormat::Png)))
                 .ok_or(unreadable())
         };
         let (width, height) = reader()?.into_dimensions().map_err(|_| unreadable())?;
@@ -707,11 +694,7 @@ fn heading_styles() -> Vec<docx::Style> {
                 .bold()
                 .size(SIZES[level])
                 .color("111827")
-                .line_spacing(
-                    docx::LineSpacing::new()
-                        .before(BEFORE[level])
-                        .after(AFTER[level]),
-                )
+                .line_spacing(docx::LineSpacing::new().before(BEFORE[level]).after(AFTER[level]))
         })
         .collect()
 }
@@ -721,18 +704,19 @@ fn bullet_numbering() -> docx::AbstractNumbering {
     ["\u{2022}", "\u{25E6}", "\u{25AA}"]
         .into_iter()
         .enumerate()
-        .fold(
-            docx::AbstractNumbering::new(BULLETS),
-            |numbering, (level, text)| numbering.add_level(list_level(level, "bullet", text)),
-        )
+        .fold(docx::AbstractNumbering::new(BULLETS), |numbering, (level, text)| {
+            numbering.add_level(list_level(level, "bullet", text))
+        })
 }
 
 /// `1.`, `a)` and `i.` for three levels of list.
 fn numbered_numbering() -> docx::AbstractNumbering {
-    ["%1.", "%2)", "%3)"].into_iter().enumerate().fold(
-        docx::AbstractNumbering::new(NUMBERS),
-        |numbering, (level, text)| numbering.add_level(list_level(level, "decimal", text)),
-    )
+    ["%1.", "%2)", "%3)"]
+        .into_iter()
+        .enumerate()
+        .fold(docx::AbstractNumbering::new(NUMBERS), |numbering, (level, text)| {
+            numbering.add_level(list_level(level, "decimal", text))
+        })
 }
 
 /// One list level: its marker, and the indent each deeper level adds.
@@ -846,13 +830,8 @@ mod tests {
             )
             .is_err()
         );
-        assert!(
-            serde_json::from_str::<Document>(r#"{"blocks": [{"type": "footnote", "text": "x"}]}"#)
-                .is_err()
-        );
-        assert!(
-            serde_json::from_str::<Block>(r#"{"type": "image", "data": "not base64"}"#).is_err()
-        );
+        assert!(serde_json::from_str::<Document>(r#"{"blocks": [{"type": "footnote", "text": "x"}]}"#).is_err());
+        assert!(serde_json::from_str::<Block>(r#"{"type": "image", "data": "not base64"}"#).is_err());
     }
 
     // An empty document still has to be a document Word opens: one

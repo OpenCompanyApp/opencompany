@@ -10,10 +10,7 @@ use crate::{
 /// remote server with its cached tool. Neither step sends network traffic.
 pub(super) async fn seed(workspace: &AuthorizedWorkspace) -> laravel::Result<()> {
     let scope = workspace.scope();
-    if settings::provider_settings(scope, "ollama")
-        .await?
-        .is_none()
-    {
+    if settings::provider_settings(scope, "ollama").await?.is_none() {
         let empty = encrypt(&serde_json::json!({}))?;
         settings::add_account(scope, "ollama", "", empty, true, true).await?;
     }

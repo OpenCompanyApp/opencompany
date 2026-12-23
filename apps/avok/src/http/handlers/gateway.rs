@@ -14,9 +14,7 @@ use laravel::{
     str::Uuid,
     time::Timestamp,
 };
-use opencompany_ai::{
-    AssistantPart, ChatRequest, ChatStream, Event, Message, ResponseMetadata, StopReason, Usage,
-};
+use opencompany_ai::{AssistantPart, ChatRequest, ChatStream, Event, Message, ResponseMetadata, StopReason, Usage};
 use opencompany_authz::{Effect, facts::GatewayOperation};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Value, json};
@@ -35,23 +33,20 @@ const EMBEDDINGS: &str = "ai_gateway.embeddings";
 
 /// Return only exposed model IDs covered by the bearer scope.
 pub(crate) async fn models(Extension(session): Extension<Session>) -> Response {
-    let result =
-        async {
-            let key = capability(session, GatewayOperation::ListModels, None).await?;
-            let settings = gateway::settings(&session.scope)
-                .await
-                .map_err(|_| internal())?;
-            let scopes = gateway::scopes(&key);
-            let all = scopes.models.iter().any(|id| id == "*");
-            let models = settings.enabled_models.into_iter()
+    let result = async {
+        let key = capability(session, GatewayOperation::ListModels, None).await?;
+        let settings = gateway::settings(&session.scope).await.map_err(|_| internal())?;
+        let scopes = gateway::scopes(&key);
+        let all = scopes.models.iter().any(|id| id == "*");
+        let models = settings
+            .enabled_models
+            .into_iter()
             .filter(|id| settings.enabled && (all || scopes.models.contains(id)))
             .map(|id| json!({"id": id, "object": "model", "created": 0, "owned_by": "opencompany"}))
             .collect::<Vec<_>>();
-            Ok::<_, Response>(Response::new(Json(
-                json!({"object": "list", "data": models}),
-            )))
-        }
-        .await;
+        Ok::<_, Response>(Response::new(Json(json!({"object": "list", "data": models}))))
+    }
+    .await;
     result.unwrap_or_else(|response| response)
 }
 
@@ -88,7 +83,8 @@ pub(crate) async fn chat(
     let result = async {
         let input: Chat = decode(request).await?;
         let messages = input.messages.into_iter().map(message).collect::<Result<Vec<_>, _>>()?;
-        if messages.is_empty() || input.model.trim().is_empty()
+        if messages.is_empty()
+            || input.model.trim().is_empty()
             || input.max_completion_tokens.or(input.max_tokens) == Some(0)
             || input.temperature.is_some_and(|v| !(0.0..=2.0).contains(&v))
             || input.top_p.is_some_and(|v| !(0.0..=1.0).contains(&v))
@@ -109,25 +105,44 @@ pub(crate) async fn chat(
         if input.stream.unwrap_or(false) {
             let upstream = provider.client.stream(&turn).await.map_err(|_| upstream_problem())?;
             let role = reply.delta(json!({"role": "assistant", "content": ""}), Value::Null);
-            let frames = stream::unfold(StreamState {
-                upstream, session, provider, reply, started,
-                usage: Usage::default(), metadata: ResponseMetadata::default(),
-                include_usage: input.stream_options.and_then(|v| v.include_usage).unwrap_or(false),
-                pending: VecDeque::from([role]),
-                done: false,
-            }, StreamState::next);
-            return Ok(Response::from_http(axum::response::IntoResponse::into_response(Sse::new(frames))));
+            let frames = stream::unfold(
+                StreamState {
+                    upstream,
+                    session,
+                    provider,
+                    reply,
+                    started,
+                    usage: Usage::default(),
+                    metadata: ResponseMetadata::default(),
+                    include_usage: input.stream_options.and_then(|v| v.include_usage).unwrap_or(false),
+                    pending: VecDeque::from([role]),
+                    done: false,
+                },
+                StreamState::next,
+            );
+            return Ok(Response::from_http(axum::response::IntoResponse::into_response(
+                Sse::new(frames),
+            )));
         }
         let response = provider.client.generate(&turn).await.map_err(|_| upstream_problem())?;
-        gateway::complete(&session.scope, &provider, CHAT, response.usage, &response.metadata, started)
-            .await.map_err(|_| internal())?;
+        gateway::complete(
+            &session.scope,
+            &provider,
+            CHAT,
+            response.usage,
+            &response.metadata,
+            started,
+        )
+        .await
+        .map_err(|_| internal())?;
         Ok(Response::new(Json(json!({
             "id": reply.id, "object": "chat.completion", "created": reply.created, "model": reply.model,
             "choices": [{"index": 0, "message": {"role": "assistant", "content": response.text()},
                 "finish_reason": finish(&response.stop_reason)}],
             "usage": usage_json(response.usage),
         }))))
-    }.await;
+    }
+    .await;
     result.unwrap_or_else(|response| response)
 }
 
@@ -169,14 +184,7 @@ pub(crate) async fn embeddings(
         {
             return Err(bad_request());
         }
-        let provider = resolve(
-            session,
-            &ai,
-            &codex,
-            GatewayOperation::Embeddings,
-            &input.model,
-        )
-        .await?;
+        let provider = resolve(session, &ai, &codex, GatewayOperation::Embeddings, &input.model).await?;
         let started = Instant::now();
         let response = provider
             .client
@@ -185,8 +193,7 @@ pub(crate) async fn embeddings(
             .map_err(|_| upstream_problem())?;
         let mut usage = response.usage;
         if usage.input == 0 {
-            let bytes =
-                texts.iter().map(String::len).sum::<usize>() + texts.len().saturating_sub(1);
+            let bytes = texts.iter().map(String::len).sum::<usize>() + texts.len().saturating_sub(1);
             usage.input = bytes.div_ceil(4) as u64;
         }
         gateway::complete(
@@ -207,10 +214,7 @@ pub(crate) async fn embeddings(
             .map(|(index, vector)| {
                 use base64::{Engine, engine::general_purpose::STANDARD};
                 let embedding = if base64 {
-                    let bytes = vector
-                        .iter()
-                        .flat_map(|value| value.to_le_bytes())
-                        .collect::<Vec<_>>();
+                    let bytes = vector.iter().flat_map(|value| value.to_le_bytes()).collect::<Vec<_>>();
                     json!(STANDARD.encode(bytes))
                 } else {
                     json!(vector)
@@ -266,9 +270,7 @@ async fn resolve(
     model_id: &str,
 ) -> Result<ResolvedProvider, Response> {
     capability(session, operation, Some(model_id)).await?;
-    let settings = gateway::settings(&session.scope)
-        .await
-        .map_err(|_| internal())?;
+    let settings = gateway::settings(&session.scope).await.map_err(|_| internal())?;
     let unavailable = || {
         problem(
             StatusCode::BAD_REQUEST,
@@ -307,10 +309,7 @@ fn message(input: ChatMessage) -> Result<Message, Response> {
     Ok(match input.role.as_str() {
         "system" | "developer" => Message::System { text },
         "assistant" => Message::Assistant {
-            content: vec![AssistantPart::Text {
-                text,
-                signature: None,
-            }],
+            content: vec![AssistantPart::Text { text, signature: None }],
         },
         "user" => Message::user(text),
         _ => return Err(bad_request()),

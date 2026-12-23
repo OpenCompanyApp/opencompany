@@ -57,9 +57,7 @@ pub(crate) async fn index(
         None | Some("active") => false,
         Some("trashed") => true,
         _ => {
-            return Err(InvalidInput::new()
-                .with("state", "Choose active or trashed.")
-                .into());
+            return Err(InvalidInput::new().with("state", "Choose active or trashed.").into());
         }
     };
     let docs = Documents::for_http(&workspace, &principal);
@@ -74,11 +72,7 @@ pub(crate) async fn search(
     request: Request,
 ) -> laravel::Result<JsonPage> {
     let page = Page::from_request(&request)?;
-    let query = page
-        .fields
-        .get("query")
-        .map(String::as_str)
-        .unwrap_or_default();
+    let query = page.fields.get("query").map(String::as_str).unwrap_or_default();
     let docs = Documents::for_http(&workspace, &principal);
     let rows = docs.search(query).await?;
     summarize(workspace.scope(), page.slice(rows, |doc| &doc.id)?).await
@@ -91,16 +85,9 @@ async fn summarize(
         crate::http::api_v1::CursorMeta,
     ),
 ) -> laravel::Result<JsonPage> {
-    let authors = Authors::assemble(
-        scope,
-        data.iter().map(|doc| doc.author_id.clone()).collect(),
-    )
-    .await?;
+    let authors = Authors::assemble(scope, data.iter().map(|doc| doc.author_id.clone()).collect()).await?;
     Ok(Json(CursorPage {
-        data: data
-            .iter()
-            .map(|row| resource::summary(row, &authors))
-            .collect(),
+        data: data.iter().map(|row| resource::summary(row, &authors)).collect(),
         meta,
     }))
 }
@@ -193,10 +180,7 @@ pub(crate) async fn versions(
     )
     .await?;
     Ok(Json(CursorPage {
-        data: data
-            .into_iter()
-            .map(|row| resource::version(row, &authors))
-            .collect(),
+        data: data.into_iter().map(|row| resource::version(row, &authors)).collect(),
         meta,
     }))
 }
@@ -230,10 +214,7 @@ pub(crate) async fn restore_version(
 async fn save_response(scope: &WorkspaceScope, save: Save) -> laravel::Result<Response> {
     match save {
         Save::Saved(row) => resource::document(scope, row, StatusCode::OK).await,
-        Save::Conflict {
-            current,
-            missing_base,
-        } => {
+        Save::Conflict { current, missing_base } => {
             let status = if missing_base {
                 StatusCode::PRECONDITION_REQUIRED
             } else {
@@ -252,19 +233,11 @@ fn base(request: &Request) -> laravel::Result<Option<&str>> {
     header
         .strip_prefix('"')
         .and_then(|value| value.strip_suffix('"'))
-        .filter(|value| {
-            value.len() == 64
-                && value
-                    .bytes()
-                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-        })
+        .filter(|value| value.len() == 64 && value.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
         .map(Some)
         .ok_or_else(|| {
             InvalidInput::new()
-                .with(
-                    "if_match",
-                    "Supply the strong ETag returned for this document.",
-                )
+                .with("if_match", "Supply the strong ETag returned for this document.")
                 .into()
         })
 }
@@ -283,10 +256,7 @@ pub(crate) async fn comments(
     let (data, meta) = page.ordered(rows, |comment| &comment.id)?;
     let authors = comment_authors(workspace.scope(), &data).await?;
     Ok(Json(CursorPage {
-        data: data
-            .into_iter()
-            .map(|row| resource::comment(row, &authors))
-            .collect(),
+        data: data.into_iter().map(|row| resource::comment(row, &authors)).collect(),
         meta,
     }))
 }
@@ -301,10 +271,7 @@ pub(crate) async fn create_comment(
     let row = Documents::for_http(&workspace, &principal)
         .create_comment(&target.document, input(&request)?)
         .await?;
-    Ok((
-        StatusCode::CREATED,
-        comment_resource(workspace.scope(), row).await?,
-    ))
+    Ok((StatusCode::CREATED, comment_resource(workspace.scope(), row).await?))
 }
 
 /// Read a comment from its own document.

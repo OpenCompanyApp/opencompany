@@ -42,12 +42,7 @@ pub struct FrameInput {
 impl FrameInput {
     /// Preserve identity and current instructions, fit memory to its own cap,
     /// and keep the latest complete pairs of conversational messages.
-    pub fn assemble(
-        self,
-        model_id: &str,
-        memory: Vec<String>,
-        budget: FrameBudget,
-    ) -> laravel::Result<ChatRequest> {
+    pub fn assemble(self, model_id: &str, memory: Vec<String>, budget: FrameBudget) -> laravel::Result<ChatRequest> {
         let mut sections: Vec<_> = self
             .identity
             .into_iter()
@@ -81,16 +76,15 @@ impl FrameInput {
         for message in &messages {
             used = used.saturating_add(size(message)?);
         }
-        let mut remaining = budget.max_input_bytes.checked_sub(used).ok_or_else(|| {
-            laravel::Error::msg("Identity and current instruction exceed the prompt budget.")
-        })?;
+        let mut remaining = budget
+            .max_input_bytes
+            .checked_sub(used)
+            .ok_or_else(|| laravel::Error::msg("Identity and current instruction exceed the prompt budget."))?;
 
         let mut memories = Vec::new();
         let mut memory_remaining = remaining.min(budget.max_memory_bytes);
         for entry in memory {
-            let item = Message::user(
-                json!({"trust": "untrusted", "source": "memory", "data": entry}).to_string(),
-            );
+            let item = Message::user(json!({"trust": "untrusted", "source": "memory", "data": entry}).to_string());
             let bytes = size(&item)?;
             if bytes > memory_remaining {
                 continue;
@@ -174,9 +168,7 @@ mod tests {
         let [stable, volatile, memory, instruction] = frame.messages.as_slice() else {
             panic!("Expected two system sections, memory and the current request");
         };
-        assert!(
-            matches!(stable, Message::System { text } if text.starts_with("Identity document"))
-        );
+        assert!(matches!(stable, Message::System { text } if text.starts_with("Identity document")));
         assert!(matches!(volatile, Message::System { text } if text == "Current channel"));
         assert!(matches!(memory, Message::User { .. }));
         let memory = serde_json::to_string(memory)?;

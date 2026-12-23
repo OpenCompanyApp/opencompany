@@ -5,9 +5,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::facts::{
-    Actor, Context, Facts, GatewayOperation, MemberRole, Request, Resource, Workspace,
-};
+use crate::facts::{Actor, Context, Facts, GatewayOperation, MemberRole, Request, Resource, Workspace};
 
 /// Decision vector format recognized by the conformance test.
 pub const FORMAT: &str = "opencompany.authz.vectors/v1";

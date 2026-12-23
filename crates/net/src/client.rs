@@ -297,10 +297,7 @@ impl RequestBuilder {
     /// chunk.
     pub async fn send_capped(self, max_bytes: u64) -> Result<CappedResponse, Error> {
         let response = self.send().await?;
-        if response
-            .content_length()
-            .is_some_and(|length| length > max_bytes)
-        {
+        if response.content_length().is_some_and(|length| length > max_bytes) {
             return Err(Error::TooLarge { limit: max_bytes });
         }
         Ok(CappedResponse::new(response, max_bytes))
@@ -322,9 +319,7 @@ impl RequestBuilder {
 /// ([`Error::Blocked`]), a redirect target the policy refused, or a chain that was too long.
 /// `None` when the request failed for a network reason.
 pub fn policy_denial(error: &reqwest::Error) -> Option<Error> {
-    if let Some(ResolveFailure::Blocked { host, ip, class }) =
-        find_in_chain::<ResolveFailure>(error)
-    {
+    if let Some(ResolveFailure::Blocked { host, ip, class }) = find_in_chain::<ResolveFailure>(error) {
         return Some(blocked_address(host, *ip, *class));
     }
     find_in_chain::<Error>(error).cloned()
@@ -333,9 +328,7 @@ pub fn policy_denial(error: &reqwest::Error) -> Option<Error> {
 /// Builds reqwest's redirect policy from the network policy.
 fn redirect_policy(policy: Arc<NetPolicy>) -> reqwest::redirect::Policy {
     match policy.redirect_policy() {
-        RedirectPolicy::None | RedirectPolicy::Revalidate { max_hops: 0 } => {
-            reqwest::redirect::Policy::none()
-        }
+        RedirectPolicy::None | RedirectPolicy::Revalidate { max_hops: 0 } => reqwest::redirect::Policy::none(),
         RedirectPolicy::Revalidate { max_hops } => {
             reqwest::redirect::Policy::custom(move |attempt| {
                 // reqwest lists the initial URL in `previous`, so the first redirect sees
@@ -391,9 +384,7 @@ fn find_in_chain<'a, T: StdError + 'static>(error: &'a (dyn StdError + 'static))
             return Some(found);
         }
         current = match error.downcast_ref::<io::Error>() {
-            Some(io_error) => io_error
-                .get_ref()
-                .map(|wrapped| wrapped as &(dyn StdError + 'static)),
+            Some(io_error) => io_error.get_ref().map(|wrapped| wrapped as &(dyn StdError + 'static)),
             None => error.source(),
         };
     }
@@ -614,8 +605,7 @@ mod tests {
     /// lookup failure is another `io::Error` inside it; the walk must see through both.
     #[test]
     fn find_in_chain_unwraps_nested_io_errors() {
-        let outer: Box<dyn StdError + Send + Sync> =
-            Box::new(io::Error::other(io::Error::other(no_address())));
+        let outer: Box<dyn StdError + Send + Sync> = Box::new(io::Error::other(io::Error::other(no_address())));
         let found = find_in_chain::<ResolveFailure>(&*outer).expect("the failure is found");
         assert_eq!(found.host(), "a.example");
         assert!(find_in_chain::<Error>(&*outer).is_none());
@@ -642,10 +632,7 @@ mod tests {
         assert_eq!(transport.kind(), TransportKind::Build);
         for text in [transport.to_string(), format!("{transport:?}")] {
             for secret in ["secret", "token", "private", "example.com"] {
-                assert!(
-                    !text.contains(secret),
-                    "{text:?} must not contain {secret:?}"
-                );
+                assert!(!text.contains(secret), "{text:?} must not contain {secret:?}");
             }
         }
     }
@@ -676,27 +663,15 @@ mod tests {
     }
 
     async fn items(body: CappedBody) -> Vec<Result<usize, Error>> {
-        body.map(|item| item.map(|chunk| chunk.len()))
-            .collect()
-            .await
+        body.map(|item| item.map(|chunk| chunk.len())).collect().await
     }
 
     /// A body that fits is passed through chunk by chunk, and a body that ends exactly at
     /// the cap is complete.
     #[tokio::test]
     async fn chunks_up_to_the_cap_pass() {
-        assert_eq!(
-            items(body(vec![chunk(15), chunk(5)], 20)).await,
-            [Ok(15), Ok(5)]
-        );
-        assert_eq!(
-            body(vec![chunk(15), chunk(5)], 20)
-                .collect()
-                .await
-                .unwrap()
-                .len(),
-            20
-        );
+        assert_eq!(items(body(vec![chunk(15), chunk(5)], 20)).await, [Ok(15), Ok(5)]);
+        assert_eq!(body(vec![chunk(15), chunk(5)], 20).collect().await.unwrap().len(), 20);
     }
 
     /// The chunk that crosses the cap is dropped and ends the stream with `TooLarge`;
@@ -716,14 +691,7 @@ mod tests {
     #[tokio::test]
     async fn an_empty_body_passes_a_zero_cap() {
         assert_eq!(body(vec![], 0).collect().await.unwrap().len(), 0);
-        assert_eq!(
-            body(vec![chunk(0), chunk(0)], 0)
-                .collect()
-                .await
-                .unwrap()
-                .len(),
-            0
-        );
+        assert_eq!(body(vec![chunk(0), chunk(0)], 0).collect().await.unwrap().len(), 0);
     }
 
     #[tokio::test]

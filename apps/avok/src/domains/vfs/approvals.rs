@@ -12,8 +12,8 @@ use crate::{domains::work::approvals::RequestedApprovals, models::runtime::Runti
 use super::{
     Binding,
     mounts::{
-        ListChunk, Mount, Reach, content, domain_error, entry, generated_entry, listing_content,
-        not_found, not_readable, pretty_json,
+        ListChunk, Mount, Reach, content, domain_error, entry, generated_entry, listing_content, not_found,
+        not_readable, pretty_json,
     },
 };
 
@@ -30,10 +30,7 @@ fn timestamp(value: Option<laravel::time::Timestamp>) -> Option<String> {
 
 fn payload(row: &RuntimeApproval) -> Value {
     // Redact a cloned context only. The runtime keeps the immutable original.
-    let mut context = row
-        .tool_execution_context
-        .clone()
-        .unwrap_or_else(|| json!([]));
+    let mut context = row.tool_execution_context.clone().unwrap_or_else(|| json!([]));
     redaction::redact(&mut context);
     json!({
         "id":row.id, "type":row.kind, "title":redaction::text(&row.title),
@@ -48,10 +45,8 @@ fn payload(row: &RuntimeApproval) -> Value {
 pub(super) fn pending_directory() -> Entry {
     let mut item = entry("/me/pending", FileKind::Directory);
     item.capabilities = vec!["browse".into(), "read".into()];
-    item.metadata.insert(
-        "description".into(),
-        json!("Your pending approvals (read-only)."),
-    );
+    item.metadata
+        .insert("description".into(), json!("Your pending approvals (read-only)."));
     item
 }
 
@@ -62,12 +57,7 @@ async fn access<'a>(actor: &'a Binding<'_>, path: &str) -> Result<RequestedAppro
 }
 
 impl ApprovalsMount {
-    async fn lookup(
-        &self,
-        actor: &Binding<'_>,
-        path: &str,
-        relative: &str,
-    ) -> Result<RuntimeApproval> {
+    async fn lookup(&self, actor: &Binding<'_>, path: &str, relative: &str) -> Result<RuntimeApproval> {
         if relative.contains('/') {
             return Err(not_found(path));
         }
@@ -96,12 +86,10 @@ impl ApprovalsMount {
         item.name = format!("{}.{extension}", row.id);
         item.canonical_path = Some(format!("/approvals/{}.json", row.id));
         item.metadata.insert("status".into(), json!(row.status));
-        item.metadata
-            .insert("title".into(), json!(redaction::text(&row.title)));
+        item.metadata.insert("title".into(), json!(redaction::text(&row.title)));
         if self.pending {
             let context = row.tool_execution_context.as_ref().unwrap_or(&Value::Null);
-            item.metadata
-                .insert("operation".into(), json!(operation(context)));
+            item.metadata.insert("operation".into(), json!(operation(context)));
             item.metadata.insert("path".into(), json!(subject(context)));
             item.metadata
                 .insert("created_at".into(), json!(timestamp(row.created_at)));
@@ -159,14 +147,11 @@ fn markdown(path: &str, row: &RuntimeApproval) -> Result<Vec<u8>> {
         tools,
         timestamp(row.created_at).unwrap_or_default()
     );
-    let preview = vfs
-        .get("preview")
-        .or_else(|| context["vfs_change_set"].get("items"));
+    let preview = vfs.get("preview").or_else(|| context["vfs_change_set"].get("items"));
     if let Some(preview) = preview.filter(|preview| !preview.is_null()) {
         let mut preview = preview.clone();
         redaction::redact(&mut preview);
-        let preview =
-            String::from_utf8(pretty_json(path, &preview)?).map_err(|_| not_readable(path))?;
+        let preview = String::from_utf8(pretty_json(path, &preview)?).map_err(|_| not_readable(path))?;
         text.push_str(&format!("\n\n## Preview\n\n```json\n{preview}\n```"));
     }
     Ok(text.into_bytes())
@@ -199,13 +184,7 @@ impl Mount for ApprovalsMount {
         Ok(self.item(path, &self.lookup(actor, path, relative).await?))
     }
 
-    async fn list(
-        &self,
-        actor: &Binding<'_>,
-        path: &str,
-        relative: &str,
-        limit: usize,
-    ) -> Result<Vec<Entry>> {
+    async fn list(&self, actor: &Binding<'_>, path: &str, relative: &str, limit: usize) -> Result<Vec<Entry>> {
         Ok(self
             .list_page(actor, path, relative, limit, None)
             .await?
@@ -239,13 +218,7 @@ impl Mount for ApprovalsMount {
         }))
     }
 
-    async fn read(
-        &self,
-        actor: &Binding<'_>,
-        path: &str,
-        relative: &str,
-        ceiling: usize,
-    ) -> Result<Content> {
+    async fn read(&self, actor: &Binding<'_>, path: &str, relative: &str, ceiling: usize) -> Result<Content> {
         if relative.is_empty() {
             return listing_content(path, self.list(actor, path, relative, 100).await?, ceiling);
         }

@@ -19,11 +19,7 @@ pub(crate) fn validate_history_cursor(encoded: Option<&str>) -> laravel::Result<
 }
 
 /// Check an ordered runtime or message cursor, including its native ID type.
-pub(crate) fn validate_timestamp_cursor(
-    encoded: Option<&str>,
-    table: &str,
-    uuid_key: bool,
-) -> laravel::Result<()> {
+pub(crate) fn validate_timestamp_cursor(encoded: Option<&str>, table: &str, uuid_key: bool) -> laravel::Result<()> {
     validate_time_key_cursor(encoded, table, "created_at", uuid_key)
 }
 
@@ -38,9 +34,7 @@ pub(crate) fn validate_time_key_cursor(
         return Ok(());
     };
     let value = decode(encoded)?;
-    let timestamp = value
-        .get(format!("{table}.{time_key}"))
-        .and_then(Value::as_object);
+    let timestamp = value.get(format!("{table}.{time_key}")).and_then(Value::as_object);
     let id_key = format!("{table}.id");
     let valid_time = timestamp.is_some_and(|time| {
         time.len() == 1

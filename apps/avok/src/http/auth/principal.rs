@@ -104,8 +104,7 @@ impl Principal {
     pub fn require_scope(&self, action: &str) -> laravel::Result<()> {
         let scopes = match &self.authentication {
             Authentication::Session => return Ok(()),
-            Authentication::PersonalToken { scopes, .. }
-            | Authentication::HostToken { scopes, .. } => scopes,
+            Authentication::PersonalToken { scopes, .. } | Authentication::HostToken { scopes, .. } => scopes,
         };
         if scopes.iter().any(|scope| scope == action) {
             return Ok(());
@@ -127,10 +126,7 @@ impl Principal {
 
     /// Conceal tenants outside the token's restriction.
     pub fn require_workspace(&self, workspace: Uuid) -> laravel::Result<()> {
-        if self
-            .token_workspace()
-            .is_some_and(|allowed| allowed != workspace)
-        {
+        if self.token_workspace().is_some_and(|allowed| allowed != workspace) {
             return Err(laravel::abort(404));
         }
         Ok(())
@@ -181,9 +177,7 @@ impl Principal {
                     // outside its request through the public framework API.
                     _ => return Err(unauthenticated()),
                 };
-                let account = global_tables::account(self.id())
-                    .await?
-                    .ok_or_else(unauthenticated)?;
+                let account = global_tables::account(self.id()).await?.ok_or_else(unauthenticated)?;
                 if alive && *password_stamp == stamp(&account) {
                     Ok(self.clone())
                 } else {
@@ -208,26 +202,22 @@ impl Principal {
     async fn from_token(record: TokenRecord, digest: String) -> laravel::Result<Self> {
         let scopes = serde_json::from_str(&record.scopes)?;
         let id = record.id.to_string();
-        let (identity, authentication) =
-            match (record.kind.as_str(), record.user_id, record.host_id) {
-                ("personal", Some(user), None) => {
-                    if global_tables::workspace_facts(&user, record.workspace_id)
-                        .await?
-                        .is_none()
-                    {
-                        return Err(unauthenticated());
-                    }
-                    (
-                        Identity::Human(user),
-                        Authentication::PersonalToken { id, scopes },
-                    )
+        let (identity, authentication) = match (record.kind.as_str(), record.user_id, record.host_id) {
+            ("personal", Some(user), None) => {
+                if global_tables::workspace_facts(&user, record.workspace_id)
+                    .await?
+                    .is_none()
+                {
+                    return Err(unauthenticated());
                 }
-                ("host", None, Some(host)) => (
-                    Identity::ApiKey(host.to_string()),
-                    Authentication::HostToken { id, scopes },
-                ),
-                _ => return Err(unauthenticated()),
-            };
+                (Identity::Human(user), Authentication::PersonalToken { id, scopes })
+            }
+            ("host", None, Some(host)) => (
+                Identity::ApiKey(host.to_string()),
+                Authentication::HostToken { id, scopes },
+            ),
+            _ => return Err(unauthenticated()),
+        };
         Ok(Self {
             identity,
             authentication,
@@ -241,11 +231,7 @@ impl Principal {
 
 /// Retain only a password-change stamp for out-of-request session checks.
 fn stamp(account: &Account) -> String {
-    tokens::digest(
-        account
-            .auth_password()
-            .map_or("", |password| password.as_str()),
-    )
+    tokens::digest(account.auth_password().map_or("", |password| password.as_str()))
 }
 
 impl<S: Send + Sync> FromRequestParts<S> for Principal {
@@ -260,11 +246,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Principal {
         let principal = if let Some(header) = parts.headers.get(header::AUTHORIZATION) {
             Self::bearer(header.to_str().map_err(|_| unauthenticated())?).await?
         } else {
-            let session = parts
-                .extensions
-                .get::<Session>()
-                .cloned()
-                .ok_or_else(unauthenticated)?;
+            let session = parts.extensions.get::<Session>().cloned().ok_or_else(unauthenticated)?;
             let account = Auth::<Account>::from_request_parts(parts, state)
                 .await?
                 .user()
@@ -287,9 +269,5 @@ impl<S: Send + Sync> FromRequestParts<S> for Principal {
 
 /// Render absent and invalid credentials with the same API response.
 fn unauthenticated() -> laravel::Error {
-    problem(
-        StatusCode::UNAUTHORIZED,
-        ErrorCode::Unauthenticated,
-        "Unauthenticated.",
-    )
+    problem(StatusCode::UNAUTHORIZED, ErrorCode::Unauthenticated, "Unauthenticated.")
 }

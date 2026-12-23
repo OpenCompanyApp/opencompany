@@ -123,10 +123,7 @@ pub(crate) async fn download(
 }
 
 /// Bind a five-minute signed grant to the authorized subject and exact placement.
-pub(crate) async fn grant(
-    principal: Principal,
-    Params(path): Params<Target>,
-) -> laravel::Result<Response> {
+pub(crate) async fn grant(principal: Principal, Params(path): Params<Target>) -> laravel::Result<Response> {
     let workspace = AuthorizedWorkspace::read(&principal, path.workspace).await?;
     Documents::for_http(&workspace, &principal)
         .attachment(&path.document, &path.attachment)
@@ -166,14 +163,8 @@ fn stream(file: DocumentAttachment) -> laravel::Result<(HeaderMap, FileResponse)
         .name(file.row.original_name)
         .content_type(mime);
     let headers = HeaderMap::from_iter([
-        (
-            header::CACHE_CONTROL,
-            HeaderValue::from_static("private, no-store"),
-        ),
-        (
-            header::X_CONTENT_TYPE_OPTIONS,
-            HeaderValue::from_static("nosniff"),
-        ),
+        (header::CACHE_CONTROL, HeaderValue::from_static("private, no-store")),
+        (header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff")),
     ]);
     Ok((headers, download))
 }

@@ -8,8 +8,7 @@ use serde_json::Value;
 const HIDDEN: &str = "[redacted]";
 
 fn secret_key(key: &str) -> bool {
-    static CAMEL: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new("([a-z0-9])([A-Z])").expect("fixed key pattern"));
+    static CAMEL: LazyLock<Regex> = LazyLock::new(|| Regex::new("([a-z0-9])([A-Z])").expect("fixed key pattern"));
     let words = CAMEL.replace_all(key, "$1 $2").to_ascii_lowercase();
     let words: Vec<_> = words
         .split(|ch: char| !ch.is_ascii_alphanumeric())
@@ -41,10 +40,8 @@ fn secret_key(key: &str) -> bool {
     }) || words.windows(2).any(|pair| {
         matches!(
             pair,
-            [
-                "api" | "private" | "access" | "secret" | "session" | "signing",
-                "key"
-            ] | ["session", "id"]
+            ["api" | "private" | "access" | "secret" | "session" | "signing", "key"]
+                | ["session", "id"]
                 | ["client", "secret"]
         )
     })
@@ -84,23 +81,22 @@ pub(super) fn text(input: &str) -> String {
     ).expect("fixed quoted pair pattern")
     });
     static HEADERS: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(
-        r#"(?i)\b((?:authorization|cookie)\s*[:=]\s*)(?:((?:bearer|basic|token)\s+))?[^\r\n,;"']+"#
-    ).expect("fixed header pattern")
+        Regex::new(r#"(?i)\b((?:authorization|cookie)\s*[:=]\s*)(?:((?:bearer|basic|token)\s+))?[^\r\n,;"']+"#)
+            .expect("fixed header pattern")
     });
     static ASSIGNMENT: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r#"\b([A-Za-z0-9][A-Za-z0-9_.\-]{0,63})\s*[:=]\s*"#)
-            .expect("fixed assignment pattern")
+        Regex::new(r#"\b([A-Za-z0-9][A-Za-z0-9_.\-]{0,63})\s*[:=]\s*"#).expect("fixed assignment pattern")
     });
     static TOKENS: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
-        r"(?s:-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----)",
-        r"|(?i:\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,})",
-        r"|\b(?:sk|rk|pk)[-_](?:live_|test_|proj-|ant-)?[A-Za-z0-9_-]{16,}",
-        r"|\b(?:gh[pousr]_|github_pat_|glpat-)[A-Za-z0-9_-]{20,}\b",
-        r"|\bxox[abposr]-[A-Za-z0-9-]{10,}\b|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b",
-        r"|\bAIza[0-9A-Za-z_-]{35}\b|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b",
-    )).expect("fixed token pattern")
+            r"(?s:-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----)",
+            r"|(?i:\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,})",
+            r"|\b(?:sk|rk|pk)[-_](?:live_|test_|proj-|ant-)?[A-Za-z0-9_-]{16,}",
+            r"|\b(?:gh[pousr]_|github_pat_|glpat-)[A-Za-z0-9_-]{20,}\b",
+            r"|\bxox[abposr]-[A-Za-z0-9-]{10,}\b|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b",
+            r"|\bAIza[0-9A-Za-z_-]{35}\b|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b",
+        ))
+        .expect("fixed token pattern")
     });
 
     // Scan nested JSON and diff strings without treating an escaped quote
@@ -117,10 +113,7 @@ pub(super) fn text(input: &str) -> String {
             }
             (key, delimiter)
         } else {
-            (
-                found.get(5).expect("bare key"),
-                found.get(6).expect("quoted value"),
-            )
+            (found.get(5).expect("bare key"), found.get(6).expect("quoted value"))
         };
         if !secret_key(key.as_str()) {
             continue;
@@ -134,12 +127,7 @@ pub(super) fn text(input: &str) -> String {
             redacted.push_str(&input[copied..start]);
             redacted.push_str(HIDDEN);
             copied = end;
-            offset = end
-                + if end == input.len() {
-                    0
-                } else {
-                    delimiter.len()
-                };
+            offset = end + if end == input.len() { 0 } else { delimiter.len() };
         }
     }
     redacted.push_str(&input[copied..]);
@@ -159,8 +147,8 @@ pub(super) fn text(input: &str) -> String {
         let len = value
             .find(|ch: char| ch.is_whitespace() || matches!(ch, ',' | '&' | ';' | '"' | '\''))
             .unwrap_or(value.len());
-        let quote_prefix = value[..len].bytes().all(|byte| byte == b'\\')
-            && matches!(value.as_bytes().get(len), Some(b'"' | b'\''));
+        let quote_prefix =
+            value[..len].bytes().all(|byte| byte == b'\\') && matches!(value.as_bytes().get(len), Some(b'"' | b'\''));
         if len == 0 || quote_prefix || value.starts_with(HIDDEN) {
             continue;
         }
@@ -171,10 +159,9 @@ pub(super) fn text(input: &str) -> String {
     assignments.push_str(&headers[copied..]);
     TOKENS
         .replace_all(&assignments, |capture: &Captures<'_>| {
-            capture.get(1).map_or_else(
-                || HIDDEN.into(),
-                |scheme| format!("{} {HIDDEN}", scheme.as_str()),
-            )
+            capture
+                .get(1)
+                .map_or_else(|| HIDDEN.into(), |scheme| format!("{} {HIDDEN}", scheme.as_str()))
         })
         .into_owned()
 }

@@ -122,10 +122,7 @@ const PDF_SIGNATURE_WINDOW: usize = 1024;
 pub fn sniff(bytes: &[u8]) -> Magic {
     // Acrobat tolerates junk before the signature, so some producers prepend it.
     let window = &bytes[..bytes.len().min(PDF_SIGNATURE_WINDOW)];
-    if window
-        .windows(PDF_SIGNATURE.len())
-        .any(|w| w == PDF_SIGNATURE)
-    {
+    if window.windows(PDF_SIGNATURE.len()).any(|w| w == PDF_SIGNATURE) {
         return Magic::Pdf;
     }
     if matches!(
@@ -152,10 +149,7 @@ pub fn sniff(bytes: &[u8]) -> Magic {
     if matches!(bytes, [b'B', b'M', ..]) {
         return Magic::Bmp;
     }
-    if matches!(
-        bytes,
-        [b'I', b'I', 0x2a, 0x00, ..] | [b'M', b'M', 0x00, b'*', ..]
-    ) {
+    if matches!(bytes, [b'I', b'I', 0x2a, 0x00, ..] | [b'M', b'M', 0x00, b'*', ..]) {
         return Magic::Tiff;
     }
     if !bytes.is_empty() && !bytes.contains(&0) && std::str::from_utf8(bytes).is_ok() {
@@ -171,18 +165,9 @@ mod tests {
     #[test]
     fn extensions_map_to_kinds_and_are_case_insensitive() {
         assert_eq!(DocumentKind::from_extension("PDF"), Some(DocumentKind::Pdf));
-        assert_eq!(
-            DocumentKind::from_extension("XLSX"),
-            Some(DocumentKind::Xlsx)
-        );
-        assert_eq!(
-            DocumentKind::from_extension("xlsm"),
-            Some(DocumentKind::Xlsx)
-        );
-        assert_eq!(
-            DocumentKind::from_extension("jpeg"),
-            Some(DocumentKind::Image)
-        );
+        assert_eq!(DocumentKind::from_extension("XLSX"), Some(DocumentKind::Xlsx));
+        assert_eq!(DocumentKind::from_extension("xlsm"), Some(DocumentKind::Xlsx));
+        assert_eq!(DocumentKind::from_extension("jpeg"), Some(DocumentKind::Image));
         // Legacy Word and PowerPoint are OLE2 files this crate does not project; text
         // files are read directly by the VFS. Both defer to content.
         for extension in ["doc", "ppt", "txt", "md", "", "tar.gz"] {
@@ -231,10 +216,7 @@ mod tests {
             sniff([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].as_slice()),
             Magic::Ole2
         );
-        assert_eq!(
-            sniff(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0]),
-            Magic::Png
-        );
+        assert_eq!(sniff(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0]), Magic::Png);
         assert_eq!(sniff(&[0xff, 0xd8, 0xff, 0xe0]), Magic::Jpeg);
         assert_eq!(sniff(b"GIF89a"), Magic::Gif);
         assert_eq!(sniff(b"RIFF\0\0\0\0WEBPVP8 "), Magic::Webp);

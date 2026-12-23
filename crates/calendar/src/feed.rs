@@ -29,11 +29,7 @@ pub fn window(now: DateTime, tz: &TimeZone) -> Result<Window, CalendarError> {
 
 /// The events a feed shows, in feed order: the window of [`window`] applied like the events
 /// API does, with occurrences keeping their series' timestamps.
-pub fn listing<'a>(
-    events: &'a [Event],
-    now: DateTime,
-    tz: &TimeZone,
-) -> Result<Listing<'a>, CalendarError> {
+pub fn listing<'a>(events: &'a [Event], now: DateTime, tz: &TimeZone) -> Result<Listing<'a>, CalendarError> {
     let window = window(now, tz)?;
     list_with(events, window, tz, SeriesStamps::Kept)
 }

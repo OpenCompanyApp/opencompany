@@ -41,9 +41,7 @@ pub fn configure(env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
     let gateway_auth = Authenticate::from_env(&env);
     let api_throttle = ApiThrottle::from_env(&env);
     let services = services::from_env(&env, &database)?;
-    let defaults = DEFAULTS
-        .into_iter()
-        .filter(|(key, _)| env.get::<String>(key).is_none());
+    let defaults = DEFAULTS.into_iter().filter(|(key, _)| env.get::<String>(key).is_none());
 
     Ok(Application::configure()
         .with_envs(defaults)

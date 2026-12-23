@@ -174,9 +174,7 @@ pub trait Filesystem {
     /// overlay at the end of the invocation and never commit it.
     fn begin_execution(&mut self, mode: ExecutionMode) -> Result<(), ShellError> {
         if mode == ExecutionMode::DryRun {
-            return Err(ShellError::unsupported(
-                "This filesystem cannot stage dry-run changes.",
-            ));
+            return Err(ShellError::unsupported("This filesystem cannot stage dry-run changes."));
         }
         Ok(())
     }
@@ -208,21 +206,11 @@ pub trait Filesystem {
     fn stat(&mut self, path: &str) -> Result<Entry, ShellError>;
 
     /// List visible immediate children within both returned and scanned limits.
-    fn list_bounded(
-        &mut self,
-        path: &str,
-        max_entries: usize,
-        max_scanned: usize,
-    ) -> Result<Vec<Entry>, ShellError>;
+    fn list_bounded(&mut self, path: &str, max_entries: usize, max_scanned: usize) -> Result<Vec<Entry>, ShellError>;
 
     /// Return a listing page. Mounts with continuations authenticate and
     /// bind the token before using any offset or backend state.
-    fn list_page(
-        &mut self,
-        path: &str,
-        limits: PageLimits,
-        cursor: Option<&str>,
-    ) -> Result<ListPage, ShellError> {
+    fn list_page(&mut self, path: &str, limits: PageLimits, cursor: Option<&str>) -> Result<ListPage, ShellError> {
         if cursor.is_some() {
             return Err(crate::paging::invalid_cursor());
         }
@@ -260,12 +248,7 @@ pub trait Filesystem {
 
     /// Mounts authenticate and bind continuations before using their state.
     /// Ordinary files use a single page and take no continuation token.
-    fn read_page(
-        &mut self,
-        path: &str,
-        limits: PageLimits,
-        cursor: Option<&str>,
-    ) -> Result<ReadPage, ShellError> {
+    fn read_page(&mut self, path: &str, limits: PageLimits, cursor: Option<&str>) -> Result<ReadPage, ShellError> {
         if cursor.is_some() {
             return Err(crate::paging::invalid_cursor());
         }
@@ -290,16 +273,12 @@ pub trait Filesystem {
     /// source and destination permissions and enforces preconditions
     /// atomically. Remove uses the mount's trash semantics where supported.
     fn mutate(&mut self, _operation: Mutation<'_>) -> Result<MutationResult, ShellError> {
-        Err(ShellError::unsupported(
-            "This mount does not support this mutation.",
-        ))
+        Err(ShellError::unsupported("This mount does not support this mutation."))
     }
 
     /// Supply an unpredictable temporary-name component from the host.
     fn temporary_name_component(&mut self, _length: usize) -> Result<String, ShellError> {
-        Err(ShellError::unsupported(
-            "This mount cannot allocate temporary names.",
-        ))
+        Err(ShellError::unsupported("This mount cannot allocate temporary names."))
     }
 
     /// Stage a typed binary rendering through the host's governed file mount.
@@ -310,9 +289,7 @@ pub trait Filesystem {
         _: String,
         _: Option<String>,
     ) -> Result<MutationResult, ShellError> {
-        Err(ShellError::unsupported(
-            "This VFS has no render destination.",
-        ))
+        Err(ShellError::unsupported("This VFS has no render destination."))
     }
 
     /// Identify paths where a text transformation writes ordinary file bytes.
@@ -323,18 +300,8 @@ pub trait Filesystem {
 
     /// Write or stage exact bytes after the shell/write gate passes. The mount still
     /// applies resource permissions and atomically checks the version.
-    fn overwrite(
-        &mut self,
-        path: &str,
-        bytes: &[u8],
-        expected_version: Option<&str>,
-    ) -> Result<(), ShellError>;
+    fn overwrite(&mut self, path: &str, bytes: &[u8], expected_version: Option<&str>) -> Result<(), ShellError>;
 
     /// Apply or stage a targeted text patch through the app policy and version check.
-    fn patch_text(
-        &mut self,
-        path: &str,
-        patch_json: &str,
-        expected_version: Option<&str>,
-    ) -> Result<(), ShellError>;
+    fn patch_text(&mut self, path: &str, patch_json: &str, expected_version: Option<&str>) -> Result<(), ShellError>;
 }

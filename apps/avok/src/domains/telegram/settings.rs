@@ -58,10 +58,7 @@ impl TelegramSettings {
     }
 
     /// Build a wire adapter from a currently enabled connection.
-    pub fn adapter(
-        &self,
-        connection: &Connection,
-    ) -> Result<Telegram, opencompany_channels::Error> {
+    pub fn adapter(&self, connection: &Connection) -> Result<Telegram, opencompany_channels::Error> {
         self.adapter_with_secret(connection, &connection.config.webhook_secret)
     }
 
@@ -90,9 +87,7 @@ fn enrichment_brain(env: &Env, provider: &str, model_var: &str) -> Option<String
     let provider = env
         .get::<String>(provider)
         .filter(|provider| !provider.trim().is_empty())?;
-    let model_id = env
-        .get::<String>(model_var)
-        .filter(|name| !name.trim().is_empty())?;
+    let model_id = env.get::<String>(model_var).filter(|name| !name.trim().is_empty())?;
     Some(format!("{provider}:{model_id}"))
 }
 
@@ -128,9 +123,7 @@ impl ConnectionConfig {
         let rules = match &self.allowed_users {
             serde_json::Value::Null => &self.allowed_telegram_users,
             serde_json::Value::Array(values) if values.is_empty() => &self.allowed_telegram_users,
-            serde_json::Value::String(value) if value.trim().is_empty() => {
-                &self.allowed_telegram_users
-            }
+            serde_json::Value::String(value) if value.trim().is_empty() => &self.allowed_telegram_users,
             configured => configured,
         };
         match rules {
@@ -141,8 +134,7 @@ impl ConnectionConfig {
             serde_json::Value::Array(values) => {
                 values.is_empty()
                     || values.iter().any(|value| {
-                        value.as_str() == Some(actor)
-                            || value.as_i64().is_some_and(|id| id.to_string() == actor)
+                        value.as_str() == Some(actor) || value.as_i64().is_some_and(|id| id.to_string() == actor)
                     })
             }
             _ => false,
@@ -163,11 +155,7 @@ pub(crate) struct Connection {
 #[async_trait::async_trait]
 pub(crate) trait ChatAdapterSettings: Send + Sync {
     async fn candidates(&self) -> laravel::Result<Vec<Connection>>;
-    async fn connection(
-        &self,
-        scope: &WorkspaceScope,
-        id: &str,
-    ) -> laravel::Result<Option<Connection>>;
+    async fn connection(&self, scope: &WorkspaceScope, id: &str) -> laravel::Result<Option<Connection>>;
 }
 
 /// App-local compatibility adapter for existing Telegram configuration.
@@ -194,11 +182,7 @@ impl ChatAdapterSettings for StoredSettings {
             .collect())
     }
 
-    async fn connection(
-        &self,
-        scope: &WorkspaceScope,
-        id: &str,
-    ) -> laravel::Result<Option<Connection>> {
+    async fn connection(&self, scope: &WorkspaceScope, id: &str) -> laravel::Result<Option<Connection>> {
         let encrypter = Encrypter::from_config(&laravel::config().app)?;
         Ok(crate::models::telegram::enabled_setting(scope, id)
             .await?
@@ -208,29 +192,16 @@ impl ChatAdapterSettings for StoredSettings {
 
 /// Assign one candidate to an authorized intent. The caller commits this
 /// before contacting Telegram so both credentials can authenticate ingress.
-pub(crate) async fn stage_rotation(
-    scope: &WorkspaceScope,
-    id: &str,
-    intent: &str,
-) -> laravel::Result<()> {
+pub(crate) async fn stage_rotation(scope: &WorkspaceScope, id: &str, intent: &str) -> laravel::Result<()> {
     change_rotation(scope, id, intent, false).await
 }
 
 /// Promote the registered credential after Telegram confirms the update.
-pub(crate) async fn finish_rotation(
-    scope: &WorkspaceScope,
-    id: &str,
-    intent: &str,
-) -> laravel::Result<()> {
+pub(crate) async fn finish_rotation(scope: &WorkspaceScope, id: &str, intent: &str) -> laravel::Result<()> {
     change_rotation(scope, id, intent, true).await
 }
 
-async fn change_rotation(
-    scope: &WorkspaceScope,
-    id: &str,
-    intent: &str,
-    finish: bool,
-) -> laravel::Result<()> {
+async fn change_rotation(scope: &WorkspaceScope, id: &str, intent: &str, finish: bool) -> laravel::Result<()> {
     use crate::models::telegram;
     let row = telegram::lock_setting(scope, id)
         .await?
@@ -239,8 +210,8 @@ async fn change_rotation(
     let plain = encrypter
         .decrypt_string(&row.config)
         .map_err(|_| laravel::Error::msg("Unable to read Telegram settings."))?;
-    let mut fields: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&plain)
-        .map_err(|_| laravel::Error::msg("Unable to read Telegram settings."))?;
+    let mut fields: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(&plain).map_err(|_| laravel::Error::msg("Unable to read Telegram settings."))?;
     let pending = fields.get("pending_webhook_rotation");
     let existing = pending.and_then(|value| value["intent"].as_str());
     if finish {
@@ -262,15 +233,7 @@ async fn change_rotation(
             intent: intent.to_owned(),
             secret: format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple()),
         };
-        fields.insert(
-            "pending_webhook_rotation".into(),
-            serde_json::to_value(rotation)?,
-        );
+        fields.insert("pending_webhook_rotation".into(), serde_json::to_value(rotation)?);
     }
-    telegram::save_setting(
-        scope,
-        id,
-        encrypter.encrypt_string(&serde_json::to_string(&fields)?)?,
-    )
-    .await
+    telegram::save_setting(scope, id, encrypter.encrypt_string(&serde_json::to_string(&fields)?)?).await
 }

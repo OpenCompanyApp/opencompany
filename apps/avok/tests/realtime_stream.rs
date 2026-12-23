@@ -8,9 +8,7 @@ mod support;
 use std::{convert::Infallible, sync::Arc, time::Duration};
 
 use app::{
-    domains::events::{
-        Actor, ActorType, EventAudience, EventEnvelope, EventLog, EventRoute, Gateway,
-    },
+    domains::events::{Actor, ActorType, EventAudience, EventEnvelope, EventLog, EventRoute, Gateway},
     models::workspace_scope::WorkspaceScope,
 };
 use futures_util::{SinkExt, StreamExt};
@@ -21,8 +19,8 @@ use laravel::{
 };
 use net::{NetPolicy, SafeClient};
 use opencompany_stream::{
-    ClientFrame, Cursor, Ephemeral, ErrorCode, EventPage, Id, PresenceMember, ServerFrame, Topic,
-    VERSION, WEBSOCKET_SUBPROTOCOL, decode_server, decode_sse_event, encode_client,
+    ClientFrame, Cursor, Ephemeral, ErrorCode, EventPage, Id, PresenceMember, ServerFrame, Topic, VERSION,
+    WEBSOCKET_SUBPROTOCOL, decode_server, decode_sse_event, encode_client,
 };
 use reqwest::{Client, Method, Response, StatusCode};
 use serde_json::{Value, json};
@@ -40,8 +38,7 @@ const DM_TIMEOUT: Duration = Duration::from_secs(45);
 const SECRET: &str = "Local-fixture-Password-2831!";
 const DM_PROMPT: &str = "Check this message with the read_channel tool.";
 const DM_ANSWER: &str = "I read your message.";
-type Socket =
-    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+type Socket = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
 struct Web {
     client: Client,
@@ -130,10 +127,7 @@ impl Running {
     /// Set up a workspace through the actual API, carrying the browser's
     /// session cookie and CSRF header through subsequent requests.
     async fn setup(&self, db: &ScratchDatabase) -> Web {
-        let client = Client::builder()
-            .connect_timeout(HTTP_TIMEOUT)
-            .build()
-            .unwrap();
+        let client = Client::builder().connect_timeout(HTTP_TIMEOUT).build().unwrap();
         let mut cookies = std::collections::BTreeMap::new();
         let csrf = client
             .get(format!("{}/api/v1/auth/csrf", self.origin))
@@ -142,15 +136,19 @@ impl Running {
             .unwrap();
         assert!(csrf.status().is_success());
         read_cookies(&csrf, &mut cookies);
-        let setup = client.post(format!("{}/api/v1/setup", self.origin))
+        let setup = client
+            .post(format!("{}/api/v1/setup", self.origin))
             .header("Cookie", cookie_header(&cookies))
-            .header("Origin", &self.origin).header("Accept", "application/json")
+            .header("Origin", &self.origin)
+            .header("Accept", "application/json")
             .header("X-XSRF-TOKEN", xsrf(&cookies))
             .json(&json!({
                 "name": "Stream tester", "email": "stream@example.test", "workspace_name": "Stream tests",
                 "password": SECRET, "password_confirmation": SECRET
             }))
-            .send().await.unwrap();
+            .send()
+            .await
+            .unwrap();
         let status = setup.status();
         read_cookies(&setup, &mut cookies);
         assert!(
@@ -247,12 +245,7 @@ async fn fake_turn(
             }]
         })
     };
-    let delta = |delta: Value| {
-        format!(
-            "data: {}\n\n",
-            json!({"choices": [{"index": 0, "delta": delta}]})
-        )
-    };
+    let delta = |delta: Value| format!("data: {}\n\n", json!({"choices": [{"index": 0, "delta": delta}]}));
     let first = delta(first);
     let finish = if answer { "stop" } else { "tool_calls" };
     let done = format!(
@@ -262,16 +255,14 @@ async fn fake_turn(
             "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}
         })
     );
-    let body = futures_util::stream::iter([Ok::<_, Infallible>(first)]).chain(
-        futures_util::stream::once(async move {
-            if answer {
-                finish_reply.notified().await;
-                Ok(delta(json!({"content": "your message."})) + &done)
-            } else {
-                Ok(done)
-            }
-        }),
-    );
+    let body = futures_util::stream::iter([Ok::<_, Infallible>(first)]).chain(futures_util::stream::once(async move {
+        if answer {
+            finish_reply.notified().await;
+            Ok(delta(json!({"content": "your message."})) + &done)
+        } else {
+            Ok(done)
+        }
+    }));
     (
         [("content-type", "text/event-stream")],
         axum::body::Body::from_stream(body),
@@ -315,36 +306,21 @@ impl Web {
     }
 
     async fn connect_ws(&self, bearer: Option<&str>) -> Socket {
-        let uri = format!(
-            "{}{}/stream",
-            self.origin.replacen("http:", "ws:", 1),
-            self.path
-        );
+        let uri = format!("{}{}/stream", self.origin.replacen("http:", "ws:", 1), self.path);
         let mut request = uri.into_client_request().unwrap();
-        request.headers_mut().insert(
-            "Sec-WebSocket-Protocol",
-            WEBSOCKET_SUBPROTOCOL.parse().unwrap(),
-        );
+        request
+            .headers_mut()
+            .insert("Sec-WebSocket-Protocol", WEBSOCKET_SUBPROTOCOL.parse().unwrap());
         if let Some(bearer) = bearer {
             request
                 .headers_mut()
                 .insert("Authorization", format!("Bearer {bearer}").parse().unwrap());
         } else {
-            request
-                .headers_mut()
-                .insert("Origin", self.origin.parse().unwrap());
-            request
-                .headers_mut()
-                .insert("Cookie", self.cookie.parse().unwrap());
+            request.headers_mut().insert("Origin", self.origin.parse().unwrap());
+            request.headers_mut().insert("Cookie", self.cookie.parse().unwrap());
         }
-        let (socket, response) = timeout(HTTP_TIMEOUT, connect_async(request))
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(
-            response.headers()["Sec-WebSocket-Protocol"],
-            WEBSOCKET_SUBPROTOCOL
-        );
+        let (socket, response) = timeout(HTTP_TIMEOUT, connect_async(request)).await.unwrap().unwrap();
+        assert_eq!(response.headers()["Sec-WebSocket-Protocol"], WEBSOCKET_SUBPROTOCOL);
         socket
     }
 
@@ -362,12 +338,7 @@ impl Web {
 
     async fn command(&self, id: &Id, frame: ClientFrame) -> Response {
         self.client
-            .post(format!(
-                "{}{}/stream/{}/commands",
-                self.origin,
-                self.path,
-                id.as_str()
-            ))
+            .post(format!("{}{}/stream/{}/commands", self.origin, self.path, id.as_str()))
             .header("Cookie", &self.cookie)
             .header("Origin", &self.origin)
             .header("X-XSRF-TOKEN", &self.xsrf)
@@ -454,9 +425,7 @@ async fn send(socket: &mut Socket, frame: ClientFrame) {
 }
 
 async fn recv(socket: &mut Socket) -> ServerFrame {
-    timeout(HTTP_TIMEOUT, recv_ws(socket))
-        .await
-        .expect("WebSocket frame")
+    timeout(HTTP_TIMEOUT, recv_ws(socket)).await.expect("WebSocket frame")
 }
 
 /// Read application frames until the caller's deadline, answering heartbeats.
@@ -474,11 +443,7 @@ async fn recv_ws(socket: &mut Socket) -> ServerFrame {
 
 async fn recv_sse(response: &mut Response, buffer: &mut String) -> ServerFrame {
     while !buffer.contains("\n\n") {
-        let fragment = timeout(HTTP_TIMEOUT, response.chunk())
-            .await
-            .unwrap()
-            .unwrap()
-            .unwrap();
+        let fragment = timeout(HTTP_TIMEOUT, response.chunk()).await.unwrap().unwrap().unwrap();
         buffer.push_str(std::str::from_utf8(&fragment).unwrap());
     }
     let end = buffer.find("\n\n").unwrap() + 2;
@@ -503,9 +468,7 @@ async fn recv_message(socket: &mut Socket) -> (String, opencompany_stream::Event
     loop {
         match recv_ws(socket).await {
             ServerFrame::Event {
-                subscription_id,
-                event,
-                ..
+                subscription_id, event, ..
             } => {
                 assert_eq!(subscription_id, id("messages"));
                 assert_eq!(event.event_type.as_str(), "message.posted");
@@ -517,9 +480,7 @@ async fn recv_message(socket: &mut Socket) -> (String, opencompany_stream::Event
                     .to_owned();
                 return (message_id, *event);
             }
-            ServerFrame::Checkpoint {
-                subscription_id, ..
-            } => {
+            ServerFrame::Checkpoint { subscription_id, .. } => {
                 assert_eq!(subscription_id, id("messages"));
             }
             frame => panic!("expected a durable chat message, got {frame:?}"),
@@ -536,10 +497,16 @@ async fn human_dm_streams_a_worker_reply_and_persists_it_in_chat() {
         let app = Running::start_with_provider(&db, Some(&provider)).await;
         let web = app.setup(&db).await;
         let agent = id("realtime-dm-agent");
-        db.connection.query("INSERT INTO users (id,name,type,status,workspace_id) VALUES ($1,'Relay','agent','idle',$2)")
-            .bind(agent.as_str()).bind(web.workspace).statement().await.unwrap();
+        db.connection
+            .query("INSERT INTO users (id,name,type,status,workspace_id) VALUES ($1,'Relay','agent','idle',$2)")
+            .bind(agent.as_str())
+            .bind(web.workspace)
+            .statement()
+            .await
+            .unwrap();
         let chat = |method, path: &str| {
-            web.client.request(method, format!("{}{}{path}", web.origin, web.path))
+            web.client
+                .request(method, format!("{}{}{path}", web.origin, web.path))
                 .header("Cookie", &web.cookie)
                 .header("Origin", &web.origin)
                 .header("X-XSRF-TOKEN", &web.xsrf)
@@ -547,60 +514,120 @@ async fn human_dm_streams_a_worker_reply_and_persists_it_in_chat() {
                 .timeout(HTTP_TIMEOUT)
         };
         let direct = chat(Method::PUT, &format!("/direct-messages/{}", agent.as_str()))
-            .send().await.unwrap().error_for_status().unwrap().json::<Value>().await.unwrap();
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json::<Value>()
+            .await
+            .unwrap();
         let channel = id(direct["id"].as_str().unwrap());
         let messages = format!("/channels/{}/messages", channel.as_str());
 
         let mut preview = web.connect_ws(None).await;
         assert!(matches!(recv(&mut preview).await, ServerFrame::Hello { .. }));
-        send(&mut preview, subscribe("reply", Topic::ChatReplyStream { channel_id: channel.clone() }, None)).await;
-        assert_eq!(recv(&mut preview).await, ServerFrame::Subscribed { subscription_id: id("reply"), through: None });
+        send(
+            &mut preview,
+            subscribe(
+                "reply",
+                Topic::ChatReplyStream {
+                    channel_id: channel.clone(),
+                },
+                None,
+            ),
+        )
+        .await;
+        assert_eq!(
+            recv(&mut preview).await,
+            ServerFrame::Subscribed {
+                subscription_id: id("reply"),
+                through: None
+            }
+        );
         let mut durable = web.connect_ws(None).await;
         assert!(matches!(recv(&mut durable).await, ServerFrame::Hello { .. }));
-        send(&mut durable, subscribe("messages", Topic::ChatMessageCreated { channel_id: channel }, None)).await;
+        send(
+            &mut durable,
+            subscribe("messages", Topic::ChatMessageCreated { channel_id: channel }, None),
+        )
+        .await;
         fence(recv(&mut durable).await, "messages");
 
         // The signed-in human's POST is the only trigger. The native worker
         // consumes that job and uses the same Gateway as the live connections.
-        let posted = chat(Method::POST, &messages).json(&json!({"content": DM_PROMPT})).send().await.unwrap();
+        let posted = chat(Method::POST, &messages)
+            .json(&json!({"content": DM_PROMPT}))
+            .send()
+            .await
+            .unwrap();
         assert_eq!(posted.status(), StatusCode::CREATED, "{}", posted.text().await.unwrap());
         let posted = posted.json::<Value>().await.unwrap();
         let trigger = posted["id"].as_str().unwrap();
         let (human_message, event) = timeout(DM_TIMEOUT, recv_message(&mut durable))
-            .await.expect("human DM event before starting worker");
+            .await
+            .expect("human DM event before starting worker");
         assert_eq!(human_message, trigger);
         assert_eq!(event.actor.id.as_ref(), Some(&id(&web.user)));
         let worker = async {
-            app.application.command("queue:work --max-jobs=1 --stop-when-empty")
-                .await.assert_successful();
-            let (status, error): (String, Option<String>) = db.connection.query(
-                "SELECT status, last_error FROM agent_runs WHERE workspace_id = $1 AND trigger_message_id = $2"
-            ).bind(web.workspace).bind(trigger).select_one_as().await.unwrap().unwrap();
+            app.application
+                .command("queue:work --max-jobs=1 --stop-when-empty")
+                .await
+                .assert_successful();
+            let (status, error): (String, Option<String>) = db
+                .connection
+                .query("SELECT status, last_error FROM agent_runs WHERE workspace_id = $1 AND trigger_message_id = $2")
+                .bind(web.workspace)
+                .bind(trigger)
+                .select_one_as()
+                .await
+                .unwrap()
+                .unwrap();
             assert_eq!(status, "completed", "queued DM turn did not complete: {error:?}");
         };
         let reply_stream = async {
             let first = recv_ws(&mut preview).await;
             let ServerFrame::Ephemeral {
-                subscription_id, stream_id, seq, update: StreamStart { run_id, agent_id }
-            } = first else { panic!("expected an agent preview, got {first:?}"); };
+                subscription_id,
+                stream_id,
+                seq,
+                update: StreamStart { run_id, agent_id },
+            } = first
+            else {
+                panic!("expected an agent preview, got {first:?}");
+            };
             assert_eq!(subscription_id, id("reply"));
             assert_eq!(seq.get(), 1);
             assert_eq!(agent_id, agent);
             let segment = id("turn-1");
             let updates = [
-                ReasoningDelta { segment_id: id("turn-0"), delta: "Reading the DM.".into() },
-                TextStart { segment_id: segment.clone() },
-                TextDelta { segment_id: segment.clone(), delta: "I read ".into() },
-                TextDelta { segment_id: segment.clone(), delta: "your message.".into() },
+                ReasoningDelta {
+                    segment_id: id("turn-0"),
+                    delta: "Reading the DM.".into(),
+                },
+                TextStart {
+                    segment_id: segment.clone(),
+                },
+                TextDelta {
+                    segment_id: segment.clone(),
+                    delta: "I read ".into(),
+                },
+                TextDelta {
+                    segment_id: segment.clone(),
+                    delta: "your message.".into(),
+                },
                 TextEnd { segment_id: segment },
                 StreamEnd,
             ];
             for (index, update) in updates.into_iter().enumerate() {
                 let frame = recv_ws(&mut preview).await;
-                assert!(matches!(&frame,
+                assert!(
+                    matches!(&frame,
                     ServerFrame::Ephemeral { subscription_id, stream_id: stream, seq, update: actual }
                     if *subscription_id == id("reply") && *stream == stream_id
-                        && seq.get() == index as u32 + 2 && *actual == update), "got {frame:?}, expected {update:?}");
+                        && seq.get() == index as u32 + 2 && *actual == update),
+                    "got {frame:?}, expected {update:?}"
+                );
                 if matches!(update, TextDelta { ref delta, .. } if delta == "I read ") {
                     provider.finish_reply.notify_one();
                 }
@@ -608,19 +635,34 @@ async fn human_dm_streams_a_worker_reply_and_persists_it_in_chat() {
             run_id
         };
         let ((), run_id) = timeout(DM_TIMEOUT, async { tokio::join!(worker, reply_stream) })
-            .await.expect("DM worker and preview must complete");
+            .await
+            .expect("DM worker and preview must complete");
 
         let (reply_id, event) = timeout(DM_TIMEOUT, recv_message(&mut durable))
-            .await.expect("durable reply event");
+            .await
+            .expect("durable reply event");
         assert_eq!(event.run_id.as_ref(), Some(&run_id));
         assert_eq!(event.actor.id.as_ref(), Some(&agent));
         let reply = chat(Method::GET, &format!("{messages}/{reply_id}"))
-            .send().await.unwrap().error_for_status().unwrap().json::<Value>().await.unwrap();
-        openapi::assert_json_body("get", "/workspaces/{workspace}/channels/{channel}/messages/{message}", 200, &reply);
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json::<Value>()
+            .await
+            .unwrap();
+        openapi::assert_json_body(
+            "get",
+            "/workspaces/{workspace}/channels/{channel}/messages/{message}",
+            200,
+            &reply,
+        );
         assert_eq!(reply["content"], DM_ANSWER);
         assert_eq!(reply["run_id"], run_id.as_str());
         assert_eq!(reply["author"]["id"], agent.as_str());
-    }).await;
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -633,13 +675,19 @@ async fn websocket_fences_do_not_lose_racing_commits_and_replay_pages_through_th
         let connection = db.connection.clone();
         let topic = topic("task.updated");
         let mut tx = connection.begin().await.unwrap();
-        let seed = log.append(&scope, event("task.updated", EventAudience::Workspace), &mut tx).await.unwrap();
+        let seed = log
+            .append(&scope, event("task.updated", EventAudience::Workspace), &mut tx)
+            .await
+            .unwrap();
         tx.commit().await.unwrap();
 
         // The write holds the position lock before fresh subscribe, so a
         // fence must exclude it even though it started before this upgrade.
         let mut racing = connection.begin().await.unwrap();
-        let next = log.append(&scope, event("task.updated", EventAudience::Workspace), &mut racing).await.unwrap();
+        let next = log
+            .append(&scope, event("task.updated", EventAudience::Workspace), &mut racing)
+            .await
+            .unwrap();
         let mut ws = web.connect_ws(None).await;
         assert!(matches!(recv(&mut ws).await, ServerFrame::Hello { .. }));
         send(&mut ws, subscribe("fresh", topic.clone(), None)).await;
@@ -647,14 +695,28 @@ async fn websocket_fences_do_not_lose_racing_commits_and_replay_pages_through_th
         racing.commit().await.unwrap();
         assert!(matches!(recv(&mut ws).await, ServerFrame::Event { cursor, .. } if cursor == next.cursor));
         assert!(matches!(recv(&mut ws).await, ServerFrame::Checkpoint { cursor, .. } if cursor == next.cursor));
-        send(&mut ws, ClientFrame::Unsubscribe { subscription_id: id("fresh") }).await;
-        assert_eq!(recv(&mut ws).await, ServerFrame::Unsubscribed { subscription_id: id("fresh") });
+        send(
+            &mut ws,
+            ClientFrame::Unsubscribe {
+                subscription_id: id("fresh"),
+            },
+        )
+        .await;
+        assert_eq!(
+            recv(&mut ws).await,
+            ServerFrame::Unsubscribed {
+                subscription_id: id("fresh")
+            }
+        );
 
         // A resumed subscription has a new live fence. The racing third event
         // arrives live and cannot appear in the replay through that fence.
         let zero = Cursor::new(seed.cursor.namespace(), 0);
         let mut racing = connection.begin().await.unwrap();
-        let third = log.append(&scope, event("task.updated", EventAudience::Workspace), &mut racing).await.unwrap();
+        let third = log
+            .append(&scope, event("task.updated", EventAudience::Workspace), &mut racing)
+            .await
+            .unwrap();
         send(&mut ws, subscribe("resume", topic.clone(), Some(zero))).await;
         let through = fence(recv(&mut ws).await, "resume");
         assert_eq!(through, next.cursor);
@@ -681,10 +743,20 @@ async fn websocket_fences_do_not_lose_racing_commits_and_replay_pages_through_th
         assert_eq!(error["code"], "cursor_expired");
         openapi::assert_json_body("get", "/workspaces/{workspace}/events", 410, &error);
         let foreign_id = Uuid::new_v4();
-        db.connection.query("INSERT INTO workspaces (id,name,slug) VALUES ($1,'Other','other')")
-            .bind(foreign_id).statement().await.unwrap();
-        let other_namespace: Uuid = db.connection.query("SELECT namespace FROM workspace_event_logs WHERE workspace_id = $1")
-            .bind(foreign_id).scalar().await.unwrap().unwrap();
+        db.connection
+            .query("INSERT INTO workspaces (id,name,slug) VALUES ($1,'Other','other')")
+            .bind(foreign_id)
+            .statement()
+            .await
+            .unwrap();
+        let other_namespace: Uuid = db
+            .connection
+            .query("SELECT namespace FROM workspace_event_logs WHERE workspace_id = $1")
+            .bind(foreign_id)
+            .scalar()
+            .await
+            .unwrap()
+            .unwrap();
         let foreign = Cursor::new(*other_namespace.as_bytes(), 0);
         let replay = web.replay(&topic, foreign, through, 25).await;
         assert_eq!(replay.status(), StatusCode::UNPROCESSABLE_ENTITY);
@@ -696,25 +768,45 @@ async fn websocket_fences_do_not_lose_racing_commits_and_replay_pages_through_th
         assert_ne!(new_fence.namespace(), through.namespace());
         let retired = web.replay(&topic, next.cursor, through, 25).await;
         assert_eq!(retired.status(), StatusCode::GONE);
-        let fresh: EventPage = web.replay(&topic, Cursor::new(new_fence.namespace(), next.cursor.position()), new_fence, 25)
-            .await.json().await.unwrap();
+        let fresh: EventPage = web
+            .replay(
+                &topic,
+                Cursor::new(new_fence.namespace(), next.cursor.position()),
+                new_fence,
+                25,
+            )
+            .await
+            .json()
+            .await
+            .unwrap();
         assert_eq!(fresh.data[0].event.id, id(&third.id.to_string()));
 
         // Filtering an entire raw scan still yields an advancing next cursor.
         let mut tx = connection.begin().await.unwrap();
         for _ in 0..65 {
-            log.append(&scope, event("task.updated", EventAudience::Internal), &mut tx).await.unwrap();
+            log.append(&scope, event("task.updated", EventAudience::Internal), &mut tx)
+                .await
+                .unwrap();
         }
-        let visible = log.append(&scope, event("task.updated", EventAudience::Workspace), &mut tx).await.unwrap();
+        let visible = log
+            .append(&scope, event("task.updated", EventAudience::Workspace), &mut tx)
+            .await
+            .unwrap();
         tx.commit().await.unwrap();
-        let empty: EventPage = web.replay(&topic, new_fence, visible.cursor, 25).await.json().await.unwrap();
+        let empty: EventPage = web
+            .replay(&topic, new_fence, visible.cursor, 25)
+            .await
+            .json()
+            .await
+            .unwrap();
         assert!(empty.data.is_empty());
         let next = empty.meta.next_cursor.0.unwrap();
         assert!(new_fence < next && next < visible.cursor);
         let last: EventPage = web.replay(&topic, next, visible.cursor, 25).await.json().await.unwrap();
         assert_eq!(last.data.len(), 1);
         assert_eq!(last.data[0].event.id, id(&visible.id.to_string()));
-    }).await;
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -1006,28 +1098,17 @@ async fn spa_adapter_applies_a_committed_event_from_avok() {
         let scope = WorkspaceScope::new(web.workspace);
         let mut notification = event(
             "notification.created",
-            EventAudience::Recipient {
-                user_id: id(&web.user),
-            },
+            EventAudience::Recipient { user_id: id(&web.user) },
         );
         notification.route = Some(EventRoute::Notification);
         notification.public_payload = Some(json!({
             "notification": {"id": "avok-live-stream-fixture", "workspace_id": web.workspace}
         }));
-        EventLog::default()
-            .append(&scope, notification, &mut tx)
-            .await
-            .unwrap();
+        EventLog::default().append(&scope, notification, &mut tx).await.unwrap();
         tx.commit().await.unwrap();
 
-        let status = timeout(HTTP_TIMEOUT, adapter.wait())
-            .await
-            .unwrap()
-            .unwrap();
-        assert!(
-            status.success(),
-            "SPA adapter did not apply the committed notification"
-        );
+        let status = timeout(HTTP_TIMEOUT, adapter.wait()).await.unwrap().unwrap();
+        assert!(status.success(), "SPA adapter did not apply the committed notification");
     })
     .await;
 }

@@ -25,9 +25,7 @@ pub fn can_use_memory_tools(scope: ScopeMode, channel_type: Option<&str>) -> boo
 
 /// The denial the agent reads when the guard blocks a memory tool.
 pub fn denial_message(tool_name: &str) -> String {
-    format!(
-        "Memory tools are not available in group channels. Use {tool_name} in a private (DM) channel instead."
-    )
+    format!("Memory tools are not available in group channels. Use {tool_name} in a private (DM) channel instead.")
 }
 
 #[cfg(test)]

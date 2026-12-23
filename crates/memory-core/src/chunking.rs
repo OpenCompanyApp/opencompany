@@ -27,10 +27,7 @@ pub struct IndexedChunk {
 ///
 /// The caller supplies document-level metadata, including title, timestamps,
 /// workspace and collection, and owns embedding and persistence.
-pub fn indexed_chunks(
-    text: &str,
-    config: &ChunkingConfig,
-) -> Result<Vec<IndexedChunk>, ChunkingError> {
+pub fn indexed_chunks(text: &str, config: &ChunkingConfig) -> Result<Vec<IndexedChunk>, ChunkingError> {
     Ok(chunk(text, config)?
         .into_iter()
         .enumerate()
@@ -79,18 +76,12 @@ pub fn chunk(text: &str, config: &ChunkingConfig) -> Result<Vec<String>, Chunkin
     let mut current = String::new();
     let mut has_current = false;
 
-    for paragraph in text
-        .split(separator)
-        .filter(|part| !php::trim(part).is_empty())
-    {
+    for paragraph in text.split(separator).filter(|part| !php::trim(part).is_empty()) {
         if has_current {
             // The candidate is `current + separator + paragraph`; counting
             // over the three pieces avoids building it.
-            let candidate_tokens = (php::count_words([
-                current.as_bytes(),
-                separator.as_bytes(),
-                paragraph.as_bytes(),
-            ]) as f64
+            let candidate_tokens = (php::count_words([current.as_bytes(), separator.as_bytes(), paragraph.as_bytes()])
+                as f64
                 * 1.3)
                 .ceil() as i64;
             if candidate_tokens > config.max_chunk_size {

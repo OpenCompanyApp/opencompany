@@ -95,10 +95,7 @@ mod php_arguments {
     use serde_json::{Map, Value};
 
     /// Keeps the PHP checkpoint representation for empty arguments.
-    pub fn serialize<S: Serializer>(
-        arguments: &Map<String, Value>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
+    pub fn serialize<S: Serializer>(arguments: &Map<String, Value>, serializer: S) -> Result<S::Ok, S::Error> {
         if arguments.is_empty() {
             Value::Array(Vec::new()).serialize(serializer)
         } else {
@@ -107,9 +104,7 @@ mod php_arguments {
     }
 
     /// Reads argument objects and the legacy empty array representation.
-    pub fn deserialize<'de, D: Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<Map<String, Value>, D::Error> {
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Map<String, Value>, D::Error> {
         // Deserializing Value directly also preserves serde_json's exact
         // number representation with arbitrary_precision enabled.
         match Value::deserialize(deserializer)? {

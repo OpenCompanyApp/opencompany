@@ -31,20 +31,12 @@ pub(super) fn parse_query<T>(input: Result<Query<T>, QueryRejection>) -> laravel
 }
 
 /// Require a JSON object and reject server-owned and unknown fields.
-fn body(
-    input: Result<RawJson<Value>, JsonRejection>,
-    allowed: &[&str],
-) -> laravel::Result<Map<String, Value>> {
-    let RawJson(Value::Object(fields)) =
-        input.map_err(|_| invalid("body", "A JSON object is required."))?
-    else {
+fn body(input: Result<RawJson<Value>, JsonRejection>, allowed: &[&str]) -> laravel::Result<Map<String, Value>> {
+    let RawJson(Value::Object(fields)) = input.map_err(|_| invalid("body", "A JSON object is required."))? else {
         return Err(invalid("body", "A JSON object is required."));
     };
     let mut errors = InvalidInput::new();
-    for field in fields
-        .keys()
-        .filter(|field| !allowed.contains(&field.as_str()))
-    {
+    for field in fields.keys().filter(|field| !allowed.contains(&field.as_str())) {
         errors.add(field, "This field is not allowed.");
     }
     if !errors.is_empty() {
@@ -54,21 +46,9 @@ fn body(
 }
 
 /// Obtain a required nonempty text field with the contract's length bound.
-fn text<'a>(
-    fields: &'a Map<String, Value>,
-    field: &'static str,
-    max: usize,
-) -> laravel::Result<&'a str> {
-    let value = fields
-        .get(field)
-        .and_then(Value::as_str)
-        .filter(|v| valid_text(v, max));
-    value.ok_or_else(|| {
-        invalid(
-            field,
-            "A nonempty string within the allowed length is required.",
-        )
-    })
+fn text<'a>(fields: &'a Map<String, Value>, field: &'static str, max: usize) -> laravel::Result<&'a str> {
+    let value = fields.get(field).and_then(Value::as_str).filter(|v| valid_text(v, max));
+    value.ok_or_else(|| invalid(field, "A nonempty string within the allowed length is required."))
 }
 
 fn valid_text(value: &str, max: usize) -> bool {
@@ -84,9 +64,7 @@ fn nullable_text<'a>(
 ) -> laravel::Result<Option<&'a str>> {
     match fields.get(field) {
         None | Some(Value::Null) => Ok(None),
-        Some(Value::String(value)) if !value.contains('\0') && value.chars().count() <= max => {
-            Ok(Some(value))
-        }
+        Some(Value::String(value)) if !value.contains('\0') && value.chars().count() <= max => Ok(Some(value)),
         _ => Err(invalid(field, "Invalid string.")),
     }
 }
@@ -110,8 +88,7 @@ pub(crate) async fn trash_response(
         .contains_key("idempotency-key")
         .then(|| key(headers))
         .transpose()?;
-    let (status, body) =
-        crate::domains::work::trash::request(workspace, principal, target, key).await?;
+    let (status, body) = crate::domains::work::trash::request(workspace, principal, target, key).await?;
     if status == 204 {
         Ok(StatusCode::NO_CONTENT.into_response())
     } else {
@@ -130,12 +107,7 @@ pub(crate) fn key(headers: &HeaderMap) -> laravel::Result<&str> {
                     .bytes()
                     .all(|byte| byte.is_ascii_alphanumeric() || b"._~-".contains(&byte))
         })
-        .ok_or_else(|| {
-            invalid(
-                "idempotency_key",
-                "A valid Idempotency-Key header is required.",
-            )
-        })
+        .ok_or_else(|| invalid("idempotency_key", "A valid Idempotency-Key header is required."))
 }
 
 #[derive(Default, Deserialize)]

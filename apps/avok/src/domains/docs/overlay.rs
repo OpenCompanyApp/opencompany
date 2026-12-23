@@ -113,11 +113,7 @@ impl View<'_> {
         self.read_state(id, true).await
     }
 
-    fn read_state<'a>(
-        &'a self,
-        id: &'a str,
-        trashed: bool,
-    ) -> BoxFuture<'a, laravel::Result<Document>> {
+    fn read_state<'a>(&'a self, id: &'a str, trashed: bool) -> BoxFuture<'a, laravel::Result<Document>> {
         Box::pin(async move {
             docs::inspect(&self.docs.scope, async || {
                 let mut drafts = self.drafts.lock().await;
@@ -156,19 +152,13 @@ impl View<'_> {
                     drafts.observe_entry(live.find(parent, Some(false)).ok());
                 }
                 drafts.observe_names(&self.docs, &live, parent);
-                self.docs
-                    .authorize_destination(&drafts.tree(live), parent)?;
+                self.docs.authorize_destination(&drafts.tree(live), parent)?;
 
                 drafts.reserve(2 * input.content.as_ref().map_or(0, String::len))?;
                 let id = Uuid::new_v4().to_string();
                 let revision = new_token();
-                let row = docs::draft_document(
-                    &self.docs.scope,
-                    id.clone(),
-                    &input,
-                    &self.docs.actor,
-                    revision.clone(),
-                );
+                let row =
+                    docs::draft_document(&self.docs.scope, id.clone(), &input, &self.docs.actor, revision.clone());
                 drafts.staged.insert(id.clone(), Arc::new(row.clone()));
                 drafts.journal.push(Operation::Create(id, input, revision));
                 Ok(row)
@@ -179,12 +169,7 @@ impl View<'_> {
 
     /// Stage a content edit or a move through the same ancestry and resource
     /// checks used by the live service. The base here is the shell's view token.
-    pub(crate) fn edit<'a>(
-        &'a self,
-        id: &'a str,
-        input: Edit,
-        base: &'a str,
-    ) -> BoxFuture<'a, laravel::Result<Save>> {
+    pub(crate) fn edit<'a>(&'a self, id: &'a str, input: Edit, base: &'a str) -> BoxFuture<'a, laravel::Result<Save>> {
         Box::pin(async move {
             super::optional_length("title", input.title.as_deref(), 1, 255)?;
             if !self.drafts.lock().await.tracking {
@@ -235,21 +220,14 @@ impl View<'_> {
                     next.content = contents.clone().unwrap_or_default();
                 }
                 drafts.reserve(
-                    next.content.len()
-                        + input
-                            .content
-                            .as_ref()
-                            .and_then(Option::as_ref)
-                            .map_or(0, String::len),
+                    next.content.len() + input.content.as_ref().and_then(Option::as_ref).map_or(0, String::len),
                 )?;
                 next.updated_at = Some(Timestamp::now());
                 let revision = new_token();
                 next.content_token = Some(revision.clone());
                 drafts.trash.remove(id);
                 drafts.staged.insert(id.to_owned(), Arc::new(next.clone()));
-                drafts
-                    .journal
-                    .push(Operation::Edit(id.to_owned(), input, revision));
+                drafts.journal.push(Operation::Edit(id.to_owned(), input, revision));
                 Ok(Save::Saved(next))
             })
             .await
@@ -268,11 +246,7 @@ impl View<'_> {
         self.change_trash(id, true).await
     }
 
-    fn change_trash<'a>(
-        &'a self,
-        id: &'a str,
-        restoring: bool,
-    ) -> BoxFuture<'a, laravel::Result<Document>> {
+    fn change_trash<'a>(&'a self, id: &'a str, restoring: bool) -> BoxFuture<'a, laravel::Result<Document>> {
         Box::pin(async move {
             if !self.drafts.lock().await.tracking {
                 return self.docs.change_trash(id, restoring).await;
@@ -283,20 +257,13 @@ impl View<'_> {
                 let tree = drafts.tree(live.clone());
                 let root = tree.find(id, Some(restoring))?;
                 if restoring {
-                    self.docs
-                        .authorize_destination(&tree, root.parent_id.as_deref())?;
+                    self.docs.authorize_destination(&tree, root.parent_id.as_deref())?;
                 }
                 let children = tree.descendants(root, |row| {
                     row.deleted_at.is_some() == restoring
-                        && (!restoring
-                            || row.trash_batch_id == root.trash_batch_id
-                                && root.trash_batch_id.is_some())
+                        && (!restoring || row.trash_batch_id == root.trash_batch_id && root.trash_batch_id.is_some())
                 });
-                let action = if restoring {
-                    "document.write"
-                } else {
-                    "document.delete"
-                };
+                let action = if restoring { "document.write" } else { "document.delete" };
                 let batch = Uuid::new_v4().to_string();
                 let revision = new_token();
                 let at = (!restoring).then(Timestamp::now);
@@ -330,8 +297,7 @@ impl View<'_> {
         if drafts.staged.contains_key(id) && !drafts.base.contains_key(id) {
             return Ok(());
         }
-        self.docs
-            .authorize(tree, tree.find(id, None)?, "document.read")
+        self.docs.authorize(tree, tree.find(id, None)?, "document.read")
     }
 }
 
@@ -380,9 +346,7 @@ impl Drafts {
     /// read (for example a directory listing or a recursively trashed child).
     pub(crate) fn observe_entry(&mut self, row: Option<&DocumentHeader>) {
         if let Some(row) = row.filter(|row| self.tracking && !self.staged.contains_key(&row.id)) {
-            self.metadata
-                .entry(row.id.clone())
-                .or_insert_with(|| row.clone());
+            self.metadata.entry(row.id.clone()).or_insert_with(|| row.clone());
         }
     }
 
@@ -399,11 +363,7 @@ impl Drafts {
         if self.retained_bytes > 64 * 1024 * 1024 {
             return Err(laravel::Error::new(
                 422,
-                ShellError::new(
-                    "limit_exceeded",
-                    "VFS overlay exceeds its content limit.",
-                    json!({}),
-                ),
+                ShellError::new("limit_exceeded", "VFS overlay exceeds its content limit.", json!({})),
             ));
         }
         Ok(())
@@ -491,13 +451,9 @@ impl PreparedDocuments {
                             .await?,
                         Save::Saved(_)
                     ) {
-                        return Err(laravel::Error::msg(
-                            "Document changed during VFS publication.",
-                        ));
+                        return Err(laravel::Error::msg("Document changed during VFS publication."));
                     }
-                    service
-                        .record_shell_change(id, "updated", Some(before))
-                        .await?;
+                    service.record_shell_change(id, "updated", Some(before)).await?;
                 }
                 Operation::Trash(id, restoring, revision, batch) => {
                     let before = service.shell_snapshot(&id, true).await?;
@@ -505,11 +461,7 @@ impl PreparedDocuments {
                         .change_trash_at(&id, restoring, Some((&revision, &batch)))
                         .await?;
                     service
-                        .record_shell_change(
-                            id,
-                            if restoring { "restored" } else { "deleted" },
-                            Some(before),
-                        )
+                        .record_shell_change(id, if restoring { "restored" } else { "deleted" }, Some(before))
                         .await?;
                 }
             }

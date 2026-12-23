@@ -37,9 +37,7 @@ impl Value {
         match self {
             Self::Unset => PrintfValue::Text(""),
             Self::Text(s) => PrintfValue::Text(s),
-            Self::Number(n) if n.fract() == 0.0 && n.abs() < i64::MAX as f64 => {
-                PrintfValue::Integer(*n as i64)
-            }
+            Self::Number(n) if n.fract() == 0.0 && n.abs() < i64::MAX as f64 => PrintfValue::Integer(*n as i64),
             Self::Number(n) => PrintfValue::Float(*n),
         }
     }
@@ -105,13 +103,7 @@ enum Stmt {
     Eval(Id),
     Print(Vec<Id>, bool),
     If(Id, Box<Stmt>, Option<Box<Stmt>>),
-    Loop(
-        Option<Box<Stmt>>,
-        Option<Id>,
-        Option<Box<Stmt>>,
-        Box<Stmt>,
-        bool,
-    ),
+    Loop(Option<Box<Stmt>>, Option<Id>, Option<Box<Stmt>>, Box<Stmt>, bool),
     ForIn(String, String, Box<Stmt>),
     Delete(String, Option<Vec<Id>>),
     Next,
@@ -205,12 +197,7 @@ struct State<'p, 'm> {
 }
 
 impl<'p, 'm> State<'p, 'm> {
-    fn new(
-        program: &'p Program,
-        separator: String,
-        assignments: Vec<(String, String)>,
-        meter: Meter<'m>,
-    ) -> Self {
+    fn new(program: &'p Program, separator: String, assignments: Vec<(String, String)>, meter: Meter<'m>) -> Self {
         let mut vars = HashMap::from([
             ("FS".into(), Value::text(separator)),
             ("OFS".into(), Value::text(" ")),
@@ -225,11 +212,7 @@ impl<'p, 'm> State<'p, 'm> {
             ("CONVFMT".into(), Value::text("%.6g")),
             ("OFMT".into(), Value::text("%.6g")),
         ]);
-        vars.extend(
-            assignments
-                .into_iter()
-                .map(|(key, value)| (key, Value::text(value))),
-        );
+        vars.extend(assignments.into_iter().map(|(key, value)| (key, Value::text(value))));
         Self {
             nodes: &program.nodes,
             program,
@@ -263,16 +246,12 @@ impl<'p, 'm> State<'p, 'm> {
     /// nextfile advance one record in the recorded dialect.
     fn records(&mut self, inputs: &[(String, Cow<'_, [u8]>)]) -> Result<Flow> {
         let flow = self.block(&self.program.begin)?;
-        if !matches!(flow, Flow::ContinueRun)
-            || (self.program.rules.is_empty() && self.program.end.is_empty())
-        {
+        if !matches!(flow, Flow::ContinueRun) || (self.program.rules.is_empty() && self.program.end.is_empty()) {
             return Ok(flow);
         }
         for (path, content) in inputs {
-            self.vars.insert(
-                "FILENAME".into(),
-                Value::text(if path == "-" { "" } else { path }),
-            );
+            self.vars
+                .insert("FILENAME".into(), Value::text(if path == "-" { "" } else { path }));
             self.vars.insert("FNR".into(), Value::Number(0.0));
             let content = String::from_utf8_lossy(content);
             for record in content.split_terminator('\n') {
@@ -408,11 +387,7 @@ impl<'p, 'm> State<'p, 'm> {
             Stmt::Break => return Ok(Flow::Break),
             Stmt::Continue => return Ok(Flow::Continue),
             Stmt::Exit(code) => {
-                let code = code
-                    .map(|id| self.eval(id))
-                    .transpose()?
-                    .unwrap_or_default()
-                    .number();
+                let code = code.map(|id| self.eval(id)).transpose()?.unwrap_or_default().number();
                 return Ok(Flow::Exit(code.clamp(0.0, 255.0) as u8));
             }
         }
@@ -460,11 +435,7 @@ impl<'p, 'm> State<'p, 'm> {
             }
             Expr::Group(ids) => self.arg(ids, 0)?,
             Expr::Choose(cond, yes, no) => {
-                let branch = if self.eval(*cond)?.truthy() {
-                    *yes
-                } else {
-                    *no
-                };
+                let branch = if self.eval(*cond)?.truthy() { *yes } else { *no };
                 self.eval(branch)?
             }
             Expr::In(name, sub) => {
@@ -485,11 +456,7 @@ impl<'p, 'm> State<'p, 'm> {
                 let value = if *op == "=" {
                     rhs
                 } else {
-                    Value::Number(arithmetic(
-                        &op[..1],
-                        self.eval(*target)?.number(),
-                        rhs.number(),
-                    )?)
+                    Value::Number(arithmetic(&op[..1], self.eval(*target)?.number(), rhs.number())?)
                 };
                 self.store(*target, value.clone())?;
                 value
@@ -512,9 +479,7 @@ impl<'p, 'm> State<'p, 'm> {
             "~" | "!~" => {
                 let subject = self.string(a, false)?;
                 let pattern = self.pattern(Some(right))?;
-                return Ok(Value::from_bool(
-                    self.matches(&pattern, &subject)? == (op == "~"),
-                ));
+                return Ok(Value::from_bool(self.matches(&pattern, &subject)? == (op == "~")));
             }
             _ => {}
         }
@@ -522,11 +487,7 @@ impl<'p, 'm> State<'p, 'm> {
             let a = self.string(a, false)?;
             let b = self.eval(right)?;
             let b = self.string(b, false)?;
-            return Ok(Value::text(self.join(
-                &[a, b],
-                "",
-                "string concatenation",
-            )?));
+            return Ok(Value::text(self.join(&[a, b], "", "string concatenation")?));
         }
         let b = self.eval(right)?;
         Ok(match op {
@@ -576,9 +537,7 @@ impl<'p, 'm> State<'p, 'm> {
         Ok(match value {
             Value::Unset => Rc::from(""),
             Value::Text(s) => s,
-            Value::Number(n) if n.fract() == 0.0 && n.abs() < 1e16 => {
-                Rc::from((n as i64).to_string())
-            }
+            Value::Number(n) if n.fract() == 0.0 && n.abs() < 1e16 => Rc::from((n as i64).to_string()),
             Value::Number(n) => {
                 let key = if output { "OFMT" } else { "CONVFMT" };
                 // A numeric format variable cannot recursively format itself.
@@ -615,10 +574,7 @@ impl<'p, 'm> State<'p, 'm> {
             Expr::Index(name, sub) => {
                 let key = self.subscript(sub)?;
                 self.meter.allocate(64)?;
-                self.arrays
-                    .entry(name.clone())
-                    .or_default()
-                    .insert(key, value);
+                self.arrays.entry(name.clone()).or_default().insert(key, value);
                 Ok(())
             }
             Expr::Field(id) => {
@@ -629,9 +585,7 @@ impl<'p, 'm> State<'p, 'm> {
                         self.set_record(text);
                         Ok(())
                     }
-                    n if n < 0 => Err(ShellError::invalid(format!(
-                        "awk: attempt to assign field {n}."
-                    ))),
+                    n if n < 0 => Err(ShellError::invalid(format!("awk: attempt to assign field {n}."))),
                     n => self.resize_fields(n, Some(text)),
                 }
             }
@@ -657,9 +611,7 @@ impl<'p, 'm> State<'p, 'm> {
 
     fn field(&mut self, index: i64) -> Result<Rc<str>> {
         if index < 0 {
-            return Err(ShellError::invalid(format!(
-                "awk: attempt to access field {index}."
-            )));
+            return Err(ShellError::invalid(format!("awk: attempt to access field {index}.")));
         }
         if index == 0 {
             return Ok(self.record.clone());
@@ -676,11 +628,7 @@ impl<'p, 'm> State<'p, 'm> {
         self.fields()?;
         let mut fields = self.fields.take().unwrap_or_default();
         let size = index.max(0) as usize;
-        let len = if value.is_some() {
-            size.max(fields.len())
-        } else {
-            size
-        };
+        let len = if value.is_some() { size.max(fields.len()) } else { size };
         self.meter
             .allocate(len.saturating_sub(fields.len()).saturating_mul(24))?;
         let empty = Rc::<str>::from("");
@@ -732,10 +680,7 @@ impl<'p, 'm> State<'p, 'm> {
                 )?;
                 start = matched.end();
             }
-            push(
-                &String::from_utf8_lossy(&text.as_bytes()[start..]),
-                &mut self.meter,
-            )?;
+            push(&String::from_utf8_lossy(&text.as_bytes()[start..]), &mut self.meter)?;
         }
         Ok(out)
     }
@@ -803,9 +748,7 @@ impl<'p, 'm> State<'p, 'm> {
     fn join(&mut self, parts: &[Rc<str>], sep: &str, what: &str) -> Result<String> {
         let separators = sep.len().saturating_mul(parts.len().saturating_sub(1));
         self.meter.work(parts.len())?;
-        let size = parts
-            .iter()
-            .fold(separators, |n, part| n.saturating_add(part.len()));
+        let size = parts.iter().fold(separators, |n, part| n.saturating_add(part.len()));
         self.bytes(size, what)?;
         self.meter.allocate(size)?;
         Ok(parts.join(sep))
@@ -815,11 +758,9 @@ impl<'p, 'm> State<'p, 'm> {
         if let Some(existing) = self.regexes.get(pattern) {
             return Ok(existing.clone());
         }
-        self.meter
-            .allocate(pattern.len().saturating_mul(32) + 128)?;
-        let re = regex(pattern, "").map_err(|_| {
-            ShellError::invalid(format!("awk: invalid regular expression /{pattern}/."))
-        })?;
+        self.meter.allocate(pattern.len().saturating_mul(32) + 128)?;
+        let re = regex(pattern, "")
+            .map_err(|_| ShellError::invalid(format!("awk: invalid regular expression /{pattern}/.")))?;
         if self.regexes.len() < 128 {
             self.regexes.insert(pattern.into(), re.clone());
         }
@@ -830,11 +771,7 @@ impl<'p, 'm> State<'p, 'm> {
         self.meter.work(subject.len().div_ceil(128))?;
         self.regex(pattern)?
             .is_match(subject.as_bytes())
-            .map_err(|_| {
-                ShellError::invalid(format!(
-                    "awk: regular expression /{pattern}/ failed to run."
-                ))
-            })
+            .map_err(|_| ShellError::invalid(format!("awk: regular expression /{pattern}/ failed to run.")))
     }
 
     fn pattern(&mut self, id: Option<Id>) -> Result<Rc<str>> {
@@ -858,9 +795,7 @@ impl<'p, 'm> State<'p, 'm> {
                         self.meter.work(self.record.len().div_ceil(128))?;
                         self.record.chars().count()
                     }
-                    Some(Expr::Var(name)) if self.arrays.contains_key(name) => {
-                        self.arrays[name].len()
-                    }
+                    Some(Expr::Var(name)) if self.arrays.contains_key(name) => self.arrays[name].len(),
                     _ => {
                         let text = self.text_arg(args, 0)?;
                         self.meter.work(text.len().div_ceil(128))?;
@@ -894,8 +829,7 @@ impl<'p, 'm> State<'p, 'm> {
                 Value::Number(
                     subject
                         .find(needle.as_ref())
-                        .map_or(0, |offset| subject[..offset].chars().count() + 1)
-                        as f64,
+                        .map_or(0, |offset| subject[..offset].chars().count() + 1) as f64,
                 )
             }
             "split" => {
@@ -904,9 +838,7 @@ impl<'p, 'm> State<'p, 'm> {
                         "awk: split requires an array name as its second argument.",
                     ));
                 };
-                let regex = args
-                    .get(2)
-                    .is_some_and(|&id| matches!(self.nodes[id], Expr::Regex(_)));
+                let regex = args.get(2).is_some_and(|&id| matches!(self.nodes[id], Expr::Regex(_)));
                 let sep = if let Some(&id) = args.get(2) {
                     self.pattern(Some(id))?
                 } else {
@@ -932,18 +864,11 @@ impl<'p, 'm> State<'p, 'm> {
                 let subject = self.text_arg(args, 0)?;
                 let pattern = self.pattern(args.get(1).copied())?;
                 self.meter.work(subject.len().div_ceil(128))?;
-                let matched = self
-                    .regex(&pattern)?
-                    .find(subject.as_bytes())
-                    .ok()
-                    .flatten();
+                let matched = self.regex(&pattern)?.find(subject.as_bytes()).ok().flatten();
                 let (start, length) = matched.map_or((0.0, -1.0), |m| {
                     let prefix = String::from_utf8_lossy(&subject.as_bytes()[..m.start()]);
                     let matched = String::from_utf8_lossy(m.as_bytes());
-                    (
-                        (prefix.chars().count() + 1) as f64,
-                        matched.chars().count() as f64,
-                    )
+                    ((prefix.chars().count() + 1) as f64, matched.chars().count() as f64)
                 });
                 self.vars.insert("RSTART".into(), Value::Number(start));
                 self.vars.insert("RLENGTH".into(), Value::Number(length));
@@ -967,11 +892,7 @@ impl<'p, 'm> State<'p, 'm> {
             "log" => Value::Number(self.arg(args, 0)?.number().ln()),
             "sin" => Value::Number(self.arg(args, 0)?.number().sin()),
             "cos" => Value::Number(self.arg(args, 0)?.number().cos()),
-            "atan2" => Value::Number(
-                self.arg(args, 0)?
-                    .number()
-                    .atan2(self.arg(args, 1)?.number()),
-            ),
+            "atan2" => Value::Number(self.arg(args, 0)?.number().atan2(self.arg(args, 1)?.number())),
             "rand" => Value::Number(self.random.next()),
             "srand" => {
                 let seed = if args.is_empty() {
@@ -994,9 +915,7 @@ impl<'p, 'm> State<'p, 'm> {
     /// before appending each piece of the replacement.
     fn substitute(&mut self, args: &[Id], global: bool) -> Result<usize> {
         let [pattern, replacement, rest @ ..] = args else {
-            return Err(ShellError::invalid(
-                "awk: sub/gsub require a regex and a replacement.",
-            ));
+            return Err(ShellError::invalid("awk: sub/gsub require a regex and a replacement."));
         };
         let pattern = self.pattern(Some(*pattern))?;
         let value = self.eval(*replacement)?;
@@ -1016,8 +935,7 @@ impl<'p, 'm> State<'p, 'm> {
         let mut size = subject.len();
         for matched in matches(&re, &subject) {
             self.tick()?;
-            let matched = matched
-                .map_err(|_| ShellError::invalid("awk: regular expression failed to run."))?;
+            let matched = matched.map_err(|_| ShellError::invalid("awk: regular expression failed to run."))?;
             self.meter.allocate(matched.start() - end)?;
             output.extend_from_slice(&subject.as_bytes()[end..matched.start()]);
             end = matched.end();

@@ -74,9 +74,7 @@ impl Codex {
     pub fn from_env(env: &Env) -> Result<Self, net::Error> {
         Ok(Self {
             network: SafeClient::new(NetPolicy::new())?,
-            user_agent: env
-                .get("CODEX_USER_AGENT")
-                .unwrap_or_else(|| "opencompany".into()),
+            user_agent: env.get("CODEX_USER_AGENT").unwrap_or_else(|| "opencompany".into()),
             operators: env
                 .get::<String>("PLATFORM_OPERATOR_EMAILS")
                 .unwrap_or_default()
@@ -89,11 +87,7 @@ impl Codex {
 
     /// The installation token is global. A workspace admin still needs the
     /// separate operator capability before reading or mutating it.
-    pub async fn authorize(
-        &self,
-        workspace: &AuthorizedWorkspace,
-        principal: &Principal,
-    ) -> laravel::Result<()> {
+    pub async fn authorize(&self, workspace: &AuthorizedWorkspace, principal: &Principal) -> laravel::Result<()> {
         let operator = global_tables::account(principal.id())
             .await?
             .and_then(|account| account.email)
@@ -135,12 +129,7 @@ impl Codex {
 
     /// Poll one active attempt within its tenant and actor. Completing the
     /// challenge and persisting the encrypted tokens is one transaction.
-    pub async fn poll(
-        &self,
-        scope: &WorkspaceScope,
-        actor: &str,
-        id: Uuid,
-    ) -> laravel::Result<Value> {
+    pub async fn poll(&self, scope: &WorkspaceScope, actor: &str, id: Uuid) -> laravel::Result<Value> {
         global_tables::codex_transition(async || {
             let attempt = codex::active(scope, id, actor).await?;
             let now = Timestamp::now();
@@ -151,21 +140,32 @@ impl Codex {
             let challenge: Challenge = serde_json::from_str(&decrypt(&key, &attempt.challenge)?)
                 .map_err(|_| laravel::Error::msg("Codex device challenge is invalid."))?;
             let failure = || invalid("codex", "Codex rejected the device authorization attempt.");
-            let response = self.post("/api/accounts/deviceauth/token", "application/json",
-                json!({"device_auth_id": challenge.device_auth_id, "user_code": challenge.user_code}).to_string(),
-            ).await.map_err(|()| failure())?;
+            let response = self
+                .post(
+                    "/api/accounts/deviceauth/token",
+                    "application/json",
+                    json!({"device_auth_id": challenge.device_auth_id, "user_code": challenge.user_code}).to_string(),
+                )
+                .await
+                .map_err(|()| failure())?;
             if matches!(response.status().as_u16(), 403 | 404) {
                 let next = Timestamp::from_second(now.as_second() + poll_interval(&challenge))?;
                 codex::defer(scope, id, next).await?;
                 return Ok(json!({"status": "pending"}));
             }
             let tokens = match decode(response).await.map_err(|()| failure())? {
-                Poll::Code { authorization_code, code_verifier } => self.token(&[
-                    ("grant_type", "authorization_code"),
-                    ("code", &authorization_code),
-                    ("code_verifier", &code_verifier),
-                    ("redirect_uri", "https://auth.openai.com/deviceauth/callback"),
-                ]).await.map_err(|()| failure())?,
+                Poll::Code {
+                    authorization_code,
+                    code_verifier,
+                } => self
+                    .token(&[
+                        ("grant_type", "authorization_code"),
+                        ("code", &authorization_code),
+                        ("code_verifier", &code_verifier),
+                        ("redirect_uri", "https://auth.openai.com/deviceauth/callback"),
+                    ])
+                    .await
+                    .map_err(|()| failure())?,
                 Poll::Granted(tokens) => tokens,
             };
             let current = global_tables::codex_token().await?;
@@ -174,24 +174,17 @@ impl Codex {
             global_tables::save_codex_token(stored).await?;
             codex::remove(scope, id).await?;
             Ok(json!({"status": "complete"}))
-        }).await
+        })
+        .await
     }
 
     /// Link state without decryption, suitable for the workspace provider directory.
     pub async fn presence(&self) -> laravel::Result<(bool, bool)> {
         let row = global_tables::codex_token().await?;
-        Ok((
-            row.is_some(),
-            row.is_some_and(|row| row.expires_at > Timestamp::now()),
-        ))
+        Ok((row.is_some(), row.is_some_and(|row| row.expires_at > Timestamp::now())))
     }
 
-    async fn post(
-        &self,
-        path: &str,
-        content_type: &str,
-        body: String,
-    ) -> Result<CappedResponse, ()> {
+    async fn post(&self, path: &str, content_type: &str, body: String) -> Result<CappedResponse, ()> {
         self.network
             .post(format!("{ISSUER}{path}"))
             .map_err(|_| ())?
@@ -269,11 +262,7 @@ fn poll_interval(challenge: &Challenge) -> i64 {
 }
 
 /// Convert verified-transport token metadata to the legacy encrypted row shape.
-fn token_row(
-    grant: Granted,
-    previous: Option<(&CodexToken, &str)>,
-    key: &Encrypter,
-) -> laravel::Result<CodexToken> {
+fn token_row(grant: Granted, previous: Option<(&CodexToken, &str)>, key: &Encrypter) -> laravel::Result<CodexToken> {
     if grant.access_token.is_empty() {
         return Err(invalid("codex", "Codex returned an invalid token."));
     }
@@ -292,10 +281,7 @@ fn token_row(
         .map(str::to_owned)
         .or_else(|| prior.and_then(|row| row.account_id.clone()));
     let expires_at = Timestamp::from_second(
-        Timestamp::now().as_second()
-            + seconds(&grant.expires_in)
-                .unwrap_or(3600)
-                .clamp(1, 365 * 86400),
+        Timestamp::now().as_second() + seconds(&grant.expires_in).unwrap_or(3600).clamp(1, 365 * 86400),
     )?;
     let token_data = match grant.id_token {
         Some(id) => Some(encrypt(&json!({"id_token": id}))?),

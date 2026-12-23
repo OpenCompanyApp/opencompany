@@ -8,9 +8,7 @@ use laravel::{
 };
 use serde_json::Value;
 
-use crate::models::workspace_scope::{
-    Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope,
-};
+use crate::models::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
 
 /// The only secret-derived stored value is the one-way bearer hash.
 #[model(table = "ai_gateway_api_keys")]
@@ -48,10 +46,7 @@ pub(crate) struct NewKey<'a> {
 }
 
 /// Insert a workspace key in the caller's issuance transaction.
-pub(crate) async fn add_key(
-    scope: &WorkspaceScope,
-    key: NewKey<'_>,
-) -> laravel::Result<GatewayKey> {
+pub(crate) async fn add_key(scope: &WorkspaceScope, key: NewKey<'_>) -> laravel::Result<GatewayKey> {
     let now = Timestamp::now();
     WorkspaceScope::create::<GatewayKey>(
         scope,
@@ -73,18 +68,12 @@ pub(crate) async fn add_key(
 
 /// Only the workspace capability can locate a key record after its hash
 /// resolves to a tenant.
-pub(crate) async fn load_key(
-    scope: &WorkspaceScope,
-    id: Uuid,
-) -> laravel::Result<Option<GatewayKey>> {
+pub(crate) async fn load_key(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Option<GatewayKey>> {
     scope.find::<GatewayKey>(id).await
 }
 
 /// Return only keys from the active workspace, including revoked on request.
-pub(crate) async fn list(
-    scope: &WorkspaceScope,
-    include_revoked: bool,
-) -> laravel::Result<Vec<GatewayKey>> {
+pub(crate) async fn list(scope: &WorkspaceScope, include_revoked: bool) -> laravel::Result<Vec<GatewayKey>> {
     let query = scope.query::<GatewayKey>();
     if include_revoked {
         query.get().await

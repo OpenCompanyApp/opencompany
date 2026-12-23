@@ -7,11 +7,7 @@ use serde_json::json;
 
 /// Refuse unsupported mutation semantics ahead of script side effects.
 pub(super) fn validate_options(name: &str, words: &[String], literal: &[bool]) -> Result<()> {
-    for (word, quoted) in words
-        .iter()
-        .zip(literal)
-        .take_while(|(word, _)| word.as_str() != "--")
-    {
+    for (word, quoted) in words.iter().zip(literal).take_while(|(word, _)| word.as_str() != "--") {
         if *quoted {
             continue;
         }
@@ -80,9 +76,7 @@ fn mutate_paths(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<S
         } else {
             "at least one path"
         };
-        return Err(ShellError::invalid(format!(
-            "{name} requires {requirement}."
-        )));
+        return Err(ShellError::invalid(format!("{name} requires {requirement}.")));
     }
     let mut lines = Vec::new();
     each_operand(cx.run, &paths, |run, path| {
@@ -120,11 +114,7 @@ fn mutate_paths(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<S
             }
             "rm" => {
                 let Some(entry) = run.stat_optional(path)? else {
-                    return if args.has("-f") {
-                        Ok(())
-                    } else {
-                        Err(missing(path))
-                    };
+                    return if args.has("-f") { Ok(()) } else { Err(missing(path)) };
                 };
                 if entry.kind == FileKind::Directory && !recursive {
                     if !empty_dir {
@@ -177,15 +167,10 @@ fn transfer(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segme
             )
         });
     }
-    let destination = paths
-        .pop()
-        .ok_or_else(|| ShellError::invalid("Missing destination."))?;
+    let destination = paths.pop().ok_or_else(|| ShellError::invalid("Missing destination."))?;
     cx.run.authorize(&destination)?;
     let existing = cx.run.stat_optional(&destination)?;
-    let into_dir = name != "ln"
-        && existing
-            .as_ref()
-            .is_some_and(|e| e.kind == FileKind::Directory);
+    let into_dir = name != "ln" && existing.as_ref().is_some_and(|e| e.kind == FileKind::Directory);
     if paths.len() > 1 && !into_dir {
         return Err(ShellError::new(
             "invalid_request",
@@ -258,13 +243,7 @@ fn transfer(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segme
 
 /// Read exact bytes for replacement. New destination copies use the mount
 /// operation so a mount can preserve metadata or copy without buffering.
-fn copy_file(
-    run: &mut Run<'_>,
-    source: &str,
-    target: &str,
-    no_clobber: bool,
-    lines: &mut Vec<String>,
-) -> Result<()> {
+fn copy_file(run: &mut Run<'_>, source: &str, target: &str, no_clobber: bool, lines: &mut Vec<String>) -> Result<()> {
     if source == target {
         return Err(ShellError::new(
             "invalid_request",
@@ -297,13 +276,7 @@ fn copy_file(
 
 /// Resolve the bounded tree before staging anything. Walk immediate files
 /// first and skip alias directories to avoid revisiting their targets.
-fn copy_tree(
-    run: &mut Run<'_>,
-    source: &str,
-    target: &str,
-    no_clobber: bool,
-    lines: &mut Vec<String>,
-) -> Result<()> {
+fn copy_tree(run: &mut Run<'_>, source: &str, target: &str, no_clobber: bool, lines: &mut Vec<String>) -> Result<()> {
     let prefix = format!("{}/", source.trim_end_matches('/'));
     if target == source || target.starts_with(&prefix) {
         return Err(ShellError::new(
@@ -331,9 +304,7 @@ fn copy_tree(
             .max_files
             .saturating_sub(files.len() + directories.len())
             .saturating_add(1);
-        let entries = run
-            .filesystem
-            .list_bounded(&path, limit, limit.saturating_mul(2))?;
+        let entries = run.filesystem.list_bounded(&path, limit, limit.saturating_mul(2))?;
         if entries.len() >= limit || !entries.is_empty() && depth >= run.limits.max_depth {
             return Err(too_large());
         }
@@ -349,15 +320,12 @@ fn copy_tree(
         pending.extend(children.into_iter().rev());
     }
     let target_for = |path: &str| {
-        path.strip_prefix(&prefix).map_or_else(
-            || target.to_owned(),
-            |relative| normalize_path(relative, target),
-        )
+        path.strip_prefix(&prefix)
+            .map_or_else(|| target.to_owned(), |relative| normalize_path(relative, target))
     };
     for path in directories {
         run.budget.check_time()?;
-        run.filesystem
-            .mutate(Mutation::Directory(&target_for(&path)))?;
+        run.filesystem.mutate(Mutation::Directory(&target_for(&path)))?;
     }
     for path in files {
         run.budget.check_time()?;
@@ -387,8 +355,7 @@ fn mktemp(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment
     } else {
         format!("{template}.XXXXXXXX")
     };
-    let runs = pcre2::bytes::Regex::new("X{3,}")
-        .map_err(|_| ShellError::invalid("Invalid temporary-name pattern."))?;
+    let runs = pcre2::bytes::Regex::new("X{3,}").map_err(|_| ShellError::invalid("Invalid temporary-name pattern."))?;
     for _ in 0..10 {
         cx.checkpoint()?;
         let mut name = String::new();
@@ -417,20 +384,14 @@ fn mktemp(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment
         let created = cx.run.filesystem.mutate(operation)?;
         return Ok(output(vec![created.path], "write"));
     }
-    Err(ShellError::invalid(
-        "mktemp could not allocate a unique path.",
-    ))
+    Err(ShellError::invalid("mktemp could not allocate a unique path."))
 }
 
 /// Plan bounded split output before staging the files. Line framing preserves
 /// the exact newline bytes in the original file.
 fn split(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment> {
     let context = cx.name == "csplit";
-    let paths = if context {
-        Vec::new()
-    } else {
-        cx.run.paths(args, 0)?
-    };
+    let paths = if context { Vec::new() } else { cx.run.paths(args, 0)? };
     let Some(source) = args.operands.first() else {
         return Err(ShellError::invalid(if context {
             "csplit requires an input path and a pattern."
@@ -462,18 +423,14 @@ fn split(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment>
     if context {
         let pattern = pattern.unwrap_or_default();
         let at = if !pattern.is_empty() && pattern.bytes().all(|b| b.is_ascii_digit()) {
-            pattern
-                .parse::<usize>()
-                .unwrap_or(usize::MAX)
-                .saturating_sub(1)
+            pattern.parse::<usize>().unwrap_or(usize::MAX).saturating_sub(1)
         } else if let Some(regex) = pattern.strip_prefix('/').and_then(|p| p.strip_suffix('/')) {
             let regex = pcre2::bytes::Regex::new(regex).ok();
             lines()
                 .position(|line| {
-                    regex.as_ref().is_some_and(|r| {
-                        r.is_match(line.strip_suffix(b"\n").unwrap_or(line))
-                            .unwrap_or(false)
-                    })
+                    regex
+                        .as_ref()
+                        .is_some_and(|r| r.is_match(line.strip_suffix(b"\n").unwrap_or(line)).unwrap_or(false))
                 })
                 .ok_or_else(|| ShellError::invalid(format!("csplit: {pattern}: no match.")))?
         } else {
@@ -511,19 +468,13 @@ fn split(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment>
     let mut sizes = Vec::new();
     for (index, chunk) in chunks.into_iter().enumerate() {
         cx.run.budget.check_time()?;
-        let path = format!(
-            "{prefix}{}",
-            suffix(index, width, context || args.has("-d"))
-        );
+        let path = format!("{prefix}{}", suffix(index, width, context || args.has("-d")));
         cx.run.filesystem.overwrite(&path, chunk, None)?;
         written.push(path);
         sizes.push(chunk.len().to_string());
     }
     if context {
-        return Ok(output(
-            if args.has("-s") { Vec::new() } else { sizes },
-            "write",
-        ));
+        return Ok(output(if args.has("-s") { Vec::new() } else { sizes }, "write"));
     }
     let mut result = output(written.clone(), "write");
     result.result = json!({"written":written});
@@ -553,9 +504,7 @@ fn byte_size(value: &str) -> Result<usize> {
         .ok()
         .and_then(|n| n.checked_mul(scale))
         .map(|n| n.max(1))
-        .ok_or_else(|| {
-            ShellError::invalid("split -b requires a byte count such as 1000, 10k, or 1M.")
-        })
+        .ok_or_else(|| ShellError::invalid("split -b requires a byte count such as 1000, 10k, or 1M."))
 }
 
 fn positive(args: &Options<'_>, key: &str, default: usize) -> Result<usize> {
@@ -600,8 +549,7 @@ fn each_operand(
         match operation(run, path) {
             Ok(()) => completed.push(path),
             Err(mut error)
-                if paths.len() == 1
-                    || matches!(error.code, "approval_required" | "unsupported" | "conflict") =>
+                if paths.len() == 1 || matches!(error.code, "approval_required" | "unsupported" | "conflict") =>
             {
                 if error.code != "approval_required" && !completed.is_empty() {
                     merge_context(&mut error, json!({"completed_paths":completed}));
@@ -620,10 +568,7 @@ fn each_operand(
                 .message
                 .push_str(&format!(" (and {} more failures)", failed.len() - 1));
         }
-        merge_context(
-            &mut error,
-            json!({"failed":failed,"completed_paths":completed}),
-        );
+        merge_context(&mut error, json!({"failed":failed,"completed_paths":completed}));
         return Err(error);
     }
     Ok(())
@@ -649,11 +594,7 @@ impl Run<'_> {
 }
 
 pub(super) fn missing(path: &str) -> ShellError {
-    ShellError::new(
-        "not_found",
-        format!("Path not found: {path}"),
-        json!({"path":path}),
-    )
+    ShellError::new("not_found", format!("Path not found: {path}"), json!({"path":path}))
 }
 
 pub(super) fn leaf(path: &str) -> &str {

@@ -54,14 +54,8 @@ async fn memory_instruction_and_cpu_budgets_are_terminal() {
     let client = Client::new(binary).unwrap();
     let host = Host::default();
     for (source, kind) in [
-        (
-            "begin; 'x' * 100000000; rescue Exception; retry; end",
-            "memory_limit",
-        ),
-        (
-            "begin; loop {}; rescue Exception; retry; end",
-            "instruction_limit",
-        ),
+        ("begin; 'x' * 100000000; rescue Exception; retry; end", "memory_limit"),
+        ("begin; loop {}; rescue Exception; retry; end", "instruction_limit"),
         (
             "begin; x = 'x' * 1000000; loop { x.reverse! }; rescue Exception; retry; end",
             "cpu_limit",
@@ -76,13 +70,7 @@ async fn memory_instruction_and_cpu_budgets_are_terminal() {
         assert_eq!(failure.kind, kind, "{}", failure.message);
     }
     // A subsequent attempt runs in a fresh guest after the failed children.
-    assert_eq!(
-        run(&client, request("6 * 7"), &host)
-            .await
-            .completion
-            .result,
-        42
-    );
+    assert_eq!(run(&client, request("6 * 7"), &host).await.completion.result, 42);
 }
 
 #[tokio::test]
@@ -90,20 +78,9 @@ async fn validation_and_capability_budgets_bound_guest_dispatch() {
     let Some(binary) = binary() else { return };
     let client = Client::new(binary).unwrap();
     let host = Host::default();
-    let mut request = sandbox::request(
-        "validate",
-        "app.test.read".into(),
-        true,
-        vec!["test.read".into()],
-    );
+    let mut request = sandbox::request("validate", "app.test.read".into(), true, vec!["test.read".into()]);
     assert!(request.catalog.is_empty());
-    assert!(
-        run(&client, request, &host)
-            .await
-            .completion
-            .error
-            .is_none()
-    );
+    assert!(run(&client, request, &host).await.completion.error.is_none());
     assert_eq!(host.0.load(Ordering::Relaxed), 0);
 
     request = sandbox::request(
@@ -112,13 +89,7 @@ async fn validation_and_capability_budgets_bound_guest_dispatch() {
         false,
         vec!["test.read".into()],
     );
-    assert!(
-        run(&client, request, &host)
-            .await
-            .completion
-            .error
-            .is_some()
-    );
+    assert!(run(&client, request, &host).await.completion.error.is_some());
     assert_eq!(host.0.load(Ordering::Relaxed), 50);
 }
 
@@ -130,13 +101,7 @@ async fn wall_and_output_caps_bound_the_invocation() {
     let mut looping = request("loop {}");
     looping.limits.instructions = 100_000_000;
     looping.limits.wall_ms = 25;
-    assert!(
-        run(&client, looping, &host)
-            .await
-            .completion
-            .error
-            .is_some()
-    );
+    assert!(run(&client, looping, &host).await.completion.error.is_some());
 
     let logs = run(&client, request("10.times { puts 'x' * 16000 }; 42"), &host).await;
     assert!(serde_json::to_vec(&logs.logs).unwrap().len() <= 64 * 1024 + 128);
@@ -174,10 +139,7 @@ async fn guest_crash_is_isolated_and_seccomp_blocks_ambient_io() {
     assert_eq!(completion.error.unwrap().kind, "guest_terminated");
     let client = Client::new(binary).unwrap();
     assert_eq!(
-        run(&client, request("42"), &Host::default())
-            .await
-            .completion
-            .result,
+        run(&client, request("42"), &Host::default()).await.completion.result,
         42
     );
 }

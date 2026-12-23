@@ -78,9 +78,7 @@ pub fn parse(url: &str) -> Option<ParsedUrl> {
             scheme = Some(clean(&url[..e]));
             if e + 2 < end && b[e + 2] == b'/' {
                 s = e + 3;
-                let is_file = scheme
-                    .as_deref()
-                    .is_some_and(|name| name.eq_ignore_ascii_case("file"));
+                let is_file = scheme.as_deref().is_some_and(|name| name.eq_ignore_ascii_case("file"));
                 if is_file && e + 3 < end && b[e + 3] == b'/' {
                     // file:///c:/... keeps a drive letter; either way there is no host.
                     Step::Path
@@ -141,16 +139,9 @@ pub fn parse(url: &str) -> Option<ParsedUrl> {
     let mut password = None;
 
     // Credentials end at the last `@`; a password starts at the first `:`.
-    let at = b[s..e]
-        .iter()
-        .rposition(|byte| *byte == b'@')
-        .map(|at| s + at);
+    let at = b[s..e].iter().rposition(|byte| *byte == b'@').map(|at| s + at);
     if let Some(at) = at {
-        if let Some(sep) = b[s..at]
-            .iter()
-            .position(|byte| *byte == b':')
-            .map(|at| s + at)
-        {
+        if let Some(sep) = b[s..at].iter().position(|byte| *byte == b':').map(|at| s + at) {
             user = Some(clean(&url[s..sep]));
             password = Some(clean(&url[sep + 1..at]));
         } else {
@@ -165,10 +156,7 @@ pub fn parse(url: &str) -> Option<ParsedUrl> {
     let colon = if bracketed {
         None
     } else {
-        b[s..e]
-            .iter()
-            .rposition(|byte| *byte == b':')
-            .map(|at| s + at)
+        b[s..e].iter().rposition(|byte| *byte == b':').map(|at| s + at)
     };
 
     let host_end = match colon {
@@ -229,9 +217,10 @@ fn strcspn(bytes: &[u8], from: usize, set: &[u8]) -> usize {
 pub fn filter_validate_url(url: &str) -> bool {
     // The sanitizer strips every byte outside RFC 1738; if it removed any, the
     // URL is rejected.
-    if !url.bytes().all(|byte| {
-        byte.is_ascii_alphanumeric() || b"$-_.+!*'(),{}|\\^~[]`<>#%\";/?:@&=".contains(&byte)
-    }) {
+    if !url
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || b"$-_.+!*'(),{}|\\^~[]`<>#%\";/?:@&=".contains(&byte))
+    {
         return false;
     }
 
@@ -239,12 +228,14 @@ pub fn filter_validate_url(url: &str) -> bool {
         return false;
     };
 
-    if parsed.scheme.as_deref().is_some_and(|scheme| {
-        scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https")
-    }) && !parsed
-        .host
+    if parsed
+        .scheme
         .as_deref()
-        .is_some_and(|host| is_bracketed_ipv6(host) || is_valid_hostname(host))
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
+        && !parsed
+            .host
+            .as_deref()
+            .is_some_and(|host| is_bracketed_ipv6(host) || is_valid_hostname(host))
     {
         return false;
     }
@@ -256,8 +247,7 @@ pub fn filter_validate_url(url: &str) -> bool {
         return false;
     }
 
-    parsed.user.as_deref().is_none_or(is_userinfo_valid)
-        && parsed.password.as_deref().is_none_or(is_userinfo_valid)
+    parsed.user.as_deref().is_none_or(is_userinfo_valid) && parsed.password.as_deref().is_none_or(is_userinfo_valid)
 }
 
 /// `is_userinfo_valid`: unreserved and sub-delim bytes, `:`, and `%XX`
@@ -285,11 +275,7 @@ fn is_userinfo_valid(text: &str) -> bool {
 
 /// `php_filter_is_valid_ipv6_hostname`.
 fn is_bracketed_ipv6(host: &str) -> bool {
-    host.starts_with('[')
-        && host.ends_with(']')
-        && host[1..host.len() - 1]
-            .parse::<std::net::Ipv6Addr>()
-            .is_ok()
+    host.starts_with('[') && host.ends_with(']') && host[1..host.len() - 1].parse::<std::net::Ipv6Addr>().is_ok()
 }
 
 /// `php_filter_validate_domain_ex` with `FILTER_FLAG_HOSTNAME`.
@@ -331,9 +317,7 @@ pub fn rawurlencode(text: &str) -> String {
     let mut out = String::with_capacity(text.len() * 3);
     for byte in text.bytes() {
         match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(byte as char)
-            }
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(byte as char),
             _ => {
                 out.push('%');
                 out.push_str(&format!("{byte:02X}"));
@@ -424,10 +408,7 @@ mod tests {
         assert_eq!(parse_url_host("mailto:someone@example.com"), None);
         assert_eq!(parse_url_host("example.com/x"), None);
         assert_eq!(parse_url_host("https://example.com:abc/"), None);
-        assert_eq!(
-            parse_url_host("//example.com/x").as_deref(),
-            Some("example.com")
-        );
+        assert_eq!(parse_url_host("//example.com/x").as_deref(), Some("example.com"));
         assert_eq!(parse_url_host("file:///etc/passwd"), None);
     }
 
@@ -459,9 +440,6 @@ mod tests {
             http_build_query(&params),
             "q=a+b%26c%3Dd%2Fe%3Ff%3Dg%23h%22i%27j%2Bk%7El%2Cm.n-o_p&count=1&b=0&g%5B0%5D=h&g%5B1%5D=i&a%5Bb%5D=c"
         );
-        assert_eq!(
-            rawurlencode("rust async / ~.a-"),
-            "rust%20async%20%2F%20~.a-"
-        );
+        assert_eq!(rawurlencode("rust async / ~.a-"), "rust%20async%20%2F%20~.a-");
     }
 }

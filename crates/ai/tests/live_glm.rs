@@ -60,9 +60,7 @@ async fn glm_plain_chat() {
 async fn glm_streaming_reasoning() {
     let client = client();
     let mut turn = turn(&client, "What is 17 times 19? Answer with the number only.");
-    turn.options.thinking = Some(Thinking::Enabled {
-        budget_tokens: None,
-    });
+    turn.options.thinking = Some(Thinking::Enabled { budget_tokens: None });
     let mut stream = client.stream(&turn).await.unwrap();
     let mut collected = ResponseCollector::default();
     let mut reasoning = false;
@@ -109,12 +107,7 @@ async fn glm_streamed_tool_call_then_result() {
         })
         .expect("tool call");
     assert_eq!(call.name, "lookup_temperature");
-    assert!(
-        call.arguments["city"]
-            .as_str()
-            .unwrap_or_default()
-            .contains("Paris")
-    );
+    assert!(call.arguments["city"].as_str().unwrap_or_default().contains("Paris"));
     turn.messages.push(Message::Assistant {
         content: response.content,
     });
@@ -219,9 +212,8 @@ fn recording_proxy(upstream: String, dir: PathBuf) -> String {
                 }
             }
             let Some(authorization) = authorization else {
-                let _ = socket.write_all(
-                    b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
-                );
+                let _ =
+                    socket.write_all(b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
                 continue;
             };
             let mut body = vec![0; length];
@@ -243,17 +235,9 @@ fn recording_proxy(upstream: String, dir: PathBuf) -> String {
                     .and_then(|value| value.to_str().ok())
                     .unwrap_or("application/json")
                     .to_owned();
-                (
-                    response.status().as_u16(),
-                    content_type,
-                    response.text().await.unwrap(),
-                )
+                (response.status().as_u16(), content_type, response.text().await.unwrap())
             });
-            std::fs::write(
-                dir.join(format!("{index:02}-status.txt")),
-                status.to_string(),
-            )
-            .unwrap();
+            std::fs::write(dir.join(format!("{index:02}-status.txt")), status.to_string()).unwrap();
             std::fs::write(dir.join(format!("{index:02}-response.txt")), &response).unwrap();
             write!(
                 socket,
@@ -269,11 +253,7 @@ fn recording_proxy(upstream: String, dir: PathBuf) -> String {
 
 /// Record one streamed turn, log its events and any failure, and extend the
 /// history with the assistant reply followed by the fake tools' results.
-async fn record_turn(
-    client: &ChatClient,
-    turn: &mut ChatRequest,
-    log: &mut Vec<Value>,
-) -> Option<usize> {
+async fn record_turn(client: &ChatClient, turn: &mut ChatRequest, log: &mut Vec<Value>) -> Option<usize> {
     let (events, error) = support::drain(client.stream(turn).await).await;
     let mut collected = ResponseCollector::default();
     for event in &events {
@@ -315,11 +295,7 @@ async fn record_turn(
 }
 
 /// Record one exchange, including tool follow-ups, with a bound on provider calls.
-async fn record_exchange(
-    client: &ChatClient,
-    turn: &mut ChatRequest,
-    log: &mut Vec<Value>,
-) -> bool {
+async fn record_exchange(client: &ChatClient, turn: &mut ChatRequest, log: &mut Vec<Value>) -> bool {
     for _ in 0..3 {
         match record_turn(client, turn, log).await {
             Some(0) => return true,
@@ -366,19 +342,17 @@ async fn record_glm_tool_conversations() {
         model,
         vec![
             Message::System {
-                text: "You are an operations assistant. Use the tools for facts and keep every answer to one sentence.".into(),
+                text: "You are an operations assistant. Use the tools for facts and keep every answer to one sentence."
+                    .into(),
             },
             Message::user("Look up the current status of order A-17."),
         ],
     );
     conversation.tools = operations_tools();
-    conversation.options.thinking = Some(Thinking::Enabled {
-        budget_tokens: None,
-    });
+    conversation.options.thinking = Some(Thinking::Enabled { budget_tokens: None });
     conversation.options.max_output_tokens = Some(800);
     let start = log.len();
-    let mut complete =
-        parallel_complete && record_exchange(&client, &mut conversation, &mut log).await;
+    let mut complete = parallel_complete && record_exchange(&client, &mut conversation, &mut log).await;
     for prompt in [
         "Now convert 100 EUR to USD using the currency tool.",
         "Now use the tracking tool to tell me where package T-900 is.",
@@ -400,14 +374,11 @@ async fn record_glm_tool_conversations() {
         .unwrap(),
     )
     .unwrap();
+    assert!(complete, "the capture stopped before the full conversation completed");
     assert!(
-        complete,
-        "the capture stopped before the full conversation completed"
-    );
-    assert!(
-        log[..start].iter().any(|entry| entry["results"]
-            .as_array()
-            .is_some_and(|calls| calls.len() > 1)),
+        log[..start]
+            .iter()
+            .any(|entry| entry["results"].as_array().is_some_and(|calls| calls.len() > 1)),
         "GLM returned no parallel calls"
     );
 }

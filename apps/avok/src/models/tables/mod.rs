@@ -86,13 +86,7 @@ pub struct DataTableRow {
 }
 
 /// Project an inserted row without issuing a database write.
-pub(crate) fn draft_row(
-    table_id: Uuid,
-    id: Uuid,
-    data: Value,
-    actor: &str,
-    at: DateTime,
-) -> DataTableRow {
+pub(crate) fn draft_row(table_id: Uuid, id: Uuid, data: Value, actor: &str, at: DateTime) -> DataTableRow {
     DataTableRow {
         __connection: Default::default(),
         id,

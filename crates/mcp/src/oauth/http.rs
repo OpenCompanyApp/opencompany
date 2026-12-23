@@ -31,8 +31,7 @@
 
 use oauth2::http::header::LOCATION;
 use rmcp::transport::auth::{
-    OAuthHttpClient, OAuthHttpClientError, OAuthHttpClientFuture, OAuthHttpRedirectPolicy,
-    OAuthHttpRequest,
+    OAuthHttpClient, OAuthHttpClientError, OAuthHttpClientFuture, OAuthHttpRedirectPolicy, OAuthHttpRequest,
 };
 
 use crate::error::Error;
@@ -92,23 +91,17 @@ impl SafeOAuthHttpClient {
         let mut current = url;
         let mut hops = 0;
         loop {
-            let mut builder = self
-                .http
-                .reqwest_client()
-                .request(method.clone(), current.clone());
+            let mut builder = self.http.reqwest_client().request(method.clone(), current.clone());
             for (name, value) in &headers {
                 builder = builder.header(name.clone(), value.clone());
             }
-            let outbound = builder
-                .body(body.clone())
-                .build()
-                .map_err(|_| Error::InvalidUrl)?;
+            let outbound = builder.body(body.clone()).build().map_err(|_| Error::InvalidUrl)?;
             // Invariant: the only door a request leaves through. It re-checks the URL,
             // which is what makes a redirect target as guarded as the first request.
             let response = self.http.execute(outbound).await?;
 
-            let follow = matches!(redirect_policy, OAuthHttpRedirectPolicy::Follow)
-                && response.status().is_redirection();
+            let follow =
+                matches!(redirect_policy, OAuthHttpRedirectPolicy::Follow) && response.status().is_redirection();
             let Some(location) = follow
                 .then(|| response.headers().get(LOCATION))
                 .flatten()
@@ -153,13 +146,10 @@ impl OAuthHttpClient for SafeOAuthHttpClient {
 ///
 /// The body is kept as plain bytes so the identical request can be resent to a
 /// same-origin redirect target.
-fn split(
-    request: oauth2::HttpRequest,
-) -> Result<(reqwest::Method, oauth2::http::HeaderMap, Vec<u8>, url::Url), Error> {
+fn split(request: oauth2::HttpRequest) -> Result<(reqwest::Method, oauth2::http::HeaderMap, Vec<u8>, url::Url), Error> {
     let (parts, body) = request.into_parts();
     let url = url::Url::parse(&parts.uri.to_string()).map_err(|_| Error::InvalidUrl)?;
-    let method = reqwest::Method::from_bytes(parts.method.as_str().as_bytes())
-        .map_err(|_| Error::InvalidUrl)?;
+    let method = reqwest::Method::from_bytes(parts.method.as_str().as_bytes()).map_err(|_| Error::InvalidUrl)?;
     Ok((method, parts.headers, body, url))
 }
 
@@ -179,14 +169,9 @@ fn origin_of(url: &url::Url) -> (String, String, u16) {
 ///
 /// [`Error::TooLarge`] once the body passes the cap; the connection is dropped so the
 /// rest is never received. Network failures while streaming are the usual variants.
-pub(crate) async fn read_bounded(
-    response: reqwest::Response,
-    max_body: usize,
-) -> Result<oauth2::HttpResponse, Error> {
-    let status = oauth2::http::StatusCode::from_u16(response.status().as_u16()).map_err(|_| {
-        Error::Internal {
-            detail: "invalid HTTP status",
-        }
+pub(crate) async fn read_bounded(response: reqwest::Response, max_body: usize) -> Result<oauth2::HttpResponse, Error> {
+    let status = oauth2::http::StatusCode::from_u16(response.status().as_u16()).map_err(|_| Error::Internal {
+        detail: "invalid HTTP status",
     })?;
     let mut builder = oauth2::http::Response::builder()
         .status(status)
@@ -198,16 +183,12 @@ pub(crate) async fn read_bounded(
     if let Some(length) = response.content_length()
         && length > max_body as u64
     {
-        return Err(Error::TooLarge {
-            limit: max_body as u64,
-        });
+        return Err(Error::TooLarge { limit: max_body as u64 });
     }
     let mut response = response;
     while let Some(chunk) = response.chunk().await.map_err(crate::error::from_reqwest)? {
         if chunk.len() > max_body.saturating_sub(body.len()) {
-            return Err(Error::TooLarge {
-                limit: max_body as u64,
-            });
+            return Err(Error::TooLarge { limit: max_body as u64 });
         }
         body.extend_from_slice(&chunk);
     }

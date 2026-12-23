@@ -18,9 +18,7 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
     }
     let source = if cx.name == "bc" {
         if cx.has_stdin {
-            std::str::from_utf8(cx.stdin)
-                .map_err(|_| arithmetic_only())?
-                .to_owned()
+            std::str::from_utf8(cx.stdin).map_err(|_| arithmetic_only())?.to_owned()
         } else {
             cx.argv
                 .iter()
@@ -43,9 +41,7 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
             .filter(|s| !matches!(*s, "" | "quit"))
         {
             cx.run.budget.check_time()?;
-            result
-                .stdout
-                .extend(evaluate(expression, &cx.run.budget)?.bytes());
+            result.stdout.extend(evaluate(expression, &cx.run.budget)?.bytes());
             result.stdout.push(b'\n');
             cx.run.check_pipe(result.stdout.len())?;
         }
@@ -54,17 +50,11 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
 }
 
 /// Negative numeric operands must survive the shared option scanner.
-pub(super) fn seq_options<'a>(
-    spec: &'a CommandSpec,
-    words: &'a [String],
-    literal: &[bool],
-) -> Result<Options<'a>> {
+pub(super) fn seq_options<'a>(spec: &'a CommandSpec, words: &'a [String], literal: &[bool]) -> Result<Options<'a>> {
     let numeric: Vec<_> = words
         .iter()
         .enumerate()
-        .map(|(i, word)| {
-            literal.get(i).copied().unwrap_or(false) || word.trim().parse::<f64>().is_ok()
-        })
+        .map(|(i, word)| literal.get(i).copied().unwrap_or(false) || word.trim().parse::<f64>().is_ok())
         .collect();
     parse_options("seq", spec, words, &numeric, &[])
 }
@@ -75,9 +65,7 @@ fn seq(cx: &mut CommandContext<'_, '_>) -> Result<Vec<u8>> {
         .spec
         .ok_or_else(|| ShellError::invalid("Missing seq option contract."))?;
     let args = seq_options(spec, cx.argv, cx.literal)?;
-    let invalid = || {
-        ShellError::invalid("seq requires 1 to 3 numeric operands: seq [FIRST [INCREMENT]] LAST.")
-    };
+    let invalid = || ShellError::invalid("seq requires 1 to 3 numeric operands: seq [FIRST [INCREMENT]] LAST.");
     let values: Vec<_> = args
         .operands
         .iter()
@@ -118,9 +106,7 @@ fn seq(cx: &mut CommandContext<'_, '_>) -> Result<Vec<u8>> {
             break;
         }
         if index == 10_000 {
-            return Err(ShellError::invalid(
-                "seq output exceeds the VFS limit of 10000 values.",
-            ));
+            return Err(ShellError::invalid("seq output exceeds the VFS limit of 10000 values."));
         }
         let value = if let Some(format) = format {
             awk_printf(format.as_bytes(), &[PrintfValue::Float(number)])?
@@ -143,8 +129,7 @@ fn seq(cx: &mut CommandContext<'_, '_>) -> Result<Vec<u8>> {
     }
     for (index, value) in rendered.into_iter().enumerate() {
         if index > 0 {
-            cx.run
-                .check_pipe(stdout.len().saturating_add(separator.len()))?;
+            cx.run.check_pipe(stdout.len().saturating_add(separator.len()))?;
             stdout.extend_from_slice(&separator);
         }
         let len = stdout.len().saturating_add(value.len().max(pad));
@@ -168,9 +153,9 @@ fn arithmetic_only() -> ShellError {
 /// Tokenize only the numeric expression language, then apply operator precedence.
 fn evaluate(source: &str, budget: &crate::budget::ScriptBudget) -> Result<String> {
     if source.is_empty()
-        || !source.bytes().all(|byte| {
-            byte.is_ascii_digit() || byte.is_ascii_whitespace() || byte == b'.' || operator(byte)
-        })
+        || !source
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || byte.is_ascii_whitespace() || byte == b'.' || operator(byte))
     {
         return Err(arithmetic_only());
     }
@@ -229,9 +214,7 @@ struct Parser<'a, 'run> {
 impl Parser<'_, '_> {
     fn expression(&mut self, minimum: u8, depth: usize) -> Result<f64> {
         if depth >= 128 {
-            return Err(ShellError::invalid(
-                "Numeric expression nesting limit exceeded.",
-            ));
+            return Err(ShellError::invalid("Numeric expression nesting limit exceeded."));
         }
         self.budget.check_time()?;
         let first = self
@@ -250,8 +233,7 @@ impl Parser<'_, '_> {
             }
             raw => {
                 let number = raw.parse::<f64>().ok().filter(|_| {
-                    raw.starts_with(|c: char| c.is_ascii_digit())
-                        && raw.ends_with(|c: char| c.is_ascii_digit())
+                    raw.starts_with(|c: char| c.is_ascii_digit()) && raw.ends_with(|c: char| c.is_ascii_digit())
                 });
                 number.ok_or_else(|| ShellError::invalid("Invalid numeric expression."))?
             }

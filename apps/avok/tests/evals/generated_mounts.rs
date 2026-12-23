@@ -34,8 +34,7 @@ async fn read(world: &mut World, path: &str) -> Result<Value> {
 }
 
 fn json_body(output: &Value) -> Value {
-    serde_json::from_str(output["content"].as_str().expect("file content"))
-        .expect("JSON projection")
+    serde_json::from_str(output["content"].as_str().expect("file content")).expect("JSON projection")
 }
 
 async fn routine(world: &World, id: &str, name: &str, minute: i32) -> Result<()> {
@@ -51,9 +50,7 @@ async fn routine(world: &World, id: &str, name: &str, minute: i32) -> Result<()>
 }
 
 #[laravel::test]
-async fn vfs_generated_routines_preserve_php_discovery_and_read_gate(
-    _app: Application,
-) -> Result<()> {
+async fn vfs_generated_routines_preserve_php_discovery_and_read_gate(_app: Application) -> Result<()> {
     let mut world = World::seed(&[]).await?;
     let mut foreign = World::empty().await?;
     let first = "a1b2c3d4-1234-4333-8111-999999999999";
@@ -75,12 +72,7 @@ async fn vfs_generated_routines_preserve_php_discovery_and_read_gate(
             .contains("vfs_read")
     );
     let small_root = exec(&mut world, "ls /", json!({"maxEntries":3})).await?;
-    let lines: Vec<_> = small_root["stdout"]
-        .as_str()
-        .unwrap()
-        .lines()
-        .take(3)
-        .collect();
+    let lines: Vec<_> = small_root["stdout"].as_str().unwrap().lines().take(3).collect();
     assert_eq!(lines, ["agents/", "me/", "README.md"]);
 
     let page = exec(&mut world, "ls /routines", json!({"maxEntries":1})).await?;
@@ -138,12 +130,7 @@ async fn vfs_generated_routines_preserve_php_discovery_and_read_gate(
     );
     assert!(gated.get("instructions").is_none());
     assert_eq!(gated["is_active"], true);
-    assert!(
-        gated["redaction_reason"]
-            .as_str()
-            .unwrap()
-            .contains("human approval")
-    );
+    assert!(gated["redaction_reason"].as_str().unwrap().contains("human approval"));
     let agent = world.atlas.run.agent_id.as_deref().unwrap();
     laravel::db::query!(
         "UPDATE public.agent_permissions SET permission = 'deny'
@@ -181,25 +168,12 @@ async fn vfs_generated_routines_preserve_php_discovery_and_read_gate(
     assert_eq!(bundle["error"]["code"], "not_writable");
     let document = read(&mut world, "/docs/handbook/roadmap").await?;
     assert!(document["content"].as_str().unwrap().contains("Beta in Q3"));
-    assert_eq!(
-        json_body(&read(&mut world, &canonical).await?)["is_active"],
-        true
-    );
-    assert_eq!(
-        exec(&mut world, "ls /approvals", json!({})).await?["stdout"],
-        ""
-    );
+    assert_eq!(json_body(&read(&mut world, &canonical).await?)["is_active"], true);
+    assert_eq!(exec(&mut world, "ls /approvals", json!({})).await?["stdout"], "");
     Ok(())
 }
 
-async fn approval(
-    workspace: Uuid,
-    requester: &str,
-    id: &str,
-    status: &str,
-    context: Value,
-    minute: i32,
-) -> Result<()> {
+async fn approval(workspace: Uuid, requester: &str, id: &str, status: &str, context: Value, minute: i32) -> Result<()> {
     laravel::db::query!(
         "INSERT INTO public.approval_requests (id,workspace_id,requester_id,type,title,description,status,amount,
          tool_execution_context,created_at,updated_at)
@@ -210,17 +184,13 @@ async fn approval(
 }
 
 #[laravel::test]
-async fn vfs_approvals_conceal_other_requesters_and_keep_decisions_human(
-    app: Application,
-) -> Result<()> {
+async fn vfs_approvals_conceal_other_requesters_and_keep_decisions_human(app: Application) -> Result<()> {
     let mut world = World::empty().await?;
     let foreign = World::empty().await?;
     let workspace = world.scope.id();
     let agent = world.atlas.run.agent_id.clone().unwrap();
     let forge = world.forge.run.agent_id.clone().unwrap();
-    let nested =
-        json!({"config":json!({"client_secret":"nested-private","region":"eu"}).to_string()})
-            .to_string();
+    let nested = json!({"config":json!({"client_secret":"nested-private","region":"eu"}).to_string()}).to_string();
     let context = json!({
         "tool_slug":"vfs_write","parameters":{"path":"/docs/visible","apiKey":"key-private",
             "env":"DB_PASSWORD=\"env-private\"","nested":nested,
@@ -231,28 +201,12 @@ async fn vfs_approvals_conceal_other_requesters_and_keep_decisions_human(
             "preview":{"cookie":"cookie-private","document_id":"4ffc853e-49b2-4ed7-a1ba-a336539888c5"}},
         "execution":{"disposition":"pending"},
     });
-    approval(
-        workspace,
-        &agent,
-        "requested",
-        "pending",
-        context.clone(),
-        3,
-    )
-    .await?;
+    approval(workspace, &agent, "requested", "pending", context.clone(), 3).await?;
     approval(workspace, &agent, "settled", "rejected", json!({}), 2).await?;
     approval(workspace, &forge, "another-agent", "pending", json!({}), 4).await?;
     // A legacy approval still belongs to the old workspace even if its
     // requester now belongs to this one.
-    approval(
-        foreign.scope.id(),
-        &agent,
-        "another-workspace",
-        "pending",
-        json!({}),
-        5,
-    )
-    .await?;
+    approval(foreign.scope.id(), &agent, "another-workspace", "pending", json!({}), 5).await?;
     approval(workspace, &agent, "hidden-channel", "pending", json!({}), 6).await?;
     laravel::db::query!(
         "INSERT INTO public.channels (id,workspace_id,name,type) VALUES ('private-approvals',{workspace},'Private approvals','private')"
@@ -273,10 +227,7 @@ async fn vfs_approvals_conceal_other_requesters_and_keep_decisions_human(
     assert_eq!(next["stdout"], "settled.json\n", "{next}");
     assert!(next["next_cursor"].is_null());
     let first = world
-        .computer_call(
-            false,
-            &call("vfs_ls", json!({"path":"/approvals","limit":1})),
-        )
+        .computer_call(false, &call("vfs_ls", json!({"path":"/approvals","limit":1})))
         .await?;
     let first = tool_output(&first);
     assert_eq!(first["items"][0]["name"], "requested.json", "{first}");
@@ -303,11 +254,7 @@ async fn vfs_approvals_conceal_other_requesters_and_keep_decisions_human(
         "/approvals/requested.json/junk",
         "/me/pending/settled.md",
     ] {
-        assert_eq!(
-            read(&mut world, path).await?["error"]["code"],
-            "not_found",
-            "{path}"
-        );
+        assert_eq!(read(&mut world, path).await?["error"]["code"], "not_found", "{path}");
     }
 
     let result = read(&mut world, "/approvals/requested.json").await?;
@@ -315,14 +262,8 @@ async fn vfs_approvals_conceal_other_requesters_and_keep_decisions_human(
     assert_eq!(payload["title"], "token=[redacted]");
     assert_eq!(payload["status"], "pending");
     assert_eq!(payload["amount"], "12.50");
-    assert_eq!(
-        payload["tool_execution_context"]["execution"]["disposition"],
-        "pending"
-    );
-    assert_eq!(
-        payload["tool_execution_context"]["parameters"]["path"],
-        "/docs/visible"
-    );
+    assert_eq!(payload["tool_execution_context"]["execution"]["disposition"], "pending");
+    assert_eq!(payload["tool_execution_context"]["parameters"]["path"], "/docs/visible");
     assert_eq!(
         payload["tool_execution_context"]["parameters"]["oauth"],
         "https://example.test?access_token=[redacted]&keep=1"
@@ -342,18 +283,12 @@ async fn vfs_approvals_conceal_other_requesters_and_keep_decisions_human(
         "body-private",
         "cookie-private",
     ] {
-        assert!(
-            !result["content"].as_str().unwrap().contains(secret),
-            "{secret}"
-        );
+        assert!(!result["content"].as_str().unwrap().contains(secret), "{secret}");
     }
     let pending = read(&mut world, "/me/pending/requested.md").await?;
     assert_eq!(pending["canonical_path"], "/approvals/requested.json");
     let body = pending["content"].as_str().unwrap();
-    assert!(
-        body.contains("when a human approves")
-            && body.contains("4ffc853e-49b2-4ed7-a1ba-a336539888c5")
-    );
+    assert!(body.contains("when a human approves") && body.contains("4ffc853e-49b2-4ed7-a1ba-a336539888c5"));
     assert!(!body.contains("cookie-private"));
 
     for path in ["/approvals/requested.json", "/me/pending/requested.md"] {
@@ -371,9 +306,7 @@ async fn vfs_approvals_conceal_other_requesters_and_keep_decisions_human(
         assert_eq!(tool_output(&patch)["error"]["code"], "not_writable");
     }
     let decision = app
-        .post(format!(
-            "/api/v1/workspaces/{workspace}/approvals/requested/decide"
-        ))
+        .post(format!("/api/v1/workspaces/{workspace}/approvals/requested/decide"))
         .with_session(app::testing::acting_as(&agent))
         .with_session(json!({"_token":"vfs-approval-check"}))
         .header("x-xsrf-token", "vfs-approval-check")
@@ -393,9 +326,7 @@ async fn vfs_approvals_conceal_other_requesters_and_keep_decisions_human(
 /// Live runtime cards use a frozen change-set journal rather than PHP's
 /// imported approval context. Its preview can be read while it is parked.
 #[laravel::test]
-async fn vfs_approvals_show_a_parked_change_set_without_its_ciphertext(
-    _app: Application,
-) -> Result<()> {
+async fn vfs_approvals_show_a_parked_change_set_without_its_ciphertext(_app: Application) -> Result<()> {
     let mut world = World::seed(&["pricing_gated".into()]).await?;
     let path = world.interpolate("/tables/pricing/rows/by-id/{{row.price_pro}}.json", "");
     let parked = world
@@ -419,11 +350,6 @@ async fn vfs_approvals_show_a_parked_change_set_without_its_ciphertext(
     assert_eq!(set["ciphertext"], "[redacted]");
     assert_eq!(set["required_tools"], json!(["update_table_row"]));
     let pending = read(&mut world, &format!("/me/pending/{id}.md")).await?;
-    assert!(
-        pending["content"]
-            .as_str()
-            .unwrap()
-            .contains("update_table_row")
-    );
+    assert!(pending["content"].as_str().unwrap().contains("update_table_row"));
     Ok(())
 }

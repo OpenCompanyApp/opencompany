@@ -19,8 +19,8 @@ use crate::{
 };
 
 use super::{
-    Area, PurgeTarget, WorkAccess, approvals, conflict, current_writer, pending_response,
-    record_purge, replay_response, repository, requires_approval,
+    Area, PurgeTarget, WorkAccess, approvals, conflict, current_writer, pending_response, record_purge,
+    replay_response, repository, requires_approval,
 };
 
 /// Use a Work approval in Team and Company. A direct Personal receipt
@@ -40,15 +40,11 @@ pub(crate) async fn request_file(
             files::mutate(scope, || async {
                 let root = trash::root(scope, id).await?;
                 let prior = active_file(scope, root.purge_approval_id.as_deref()).await?;
-                if let Some(row) =
-                    prior.filter(|row| row.status == "approved" || requires_approval(&workspace))
-                {
+                if let Some(row) = prior.filter(|row| row.status == "approved" || requires_approval(&workspace)) {
                     return pending_response(&access, row).await;
                 }
                 if root.purge_started_at.is_some() && root.purge_approval_id.is_some() {
-                    return Err(conflict(
-                        "Permanent removal is bound to an existing approval.",
-                    ));
+                    return Err(conflict("Permanent removal is bound to an existing approval."));
                 }
                 if root.purge_started_at.is_some() || !requires_approval(&workspace) {
                     rows::set_purge_approval(scope, id, None).await?;
@@ -90,13 +86,8 @@ pub(crate) async fn request_file(
                 let Some(root) = rows::any_trashed(scope, id).await? else {
                     return Ok(());
                 };
-                if root.purge_started_at.is_none()
-                    || root.purge_approval_id.is_some()
-                    || claim_receipt(&root) != body
-                {
-                    return Err(conflict(
-                        "This receipt no longer applies to the current file purge.",
-                    ));
+                if root.purge_started_at.is_none() || root.purge_approval_id.is_some() || claim_receipt(&root) != body {
+                    return Err(conflict("This receipt no longer applies to the current file purge."));
                 }
                 let log = laravel::resolve::<EventLog>().await?;
                 let settings = laravel::resolve::<FileSettings>().await?;
@@ -119,10 +110,7 @@ fn claim_receipt(root: &rows::WorkspaceFile) -> Value {
 }
 
 /// A linked file approval remains active while its approved operation drains.
-pub(crate) async fn active_file(
-    scope: &WorkspaceScope,
-    id: Option<&str>,
-) -> Result<Option<RuntimeApproval>> {
+pub(crate) async fn active_file(scope: &WorkspaceScope, id: Option<&str>) -> Result<Option<RuntimeApproval>> {
     let Some(id) = id else { return Ok(None) };
     Ok(find_approval(scope, id)
         .await?
@@ -137,11 +125,7 @@ pub(crate) fn file_in_progress(row: &RuntimeApproval) -> bool {
 }
 
 /// Bind the irrevocable storage claim to this exact approved trash visit.
-pub(super) async fn claim_approved_file(
-    scope: &WorkspaceScope,
-    id: &str,
-    approval: &str,
-) -> Result<()> {
+pub(super) async fn claim_approved_file(scope: &WorkspaceScope, id: &str, approval: &str) -> Result<()> {
     files::mutate(scope, || async {
         let root = checked_root(scope, id, approval).await?;
         if root.purge_started_at.is_some() {
@@ -165,8 +149,7 @@ pub(crate) async fn finish_approved_file(
             let mut row = repository::lock_approval(scope, id)
                 .await?
                 .ok_or_else(|| laravel::abort(404))?;
-            let Some(target) = PurgeTarget::from_approval(&row).filter(|_| file_in_progress(&row))
-            else {
+            let Some(target) = PurgeTarget::from_approval(&row).filter(|_| file_in_progress(&row)) else {
                 return Err(conflict("This approval has already been resolved."));
             };
             let principal = target.on_behalf_of_user_id.as_deref();
@@ -181,15 +164,7 @@ pub(crate) async fn finish_approved_file(
             let log = laravel::resolve::<EventLog>().await?;
             let settings = laravel::resolve::<FileSettings>().await?;
             trash::finish_purge(scope, &log, &settings, Some(&row.requester_id), &root.id).await?;
-            record_purge(
-                scope,
-                "file",
-                &root.id,
-                Some(&row.requester_id),
-                principal,
-                Some(id),
-            )
-            .await?;
+            record_purge(scope, "file", &root.id, Some(&row.requester_id), principal, Some(id)).await?;
             repository::complete_purge(scope, &mut row).await?;
             approvals::emit_for_human(workspace, responder, &row, "completed").await?;
             Ok(row)
@@ -197,11 +172,7 @@ pub(crate) async fn finish_approved_file(
         .await
 }
 
-async fn checked_root(
-    scope: &WorkspaceScope,
-    id: &str,
-    approval: &str,
-) -> Result<rows::WorkspaceFile> {
+async fn checked_root(scope: &WorkspaceScope, id: &str, approval: &str) -> Result<rows::WorkspaceFile> {
     let stale = || conflict("This approval no longer applies to the current trash entry.");
     let root = trash::root(scope, id).await.map_err(|error| {
         if error.status() == StatusCode::NOT_FOUND {

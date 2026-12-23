@@ -34,11 +34,7 @@ pub(crate) struct ToolGate<'a> {
 }
 
 impl<'a> ToolGate<'a> {
-    async fn new(
-        scope: &WorkspaceScope,
-        agent: &str,
-        rules: &'a [AgentGrant],
-    ) -> laravel::Result<Self> {
+    async fn new(scope: &WorkspaceScope, agent: &str, rules: &'a [AgentGrant]) -> laravel::Result<Self> {
         Ok(Self {
             request: Request {
                 workspace: Some(scope.id().to_string()),

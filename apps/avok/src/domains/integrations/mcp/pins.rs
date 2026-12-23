@@ -55,10 +55,7 @@ pub(crate) async fn save_approvals(
         let row = mcp::load_server(scope, id).await?;
         let tools = listed(&row);
         for (name, hash) in request.tools.iter() {
-            if !tools
-                .iter()
-                .any(|tool| tool.name() == name && tool.hash() == hash)
-            {
+            if !tools.iter().any(|tool| tool.name() == name && tool.hash() == hash) {
                 return Err(laravel::abort(409));
             }
         }

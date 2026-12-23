@@ -91,9 +91,7 @@ impl NetEgress {
     /// Accept an operator-configured client with automatic redirects disabled.
     pub fn new(client: SafeClient) -> Result<Self, WebError> {
         if client.policy().redirect_policy() != RedirectPolicy::None {
-            return Err(WebError::provider(
-                "Web transport requires a single-hop client.",
-            ));
+            return Err(WebError::provider("Web transport requires a single-hop client."));
         }
         Ok(Self(client))
     }
@@ -102,8 +100,7 @@ impl NetEgress {
 impl Egress for NetEgress {
     fn send(&self, request: HttpRequest) -> WebFuture<'_, Result<HttpResponse, WebError>> {
         Box::pin(async move {
-            let url =
-                Url::parse(&request.url).map_err(|_| WebError::permanent("Invalid HTTP URL."))?;
+            let url = Url::parse(&request.url).map_err(|_| WebError::permanent("Invalid HTTP URL."))?;
             let mut builder = self
                 .0
                 .request(request.method, url)
@@ -115,24 +112,19 @@ impl Egress for NetEgress {
             if !request.body.is_empty() {
                 builder = builder.body(request.body);
             }
-            let response = builder
-                .fetch_bytes(request.max_bytes)
-                .await
-                .map_err(|error| {
-                    if error.is_too_large() {
-                        WebError::provider("Fetched page exceeds the maximum allowed size.")
-                    } else {
-                        crate::safety::network_error(error)
-                    }
-                })?;
+            let response = builder.fetch_bytes(request.max_bytes).await.map_err(|error| {
+                if error.is_too_large() {
+                    WebError::provider("Fetched page exceeds the maximum allowed size.")
+                } else {
+                    crate::safety::network_error(error)
+                }
+            })?;
             Ok(HttpResponse {
                 status: response.status.as_u16(),
                 headers: response
                     .headers
                     .iter()
-                    .filter_map(|(name, value)| {
-                        Some((name.as_str().to_owned(), value.to_str().ok()?.to_owned()))
-                    })
+                    .filter_map(|(name, value)| Some((name.as_str().to_owned(), value.to_str().ok()?.to_owned())))
                     .collect(),
                 body: response.bytes.to_vec(),
             })

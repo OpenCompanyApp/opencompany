@@ -3,8 +3,8 @@
 use std::{error::Error, fs, path::Path};
 
 use opencompany_stream::{
-    ClientFrame, Cursor, EventPage, ServerFrame, Topic, WireError, decode_client, decode_server,
-    decode_sse_event, encode_client, encode_server, encode_sse_event, schemas,
+    ClientFrame, Cursor, EventPage, ServerFrame, Topic, WireError, decode_client, decode_server, decode_sse_event,
+    encode_client, encode_server, encode_sse_event, schemas,
 };
 use serde_json::{Value, json};
 
@@ -19,14 +19,11 @@ fn committed_schemas_and_examples_agree() -> Result<(), Box<dyn Error>> {
         let committed: Value = serde_json::from_slice(&fs::read(path)?)?;
         assert_eq!(committed, exported, "{name} schema drift");
         let validator = jsonschema::validator_for(&committed)?;
-        let examples: Vec<Value> = serde_json::from_slice(&fs::read(
-            directory.join("examples").join(format!("{name}.json")),
-        )?)?;
+        let examples: Vec<Value> =
+            serde_json::from_slice(&fs::read(directory.join("examples").join(format!("{name}.json")))?)?;
         assert!(!examples.is_empty(), "{name} must have examples");
         for example in examples {
-            validator
-                .validate(&example)
-                .map_err(|error| error.to_string())?;
+            validator.validate(&example).map_err(|error| error.to_string())?;
             let wire = serde_json::to_string(&example)?;
             let round_trip = match name {
                 "client" => encode_client(&decode_client(&wire)?)?,
@@ -67,8 +64,7 @@ fn cursors_preserve_order_and_reject_noncanonical_values() -> Result<(), Box<dyn
 }
 
 #[test]
-fn topics_match_exact_scope_with_only_the_declared_optional_selector() -> Result<(), Box<dyn Error>>
-{
+fn topics_match_exact_scope_with_only_the_declared_optional_selector() -> Result<(), Box<dyn Error>> {
     // An unscoped task selector receives all routed tasks. Other scopes match exactly.
     let decode = |value: Value| serde_json::from_value::<Topic>(value);
     let tasks = decode(json!({"name":"task.updated"}))?;
@@ -84,9 +80,8 @@ fn topics_match_exact_scope_with_only_the_declared_optional_selector() -> Result
     assert!(decode(json!({"name":"chat.message.created"})).is_err());
     assert!(decode(json!({"name":"workspace.event","event_type":"run.*"})).is_err());
     assert!(
-        !decode(json!({"name":"workspace.event","event_type":"run.failed"}))?.matches(&decode(
-            json!({"name":"workspace.event","event_type":"run.completed"})
-        )?)
+        !decode(json!({"name":"workspace.event","event_type":"run.failed"}))?
+            .matches(&decode(json!({"name":"workspace.event","event_type":"run.completed"}))?)
     );
     Ok(())
 }
@@ -94,8 +89,7 @@ fn topics_match_exact_scope_with_only_the_declared_optional_selector() -> Result
 #[test]
 fn codecs_check_direction_size_and_sse_boundaries() -> Result<(), Box<dyn Error>> {
     // SSE framing must not turn a newline in a JSON value into a second SSE event.
-    let wire =
-        r#"{"type":"error","code":"forbidden","message":"line 1\n\nevent: fake","action":"none"}"#;
+    let wire = r#"{"type":"error","code":"forbidden","message":"line 1\n\nevent: fake","action":"none"}"#;
     let frame = decode_server(wire)?;
     let sse = encode_sse_event(&frame)?;
     assert_eq!(sse.lines().count(), 3);
@@ -104,16 +98,9 @@ fn codecs_check_direction_size_and_sse_boundaries() -> Result<(), Box<dyn Error>
     assert!(decode_sse_event(sse.trim_end()).is_err());
     assert!(decode_client(wire).is_err());
     assert!(decode_server(r#"{"type":"pong","nonce":"ping-1"}"#).is_err());
-    assert!(matches!(
-        decode_client(&" ".repeat(8193)),
-        Err(WireError::TooLarge)
-    ));
-    assert!(matches!(
-        decode_server(&" ".repeat(65537)),
-        Err(WireError::TooLarge)
-    ));
-    let _: ClientFrame =
-        decode_client(r#"{"type":"pong","nonce":"ping-1","future_optional_field":true}"#)?;
+    assert!(matches!(decode_client(&" ".repeat(8193)), Err(WireError::TooLarge)));
+    assert!(matches!(decode_server(&" ".repeat(65537)), Err(WireError::TooLarge)));
+    let _: ClientFrame = decode_client(r#"{"type":"pong","nonce":"ping-1","future_optional_field":true}"#)?;
     let _: ServerFrame = decode_server(wire)?;
     Ok(())
 }
@@ -127,9 +114,8 @@ fn untrusted_json_survives_nested_frame_decoding() -> Result<(), Box<dyn Error>>
         .into_iter()
         .find(|value| value["type"] == "event")
         .ok_or("missing durable example")?;
-    let payload: Value = serde_json::from_str(
-        r#"{"nested":[-4,18446744073709551616,123456789012345678901234567890.000001]}"#,
-    )?;
+    let payload: Value =
+        serde_json::from_str(r#"{"nested":[-4,18446744073709551616,123456789012345678901234567890.000001]}"#)?;
     event["event"]["payload"] = payload;
     let wire = serde_json::to_string(&event)?;
     let direct: Value = serde_json::from_str(&wire)?;

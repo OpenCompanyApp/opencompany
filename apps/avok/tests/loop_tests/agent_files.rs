@@ -12,11 +12,7 @@ const REPORT: &str = "/agents/by-id/agent-files-report";
 
 /// Run shell commands as `runtime-agent` for one human, or for the agent's own
 /// work when nobody is represented.
-async fn shell(
-    scope: &WorkspaceScope,
-    human: Option<&str>,
-    commands: &[String],
-) -> laravel::Result<Vec<Value>> {
+async fn shell(scope: &WorkspaceScope, human: Option<&str>, commands: &[String]) -> laravel::Result<Vec<Value>> {
     let workspace = scope.id();
     let task = Uuid::new_v4();
     laravel::db::query!(
@@ -42,10 +38,7 @@ async fn shell(
     let mut registry = ToolRegistry::new(*scope);
     register_tools(&mut registry, EventLog::default(), key.clone())?;
     let provider = Program {
-        commands: commands
-            .iter()
-            .map(|command| json!({"command": command}))
-            .collect(),
+        commands: commands.iter().map(|command| json!({"command": command})).collect(),
         outcomes: Mutex::default(),
         next: AtomicUsize::new(0),
     };
@@ -73,9 +66,7 @@ async fn shell(
 /// An agent always reads its own files. A colleague's files also need the
 /// represented human to be that colleague's manager or a workspace admin.
 #[laravel::test]
-async fn colleague_files_need_the_represented_humans_access(
-    _app: Application,
-) -> laravel::Result<()> {
+async fn colleague_files_need_the_represented_humans_access(_app: Application) -> laravel::Result<()> {
     let (scope, _, _, _) = fixtures().await?;
     let workspace = scope.id();
     laravel::db::query!(
@@ -120,11 +111,9 @@ async fn colleague_files_need_the_represented_humans_access(
         assert_eq!(refused["error"]["code"], "permission_denied", "{refused}");
     }
 
-    laravel::db::query!(
-        "UPDATE public.workspace_members SET role = 'admin' WHERE user_id = 'runtime-human'"
-    )
-    .statement()
-    .await?;
+    laravel::db::query!("UPDATE public.workspace_members SET role = 'admin' WHERE user_id = 'runtime-human'")
+        .statement()
+        .await?;
     let admin = shell(&scope, Some("runtime-human"), &commands).await?;
     let alone = shell(&scope, None, &commands).await?;
     for allowed in [&admin, &alone] {

@@ -11,9 +11,7 @@ use crate::{
         runtime::plan_verified_message_replies,
     },
     http::auth::AuthorizedWorkspace,
-    models::{
-        chat::ChannelKind, global_tables, telegram, workspace_scope::WorkspaceScope, workspaces,
-    },
+    models::{chat::ChannelKind, global_tables, telegram, workspace_scope::WorkspaceScope, workspaces},
 };
 
 use super::{deliver, link, settings::Connection};
@@ -59,9 +57,7 @@ pub(super) async fn route(
         return Ok(Outcome::state("untrusted"));
     }
     if let EventKind::Button {
-        interaction_id,
-        action,
-        ..
+        interaction_id, action, ..
     } = &event.kind
     {
         if let Some(token) = action.as_deref().and_then(|data| data.strip_prefix("oa:")) {
@@ -70,15 +66,9 @@ pub(super) async fn route(
         return Ok(Outcome::state("processed"));
     }
     let private = to.kind == ConversationKind::Direct && to.channel == actor.id;
-    let command = if let EventKind::Command {
-        name, addressed_to, ..
-    } = &event.kind
-    {
-        let Some(name) = command_for_bot(
-            name,
-            addressed_to.as_deref(),
-            connection.config.bot_username.as_deref(),
-        ) else {
+    let command = if let EventKind::Command { name, addressed_to, .. } = &event.kind {
+        let Some(name) = command_for_bot(name, addressed_to.as_deref(), connection.config.bot_username.as_deref())
+        else {
             return Ok(Outcome::state("ignored"));
         };
         if name == "link" && private {
@@ -103,12 +93,7 @@ pub(super) async fn route(
     };
     let workspace = match AuthorizedWorkspace::read_for_human(&human, scope.id()).await {
         Ok(workspace) => workspace,
-        Err(error)
-            if matches!(
-                error.status(),
-                StatusCode::NOT_FOUND | StatusCode::FORBIDDEN
-            ) =>
-        {
+        Err(error) if matches!(error.status(), StatusCode::NOT_FOUND | StatusCode::FORBIDDEN) => {
             return Ok(Outcome::state("untrusted"));
         }
         Err(error) => return Err(error),
@@ -119,9 +104,7 @@ pub(super) async fn route(
         let may_bind_group = to.kind == ConversationKind::Group
             && matches!(
                 workspace.role(),
-                Some(
-                    opencompany_authz::policy::Role::Owner | opencompany_authz::policy::Role::Admin
-                )
+                Some(opencompany_authz::policy::Role::Owner | opencompany_authz::policy::Role::Admin)
             );
         if name == "lane" && lane.is_none() && may_bind_group {
             if let Some(agent) = default_agent(scope, connection).await? {
@@ -133,8 +116,7 @@ pub(super) async fn route(
                     std::slice::from_ref(&agent),
                 )
                 .await?;
-                telegram::remember_conversation(scope, &connection.id, to, &channel.id, &agent)
-                    .await?;
+                telegram::remember_conversation(scope, &connection.id, to, &channel.id, &agent).await?;
             }
             return Ok(Outcome::state("processed"));
         }
@@ -158,14 +140,7 @@ pub(super) async fn route(
         if telegram::has_split_alias(scope, &mapping).await? {
             return Ok(Outcome::state("ignored"));
         }
-        chat::edit_message(
-            events,
-            &access,
-            &mapping.channel_id,
-            &mapping.message_id,
-            &message.text,
-        )
-        .await?;
+        chat::edit_message(events, &access, &mapping.channel_id, &mapping.message_id, &message.text).await?;
         return Ok(Outcome::state("processed"));
     }
     let messages: Vec<&Message> = batch
@@ -197,10 +172,7 @@ pub(super) async fn route(
         .await?;
         lane = Some(match lane {
             Some(lane) => telegram::bind_conversation(scope, lane.id, &channel.id, &agent).await?,
-            None => {
-                telegram::remember_conversation(scope, &connection.id, to, &channel.id, &agent)
-                    .await?
-            }
+            None => telegram::remember_conversation(scope, &connection.id, to, &channel.id, &agent).await?,
         });
     }
     let Some(lane) = lane.filter(|lane| lane.active() && lane.destination() == *to) else {
@@ -270,21 +242,8 @@ pub(super) async fn route(
     ))
     .await?;
     for (index, message) in new.into_iter().enumerate() {
-        let kind = if index == 0 {
-            "avok_inbound"
-        } else {
-            "avok_split"
-        };
-        let id = telegram::map_message(
-            scope,
-            &lane,
-            &message.id,
-            &row.id,
-            kind,
-            &actor.id,
-            &message.files,
-        )
-        .await?;
+        let kind = if index == 0 { "avok_inbound" } else { "avok_split" };
+        let id = telegram::map_message(scope, &lane, &message.id, &row.id, kind, &actor.id, &message.files).await?;
         if !message.files.is_empty() {
             super::media::EnrichTelegramMedia {
                 workspace: scope.id(),
@@ -300,10 +259,7 @@ pub(super) async fn route(
             .default_agent_id
             .as_deref()
             .or(connection.config.default_agent_id.as_deref());
-        runs = Box::pin(plan_verified_message_replies(
-            &workspace, &human, &row, configured,
-        ))
-        .await?;
+        runs = Box::pin(plan_verified_message_replies(&workspace, &human, &row, configured)).await?;
     }
     Ok(Outcome {
         state: "processed",
@@ -312,10 +268,7 @@ pub(super) async fn route(
 }
 
 /// Select only a current agent inside this tenant.
-async fn default_agent(
-    scope: &WorkspaceScope,
-    connection: &Connection,
-) -> laravel::Result<Option<String>> {
+async fn default_agent(scope: &WorkspaceScope, connection: &Connection) -> laravel::Result<Option<String>> {
     let people = workspaces::list_participants(scope).await?;
     let mut agents = people.into_iter().filter(|person| person.kind == "agent");
     Ok(match &connection.config.default_agent_id {
@@ -337,13 +290,8 @@ fn named(text: &str, name: &str) -> bool {
 
 /// Map the wire command to the app's command name for this bot. Verified
 /// receipts preserve the adapter's leading slash.
-fn command_for_bot<'a>(
-    name: &'a str,
-    target: Option<&str>,
-    bot_username: Option<&str>,
-) -> Option<&'a str> {
-    if target.is_some_and(|target| bot_username.is_none_or(|bot| !bot.eq_ignore_ascii_case(target)))
-    {
+fn command_for_bot<'a>(name: &'a str, target: Option<&str>, bot_username: Option<&str>) -> Option<&'a str> {
+    if target.is_some_and(|target| bot_username.is_none_or(|bot| !bot.eq_ignore_ascii_case(target))) {
         return None;
     }
     Some(name.strip_prefix('/').unwrap_or(name))
@@ -362,10 +310,8 @@ mod tests {
     /// link can arrive before an external identity exists for the sender.
     #[tokio::test]
     async fn routes_commands_from_verified_webhooks() {
-        let adapter = Telegram::new(
-            Config::hosted("123:fixture-token".into(), "fixture-secret".into()).unwrap(),
-        )
-        .unwrap();
+        let adapter =
+            Telegram::new(Config::hosted("123:fixture-token".into(), "fixture-secret".into()).unwrap()).unwrap();
         let mut headers = HeaderMap::new();
         headers.insert(SECRET_HEADER, HeaderValue::from_static("fixture-secret"));
         for (text, expected) in [
@@ -390,10 +336,7 @@ mod tests {
                 })
                 .await
                 .unwrap();
-            let EventKind::Command {
-                name, addressed_to, ..
-            } = &inbound.events[0].kind
-            else {
+            let EventKind::Command { name, addressed_to, .. } = &inbound.events[0].kind else {
                 panic!("{text} must parse as a Telegram command");
             };
             assert_eq!(

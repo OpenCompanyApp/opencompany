@@ -287,11 +287,7 @@ mod tests {
     }
 
     /// Runs one resolution and returns the addresses (with their port) or the failure.
-    async fn resolve(
-        policy: &NetPolicy,
-        lookup: StaticLookup,
-        host: &str,
-    ) -> Result<Vec<String>, ResolveFailure> {
+    async fn resolve(policy: &NetPolicy, lookup: StaticLookup, host: &str) -> Result<Vec<String>, ResolveFailure> {
         let resolver = SafeResolver::new(Arc::new(policy.clone()), Arc::new(lookup));
         match resolver.resolve(name(host)).await {
             Ok(addrs) => Ok(addrs.map(|addr| addr.to_string()).collect()),
@@ -364,29 +360,19 @@ mod tests {
             .with_host("by-network.example", ips(&["10.20.0.5"]))
             .with_host("other.example", ips(&["10.21.0.5"]));
         let mut policy = NetPolicy::new();
-        policy
-            .allow_private_hosts(["by-host.example", "10.20.0.0/16"])
-            .unwrap();
+        policy.allow_private_hosts(["by-host.example", "10.20.0.0/16"]).unwrap();
         assert_eq!(
-            resolve(&policy, lookup.clone(), "by-host.example")
-                .await
-                .unwrap(),
+            resolve(&policy, lookup.clone(), "by-host.example").await.unwrap(),
             ["10.0.0.5:0".to_owned(), "127.0.0.1:0".to_owned()]
         );
         assert_eq!(
-            resolve(&policy, lookup.clone(), "by-network.example")
-                .await
-                .unwrap(),
+            resolve(&policy, lookup.clone(), "by-network.example").await.unwrap(),
             ["10.20.0.5:0".to_owned()]
         );
         let (host, ip, class) = refusal(resolve(&policy, lookup, "other.example").await);
         assert_eq!(
             (host.as_str(), ip, class),
-            (
-                "other.example",
-                ips(&["10.21.0.5"])[0],
-                AddressClass::Private
-            )
+            ("other.example", ips(&["10.21.0.5"])[0], AddressClass::Private)
         );
     }
 
@@ -411,9 +397,7 @@ mod tests {
     async fn mapped_addresses_are_returned_as_ipv4() {
         let lookup = StaticLookup::empty().with_host("mapped.example", ips(&["::ffff:8.8.8.8"]));
         assert_eq!(
-            resolve(&NetPolicy::new(), lookup, "mapped.example")
-                .await
-                .unwrap(),
+            resolve(&NetPolicy::new(), lookup, "mapped.example").await.unwrap(),
             ["8.8.8.8:0".to_owned()]
         );
     }
@@ -452,8 +436,7 @@ mod tests {
     #[test]
     fn the_system_resolver_can_be_constructed_without_a_runtime() {
         // Reads /etc/resolv.conf and the hosts file; opens nothing and needs no runtime.
-        let lookup = HickoryLookup::from_system_conf()
-            .expect("the system resolver configuration is readable");
+        let lookup = HickoryLookup::from_system_conf().expect("the system resolver configuration is readable");
         assert_eq!(format!("{lookup:?}"), "HickoryLookup");
     }
 }

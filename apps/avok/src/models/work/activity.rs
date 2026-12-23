@@ -57,30 +57,24 @@ pub(crate) fn page(
         hidden_approvals,
     } = filters;
     let audience = E::audience.path("type");
-    let mut permission = audience.clone().eq("workspace")
-        | (audience.clone().eq("recipient") & E::audience.path("user_id").eq(reader));
+    let mut permission =
+        audience.clone().eq("workspace") | (audience.clone().eq("recipient") & E::audience.path("user_id").eq(reader));
     if !readable.is_empty() {
-        permission |=
-            audience.eq("channel") & E::audience.path("channel_id").is_in(readable.to_vec());
+        permission |= audience.eq("channel") & E::audience.path("channel_id").is_in(readable.to_vec());
     }
     let task = |action| E::kind.eq("task.updated") & E::public_payload.path("action").eq(action);
     if !hidden_approvals.is_empty() {
         let approval = E::route.path("approval_id");
         permission &= approval.clone().is_null() | approval.is_not_in(hidden_approvals.to_vec());
     }
-    let approval = |status| {
-        E::kind.eq("approval.updated") & E::public_payload.path("approval->status").eq(status)
-    };
+    let approval = |status| E::kind.eq("approval.updated") & E::public_payload.path("approval->status").eq(status);
     let matches: [(&str, Condition); 8] = [
         (
             "message",
             E::kind.eq("message.posted") & E::audience.path("type").eq("channel"),
         ),
         ("task_started", task("started") | E::kind.eq("run.started")),
-        (
-            "task_completed",
-            task("completed") | E::kind.eq("run.completed"),
-        ),
+        ("task_completed", task("completed") | E::kind.eq("run.completed")),
         ("task_failed", task("failed") | E::kind.eq("run.failed")),
         (
             "approval_needed",
@@ -98,10 +92,7 @@ pub(crate) fn page(
         .filter(|(candidate, _)| kind.is_none_or(|kind| candidate == &kind))
         .map(|(_, predicate)| predicate)
         .reduce(|left, right| left | right);
-    let mut query = scope
-        .query::<E>()
-        .filter(E::audience.is_not_null())
-        .filter(permission);
+    let mut query = scope.query::<E>().filter(E::audience.is_not_null()).filter(permission);
     if let Some(types) = types {
         query = query.filter(types);
     }

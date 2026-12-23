@@ -115,23 +115,12 @@ pub(crate) async fn create_item_at(
     )
     .await?;
     repository::replace_collaborators(scope, &item.id, &input.collaborator_ids).await?;
-    record_and_emit(
-        editor,
-        &item,
-        "created",
-        None,
-        Some(snapshot(scope, &item).await?),
-    )
-    .await?;
+    record_and_emit(editor, &item, "created", None, Some(snapshot(scope, &item).await?)).await?;
     Ok(item)
 }
 
 /// Validate and render a prospective item without saving it.
-pub(crate) async fn draft_create(
-    editor: &Editor<'_>,
-    id: String,
-    input: &NewItem,
-) -> Result<ListItem> {
+pub(crate) async fn draft_create(editor: &Editor<'_>, id: String, input: &NewItem) -> Result<ListItem> {
     let (fields, at) = prepare_create(editor, input, None).await?;
     Ok(repository::draft_item(
         editor.scope(),
@@ -150,10 +139,7 @@ async fn prepare_create(
 ) -> Result<(ItemFields, laravel::time::civil::DateTime)> {
     let scope = editor.scope();
     editor.authorize(
-        input
-            .parent_id
-            .clone()
-            .unwrap_or_else(|| scope.id().to_string()),
+        input.parent_id.clone().unwrap_or_else(|| scope.id().to_string()),
         ActionClass::ReversibleEdit,
     )?;
     validate_text("title", &input.title, 255)?;
@@ -183,9 +169,7 @@ async fn prepare_create(
         input.priority.clone().unwrap_or_else(|| "medium".into())
     };
     validate_priority(&priority)?;
-    let position =
-        repository::next_position(scope, input.parent_id.as_deref(), input.is_folder, &status)
-            .await?;
+    let position = repository::next_position(scope, input.parent_id.as_deref(), input.is_folder, &status).await?;
     let at = now();
     Ok((
         ItemFields {
@@ -206,11 +190,7 @@ async fn prepare_create(
 }
 
 /// Validate and render an edit against the current draft or live item.
-pub(crate) async fn draft_update(
-    editor: &Editor<'_>,
-    item: ListItem,
-    edit: ItemEdit,
-) -> Result<ListItem> {
+pub(crate) async fn draft_update(editor: &Editor<'_>, item: ListItem, edit: ItemEdit) -> Result<ListItem> {
     let (fields, at) = prepare_update(editor, &item, edit).await?;
     Ok(repository::project_item(item, fields, at))
 }
@@ -247,12 +227,11 @@ async fn prepare_update(
     let mut fields = ItemFields::from(item);
     let at = now();
     if let Some(status) = edit.status {
-        fields.completed_at =
-            if is_done(&repository::statuses(scope).await?, &status)? && !item.is_folder {
-                fields.completed_at.or(Some(at))
-            } else {
-                None
-            };
+        fields.completed_at = if is_done(&repository::statuses(scope).await?, &status)? && !item.is_folder {
+            fields.completed_at.or(Some(at))
+        } else {
+            None
+        };
         fields.status = status;
     }
     fields.title = edit.title.unwrap_or(fields.title);
@@ -294,10 +273,7 @@ async fn update_locked(editor: &Editor<'_>, id: &str, edit: ItemEdit) -> Result<
     Ok(updated)
 }
 
-pub(crate) async fn reorder(
-    editor: &Editor<'_>,
-    positions: Vec<(String, i32, Option<String>)>,
-) -> Result<()> {
+pub(crate) async fn reorder(editor: &Editor<'_>, positions: Vec<(String, i32, Option<String>)>) -> Result<()> {
     editor
         .scope()
         .serialize(async || {
@@ -369,11 +345,7 @@ async fn change_trash(editor: &Editor<'_>, id: &str, trashed: bool) -> Result<Li
 
 /// Collect a tree in parent-first order. A restore follows only the matching
 /// batch lineage. A malformed legacy cycle fails without partial writes.
-pub(crate) async fn tree(
-    scope: &WorkspaceScope,
-    root: &ListItem,
-    trash: bool,
-) -> Result<Vec<String>> {
+pub(crate) async fn tree(scope: &WorkspaceScope, root: &ListItem, trash: bool) -> Result<Vec<String>> {
     let mut queue = vec![root.id.clone()];
     let batch = if trash {
         None
@@ -407,13 +379,7 @@ pub(super) async fn apply_trash(
 ) -> Result<ListItem> {
     let scope = editor.scope();
     if !trashed {
-        check_parent(
-            scope,
-            root.parent_id.as_deref(),
-            root.is_folder,
-            Some(&root.id),
-        )
-        .await?;
+        check_parent(scope, root.parent_id.as_deref(), root.is_folder, Some(&root.id)).await?;
     }
     let batch = trashed.then(|| Uuid::new_v4().to_string());
     let at = now();
@@ -482,9 +448,7 @@ async fn record_and_emit(
         "deleted" => "list.item.deleted",
         _ => "list.item.restored",
     };
-    editor
-        .emit(event, format!("list-items/{}", item.id), "internal")
-        .await
+    editor.emit(event, format!("list-items/{}", item.id), "internal").await
 }
 
 pub(crate) async fn check_parent(
@@ -539,10 +503,7 @@ pub(crate) async fn check_references(
     let scope = editor.scope();
     let mut users = collaborators.iter().cloned().collect::<BTreeSet<_>>();
     if collaborators.len() > 100 || users.len() != collaborators.len() {
-        return Err(invalid(
-            "collaborator_ids",
-            "Provide at most 100 distinct IDs.",
-        ));
+        return Err(invalid("collaborator_ids", "Provide at most 100 distinct IDs."));
     }
     users.extend(assignee.map(str::to_owned));
     if workspaces::participants(scope, &users.iter().cloned().collect::<Vec<_>>())
@@ -566,10 +527,7 @@ pub(crate) async fn check_references(
 
 fn validate_text(field: &str, value: &str, max: usize) -> Result<()> {
     if value.trim().is_empty() || value.chars().count() > max || value.contains('\0') {
-        return Err(invalid(
-            field,
-            "Enter nonempty text within the field length limit.",
-        ));
+        return Err(invalid(field, "Enter nonempty text within the field length limit."));
     }
     Ok(())
 }

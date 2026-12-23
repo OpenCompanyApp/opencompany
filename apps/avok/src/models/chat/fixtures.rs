@@ -25,14 +25,7 @@ pub(crate) async fn seed_browser_history(
     scope
         .serialize(async || {
             seed_channel(scope, LOBBY, "chat-lobby", owner, welcome).await?;
-            seed_channel(
-                scope,
-                ARCHIVE,
-                "chat-archive",
-                owner,
-                start + Span::new().seconds(50),
-            )
-            .await?;
+            seed_channel(scope, ARCHIVE, "chat-archive", owner, start + Span::new().seconds(50)).await?;
             seed_message(
                 scope,
                 LOBBY,
@@ -65,21 +58,14 @@ pub(crate) async fn seed_browser_history(
                 ("385d2380-8389-40ad-adfe-12ffeaecb478", "light"),
                 ("febe9cc2-8095-40e6-a159-1ccb4ded1f3a", "dark"),
             ] {
-                if scope
-                    .find::<RuntimeApproval>(id.to_owned())
-                    .await?
-                    .is_none()
-                {
+                if scope.find::<RuntimeApproval>(id.to_owned()).await?.is_none() {
                     WorkspaceScope::create(
                         scope,
                         id.to_owned(),
                         (),
                         ScopedChanges::default()
                             .set(RuntimeApproval::kind, "action")?
-                            .set(
-                                RuntimeApproval::title,
-                                format!("Review chat request ({theme})"),
-                            )?
+                            .set(RuntimeApproval::title, format!("Review chat request ({theme})"))?
                             .set(
                                 RuntimeApproval::description,
                                 "Review the next step from this conversation.",

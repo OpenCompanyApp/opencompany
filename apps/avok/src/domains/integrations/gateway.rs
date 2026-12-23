@@ -120,9 +120,7 @@ fn valid_model(model_id: &str) -> bool {
         && !model_id.contains('\0')
         && model_id
             .split_once(':')
-            .is_some_and(|(provider, model_id)| {
-                !provider.trim().is_empty() && !model_id.trim().is_empty()
-            })
+            .is_some_and(|(provider, model_id)| !provider.trim().is_empty() && !model_id.trim().is_empty())
 }
 
 /// A requested issue intent. A key never outlives the allowed lifetime.
@@ -147,54 +145,37 @@ struct ScopeInput {
     models: Option<Vec<String>>,
 }
 
-fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
-    d: D,
-) -> Result<Option<T>, D::Error> {
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
     T::deserialize(d).map(Some)
 }
 
 impl Issue {
     /// Validate before replay, so a malformed request cannot query receipts.
     pub fn validate(&self) -> laravel::Result<()> {
-        if self.name.trim().is_empty()
-            || self.name.chars().count() > 255
-            || self.name.contains('\0')
-        {
-            return Err(invalid(
-                "name",
-                "Enter a key name no longer than 255 characters.",
-            ));
+        if self.name.trim().is_empty() || self.name.chars().count() > 255 || self.name.contains('\0') {
+            return Err(invalid("name", "Enter a key name no longer than 255 characters."));
         }
-        if self
-            .expires_in_days
-            .is_some_and(|days| !(1..=365).contains(&days))
-        {
-            return Err(invalid(
-                "expires_in_days",
-                "Use a lifetime between 1 and 365 days.",
-            ));
+        if self.expires_in_days.is_some_and(|days| !(1..=365).contains(&days)) {
+            return Err(invalid("expires_in_days", "Use a lifetime between 1 and 365 days."));
         }
         if self.expires_at.is_some() && self.expires_in_days.is_some() {
             return Err(invalid("expires_at", "Specify only one expiration field."));
         }
-        if self.scopes.actions.as_ref().is_some_and(|actions| {
-            actions.is_empty() || actions.contains(&GatewayOperation::Unknown)
-        }) {
-            return Err(invalid(
-                "scopes.actions",
-                "Choose at least one gateway operation.",
-            ));
+        if self
+            .scopes
+            .actions
+            .as_ref()
+            .is_some_and(|actions| actions.is_empty() || actions.contains(&GatewayOperation::Unknown))
+        {
+            return Err(invalid("scopes.actions", "Choose at least one gateway operation."));
         }
         if self.scopes.models.as_ref().is_some_and(|models| {
             models.is_empty()
-                || models.iter().any(|name| {
-                    name.trim().is_empty() || name.chars().count() > 255 || name.contains('\0')
-                })
+                || models
+                    .iter()
+                    .any(|name| name.trim().is_empty() || name.chars().count() > 255 || name.contains('\0'))
         }) {
-            return Err(invalid(
-                "scopes.models",
-                "Choose at least one valid model scope.",
-            ));
+            return Err(invalid("scopes.models", "Choose at least one valid model scope."));
         }
         Ok(())
     }
@@ -209,10 +190,7 @@ impl Issue {
             now + self.expires_in_days.unwrap_or(90) * 86400
         };
         if !(now + 1..=now + 365 * 86400).contains(&expiry) {
-            return Err(invalid(
-                "expires_at",
-                "Choose an expiry within the next 365 days.",
-            ));
+            return Err(invalid("expires_at", "Choose an expiry within the next 365 days."));
         }
         Ok(Timestamp::from_second(expiry)?)
     }
@@ -247,21 +225,24 @@ pub(crate) async fn issue(
         },
     )
     .await?;
-    audit(scope, actor, &row, "ai_gateway.key.create", json!({
-        "key_name": row.name, "key_prefix": row.key_prefix, "expires_at": expires.to_string(), "scopes": scopes,
-    }), events).await?;
+    audit(
+        scope,
+        actor,
+        &row,
+        "ai_gateway.key.create",
+        json!({
+            "key_name": row.name, "key_prefix": row.key_prefix, "expires_at": expires.to_string(), "scopes": scopes,
+        }),
+        events,
+    )
+    .await?;
     let mut resource = resource(&row);
     resource["key"] = json!(secret);
     Ok(resource)
 }
 
 /// Revoke without deleting historical metadata. Both logs follow the write.
-pub(crate) async fn revoke(
-    scope: &WorkspaceScope,
-    actor: &str,
-    id: Uuid,
-    events: &EventLog,
-) -> laravel::Result<()> {
+pub(crate) async fn revoke(scope: &WorkspaceScope, actor: &str, id: Uuid, events: &EventLog) -> laravel::Result<()> {
     gateway::mutate(scope, async || {
         let row = gateway::revoke(scope, id).await?;
         audit(
@@ -332,10 +313,7 @@ async fn record(scope: &WorkspaceScope, entry: LedgerEntry) -> laravel::Result<(
 
 fn dedup<T>(items: Vec<T>, key: impl Fn(&T) -> String) -> Vec<T> {
     let mut seen = BTreeSet::new();
-    items
-        .into_iter()
-        .filter(|item| seen.insert(key(item)))
-        .collect()
+    items.into_iter().filter(|item| seen.insert(key(item))).collect()
 }
 
 /// Legacy extra or missing scope fields fail closed within each list.
@@ -427,14 +405,7 @@ pub(crate) async fn decide(
                 actor_type: "api_key".into(),
                 actor_id: Some(actor),
                 on_behalf_of_id: None,
-                resource_type: Some(
-                    if model_id.is_some() {
-                        "ai_model"
-                    } else {
-                        "workspace"
-                    }
-                    .into(),
-                ),
+                resource_type: Some(if model_id.is_some() { "ai_model" } else { "workspace" }.into()),
                 resource_id: facts.resource.map(|resource| resource.id),
                 policy_version: decision.policy_version.into(),
                 policy_hash: opencompany_authz::policy_hash()?,

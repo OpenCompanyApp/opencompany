@@ -59,9 +59,7 @@ impl RecurrenceRule {
     /// `getNextRunDate($after)`: the first minute that matches the rule strictly after the
     /// minute of `after`, on the wall clock of `after`'s zone.
     pub fn next_run(&self, after: &ZonedDateTime) -> Result<ZonedDateTime, RecurrenceError> {
-        self.cron
-            .next_run_date(after)
-            .map_err(RecurrenceError::from)
+        self.cron.next_run_date(after).map_err(RecurrenceError::from)
     }
 }
 
@@ -93,9 +91,7 @@ pub enum RecurrenceError {
 impl From<RunDateError> for RecurrenceError {
     fn from(error: RunDateError) -> Self {
         match error {
-            RunDateError::Runtime(message) | RunDateError::Propagated(message) => {
-                Self::NoRunDate(message)
-            }
+            RunDateError::Runtime(message) | RunDateError::Propagated(message) => Self::NoRunDate(message),
             RunDateError::Range(error) => Self::OutOfRange(error),
         }
     }
@@ -190,11 +186,7 @@ pub struct Listing<'a> {
 /// `events` are the rows as the database returns them, in any order; `tz` is the application
 /// time zone their wall clocks belong to. A [`Window`] with both bounds is a request that
 /// carries both `start` and `end`; any other window lists single events only.
-pub fn list<'a>(
-    events: &'a [Event],
-    window: Window,
-    tz: &TimeZone,
-) -> Result<Listing<'a>, CalendarError> {
+pub fn list<'a>(events: &'a [Event], window: Window, tz: &TimeZone) -> Result<Listing<'a>, CalendarError> {
     list_with(events, window, tz, SeriesStamps::Dropped)
 }
 
@@ -221,14 +213,10 @@ pub(crate) fn list_with<'a>(
     // Single events: `whereNull('recurrence_rule')->orderBy('start_at')`, so in start order
     // with the database's order on ties, and inside the window by their stored start
     // (`start_at >= start` and `start_at <= end`, whichever bound is present).
-    let mut singles: Vec<&Event> = events
-        .iter()
-        .filter(|event| event.recurrence_rule.is_none())
-        .collect();
+    let mut singles: Vec<&Event> = events.iter().filter(|event| event.recurrence_rule.is_none()).collect();
     singles.sort_by_key(|event| event.start_at);
     singles.retain(|event| {
-        window.start.is_none_or(|start| event.start_at >= start)
-            && window.end.is_none_or(|end| event.start_at <= end)
+        window.start.is_none_or(|start| event.start_at >= start) && window.end.is_none_or(|end| event.start_at <= end)
     });
     for event in singles {
         listing.occurrences.push(Occurrence {
@@ -252,12 +240,8 @@ pub(crate) fn list_with<'a>(
 
     // Recurring series: `start_at <= end` and either no recurrence end or one that has not
     // passed the window start. Expanded in the order the rows arrive.
-    for event in events
-        .iter()
-        .filter(|event| event.recurrence_rule.is_some())
-    {
-        if event.start_at > window_end || event.recurrence_end.is_some_and(|end| end < window_start)
-        {
+    for event in events.iter().filter(|event| event.recurrence_rule.is_some()) {
+        if event.start_at > window_end || event.recurrence_end.is_some_and(|end| end < window_start) {
             continue;
         }
         expand(event, window_start, window_end, tz, stamps, &mut listing)?;
@@ -267,16 +251,10 @@ pub(crate) fn list_with<'a>(
     // order, so a single event comes before a series occurrence at the same instant.
     let mut keyed: Vec<(Timestamp, Occurrence<'a>)> = Vec::with_capacity(listing.occurrences.len());
     for occurrence in listing.occurrences.drain(..) {
-        keyed.push((
-            php_time::fresh(occurrence.start_at, tz)?.timestamp(),
-            occurrence,
-        ));
+        keyed.push((php_time::fresh(occurrence.start_at, tz)?.timestamp(), occurrence));
     }
     keyed.sort_by_key(|(instant, _)| *instant);
-    listing.occurrences = keyed
-        .into_iter()
-        .map(|(_, occurrence)| occurrence)
-        .collect();
+    listing.occurrences = keyed.into_iter().map(|(_, occurrence)| occurrence).collect();
     Ok(listing)
 }
 

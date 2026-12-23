@@ -20,33 +20,13 @@ pub(super) async fn seed(scope: &WorkspaceScope, owner: &str) -> laravel::Result
                 .await?
                 .ok_or_else(|| laravel::Error::msg("Missing the E2E routine agent."))?
                 .id;
-            fixture(
-                scope,
-                owner,
-                &agent,
-                "60b7444a-c6e9-4ebe-9db5-53b979f7ade2",
-                true,
-            )
-            .await?;
-            fixture(
-                scope,
-                owner,
-                &agent,
-                "689feb58-58d6-4f3d-b8bd-9dda1dd80e71",
-                false,
-            )
-            .await
+            fixture(scope, owner, &agent, "60b7444a-c6e9-4ebe-9db5-53b979f7ade2", true).await?;
+            fixture(scope, owner, &agent, "689feb58-58d6-4f3d-b8bd-9dda1dd80e71", false).await
         })
         .await
 }
 
-async fn fixture(
-    scope: &WorkspaceScope,
-    owner: &str,
-    agent: &str,
-    id: &str,
-    script: bool,
-) -> laravel::Result<()> {
+async fn fixture(scope: &WorkspaceScope, owner: &str, agent: &str, id: &str, script: bool) -> laravel::Result<()> {
     if routines::definition(scope, id, false).await?.is_some() {
         return Ok(());
     }

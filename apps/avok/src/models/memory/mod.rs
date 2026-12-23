@@ -113,9 +113,7 @@ fn is_memory_path(path: &[String]) -> bool {
                         .is_some_and(|date| date.parse::<laravel::time::civil::Date>().is_ok()))
         }
         [parent, folder, file] => {
-            parent == "memory"
-                && matches!(folder.as_str(), "logs" | "topics")
-                && file.ends_with(".md")
+            parent == "memory" && matches!(folder.as_str(), "logs" | "topics") && file.ends_with(".md")
         }
         [parent, peers, kind, file] => {
             parent == "memory"
@@ -129,11 +127,7 @@ fn is_memory_path(path: &[String]) -> bool {
 
 /// Update one locked, scoped memory file through the normal source version
 /// fields, so stale chunks immediately stop matching after a reset or edit.
-pub(crate) async fn replace_content(
-    scope: &WorkspaceScope,
-    id: &str,
-    content: &str,
-) -> laravel::Result<()> {
+pub(crate) async fn replace_content(scope: &WorkspaceScope, id: &str, content: &str) -> laravel::Result<()> {
     use super::workspace_scope::ScopedChanges;
     WorkspaceScope::update::<Document>(
         scope,

@@ -8,9 +8,7 @@ use std::{
 };
 
 use laravel::{context::Context, str::Uuid};
-use opencompany_stream::{
-    ClientFrame, Ephemeral, ErrorCode, Id, RecoveryAction, ServerFrame, Topic,
-};
+use opencompany_stream::{ClientFrame, Ephemeral, ErrorCode, Id, RecoveryAction, ServerFrame, Topic};
 use tokio::{
     sync::{mpsc, watch},
     task::AbortHandle,
@@ -93,18 +91,11 @@ impl Gateway {
         update: Ephemeral,
     ) -> Result<(), EphemeralError> {
         if let Some(peer) = &self.0.peer {
-            let _guard = self
+            let _guard = self.0.publish_lock.lock().map_err(|_| EphemeralError::Unavailable)?;
+            let origin = self
                 .0
-                .publish_lock
-                .lock()
-                .map_err(|_| EphemeralError::Unavailable)?;
-            let origin = self.0.bus.publish(
-                scope,
-                topic.clone(),
-                producer_key,
-                audience.clone(),
-                update.clone(),
-            )?;
+                .bus
+                .publish(scope, topic.clone(), producer_key, audience.clone(), update.clone())?;
             peer.forward(
                 scope,
                 Signal::Update {
@@ -124,17 +115,9 @@ impl Gateway {
     }
 
     /// Update the current presence view and queue its volatile change atomically.
-    pub fn presence(
-        &self,
-        scope: &WorkspaceScope,
-        change: PresenceChange,
-    ) -> Result<(), EphemeralError> {
+    pub fn presence(&self, scope: &WorkspaceScope, change: PresenceChange) -> Result<(), EphemeralError> {
         if let Some(peer) = &self.0.peer {
-            let _guard = self
-                .0
-                .publish_lock
-                .lock()
-                .map_err(|_| EphemeralError::Unavailable)?;
+            let _guard = self.0.publish_lock.lock().map_err(|_| EphemeralError::Unavailable)?;
             self.0.bus.presence(scope, change.clone())?;
             peer.forward(scope, Signal::Presence { change });
             Ok(())
@@ -145,10 +128,7 @@ impl Gateway {
 
     /// Admit a freshly authenticated peer message without forwarding it again.
     pub(crate) fn receive_peer(&self, body: &str) -> bool {
-        self.0
-            .peer
-            .as_ref()
-            .is_some_and(|peer| peer.accept(&self.0.bus, body))
+        self.0.peer.as_ref().is_some_and(|peer| peer.accept(&self.0.bus, body))
     }
 
     /// Open an authorized session. SSE control entries last as long as their
@@ -159,14 +139,9 @@ impl Gateway {
         auth: Arc<dyn StreamAuthorization>,
         sse: bool,
     ) -> laravel::Result<Session> {
-        let context = Context::current()
-            .ok_or_else(|| laravel::Error::msg("Missing stream request context."))?;
+        let context = Context::current().ok_or_else(|| laravel::Error::msg("Missing stream request context."))?;
         self.0.listener.get_or_init(|| {
-            tokio::spawn(event_store::listen(
-                self.0.database.clone(),
-                self.0.wake.clone(),
-            ))
-            .abort_handle()
+            tokio::spawn(event_store::listen(self.0.database.clone(), self.0.wake.clone())).abort_handle()
         });
         connection::start(self.clone(), scope, auth, sse, context)
     }
@@ -181,9 +156,7 @@ impl Gateway {
         frame: Input,
     ) -> Result<(), ControlError> {
         let controls = self.0.controls.lock().map_err(|_| ControlError::Missing)?;
-        let control = controls
-            .get(&(scope.id(), id.clone()))
-            .ok_or(ControlError::Missing)?;
+        let control = controls.get(&(scope.id(), id.clone())).ok_or(ControlError::Missing)?;
         if !control.auth.same_credential(auth) {
             return Err(ControlError::Missing);
         }
@@ -208,34 +181,21 @@ fn new_id() -> laravel::Result<Id> {
 /// Stable public recovery actions for all transports.
 pub(crate) fn error_frame(code: ErrorCode, subscription_id: Option<Id>) -> ServerFrame {
     let (message, action) = match code {
-        ErrorCode::UnsupportedVersion => {
-            ("Unsupported stream version.", RecoveryAction::UpgradeClient)
-        }
+        ErrorCode::UnsupportedVersion => ("Unsupported stream version.", RecoveryAction::UpgradeClient),
         ErrorCode::InvalidFrame => ("Invalid stream command.", RecoveryAction::None),
         ErrorCode::FrameTooLarge => ("Stream frame is too large.", RecoveryAction::None),
-        ErrorCode::Unauthorized => (
-            "Stream credentials expired.",
-            RecoveryAction::RefreshCredentials,
-        ),
+        ErrorCode::Unauthorized => ("Stream credentials expired.", RecoveryAction::RefreshCredentials),
         ErrorCode::Forbidden => ("Stream access denied.", RecoveryAction::None),
         ErrorCode::InvalidCursor => ("Invalid stream cursor.", RecoveryAction::Resnapshot),
         ErrorCode::CursorExpired => ("Stream cursor has expired.", RecoveryAction::Resnapshot),
-        ErrorCode::DuplicateSubscription => {
-            ("Subscription ID is already in use.", RecoveryAction::None)
-        }
+        ErrorCode::DuplicateSubscription => ("Subscription ID is already in use.", RecoveryAction::None),
         ErrorCode::UnknownSubscription => ("Unknown subscription.", RecoveryAction::None),
         ErrorCode::SubscriptionLimit => ("Subscription limit reached.", RecoveryAction::None),
         ErrorCode::RateLimited => ("Stream command limit reached.", RecoveryAction::None),
         ErrorCode::SlowConsumer => ("Stream delivery stalled.", RecoveryAction::Reconnect),
-        ErrorCode::Gap => (
-            "Stream delivery is discontinuous.",
-            RecoveryAction::Reconnect,
-        ),
+        ErrorCode::Gap => ("Stream delivery is discontinuous.", RecoveryAction::Reconnect),
         ErrorCode::HeartbeatTimeout => ("Stream heartbeat timed out.", RecoveryAction::Reconnect),
-        ErrorCode::Unavailable => (
-            "Stream service is temporarily unavailable.",
-            RecoveryAction::Reconnect,
-        ),
+        ErrorCode::Unavailable => ("Stream service is temporarily unavailable.", RecoveryAction::Reconnect),
     };
     ServerFrame::Error {
         subscription_id,

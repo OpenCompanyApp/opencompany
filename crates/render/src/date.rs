@@ -78,9 +78,7 @@ impl Date {
             number::<u8>(&bytes[8..10]),
         );
         match (year, month, day) {
-            (Some(year), Some(month), Some(day)) => {
-                Self::new(year, month, day).map_err(|_| invalid())
-            }
+            (Some(year), Some(month), Some(day)) => Self::new(year, month, day).map_err(|_| invalid()),
             _ => Err(invalid()),
         }
     }
@@ -119,8 +117,7 @@ impl Date {
         let days = days.checked_add(719468)?;
         let era = days.div_euclid(146097);
         let day_of_era = days - era * 146097;
-        let year_of_era =
-            (day_of_era - day_of_era / 1460 + day_of_era / 36524 - day_of_era / 146096) / 365;
+        let year_of_era = (day_of_era - day_of_era / 1460 + day_of_era / 36524 - day_of_era / 146096) / 365;
         let year = year_of_era + era * 400;
         let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
         let month_index = (5 * day_of_year + 2) / 153;
@@ -201,8 +198,7 @@ impl DateTime {
             .get(..19)
             .filter(|head| head[10] == b'T' || head[10] == b' ')
             .ok_or_else(invalid)?;
-        let date = Date::parse(std::str::from_utf8(&head[..10]).map_err(|_| invalid())?)
-            .map_err(|_| invalid())?;
+        let date = Date::parse(std::str::from_utf8(&head[..10]).map_err(|_| invalid())?).map_err(|_| invalid())?;
         let parts = (
             number::<u8>(&head[11..13]),
             number::<u8>(&head[14..16]),
@@ -369,10 +365,7 @@ mod tests {
     // most often, and an invalid day would otherwise surface deep inside a writer.
     #[test]
     fn validates_leap_years() {
-        assert_eq!(
-            Date::parse("2024-02-29").unwrap(),
-            Date::new(2024, 2, 29).unwrap()
-        );
+        assert_eq!(Date::parse("2024-02-29").unwrap(), Date::new(2024, 2, 29).unwrap());
         assert_eq!(Date::parse("2000-02-29").unwrap().day, 29);
         assert!(Date::parse("1900-02-29").is_err());
         assert!(Date::parse("2100-02-29").is_err());

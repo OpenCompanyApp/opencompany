@@ -86,10 +86,7 @@ pub fn collapse_blank_lines(text: &str) -> String {
     let mut rest = text;
 
     while let Some(pos) = rest.find("\n\n\n") {
-        let run = rest[pos..]
-            .bytes()
-            .take_while(|&byte| byte == b'\n')
-            .count();
+        let run = rest[pos..].bytes().take_while(|&byte| byte == b'\n').count();
         out.push_str(&rest[..pos]);
         out.push_str("\n\n");
         rest = &rest[pos + run..];

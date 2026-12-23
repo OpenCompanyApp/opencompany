@@ -139,23 +139,14 @@ impl EphemeralBus {
         if state.sources.len() == MAX_ACTIVE_SOURCES && !state.sources.contains_key(&key) {
             state.sources.clear();
         }
-        let source = state
-            .sources
-            .entry(key.clone())
-            .or_insert_with(OriginSequence::new);
+        let source = state.sources.entry(key.clone()).or_insert_with(OriginSequence::new);
         if let Ephemeral::StreamStart { run_id, .. } = &update {
-            source.run =
-                Some(Uuid::parse_str(run_id.as_str()).map_err(|_| EphemeralError::WrongTopic)?);
+            source.run = Some(Uuid::parse_str(run_id.as_str()).map_err(|_| EphemeralError::WrongTopic)?);
         }
         let origin = source.next();
         if matches!(
             update,
-            Ephemeral::StreamEnd
-                | Ephemeral::StreamFailed
-                | Ephemeral::Typing {
-                    is_typing: false,
-                    ..
-                }
+            Ephemeral::StreamEnd | Ephemeral::StreamFailed | Ephemeral::Typing { is_typing: false, .. }
         ) {
             state.sources.remove(&key);
         }
@@ -207,29 +198,18 @@ impl EphemeralBus {
     }
 
     /// Mutate the in-memory roster and publish its ordered change together.
-    pub(crate) fn presence(
-        &self,
-        scope: &WorkspaceScope,
-        change: PresenceChange,
-    ) -> Result<(), EphemeralError> {
+    pub(crate) fn presence(&self, scope: &WorkspaceScope, change: PresenceChange) -> Result<(), EphemeralError> {
         let workspace = scope.id();
         let mut state = self.state.lock().map_err(|_| EphemeralError::Unavailable)?;
         let roster = state.roster.entry(workspace).or_default();
         let (update, audience) = match change {
             PresenceChange::Upsert { member, audience } => {
-                if roster
-                    .get(&member.user_id)
-                    .is_some_and(|(current, current_audience)| {
-                        current.name == member.name
-                            && current.presence == member.presence
-                            && current_audience == &audience
-                    })
-                {
+                if roster.get(&member.user_id).is_some_and(|(current, current_audience)| {
+                    current.name == member.name && current.presence == member.presence && current_audience == &audience
+                }) {
                     return Ok(());
                 }
-                let update = Ephemeral::PresenceUpsert {
-                    member: member.clone(),
-                };
+                let update = Ephemeral::PresenceUpsert { member: member.clone() };
                 if encoded_bytes(&update)? > MAX_PRESENCE_MEMBER_BYTES {
                     return Err(EphemeralError::TooLarge);
                 }
@@ -249,10 +229,7 @@ impl EphemeralBus {
         if roster.is_empty() {
             state.roster.remove(&workspace);
         }
-        state.revision = state
-            .revision
-            .checked_add(1)
-            .ok_or(EphemeralError::Unavailable)?;
+        state.revision = state.revision.checked_add(1).ok_or(EphemeralError::Unavailable)?;
         let _ = self.tx.send(Arc::new(Update {
             workspace,
             topic: Topic::WorkspacePresence,
@@ -267,11 +244,7 @@ impl EphemeralBus {
 
 /// Verify that the trusted producer used the right side channel and bounded
 /// the payload before data enters shared memory or a forwarding queue.
-fn validate_update(
-    topic: &Topic,
-    audience: &EventAudience,
-    update: &Ephemeral,
-) -> Result<(), EphemeralError> {
+fn validate_update(topic: &Topic, audience: &EventAudience, update: &Ephemeral) -> Result<(), EphemeralError> {
     match (topic, update) {
         (
             Topic::ChatReplyStream { channel_id },
@@ -284,8 +257,7 @@ fn validate_update(
             | Ephemeral::StreamFailed,
         )
         | (Topic::ChatTyping { channel_id }, Ephemeral::Typing { .. })
-            if matches!(audience, EventAudience::Channel { channel_id: audience } if audience == channel_id) =>
-            {}
+            if matches!(audience, EventAudience::Channel { channel_id: audience } if audience == channel_id) => {}
         (Topic::ComputerFrame { .. }, Ephemeral::FrameReady { .. }) => {}
         _ => return Err(EphemeralError::WrongTopic),
     }

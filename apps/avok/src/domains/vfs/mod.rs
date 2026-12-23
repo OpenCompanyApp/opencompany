@@ -91,9 +91,7 @@ impl<'a> Binding<'a> {
             || self.context.on_behalf_of != self.context.run.on_behalf_of_user_id.as_deref()
             || self.context.run.agent_id.as_deref() != Some(self.agent)
         {
-            return Err(ShellError::invalid(
-                "VFS workspace binding does not match the run.",
-            ));
+            return Err(ShellError::invalid("VFS workspace binding does not match the run."));
         }
         Ok(())
     }
@@ -113,10 +111,7 @@ impl<'a> Binding<'a> {
     }
 
     /// Check all domain grants again under the same lock as publication.
-    async fn domain_tools_need_approval(
-        &self,
-        tools: &BTreeMap<String, String>,
-    ) -> laravel::Result<bool> {
+    async fn domain_tools_need_approval(&self, tools: &BTreeMap<String, String>) -> laravel::Result<bool> {
         let mut approval_required = false;
         for (tool, path) in tools {
             approval_required |= self
@@ -157,32 +152,22 @@ impl<'a> Binding<'a> {
             .map_err(|error| mounts::domain_error(path, error))
     }
 
-    fn editor<'b>(
-        &'b self,
-        facts: &'b opencompany_authz::Facts,
-    ) -> crate::domains::tables_lists::Editor<'b> {
+    fn editor<'b>(&'b self, facts: &'b opencompany_authz::Facts) -> crate::domains::tables_lists::Editor<'b> {
         use crate::domains::tables_lists::{AgentRunEdit, Editor};
         let edit = AgentRunEdit {
             run_id: self.context.run.id,
             on_behalf_of: self.represented(),
             causality: self.causality(),
             tool_policy: opencompany_authz::facts::ToolContext {
-                trigger_started: matches!(
-                    self.context.run.kind.as_str(),
-                    "routine_agent" | "routine_script"
-                ),
+                trigger_started: matches!(self.context.run.kind.as_str(), "routine_agent" | "routine_script"),
                 ..Default::default()
             },
         };
-        Editor::agent(*self.scope(), self.agent, facts, edit, &self.events)
-            .with_runtime_decision(self.context)
+        Editor::agent(*self.scope(), self.agent, facts, edit, &self.events).with_runtime_decision(self.context)
     }
 
     /// The mount validates a private snapshot with a staging-only editor.
-    fn mount_editor<'b>(
-        &'b self,
-        facts: &'b opencompany_authz::Facts,
-    ) -> crate::domains::tables_lists::Editor<'b> {
+    fn mount_editor<'b>(&'b self, facts: &'b opencompany_authz::Facts) -> crate::domains::tables_lists::Editor<'b> {
         let editor = self.editor(facts);
         if self.record_drafts.is_some() {
             editor.for_vfs_staging()
@@ -231,9 +216,7 @@ impl Overlay {
         Self {
             file_drafts: Default::default(),
             record_drafts: tracking.then(Default::default),
-            drafts: tokio::sync::Mutex::new(crate::domains::docs::overlay::Drafts::new(
-                scope, tracking,
-            )),
+            drafts: tokio::sync::Mutex::new(crate::domains::docs::overlay::Drafts::new(scope, tracking)),
             tools: Default::default(),
         }
     }

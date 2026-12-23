@@ -36,10 +36,7 @@ pub(crate) fn requires_approval(workspace: &AuthorizedWorkspace) -> bool {
 }
 
 /// Project a Work decision with the caller's current resolution capability.
-pub(super) async fn pending_response(
-    access: &WorkAccess<'_>,
-    row: RuntimeApproval,
-) -> Result<(u16, Value)> {
+pub(super) async fn pending_response(access: &WorkAccess<'_>, row: RuntimeApproval) -> Result<(u16, Value)> {
     let workspace = access.scope().id();
     let url = format!("/api/v1/workspaces/{workspace}/approvals/{}", row.id);
     Ok((
@@ -109,61 +106,49 @@ pub(crate) async fn request_table(
     key: &str,
 ) -> Result<(u16, Value)> {
     let path = format!("DELETE /tables/{table}/purge");
-    replay_response(
-        workspace.scope(),
-        principal.id(),
-        &path,
-        key,
-        &Value::Null,
-        || {
-            Box::pin(async move {
-                let workspace = current_writer(workspace.scope(), principal.id()).await?;
-                let scope = workspace.scope();
-                let root = tables::lock_table_state(scope, table, true).await?;
-                let access = WorkAccess::new(&workspace, principal);
-                if preset_gate(ActionClass::Purge, workspace.facts().workspace.preset)
-                    == Effect::Allow
-                {
-                    finish_table(scope, table, Some(principal.id()), None, None).await?;
-                    return Ok((204, Value::Null));
-                }
-                let existing = pending(scope, root.purge_approval_id.as_deref()).await?;
-                let approval = if let Some(row) = existing {
-                    row
-                } else {
-                    let target = PurgeTarget {
-                        area: Area::Tables,
-                        item_id: table.to_string(),
-                        item_name: root.name,
-                        item_count: 1,
-                        on_behalf_of_user_id: None,
-                    };
-                    let row = repository::insert_pending(
-                        scope,
-                        principal.id(),
-                        &target.item_name,
-                        serde_json::to_value(&target)?,
-                        opencompany_authz::policy::ActionClass::Purge,
-                        workspace.facts().workspace.preset,
-                    )
-                    .await?;
-                    tables::attach_purge(scope, table, &row.id).await?;
-                    approvals::emit(&access, &row, "created").await?;
-                    row
+    replay_response(workspace.scope(), principal.id(), &path, key, &Value::Null, || {
+        Box::pin(async move {
+            let workspace = current_writer(workspace.scope(), principal.id()).await?;
+            let scope = workspace.scope();
+            let root = tables::lock_table_state(scope, table, true).await?;
+            let access = WorkAccess::new(&workspace, principal);
+            if preset_gate(ActionClass::Purge, workspace.facts().workspace.preset) == Effect::Allow {
+                finish_table(scope, table, Some(principal.id()), None, None).await?;
+                return Ok((204, Value::Null));
+            }
+            let existing = pending(scope, root.purge_approval_id.as_deref()).await?;
+            let approval = if let Some(row) = existing {
+                row
+            } else {
+                let target = PurgeTarget {
+                    area: Area::Tables,
+                    item_id: table.to_string(),
+                    item_name: root.name,
+                    item_count: 1,
+                    on_behalf_of_user_id: None,
                 };
-                pending_response(&access, approval).await
-            })
-        },
-    )
+                let row = repository::insert_pending(
+                    scope,
+                    principal.id(),
+                    &target.item_name,
+                    serde_json::to_value(&target)?,
+                    opencompany_authz::policy::ActionClass::Purge,
+                    workspace.facts().workspace.preset,
+                )
+                .await?;
+                tables::attach_purge(scope, table, &row.id).await?;
+                approvals::emit(&access, &row, "created").await?;
+                row
+            };
+            pending_response(&access, approval).await
+        })
+    })
     .await
 }
 
 /// Return only the active governed decision. Expired and rejected cards
 /// remain in Work history and do not hold the target.
-pub(crate) async fn pending(
-    scope: &WorkspaceScope,
-    id: Option<&str>,
-) -> Result<Option<RuntimeApproval>> {
+pub(crate) async fn pending(scope: &WorkspaceScope, id: Option<&str>) -> Result<Option<RuntimeApproval>> {
     let Some(id) = id else { return Ok(None) };
     Ok(find_approval(scope, id)
         .await?
@@ -184,15 +169,13 @@ pub(crate) async fn apply_approved(scope: &WorkspaceScope, row: &RuntimeApproval
         Area::Routines => routines::apply_approved(scope, &target, row).await?,
         Area::Tables => {
             let table: Uuid = target.item_id.parse().map_err(|_| stale())?;
-            let root = tables::lock_table_state(scope, table, true)
-                .await
-                .map_err(|error| {
-                    if error.status() == StatusCode::NOT_FOUND {
-                        stale()
-                    } else {
-                        error
-                    }
-                })?;
+            let root = tables::lock_table_state(scope, table, true).await.map_err(|error| {
+                if error.status() == StatusCode::NOT_FOUND {
+                    stale()
+                } else {
+                    error
+                }
+            })?;
             if root.purge_approval_id.as_deref() != Some(&row.id) {
                 return Err(stale());
             }
@@ -211,10 +194,7 @@ pub(crate) async fn apply_approved(scope: &WorkspaceScope, row: &RuntimeApproval
 
 /// Load fresh workspace and role facts, failing equally for an agent or a
 /// removed member. A represented human must pass the same write check.
-pub(super) async fn current_writer(
-    scope: &WorkspaceScope,
-    actor: &str,
-) -> Result<AuthorizedWorkspace> {
+pub(super) async fn current_writer(scope: &WorkspaceScope, actor: &str) -> Result<AuthorizedWorkspace> {
     let workspace = AuthorizedWorkspace::read_for_human(actor, scope.id())
         .await
         .map_err(|error| {
@@ -258,15 +238,7 @@ pub(crate) async fn finish_table(
 ) -> Result<()> {
     tables::remove_table(scope, table).await?;
     let details = json!({"approval_id":approval,"on_behalf_of_id":represented});
-    record_purge(
-        scope,
-        "table",
-        &table.to_string(),
-        actor,
-        represented,
-        approval,
-    )
-    .await?;
+    record_purge(scope, "table", &table.to_string(), actor, represented, approval).await?;
     let mut event = EventEnvelope::new(
         "table.purge".parse()?,
         "workspace_trash".parse()?,
@@ -304,16 +276,7 @@ pub(crate) async fn record_purge(
     represented: Option<&str>,
     approval: Option<&str>,
 ) -> Result<()> {
-    record_transition(
-        scope,
-        resource_type,
-        item,
-        actor,
-        represented,
-        approval,
-        "purged",
-    )
-    .await
+    record_transition(scope, resource_type, item, actor, represented, approval, "purged").await
 }
 
 /// Attribute a completed lifecycle transition to the original requester.

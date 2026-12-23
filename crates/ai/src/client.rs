@@ -33,15 +33,10 @@ pub struct Provider {
 impl Provider {
     /// Combine catalog metadata and caller-supplied credentials with a default or
     /// configured HTTP(S) endpoint. This validates shape, not network access policy.
-    pub fn new(
-        info: ProviderInfo,
-        credentials: Credentials,
-        base_url: Option<&str>,
-    ) -> Result<Self, AiError> {
+    pub fn new(info: ProviderInfo, credentials: Credentials, base_url: Option<&str>) -> Result<Self, AiError> {
         match (&credentials, info.auth) {
             (Credentials::None, AuthMode::None) => {}
-            (Credentials::ApiKey(key), AuthMode::ApiKey | AuthMode::None)
-                if !key.trim().is_empty() => {}
+            (Credentials::ApiKey(key), AuthMode::ApiKey | AuthMode::None) if !key.trim().is_empty() => {}
             (Credentials::Codex { bearer, account_id }, AuthMode::Oauth)
                 if !bearer.trim().is_empty() && !account_id.trim().is_empty() => {}
             _ => return Err(AiError::Auth),
@@ -50,8 +45,7 @@ impl Provider {
         let base_url = base_url
             .or(info.default_url.as_deref())
             .ok_or(AiError::InvalidRequest("provider has no base URL"))?;
-        let mut url = Url::parse(base_url)
-            .map_err(|_| AiError::InvalidRequest("invalid provider base URL"))?;
+        let mut url = Url::parse(base_url).map_err(|_| AiError::InvalidRequest("invalid provider base URL"))?;
         if !matches!(url.scheme(), "http" | "https")
             || url.host().is_none()
             || !url.username().is_empty()
@@ -73,11 +67,7 @@ impl Provider {
                 .unwrap_or(path);
         }
         url.set_path(&format!("{path}/"));
-        Ok(Self {
-            info,
-            credentials,
-            url,
-        })
+        Ok(Self { info, credentials, url })
     }
 
     /// Access catalog metadata for capability checks and cost estimation.
@@ -181,15 +171,11 @@ impl ChatClient {
         let output = if format == ApiFormat::Responses {
             model.max_output_tokens
         } else {
-            turn.options
-                .max_output_tokens
-                .unwrap_or(model.max_output_tokens)
+            turn.options.max_output_tokens.unwrap_or(model.max_output_tokens)
         };
         // Media costs depend on provider-side dimensions or content the transport cannot see.
         let text_only = turn.messages.iter().all(|message| match message {
-            Message::User { content } => content
-                .iter()
-                .all(|part| matches!(part, InputPart::Text { .. })),
+            Message::User { content } => content.iter().all(|part| matches!(part, InputPart::Text { .. })),
             _ => true,
         });
         let mut budget = self.reserve(
@@ -221,8 +207,7 @@ impl ChatClient {
             .unwrap_or_default();
         // Some Ollama versions use application/json for streamed NDJSON.
         let streamed = content_type.starts_with("text/event-stream")
-            || (request.frames
-                && (format == ApiFormat::Ollama || !content_type.starts_with("application/json")));
+            || (request.frames && (format == ApiFormat::Ollama || !content_type.starts_with("application/json")));
 
         let metadata = ResponseMetadata {
             request_id,
@@ -278,9 +263,7 @@ impl ChatClient {
         }
         let info = &self.provider.info;
         if info.supports_embeddings == Some(false) {
-            return Err(AiError::InvalidRequest(
-                "provider does not expose embeddings",
-            ));
+            return Err(AiError::InvalidRequest("provider does not expose embeddings"));
         }
         if model.trim().is_empty() || dimensions == Some(0) {
             return Err(AiError::InvalidRequest(
@@ -297,12 +280,7 @@ impl ChatClient {
         if let Some(budget) = &mut budget {
             budget.actual.usage = usage;
         }
-        let result = wire::embeddings(
-            info.api_format,
-            data,
-            inputs.len(),
-            usage.unwrap_or_default(),
-        )?;
+        let result = wire::embeddings(info.api_format, data, inputs.len(), usage.unwrap_or_default())?;
         if let Some(budget) = budget {
             budget.complete();
         }
@@ -318,9 +296,7 @@ impl ChatClient {
         limit: Option<usize>,
     ) -> Result<Vec<RankedDocument>, AiError> {
         if self.provider.info.api_format != ApiFormat::Cohere {
-            return Err(AiError::InvalidRequest(
-                "provider does not expose reranking",
-            ));
+            return Err(AiError::InvalidRequest("provider does not expose reranking"));
         }
         if documents.is_empty() {
             return Ok(Vec::new());
@@ -342,8 +318,7 @@ impl ChatClient {
         if let Some(budget) = &mut budget {
             budget.actual.search_units = data["meta"]["billed_units"]["search_units"].as_u64();
         }
-        let results: Vec<RankedDocument> =
-            decode(data.get("results").cloned().unwrap_or_default())?;
+        let results: Vec<RankedDocument> = decode(data.get("results").cloned().unwrap_or_default())?;
         let mut seen = std::collections::BTreeSet::new();
         if results
             .iter()
@@ -409,24 +384,15 @@ impl ChatClient {
 
     /// Discover model IDs at this provider's existing, authenticated endpoint.
     /// The caller decides which workspace settings to persist and expose.
-    pub async fn discover_models(
-        &self,
-    ) -> Result<std::collections::BTreeMap<String, String>, AiError> {
+    pub async fn discover_models(&self) -> Result<std::collections::BTreeMap<String, String>, AiError> {
         let path = match self.provider.info.api_format {
             ApiFormat::Ollama => "api/tags",
             ApiFormat::Cohere => {
-                return Err(AiError::InvalidRequest(
-                    "provider model discovery is unavailable",
-                ));
+                return Err(AiError::InvalidRequest("provider model discovery is unavailable"));
             }
             _ => "models",
         };
-        let request = self.request(
-            reqwest::Method::GET,
-            path,
-            Duration::from_secs(15),
-            "application/json",
-        )?;
+        let request = self.request(reqwest::Method::GET, path, Duration::from_secs(15), "application/json")?;
         let mut response = Self::send(request).await?;
         let mut bytes = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(AiError::transport)? {
@@ -435,8 +401,7 @@ impl ChatClient {
             }
             bytes.extend_from_slice(&chunk);
         }
-        let value: Value = serde_json::from_slice(&bytes)
-            .map_err(|_| AiError::Protocol("invalid model catalog"))?;
+        let value: Value = serde_json::from_slice(&bytes).map_err(|_| AiError::Protocol("invalid model catalog"))?;
         let rows = value
             .get("data")
             .or_else(|| value.get("models"))
@@ -453,9 +418,7 @@ impl ChatClient {
                 if self.provider.info.api_format == ApiFormat::Gemini
                     && !row["supportedGenerationMethods"]
                         .as_array()
-                        .is_some_and(|methods| {
-                            methods.iter().any(|method| method == "generateContent")
-                        })
+                        .is_some_and(|methods| methods.iter().any(|method| method == "generateContent"))
                 {
                     return None;
                 }
@@ -467,13 +430,7 @@ impl ChatClient {
                     .as_str()
                     .or_else(|| row["displayName"].as_str())
                     .map(str::to_owned)
-                    .or_else(|| {
-                        self.provider
-                            .info
-                            .models
-                            .get(id)
-                            .map(|model| model.label.clone())
-                    })
+                    .or_else(|| self.provider.info.models.get(id).map(|model| model.label.clone()))
                     .filter(|label| !label.is_empty())
                     .unwrap_or_else(|| id.to_owned());
                 Some((id.into(), label))
@@ -483,16 +440,8 @@ impl ChatClient {
     }
 
     /// Apply credentials only to the selected endpoint and classify HTTP errors before decoding.
-    async fn post(
-        &self,
-        path: &str,
-        body: &Value,
-        deadline: Duration,
-        accept: &str,
-    ) -> Result<Response, AiError> {
-        let request = self
-            .request(reqwest::Method::POST, path, deadline, accept)?
-            .json(body);
+    async fn post(&self, path: &str, body: &Value, deadline: Duration, accept: &str) -> Result<Response, AiError> {
+        let request = self.request(reqwest::Method::POST, path, deadline, accept)?.json(body);
         Self::send(request).await
     }
 
@@ -509,23 +458,15 @@ impl ChatClient {
             .url
             .join(path)
             .map_err(|_| AiError::InvalidRequest("invalid provider endpoint"))?;
-        let mut request = self
-            .http
-            .request(method, url)
-            .timeout(deadline)
-            .header(ACCEPT, accept);
+        let mut request = self.http.request(method, url).timeout(deadline).header(ACCEPT, accept);
         let format = self.provider.info.api_format;
         if format == ApiFormat::Anthropic {
             request = request.header("anthropic-version", "2023-06-01");
         }
         request = match (&self.provider.credentials, format) {
             (Credentials::None, _) => request,
-            (Credentials::ApiKey(key), ApiFormat::Anthropic) => {
-                request.header("x-api-key", sensitive(key)?)
-            }
-            (Credentials::ApiKey(key), ApiFormat::Gemini) => {
-                request.header("x-goog-api-key", sensitive(key)?)
-            }
+            (Credentials::ApiKey(key), ApiFormat::Anthropic) => request.header("x-api-key", sensitive(key)?),
+            (Credentials::ApiKey(key), ApiFormat::Gemini) => request.header("x-goog-api-key", sensitive(key)?),
             (Credentials::ApiKey(key), _) => request.bearer_auth(key),
             (Credentials::Codex { bearer, account_id }, _) => request
                 .bearer_auth(bearer)
@@ -574,6 +515,5 @@ async fn response_json(response: Response) -> Result<Value, AiError> {
 }
 
 pub(crate) fn decode<T: DeserializeOwned>(data: Value) -> Result<T, AiError> {
-    serde_json::from_value(data)
-        .map_err(|_| AiError::Protocol("response did not match expected shape"))
+    serde_json::from_value(data).map_err(|_| AiError::Protocol("response did not match expected shape"))
 }

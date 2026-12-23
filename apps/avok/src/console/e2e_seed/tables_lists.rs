@@ -2,9 +2,7 @@
 
 use crate::{
     domains::tables_lists::now,
-    models::{
-        lists::repository as lists, tables::repository as tables, workspace_scope::WorkspaceScope,
-    },
+    models::{lists::repository as lists, tables::repository as tables, workspace_scope::WorkspaceScope},
 };
 
 /// Install fixture definitions once, without generating work or agent runs.

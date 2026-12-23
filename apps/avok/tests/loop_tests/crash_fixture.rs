@@ -25,9 +25,7 @@ pub(super) fn app() -> Application {
     let Some(engine) = std::env::var_os("RUBY_ENGINE_BINARY") else {
         return app::testing::create();
     };
-    let engine = PathBuf::from(engine)
-        .canonicalize()
-        .expect("pinned engine path");
+    let engine = PathBuf::from(engine).canonicalize().expect("pinned engine path");
     let fixture = Arc::new(Fixture(
         std::env::temp_dir().join(format!("avok-code-crash-{}", Uuid::new_v4())),
     ));
@@ -74,14 +72,8 @@ assert read_frame()['ok']
         ("CACHE_STORE".into(), "memory".into()),
         ("SESSION_DRIVER".into(), "memory".into()),
         ("APP_KEY".into(), Encrypter::generate_key(Cipher::Aes256Cbc)),
-        (
-            "RUBY_ENGINE_BINARY".into(),
-            guest.to_string_lossy().into_owned(),
-        ),
-        (
-            "RUBY_ENGINE_SHA256".into(),
-            hex::encode(Sha256::digest(source)),
-        ),
+        ("RUBY_ENGINE_BINARY".into(), guest.to_string_lossy().into_owned()),
+        ("RUBY_ENGINE_SHA256".into(), hex::encode(Sha256::digest(source))),
     ]);
     app::configure(env)
         .expect("fixture application")

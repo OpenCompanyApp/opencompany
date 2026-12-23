@@ -31,9 +31,9 @@ impl ReplayMode {
             Self::Encrypted { .. } => {
                 let key = Encrypter::from_config(&laravel::config().app)?;
                 let encoded = serde_json::to_string(body)?;
-                Ok(Value::String(key.encrypt_string(&encoded).map_err(
-                    |_| laravel::Error::msg("Could not encrypt the replay response."),
-                )?))
+                Ok(Value::String(key.encrypt_string(&encoded).map_err(|_| {
+                    laravel::Error::msg("Could not encrypt the replay response.")
+                })?))
             }
         }
     }
@@ -67,15 +67,7 @@ pub(super) async fn command<'a>(
     payload: &Value,
     operation: impl FnOnce() -> BoxFuture<'a, Result<Body>> + Send + 'a,
 ) -> Result<Body> {
-    command_with(
-        scope,
-        actor,
-        request,
-        payload,
-        ReplayMode::Standard,
-        operation,
-    )
-    .await
+    command_with(scope, actor, request, payload, ReplayMode::Standard, operation).await
 }
 
 /// Commit one replayable command under the selected retention and storage policy.
@@ -101,9 +93,7 @@ pub(super) async fn command_with<'a>(
     WorkspaceScope::transaction(|| {
         Box::pin(async move {
             if !scope.claim_replay(&key).await? {
-                return Err(conflict(
-                    "A request with this idempotency key is in progress.",
-                ));
+                return Err(conflict("A request with this idempotency key is in progress."));
             }
             let at = laravel::time::tz::TimeZone::UTC.to_datetime(laravel::now().timestamp());
             if let Some(record) = api_replays::receipt(scope, &key, at).await? {
@@ -136,24 +126,15 @@ pub(super) async fn command_with<'a>(
 }
 
 /// Bind staged work to the same authenticated intent as the replay receipt.
-pub(super) fn fingerprint(
-    scope: &WorkspaceScope,
-    actor: &str,
-    request: &Request,
-) -> Result<String> {
+pub(super) fn fingerprint(scope: &WorkspaceScope, actor: &str, request: &Request) -> Result<String> {
     let key = request
         .header("idempotency-key")
         .filter(|key| {
-            (1..=128).contains(&key.len())
-                && key
-                    .bytes()
-                    .all(|c| c.is_ascii_alphanumeric() || b"._~-".contains(&c))
+            (1..=128).contains(&key.len()) && key.bytes().all(|c| c.is_ascii_alphanumeric() || b"._~-".contains(&c))
         })
         .ok_or_else(|| {
-            laravel::validation::InvalidInput::new().with(
-                "idempotency_key",
-                "A valid Idempotency-Key header is required.",
-            )
+            laravel::validation::InvalidInput::new()
+                .with("idempotency_key", "A valid Idempotency-Key header is required.")
         })?;
     Ok(hash(&serde_json::to_vec(&(
         scope.id(),

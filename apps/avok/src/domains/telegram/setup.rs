@@ -41,10 +41,7 @@ pub(crate) async fn run(
     action: Action,
 ) -> laravel::Result<Value> {
     if matches!(action, Action::Register) {
-        return telegram::serialize_setup(scope, async || {
-            run_inner(scope, setting, config, action, None).await
-        })
-        .await;
+        return telegram::serialize_setup(scope, async || run_inner(scope, setting, config, action, None).await).await;
     }
     run_inner(scope, setting, config, action, None).await
 }
@@ -96,18 +93,10 @@ async fn run_inner(
     let base = laravel::config().app.url.to_string();
     let webhook = url::Url::parse(&base)
         .and_then(|base| base.join("/api/webhooks/chat/telegram"))
-        .map_err(|_| {
-            invalid(
-                "telegram",
-                "Configure a public application URL for Telegram.",
-            )
-        })?;
+        .map_err(|_| invalid("telegram", "Configure a public application URL for Telegram."))?;
     match action {
         Action::Health => {}
-        Action::Register => adapter
-            .register_webhook(&webhook, UPDATES)
-            .await
-            .map_err(bad)?,
+        Action::Register => adapter.register_webhook(&webhook, UPDATES).await.map_err(bad)?,
         Action::Sync => adapter.sync_commands(COMMANDS).await.map_err(bad)?,
     }
     let status = adapter.webhook_status().await.map_err(bad)?;

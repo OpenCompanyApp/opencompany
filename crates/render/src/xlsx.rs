@@ -252,22 +252,20 @@ impl<'de> Deserialize<'de> for Cell {
             Value::Bool(value) => Ok(Self::Bool(value)),
             Value::Number(value) => Ok(Self::Number(value)),
             Value::String(value) => Ok(Self::Text(value)),
-            value @ Value::Object(_) => {
-                match serde_json::from_value(value).map_err(D::Error::custom)? {
-                    CellObject::Date { date } => Ok(Self::Date { date }),
-                    CellObject::DateTime { datetime } => Ok(Self::DateTime { datetime }),
-                    CellObject::Formula { formula, cached } => {
-                        let cached = cached
-                            .map(|number| {
-                                number.as_f64().ok_or_else(|| {
-                                    D::Error::custom("cached result must fit a finite number")
-                                })
-                            })
-                            .transpose()?;
-                        Ok(Self::Formula { formula, cached })
-                    }
+            value @ Value::Object(_) => match serde_json::from_value(value).map_err(D::Error::custom)? {
+                CellObject::Date { date } => Ok(Self::Date { date }),
+                CellObject::DateTime { datetime } => Ok(Self::DateTime { datetime }),
+                CellObject::Formula { formula, cached } => {
+                    let cached = cached
+                        .map(|number| {
+                            number
+                                .as_f64()
+                                .ok_or_else(|| D::Error::custom("cached result must fit a finite number"))
+                        })
+                        .transpose()?;
+                    Ok(Self::Formula { formula, cached })
                 }
-            }
+            },
             Value::Array(_) => Err(D::Error::custom("an array is not a spreadsheet cell")),
         }
     }
@@ -512,8 +510,8 @@ fn properties(workbook: &Workbook) -> Result<xlsx::DocProperties, XlsxError> {
     };
     // The writer puts this one value in both the created and the modified
     // property, and would otherwise read the clock for them.
-    let mut properties = xlsx::DocProperties::new()
-        .set_creation_datetime(&excel_datetime(created).map_err(XlsxError::Writer)?);
+    let mut properties =
+        xlsx::DocProperties::new().set_creation_datetime(&excel_datetime(created).map_err(XlsxError::Writer)?);
     if let Some(title) = &workbook.title {
         properties = properties.set_title(title);
     }
@@ -537,17 +535,9 @@ fn excel_datetime(datetime: DateTime) -> Result<xlsx::ExcelDateTime, String> {
     let year = u16::try_from(datetime.date.year)
         .ok()
         .filter(|year| (1900..=9999).contains(year))
-        .ok_or_else(|| {
-            format!("{datetime} is outside the years 1900 to 9999 that spreadsheets store")
-        })?;
+        .ok_or_else(|| format!("{datetime} is outside the years 1900 to 9999 that spreadsheets store"))?;
     xlsx::ExcelDateTime::from_ymd(year, datetime.date.month, datetime.date.day)
-        .and_then(|date| {
-            date.and_hms(
-                u16::from(datetime.hour),
-                datetime.minute,
-                f64::from(datetime.second),
-            )
-        })
+        .and_then(|date| date.and_hms(u16::from(datetime.hour), datetime.minute, f64::from(datetime.second)))
         .map_err(|error| error.to_string())
 }
 
@@ -557,16 +547,10 @@ enum CellValue {
     Blank,
     Bool(bool),
     Number(f64),
-    Text {
-        text: String,
-        wrap: bool,
-    },
+    Text { text: String, wrap: bool },
     Date(Date),
     DateTime(DateTime),
-    Formula {
-        formula: String,
-        cached: Option<f64>,
-    },
+    Formula { formula: String, cached: Option<f64> },
 }
 
 /// How a cell is shown. Ordered so the set of formats can be built in order.
@@ -630,19 +614,8 @@ impl Grid {
         };
         limits.check_columns(width)?;
         let header = (sheet.header && sheet.columns.iter().any(|column| !column.name.is_empty()))
-            .then(|| {
-                sheet
-                    .columns
-                    .iter()
-                    .map(|column| column.name.clone())
-                    .collect()
-            });
-        limits.check_rows(
-            sheet
-                .rows
-                .len()
-                .saturating_add(usize::from(header.is_some())),
-        )?;
+            .then(|| sheet.columns.iter().map(|column| column.name.clone()).collect());
+        limits.check_rows(sheet.rows.len().saturating_add(usize::from(header.is_some())))?;
 
         // A column's declared number format is checked once, for every cell
         // in it.
@@ -714,23 +687,17 @@ impl Grid {
     fn write(&self, worksheet: &mut xlsx::Worksheet, formats: &Formats) -> Result<(), XlsxError> {
         let writer_error = |error: xlsx::XlsxError| XlsxError::Writer(error.to_string());
         if let Some((rows, columns)) = self.freeze {
-            let columns = u16::try_from(columns)
-                .map_err(|_| XlsxError::Writer("too many frozen columns".to_owned()))?;
-            worksheet
-                .set_freeze_panes(rows, columns)
-                .map_err(writer_error)?;
+            let columns =
+                u16::try_from(columns).map_err(|_| XlsxError::Writer("too many frozen columns".to_owned()))?;
+            worksheet.set_freeze_panes(rows, columns).map_err(writer_error)?;
         }
         for (position, width) in self.widths.iter().enumerate() {
-            let position = u16::try_from(position)
-                .map_err(|_| XlsxError::Writer("too many columns".to_owned()))?;
-            worksheet
-                .set_column_width(position, *width)
-                .map_err(writer_error)?;
+            let position = u16::try_from(position).map_err(|_| XlsxError::Writer("too many columns".to_owned()))?;
+            worksheet.set_column_width(position, *width).map_err(writer_error)?;
         }
         if let Some(header) = &self.header {
             for (position, name) in header.iter().enumerate() {
-                let position = u16::try_from(position)
-                    .map_err(|_| XlsxError::Writer("too many columns".to_owned()))?;
+                let position = u16::try_from(position).map_err(|_| XlsxError::Writer("too many columns".to_owned()))?;
                 worksheet
                     .write_string_with_format(0, position, name, formats.header())
                     .map_err(writer_error)?;
@@ -740,14 +707,11 @@ impl Grid {
             let row_number = u32::try_from(row_index + usize::from(self.header.is_some()))
                 .map_err(|_| XlsxError::Writer("too many rows".to_owned()))?;
             for (position, (cell, format)) in row.iter().enumerate() {
-                let position = u16::try_from(position)
-                    .map_err(|_| XlsxError::Writer("too many columns".to_owned()))?;
+                let position = u16::try_from(position).map_err(|_| XlsxError::Writer("too many columns".to_owned()))?;
                 let format = formats.get(*format);
                 let written = match cell {
                     CellValue::Blank => Ok(&mut *worksheet),
-                    CellValue::Bool(value) => {
-                        worksheet.write_boolean_with_format(row_number, position, *value, format)
-                    }
+                    CellValue::Bool(value) => worksheet.write_boolean_with_format(row_number, position, *value, format),
                     CellValue::Number(value) => {
                         worksheet.write_number_with_format(row_number, position, *value, format)
                     }
@@ -769,8 +733,7 @@ impl Grid {
                     CellValue::Formula { formula, cached } => {
                         // The stored result is what viewers show before a
                         // spreadsheet application recalculates.
-                        let stored = xlsx::Formula::new(formula)
-                            .set_result(cached.unwrap_or_default().to_string());
+                        let stored = xlsx::Formula::new(formula).set_result(cached.unwrap_or_default().to_string());
                         worksheet.write_formula_with_format(row_number, position, stored, format)
                     }
                 };
@@ -799,14 +762,10 @@ impl CellValue {
             Self::Text { text, .. } => text.lines().next().unwrap_or_default().to_owned(),
             Self::Date(date) => date.to_string(),
             Self::DateTime(datetime) => {
-                format!(
-                    "{} {:02}:{:02}",
-                    datetime.date, datetime.hour, datetime.minute
-                )
+                format!("{} {:02}:{:02}", datetime.date, datetime.hour, datetime.minute)
             }
             Self::Formula {
-                cached: Some(value),
-                ..
+                cached: Some(value), ..
             } => value.to_string(),
             Self::Formula { cached: None, .. } => String::from("formula"),
         }
@@ -832,8 +791,8 @@ fn fit_widths(
                 .filter_map(|row| row.get(position))
                 .map(|(cell, format)| cell.shown_as(*format).width())
                 .fold(header_width, usize::max);
-            let fitted = f64::from(u16::try_from(widest + 2).unwrap_or(u16::MAX))
-                .clamp(MIN_COLUMN_WIDTH, MAX_COLUMN_WIDTH);
+            let fitted =
+                f64::from(u16::try_from(widest + 2).unwrap_or(u16::MAX)).clamp(MIN_COLUMN_WIDTH, MAX_COLUMN_WIDTH);
             declared.unwrap_or(fitted)
         })
         .collect()
@@ -909,15 +868,12 @@ fn coerce(cell: &Cell, kind: Option<ColumnKind>) -> Result<CellValue, CellReason
                 .or_else(|_| Date::parse(text).and_then(|date| DateTime::new(date, 0, 0, 0)))
                 .map_err(|error| CellReason::InvalidDate { error })?,
         ),
-        (_, Cell::Date { date }) => CellValue::Date(
-            date.validate()
-                .map_err(|error| CellReason::InvalidDate { error })?,
-        ),
-        (_, Cell::DateTime { datetime }) => CellValue::DateTime(
-            datetime
-                .validate()
-                .map_err(|error| CellReason::InvalidDate { error })?,
-        ),
+        (_, Cell::Date { date }) => {
+            CellValue::Date(date.validate().map_err(|error| CellReason::InvalidDate { error })?)
+        }
+        (_, Cell::DateTime { datetime }) => {
+            CellValue::DateTime(datetime.validate().map_err(|error| CellReason::InvalidDate { error })?)
+        }
         (_, Cell::Formula { formula, cached }) => {
             let formula = formula.trim().trim_start_matches('=').to_owned();
             if formula.is_empty() {
@@ -1049,10 +1005,7 @@ fn build_format(format: CellFormat) -> xlsx::Format {
         CellFormat::Number(NumberFormat::Integer) => plain.set_num_format("0"),
         CellFormat::Number(NumberFormat::Decimal(decimals)) => {
             let mut pattern = String::from("0.");
-            pattern.extend(std::iter::repeat_n(
-                '0',
-                usize::from(decimals.min(MAX_DECIMALS)),
-            ));
+            pattern.extend(std::iter::repeat_n('0', usize::from(decimals.min(MAX_DECIMALS))));
             plain.set_num_format(pattern)
         }
         CellFormat::Number(NumberFormat::Percent) => plain.set_num_format("0.0%"),
@@ -1074,20 +1027,14 @@ where
             formatter.write_str("an array of rows")
         }
 
-        fn visit_seq<A: de::SeqAccess<'de>>(
-            self,
-            mut sequence: A,
-        ) -> Result<Self::Value, A::Error> {
+        fn visit_seq<A: de::SeqAccess<'de>>(self, mut sequence: A) -> Result<Self::Value, A::Error> {
             let mut rows = Vec::new();
             loop {
                 match sequence.next_element::<RowCells>() {
                     Ok(Some(row)) => rows.push(row.0),
                     Ok(None) => break,
                     Err(error) => {
-                        return Err(de::Error::custom(format!(
-                            "row {}: {error}",
-                            rows.len() + 1
-                        )));
+                        return Err(de::Error::custom(format!("row {}: {error}", rows.len() + 1)));
                     }
                 }
             }
@@ -1115,10 +1062,7 @@ impl<'de> Deserialize<'de> for RowCells {
                 formatter.write_str("an array of cells")
             }
 
-            fn visit_seq<A: de::SeqAccess<'de>>(
-                self,
-                mut sequence: A,
-            ) -> Result<Self::Value, A::Error> {
+            fn visit_seq<A: de::SeqAccess<'de>>(self, mut sequence: A) -> Result<Self::Value, A::Error> {
                 let mut cells = Vec::new();
                 while let Some(cell) = sequence
                     .next_element::<Cell>()

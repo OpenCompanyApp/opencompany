@@ -70,8 +70,7 @@ fn load(dir: &Path) -> Vec<(String, Value)> {
     let mut cases = Vec::new();
     for file in files {
         let body = std::fs::read_to_string(&file).expect("case file");
-        let value: Value = serde_json::from_str(&body)
-            .unwrap_or_else(|error| panic!("{}: {error}", file.display()));
+        let value: Value = serde_json::from_str(&body).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
         let stem = file.file_stem().unwrap().to_string_lossy();
         let Some(list) = value.get("cases").and_then(Value::as_array) else {
             cases.push((stem.into_owned(), value));
@@ -87,9 +86,7 @@ fn load(dir: &Path) -> Vec<(String, Value)> {
         for (index, case) in list.iter().enumerate() {
             let mut merged = defaults.clone();
             merged.extend(case.as_object().expect("case object").clone());
-            let name = case["name"]
-                .as_str()
-                .map_or(index.to_string(), str::to_owned);
+            let name = case["name"].as_str().map_or(index.to_string(), str::to_owned);
             cases.push((format!("{stem}/{name}"), Value::Object(merged)));
         }
     }
@@ -105,8 +102,9 @@ fn reply(dir: &Path, name: &str, spec: &Value) -> support::Reply {
     let ndjson = dir.file_name().is_some_and(|part| part == "ollama");
     let wire = |value: &Value| value.to_string();
     let body = match (&spec["file"], &spec["lines"], &spec["body"]) {
-        (Value::String(file), _, _) => std::fs::read_to_string(dir.join(file))
-            .unwrap_or_else(|error| panic!("{name} {}: {error}", file)),
+        (Value::String(file), _, _) => {
+            std::fs::read_to_string(dir.join(file)).unwrap_or_else(|error| panic!("{name} {}: {error}", file))
+        }
         (_, Value::Array(lines), _) => lines
             .iter()
             .map(|line| match line {
@@ -165,17 +163,13 @@ fn check_error(name: &str, expected: &Value, failures: &mut Vec<String>, error: 
         .as_str()
         .unwrap_or_else(|| expected["kind"].as_str().unwrap_or_default());
     if kind != want {
-        failures.push(format!(
-            "{name}: error kind {kind:?}, expected {want:?} ({error:?})"
-        ));
+        failures.push(format!("{name}: error kind {kind:?}, expected {want:?} ({error:?})"));
         return;
     }
     if let Some(expected_status) = expected["status"].as_u64()
         && Some(expected_status as u16) != status
     {
-        failures.push(format!(
-            "{name}: HTTP status {status:?}, expected {expected_status}"
-        ));
+        failures.push(format!("{name}: HTTP status {status:?}, expected {expected_status}"));
     }
     let expected_retry = &expected["retry_after"];
     if expected_retry.is_null() {
@@ -184,15 +178,11 @@ fn check_error(name: &str, expected: &Value, failures: &mut Vec<String>, error: 
         }
     } else if let Some(seconds) = expected_retry["seconds"].as_u64() {
         if advised != Some(Duration::from_secs(seconds)) {
-            failures.push(format!(
-                "{name}: retry-after {advised:?}, expected {seconds}s"
-            ));
+            failures.push(format!("{name}: retry-after {advised:?}, expected {seconds}s"));
         }
     } else if let Some(millis) = expected_retry["millis"].as_u64() {
         if advised != Some(Duration::from_millis(millis)) {
-            failures.push(format!(
-                "{name}: retry-after {advised:?}, expected {millis}ms"
-            ));
+            failures.push(format!("{name}: retry-after {advised:?}, expected {millis}ms"));
         }
     } else if let Some(date) = expected_retry["http_date"].as_str() {
         // The fixture carries an absolute date, so the advised wait shrinks with
@@ -225,18 +215,13 @@ fn check_request(name: &str, expect: &Value, failures: &mut Vec<String>, request
     if let Some(expected) = expect["request_path"].as_str() {
         let actual = support::path(request);
         if actual != expected {
-            failures.push(format!(
-                "{name}: request path {actual:?}, expected {expected:?}"
-            ));
+            failures.push(format!("{name}: request path {actual:?}, expected {expected:?}"));
         }
     }
     if let Some(headers) = expect["request_headers"].as_array() {
         for header in headers {
             let header = header.as_str().expect("request header substring");
-            if !request
-                .to_ascii_lowercase()
-                .contains(&header.to_ascii_lowercase())
-            {
+            if !request.to_ascii_lowercase().contains(&header.to_ascii_lowercase()) {
                 failures.push(format!(
                     "{name}: request lacks {header:?}\n{}",
                     request.split("\r\n\r\n").next().unwrap_or_default()
@@ -248,9 +233,7 @@ fn check_request(name: &str, expect: &Value, failures: &mut Vec<String>, request
 
 fn compare(name: &str, failures: &mut Vec<String>, what: &str, actual: &Value, expected: &Value) {
     if actual != expected {
-        failures.push(format!(
-            "{name}: {what}\n  actual   {actual}\n  expected {expected}"
-        ));
+        failures.push(format!("{name}: {what}\n  actual   {actual}\n  expected {expected}"));
     }
 }
 
@@ -264,21 +247,9 @@ fn collected(events: &[Event]) -> Value {
 }
 
 /// Apply a turn's expectations to the events it produced.
-fn check_events(
-    name: &str,
-    expect: &Value,
-    failures: &mut Vec<String>,
-    events: &[Event],
-    error: Option<&AiError>,
-) {
+fn check_events(name: &str, expect: &Value, failures: &mut Vec<String>, events: &[Event], error: Option<&AiError>) {
     if let Some(expected) = expect.get("before_error").filter(|value| !value.is_null()) {
-        compare(
-            name,
-            failures,
-            "events before the error",
-            &json!(events),
-            expected,
-        );
+        compare(name, failures, "events before the error", &json!(events), expected);
     }
     if expect.get("error").is_some_and(|value| !value.is_null()) {
         check_error(name, &expect["error"], failures, error);
@@ -317,10 +288,7 @@ async fn run_single(case: &Case<'_>, failures: &mut Vec<String>) {
         match client.generate(&turn).await {
             Ok(response) => {
                 if expect.get("error").is_some_and(|value| !value.is_null()) {
-                    failures.push(format!(
-                        "{}: expected an error, the request succeeded",
-                        case.name
-                    ));
+                    failures.push(format!("{}: expected an error, the request succeeded", case.name));
                 }
                 if let Some(expected) = expect.get("response").filter(|value| !value.is_null()) {
                     compare(&case.name, failures, "response", &json!(response), expected);
@@ -373,8 +341,7 @@ async fn run_conversation(case: &Case<'_>, failures: &mut Vec<String>) {
                     if expect.get("error").is_some_and(|value| !value.is_null()) {
                         failures.push(format!("{name}: expected an error, the turn succeeded"));
                     }
-                    if let Some(expected) = expect.get("response").filter(|value| !value.is_null())
-                    {
+                    if let Some(expected) = expect.get("response").filter(|value| !value.is_null()) {
                         compare(&name, failures, "response", &json!(response), expected);
                     }
                     Some(response)
@@ -386,17 +353,9 @@ async fn run_conversation(case: &Case<'_>, failures: &mut Vec<String>) {
             }
         };
         // Turn-level expectations extend the conversation-level ones.
-        let mut merged = case.value["expect"]
-            .as_object()
-            .cloned()
-            .unwrap_or_default();
+        let mut merged = case.value["expect"].as_object().cloned().unwrap_or_default();
         merged.extend(expect.as_object().cloned().unwrap_or_default());
-        check_request(
-            &name,
-            &Value::Object(merged),
-            failures,
-            &requests.recv().unwrap(),
-        );
+        check_request(&name, &Value::Object(merged), failures, &requests.recv().unwrap());
         let Some(response) = response else {
             // A failed turn has no history to continue from.
             break;
@@ -463,9 +422,7 @@ async fn table_driven_wire_cases() {
 #[tokio::test]
 async fn retry_headers_work_for_every_wire_format() {
     let dir = Path::new(FIXTURES);
-    let suite: Value =
-        serde_json::from_str(&std::fs::read_to_string(dir.join("http-retry.json")).unwrap())
-            .unwrap();
+    let suite: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("http-retry.json")).unwrap()).unwrap();
     let mut failures = Vec::new();
     for format in FORMATS {
         let wire_dir = dir.join(format);

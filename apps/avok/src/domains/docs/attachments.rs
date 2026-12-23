@@ -32,11 +32,7 @@ impl Documents {
     }
 
     /// Resolve a placement and the underlying workspace File after authorization.
-    pub(crate) async fn attachment(
-        &self,
-        id: &str,
-        attachment: &str,
-    ) -> laravel::Result<DocumentAttachment> {
+    pub(crate) async fn attachment(&self, id: &str, attachment: &str) -> laravel::Result<DocumentAttachment> {
         docs::inspect(&self.scope, async || {
             self.read(id).await?;
             let row = docs::attachment(&self.scope, id, attachment).await?;
@@ -66,13 +62,9 @@ impl Documents {
                 &mut staged,
             )
             .await?;
-            let path = file
-                .storage_path
-                .as_deref()
-                .ok_or_else(|| laravel::abort(404))?;
+            let path = file.storage_path.as_deref().ok_or_else(|| laravel::abort(404))?;
             let placement = docs::attach_file(&self.scope, id, &file, path).await?;
-            self.event("document.attachment_created", id, &placement.id)
-                .await?;
+            self.event("document.attachment_created", id, &placement.id).await?;
             Ok(placement)
         })
         .await;
@@ -86,18 +78,13 @@ impl Documents {
 
     /// Revoke the placement and trash the owned File. Historical PHP bytes
     /// are entered into the same Files trash lifecycle without copying them.
-    pub(crate) async fn delete_attachment(
-        &self,
-        id: &str,
-        attachment: &str,
-    ) -> laravel::Result<()> {
+    pub(crate) async fn delete_attachment(&self, id: &str, attachment: &str) -> laravel::Result<()> {
         docs::mutate(&self.scope, async || {
             self.attachment_write(id).await?;
             let row = docs::attachment(&self.scope, id, attachment).await?;
             self.trash_attachment_file(row).await?;
             docs::delete_attachment(&self.scope, attachment).await?;
-            self.event("document.attachment_deleted", id, attachment)
-                .await
+            self.event("document.attachment_deleted", id, attachment).await
         })
         .await
     }
@@ -116,8 +103,7 @@ impl Documents {
             id
         } else {
             let path = self.legacy_path(&row)?;
-            let disk =
-                attachments::legacy_disk(&self.scope, Placement::Document, &path, "public").await?;
+            let disk = attachments::legacy_disk(&self.scope, Placement::Document, &path, "public").await?;
             files::insert_document_file(
                 &self.scope,
                 NewFile {
@@ -160,17 +146,14 @@ impl Documents {
             });
         }
         let path = self.legacy_path(&row)?;
-        let disk =
-            attachments::legacy_disk(&self.scope, Placement::Document, &path, "public").await?;
+        let disk = attachments::legacy_disk(&self.scope, Placement::Document, &path, "public").await?;
         Ok(DocumentAttachment { row, disk, path })
     }
 
     /// Only authorize the known PHP workspace path. Never read an arbitrary
     /// persisted URL or allow a stored filename to escape the attachment prefix.
     fn legacy_path(&self, row: &Attachment) -> laravel::Result<String> {
-        if row.filename.is_empty()
-            || matches!(row.filename.as_str(), "." | "..")
-            || row.filename.contains(['/', '\\'])
+        if row.filename.is_empty() || matches!(row.filename.as_str(), "." | "..") || row.filename.contains(['/', '\\'])
         {
             return Err(laravel::abort(404));
         }

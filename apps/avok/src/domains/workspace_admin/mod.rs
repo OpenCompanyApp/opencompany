@@ -60,20 +60,10 @@ pub(crate) async fn decide(
             opencompany_authz::facts::ResourceKind::Agent { .. } => "agent",
             _ => "workspace",
         });
-        let id = resource.map_or_else(
-            || workspace.scope().id().to_string(),
-            |resource| resource.id.clone(),
-        );
+        let id = resource.map_or_else(|| workspace.scope().id().to_string(), |resource| resource.id.clone());
         AuthorizationLedger::record(
             workspace.scope(),
-            entry(
-                workspace,
-                principal,
-                action,
-                (kind, &id),
-                Some(&decision),
-                Value::Null,
-            )?,
+            entry(workspace, principal, action, (kind, &id), Some(&decision), Value::Null)?,
         )
         .await?;
     }
@@ -116,9 +106,7 @@ fn entry(
         },
         action: action.into(),
         effect: decision.map_or(Effect::Allow, |decision| decision.effect),
-        reason_code: decision
-            .map_or("changed", |decision| decision.reason_code)
-            .into(),
+        reason_code: decision.map_or("changed", |decision| decision.reason_code).into(),
         reason: decision.map(|decision| decision.reason.clone()),
         actor_type: principal.identity().kind().as_str().into(),
         actor_id: Some(principal.id().into()),

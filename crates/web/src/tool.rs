@@ -13,9 +13,7 @@ use crate::{
     php_compat::{
         collapse_whitespace,
         json::{PRETTY_PRINT, UNESCAPED_SLASHES, php_json_encode},
-        strings::{
-            int_cast, non_blank_string, string_cast, string_list, string_or_empty, validate_bool,
-        },
+        strings::{int_cast, non_blank_string, string_cast, string_list, string_or_empty, validate_bool},
         trim,
     },
 };
@@ -54,24 +52,11 @@ impl WebManagers<'_> {
         let request = WebSearchRequest {
             query: string_or_empty(input.value(&["query"])),
             provider: input.optional(&["provider"]),
-            max_results: input
-                .integer(&["max_results", "maxResults"])
-                .unwrap_or_else(|| {
-                    int_cast(&self.setting(
-                        ws,
-                        "web_search_max_results",
-                        "web.search.max_results",
-                        json!(8),
-                    ))
-                }),
-            allowed_domains: domains(
-                &["allowed_domains", "allowedDomains"],
-                "web_allowed_domains",
-            ),
-            blocked_domains: domains(
-                &["blocked_domains", "blockedDomains"],
-                "web_blocked_domains",
-            ),
+            max_results: input.integer(&["max_results", "maxResults"]).unwrap_or_else(|| {
+                int_cast(&self.setting(ws, "web_search_max_results", "web.search.max_results", json!(8)))
+            }),
+            allowed_domains: domains(&["allowed_domains", "allowedDomains"], "web_allowed_domains"),
+            blocked_domains: domains(&["blocked_domains", "blockedDomains"], "web_blocked_domains"),
             search_depth: input.text(&["search_depth", "searchDepth"], "basic"),
             include_snippets: input.boolean(&["include_snippets", "includeSnippets"], true),
             include_answer: input.boolean(&["include_answer", "includeAnswer"], false),
@@ -106,16 +91,14 @@ impl WebManagers<'_> {
             provider: input.optional(&["provider"]),
             mode: input.text(&["mode"], "main"),
             format: input.text(&["format"], "markdown"),
-            max_chars: input
-                .integer(&["max_chars", "maxChars"])
-                .unwrap_or_else(|| {
-                    int_cast(&self.setting(
-                        actor.workspace_id.as_deref(),
-                        "web_fetch_max_chars",
-                        "web.fetch.max_chars",
-                        json!(12000),
-                    ))
-                }),
+            max_chars: input.integer(&["max_chars", "maxChars"]).unwrap_or_else(|| {
+                int_cast(&self.setting(
+                    actor.workspace_id.as_deref(),
+                    "web_fetch_max_chars",
+                    "web.fetch.max_chars",
+                    json!(12000),
+                ))
+            }),
             summarize: input.boolean(&["summarize"], false),
             prompt: input.optional(&["prompt"]),
             heading: input.optional(&["heading"]),
@@ -186,10 +169,7 @@ impl ToolInput<'_> {
 }
 
 /// Select and slice the content before formatting a tool response.
-pub fn select_page(
-    response: &WebFetchResponse,
-    request: &WebFetchRequest,
-) -> Result<WebFetchResponse, WebError> {
+pub fn select_page(response: &WebFetchResponse, request: &WebFetchRequest) -> Result<WebFetchResponse, WebError> {
     let request = request.normalized();
     let r = &request;
     let (source, mut content, offset) = match r.mode.as_str() {
@@ -199,8 +179,7 @@ pub fn select_page(
             (source, content, 0)
         }
         "match" => {
-            let (source, content) =
-                select_matches(response, r.r#match.as_deref().unwrap_or_default())?;
+            let (source, content) = select_matches(response, r.r#match.as_deref().unwrap_or_default())?;
             (source, content, 0)
         }
         "chunk" => {
@@ -229,36 +208,24 @@ pub fn select_page(
         content = MarkdownPageExtractor.markdown_to_plain_text(&content);
     }
     let mut chars = content.chars().skip(offset);
-    let slice = chars
-        .by_ref()
-        .take(r.max_chars as usize)
-        .collect::<String>();
+    let slice = chars.by_ref().take(r.max_chars as usize).collect::<String>();
     let token = chars.next().map(|_| {
-        let payload =
-            json!({"source": source, "offset": offset.saturating_add(r.max_chars as usize)});
+        let payload = json!({"source": source, "offset": offset.saturating_add(r.max_chars as usize)});
         URL_SAFE_NO_PAD.encode(php_json_encode(&payload, 0))
     });
-    let meta = [("selected_source".to_owned(), source.into())]
-        .into_iter()
-        .collect();
+    let meta = [("selected_source".to_owned(), source.into())].into_iter().collect();
     Ok(response.with_content(slice, token.is_some(), token, meta))
 }
 
 /// Find a requested section by exact id, normalized id, or heading.
-fn select_section(
-    response: &WebFetchResponse,
-    request: &WebFetchRequest,
-) -> Result<(String, String), WebError> {
+fn select_section(response: &WebFetchResponse, request: &WebFetchRequest) -> Result<(String, String), WebError> {
     let selected = request
         .section_id
         .as_deref()
         .and_then(|id| {
             response.sections.get_key_value(id).or_else(|| {
                 let requested = slug(id);
-                response
-                    .sections
-                    .iter()
-                    .find(|(key, _)| slug(key) == requested)
+                response.sections.iter().find(|(key, _)| slug(key) == requested)
             })
         })
         .or_else(|| {
@@ -272,7 +239,9 @@ fn select_section(
     if let Some((id, content)) = selected {
         return Ok((format!("section:{id}"), content.clone()));
     }
-    let mut message = "Requested section was not found. Use outline mode first to inspect available section ids and headings.".to_owned();
+    let mut message =
+        "Requested section was not found. Use outline mode first to inspect available section ids and headings."
+            .to_owned();
     if !response.sections.is_empty() {
         let ids = response
             .sections
@@ -360,12 +329,7 @@ pub fn format_search(response: &WebSearchResponse) -> String {
         format!("Query: {}", response.query),
         format!("Results: {}", response.results.len()),
     ];
-    if let Some(answer) = response
-        .answer
-        .as_deref()
-        .map(trim)
-        .filter(|answer| !answer.is_empty())
-    {
+    if let Some(answer) = response.answer.as_deref().map(trim).filter(|answer| !answer.is_empty()) {
         lines.extend([String::new(), "Answer:".to_owned(), answer.to_owned()]);
     }
     if !response.results.is_empty() {
@@ -385,7 +349,11 @@ pub fn format_search(response: &WebSearchResponse) -> String {
             }
         }
     }
-    lines.extend([String::new(), "Use web_fetch in metadata, outline, or section mode to inspect only the relevant parts of a result page.".to_owned()]);
+    lines.extend([
+        String::new(),
+        "Use web_fetch in metadata, outline, or section mode to inspect only the relevant parts of a result page."
+            .to_owned(),
+    ]);
     structured(lines, response.to_json())
 }
 
@@ -396,11 +364,7 @@ pub fn format_fetch(response: &WebFetchResponse, request: &WebFetchRequest) -> S
         format!("Mode: {}", request.mode),
         format!("URL: {}", response.url),
     ];
-    if let Some(url) = response
-        .final_url
-        .as_ref()
-        .filter(|url| **url != response.url)
-    {
+    if let Some(url) = response.final_url.as_ref().filter(|url| **url != response.url) {
         lines.push(format!("Final URL: {url}"));
     }
     if let Some(title) = response.title.as_ref().filter(|title| !title.is_empty()) {
@@ -408,9 +372,12 @@ pub fn format_fetch(response: &WebFetchResponse, request: &WebFetchRequest) -> S
     }
     if request.include_metadata && !response.metadata.is_empty() {
         lines.extend([String::new(), "Metadata:".to_owned()]);
-        lines.extend(response.metadata.iter().filter_map(|(key, value)| {
-            string_cast(value).map(|value| format!("- {key}: {value}"))
-        }));
+        lines.extend(
+            response
+                .metadata
+                .iter()
+                .filter_map(|(key, value)| string_cast(value).map(|value| format!("- {key}: {value}"))),
+        );
     }
     if request.include_outline && !response.outline.is_empty() {
         lines.extend([String::new(), "Outline:".to_owned()]);
@@ -434,8 +401,12 @@ pub fn format_fetch(response: &WebFetchResponse, request: &WebFetchRequest) -> S
     if response.truncated
         && let Some(token) = &response.next_chunk_token
     {
-        lines.extend([String::new(), "More content is available.".to_owned(), format!("Next chunk token: {token}"),
-            "Use web_fetch with mode=\"chunk\" and this chunk_token to continue from the current position.".to_owned()]);
+        lines.extend([
+            String::new(),
+            "More content is available.".to_owned(),
+            format!("Next chunk token: {token}"),
+            "Use web_fetch with mode=\"chunk\" and this chunk_token to continue from the current position.".to_owned(),
+        ]);
     }
     structured(lines, response.to_json())
 }

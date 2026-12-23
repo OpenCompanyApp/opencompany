@@ -1,9 +1,6 @@
 //! Agent management, delegation and the tool approval pipeline.
 
-use super::{
-    Evaluation, RuleResult, allow, approval, deny, effective_role, human_principal, mismatch,
-    principal_id,
-};
+use super::{Evaluation, RuleResult, allow, approval, deny, effective_role, human_principal, mismatch, principal_id};
 use crate::{
     Effect,
     facts::{Actor, Agent, Context, Permission, Resource, ResourceKind},
@@ -97,10 +94,7 @@ impl Evaluation<'_> {
             return Err(deny("actor_kind_not_permitted", "An agent is required."));
         };
         if self.id == target {
-            return Err(deny(
-                "agent_delegate_self",
-                "An agent cannot delegate to itself.",
-            ));
+            return Err(deny("agent_delegate_self", "An agent cannot delegate to itself."));
         }
         if manager_id.as_deref() == Some(target) || target_manager == Some(self.id) {
             return Ok(allow(
@@ -169,10 +163,8 @@ impl Evaluation<'_> {
 
         if let Some(id) = principal_id(self.request) {
             let human = human_principal(id, self.facts, "the requester")?;
-            if matches!(
-                class,
-                ActionClass::Governance | ActionClass::ExposureWidening
-            ) && !effective_role(id, human, &self.facts.workspace).is_some_and(Role::is_admin)
+            if matches!(class, ActionClass::Governance | ActionClass::ExposureWidening)
+                && !effective_role(id, human, &self.facts.workspace).is_some_and(Role::is_admin)
             {
                 let name = human.name().unwrap_or(id);
                 return Err(deny(
@@ -195,10 +187,7 @@ impl Evaluation<'_> {
         }
         let always_allowed = class.permits_always_exception();
         if tool.grant.scoped || (always_allowed && tool.grant.always) {
-            return Ok(allow(
-                "policy_grant",
-                "A scoped exception covers this call.",
-            ));
+            return Ok(allow("policy_grant", "A scoped exception covers this call."));
         }
 
         if let Some(rule) = tool.explicit_permission {

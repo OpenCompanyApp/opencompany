@@ -114,9 +114,7 @@ impl Function<'_> {
             .parameters
             .iter()
             .map(|(ruby, name)| {
-                if required
-                    .is_some_and(|required| required.iter().any(|key| key.as_str() == Some(*name)))
-                {
+                if required.is_some_and(|required| required.iter().any(|key| key.as_str() == Some(*name))) {
                     format!("{ruby}:")
                 } else {
                     format!("{ruby}: optional")
@@ -138,28 +136,19 @@ impl Function<'_> {
         if self.parameters.is_empty() {
             doc.push_str("*No parameters.*\n");
         } else {
-            doc.push_str("| Parameter | Type | Required | Description |\n|-----------|------|----------|-------------|\n");
+            doc.push_str(
+                "| Parameter | Type | Required | Description |\n|-----------|------|----------|-------------|\n",
+            );
             let required = self.definition.parameters["required"].as_array();
             for (ruby, name) in &self.parameters {
                 let property = &self.definition.parameters["properties"][name];
                 let kind = property["type"].as_str().unwrap_or("value");
-                let required = required
-                    .is_some_and(|required| required.iter().any(|key| key.as_str() == Some(*name)));
-                let mut description = property["description"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .replace('|', "\\|");
+                let required = required.is_some_and(|required| required.iter().any(|key| key.as_str() == Some(*name)));
+                let mut description = property["description"].as_str().unwrap_or_default().replace('|', "\\|");
                 if let Some(choices) = property["enum"].as_array() {
                     let choices = choices
                         .iter()
-                        .map(|value| {
-                            format!(
-                                "`{}`",
-                                value
-                                    .as_str()
-                                    .map_or_else(|| value.to_string(), str::to_owned)
-                            )
-                        })
+                        .map(|value| format!("`{}`", value.as_str().map_or_else(|| value.to_string(), str::to_owned)))
                         .collect::<Vec<_>>()
                         .join(", ");
                     let _ = write!(description, " Values: {choices}");
@@ -223,19 +212,13 @@ pub(super) fn build<'a>(
         let canonical = vfs_spec
             .and_then(|spec| spec["name"].as_str())
             .and_then(|path| path.strip_prefix("app."))
-            .map_or_else(
-                || php_path.unwrap_or_else(|| ruby_path(slug)),
-                str::to_owned,
-            );
+            .map_or_else(|| php_path.unwrap_or_else(|| ruby_path(slug)), str::to_owned);
         let summary = vfs_spec
             .and_then(|spec| spec["summary"].as_str())
             .unwrap_or_else(|| definition.description.lines().next().unwrap_or_default());
         let build = |defaults| Function {
             definition,
-            parameters: parameters(
-                definition,
-                vfs_spec.and_then(|spec| spec["signature"].as_str()),
-            ),
+            parameters: parameters(definition, vfs_spec.and_then(|spec| spec["signature"].as_str())),
             read_only: read_only(slug),
             defaults,
             summary,
@@ -246,26 +229,20 @@ pub(super) fn build<'a>(
         catalog.insert(format!("{namespace}.{slug}"), build(Map::new()));
         let vfs_target = slug.strip_prefix("vfs_").map(|name| format!("vfs.{name}"));
         if let Some(path) = &vfs_target {
-            catalog
-                .entry(path.clone())
-                .or_insert_with(|| build(Map::new()));
+            catalog.entry(path.clone()).or_insert_with(|| build(Map::new()));
         }
-        catalog
-            .entry(canonical.clone())
-            .or_insert_with(|| build(Map::new()));
+        catalog.entry(canonical.clone()).or_insert_with(|| build(Map::new()));
         if let Some(aliases) = vfs["aliases"].as_object() {
             for (alias, value) in aliases {
                 if value["target"]
                     .as_str()
                     .and_then(|target| target.strip_prefix("app."))
-                    .is_some_and(|target| {
-                        target == canonical || vfs_target.as_deref() == Some(target)
-                    })
+                    .is_some_and(|target| target == canonical || vfs_target.as_deref() == Some(target))
                     && let Some(alias) = alias.strip_prefix("app.")
                 {
-                    catalog.entry(alias.to_owned()).or_insert_with(|| {
-                        build(value["defaults"].as_object().cloned().unwrap_or_default())
-                    });
+                    catalog
+                        .entry(alias.to_owned())
+                        .or_insert_with(|| build(value["defaults"].as_object().cloned().unwrap_or_default()));
                 }
             }
         }
@@ -309,10 +286,7 @@ fn ruby_path(slug: &str) -> String {
     }
 }
 
-fn parameters<'a>(
-    definition: &'a ToolDefinition,
-    signature: Option<&str>,
-) -> Vec<(String, &'a str)> {
+fn parameters<'a>(definition: &'a ToolDefinition, signature: Option<&str>) -> Vec<(String, &'a str)> {
     let mut ordered: Vec<_> = definition.parameters["properties"]
         .as_object()
         .into_iter()
@@ -337,12 +311,7 @@ fn parameters<'a>(
             .split(',')
             .filter_map(|arg| arg.trim().strip_suffix(':'))
             .collect();
-        ordered.sort_by_key(|(ruby, _)| {
-            positions
-                .iter()
-                .position(|key| key == ruby)
-                .unwrap_or(usize::MAX)
-        });
+        ordered.sort_by_key(|(ruby, _)| positions.iter().position(|key| key == ruby).unwrap_or(usize::MAX));
     }
     ordered
 }
@@ -361,8 +330,7 @@ fn snake_case(key: &str) -> String {
 }
 
 fn namespace(path: &str) -> &str {
-    path.rsplit_once('.')
-        .map_or(path, |(namespace, _)| namespace)
+    path.rsplit_once('.').map_or(path, |(namespace, _)| namespace)
 }
 
 fn primary<'a, 'b>(catalog: &'b Catalog<'a>) -> impl Iterator<Item = (&'b str, &'b Function<'a>)> {
@@ -407,25 +375,15 @@ pub(super) fn read(catalog: &Catalog<'_>, page: &str) -> String {
         }
         return doc;
     }
-    let mut matching = catalog
-        .iter()
-        .filter(|(path, _)| namespace(path) == page)
-        .peekable();
+    let mut matching = catalog.iter().filter(|(path, _)| namespace(path) == page).peekable();
     if matching.peek().is_none() {
-        return format!(
-            "Page '{page}' not found. Use code_read_doc(page: \"overview\") for available pages."
-        );
+        return format!("Page '{page}' not found. Use code_read_doc(page: \"overview\") for available pages.");
     }
     let mut doc = format!("# app.{page} — {}\n\n", namespace_description(page));
-    for (path, function) in matching
-        .filter(|(path, function)| **path == function.canonical || !function.defaults.is_empty())
+    for (path, function) in
+        matching.filter(|(path, function)| **path == function.canonical || !function.defaults.is_empty())
     {
-        let _ = writeln!(
-            doc,
-            "## {}\n\n{}\n",
-            function.signature(path),
-            function.summary
-        );
+        let _ = writeln!(doc, "## {}\n\n{}\n", function.signature(path), function.summary);
         function.details(&mut doc);
         doc.push('\n');
     }
@@ -472,15 +430,32 @@ pub(super) fn search(catalog: &Catalog<'_>, query: &str, limit: usize) -> String
     for (path, function) in primary(catalog) {
         let (ns, name) = path.rsplit_once('.').unwrap_or(("", path));
         let description = function.definition.description.to_lowercase();
-        let score = query_lower.split_whitespace().map(|word| {
-            let name_score = if name == word { 10 } else { 5 * usize::from(name.contains(word)) };
-            name_score + 3 * usize::from(ns.contains(word)) + 2 * usize::from(description.contains(word))
-                + function.parameters.iter().map(|(ruby, key)| {
-                    usize::from(ruby.contains(word))
-                        + usize::from(function.definition.parameters["properties"][key]["description"]
-                            .as_str().is_some_and(|description| description.to_lowercase().contains(word)))
-                }).sum::<usize>()
-        }).sum::<usize>() + 5 * usize::from(description.contains(&query_lower));
+        let score = query_lower
+            .split_whitespace()
+            .map(|word| {
+                let name_score = if name == word {
+                    10
+                } else {
+                    5 * usize::from(name.contains(word))
+                };
+                name_score
+                    + 3 * usize::from(ns.contains(word))
+                    + 2 * usize::from(description.contains(word))
+                    + function
+                        .parameters
+                        .iter()
+                        .map(|(ruby, key)| {
+                            usize::from(ruby.contains(word))
+                                + usize::from(
+                                    function.definition.parameters["properties"][key]["description"]
+                                        .as_str()
+                                        .is_some_and(|description| description.to_lowercase().contains(word)),
+                                )
+                        })
+                        .sum::<usize>()
+            })
+            .sum::<usize>()
+            + 5 * usize::from(description.contains(&query_lower));
         if score > 0 {
             results.push((score, path, function));
         }
@@ -492,12 +467,7 @@ pub(super) fn search(catalog: &Catalog<'_>, query: &str, limit: usize) -> String
     }
     let mut doc = format!("Found {} result(s) for '{query}':\n\n", results.len());
     for (_, path, function) in results {
-        let _ = writeln!(
-            doc,
-            "**{}** — {}\n",
-            function.signature(path),
-            function.summary
-        );
+        let _ = writeln!(doc, "**{}** — {}\n", function.signature(path), function.summary);
     }
     doc
 }
@@ -516,10 +486,7 @@ mod tests {
                 let descriptor = &reference.tools[name];
                 ToolDefinition {
                     name: name.into(),
-                    description: descriptor["description"]
-                        .as_str()
-                        .expect("tool descriptor")
-                        .into(),
+                    description: descriptor["description"].as_str().expect("tool descriptor").into(),
                     parameters: descriptor["schema"].clone(),
                 }
             })
@@ -535,9 +502,7 @@ mod tests {
         );
         assert_eq!(catalog["vfs.shell"].slug(), catalog["vfs.exec"].slug());
         assert_eq!(
-            catalog["vfs.read"].arguments(vec![
-                json!({"path": "/tables/deals/rows.ndjson", "cursor": null})
-            ]),
+            catalog["vfs.read"].arguments(vec![json!({"path": "/tables/deals/rows.ndjson", "cursor": null})]),
             Some(json!({"path": "/tables/deals/rows.ndjson"}))
         );
 
@@ -564,10 +529,10 @@ mod tests {
                 item["namespace"].as_str().unwrap(),
                 item["name"].as_str().unwrap()
             );
-            let expected = item["doc"].as_str().unwrap().replace(
-                super::PHP_UNKNOWN_COLUMN_PROMISE,
-                super::AVOK_ROW_EDIT_RULES,
-            );
+            let expected = item["doc"]
+                .as_str()
+                .unwrap()
+                .replace(super::PHP_UNKNOWN_COLUMN_PROMISE, super::AVOK_ROW_EDIT_RULES);
             assert_eq!(read(&catalog, &path), expected, "{slug}");
         }
     }

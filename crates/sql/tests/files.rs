@@ -14,11 +14,7 @@ use zip::{ZipWriter, write::SimpleFileOptions};
 async fn joins_csv_to_a_named_worksheet() {
     // Strings contain shared XLSX storage and CSV quoting. Missing cells stay null.
     let sources = vec![
-        Source::file(
-            "sales",
-            FileFormat::Csv,
-            b"id,amount\n1,6\n2,9\n".as_slice(),
-        ),
+        Source::file("sales", FileFormat::Csv, b"id,amount\n1,6\n2,9\n".as_slice()),
         Source::file(
             "labels",
             FileFormat::Xlsx {
@@ -43,9 +39,7 @@ async fn joins_csv_to_a_named_worksheet() {
 #[tokio::test]
 async fn reads_parquet_bytes() {
     // Parquet retains the physical integer type through aggregation.
-    let batch =
-        RecordBatch::try_from_iter([("amount", Arc::new(Int64Array::from(vec![6, 9])) as _)])
-            .unwrap();
+    let batch = RecordBatch::try_from_iter([("amount", Arc::new(Int64Array::from(vec![6, 9])) as _)]).unwrap();
     let mut bytes = Vec::new();
     let mut writer = ArrowWriter::try_new(&mut bytes, batch.schema(), None).unwrap();
     writer.write(&batch).unwrap();
@@ -68,13 +62,9 @@ async fn reads_json_and_ndjson_with_exact_i64s() {
         b"{\"b\":9007199254740993,\"a\":null}\n{\"a\":\"tag\",\"b\":1}\n",
     ] {
         let sources = vec![Source::file("ledger", FileFormat::Json, raw)];
-        let result = execute(
-            "SELECT * FROM ledger ORDER BY b DESC",
-            sources,
-            Limits::default(),
-        )
-        .await
-        .unwrap();
+        let result = execute("SELECT * FROM ledger ORDER BY b DESC", sources, Limits::default())
+            .await
+            .unwrap();
         assert_eq!(
             result.render(Format::Json, 200).unwrap().text,
             r#"{"columns":["a","b"],"rows":[[null,9007199254740993],["tag",1]]}"#
@@ -89,11 +79,7 @@ async fn reads_json_and_ndjson_with_exact_i64s() {
 #[tokio::test]
 async fn rejects_invalid_and_oversized_sources() {
     // Report failed admission before any SQL can reference the sources.
-    let sources = vec![Source::file(
-        "sample",
-        FileFormat::Csv,
-        b"a,a\n1,2".as_slice(),
-    )];
+    let sources = vec![Source::file("sample", FileFormat::Csv, b"a,a\n1,2".as_slice())];
     assert!(matches!(
         execute("SELECT 1", sources, Limits::default()).await,
         Err(Error::Source { .. })
@@ -104,11 +90,7 @@ async fn rejects_invalid_and_oversized_sources() {
         memory_bytes: bytes.len() + 10,
         ..Limits::default()
     };
-    let sources = vec![Source::file(
-        "sample",
-        FileFormat::Xlsx { sheet: None },
-        bytes,
-    )];
+    let sources = vec![Source::file("sample", FileFormat::Xlsx { sheet: None }, bytes)];
     assert!(matches!(
         execute("SELECT * FROM sample", sources, limits).await,
         Err(Error::MemoryLimit { .. })

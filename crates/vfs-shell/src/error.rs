@@ -41,11 +41,7 @@ impl ShellError {
 
     /// Explain an alternative for syntax outside the VFS command language.
     pub(crate) fn suggestion(message: impl Into<String>, suggestion: impl Into<String>) -> Self {
-        Self::new(
-            "unsupported",
-            message,
-            json!({ "suggestion": suggestion.into() }),
-        )
+        Self::new("unsupported", message, json!({ "suggestion": suggestion.into() }))
     }
 }
 

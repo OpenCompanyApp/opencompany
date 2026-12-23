@@ -28,9 +28,8 @@ impl MarkdownPageExtractor {
         let mut buffer = Vec::new();
         let mut seen = HashMap::new();
 
-        static HEADING: LazyLock<Option<Regex>> = LazyLock::new(|| {
-            Regex::new(r"^(#{1,6})[\x09-\x0D ]+(.+?)[\x09-\x0D ]*#*[\x09-\x0D ]*$").ok()
-        });
+        static HEADING: LazyLock<Option<Regex>> =
+            LazyLock::new(|| Regex::new(r"^(#{1,6})[\x09-\x0D ]+(.+?)[\x09-\x0D ]*#*[\x09-\x0D ]*$").ok());
         for line in split_lines(content) {
             if let Some((_, [hashes, title])) = HEADING
                 .as_ref()
@@ -80,15 +79,10 @@ impl MarkdownPageExtractor {
                 .collect()
         });
         let content = content.replace("\r\n", "\n").replace('\r', "\n");
-        let text = PATTERNS
-            .iter()
-            .fold(content, |content, (regex, replacement)| {
-                regex.replace_all(&content, *replacement).into_owned()
-            });
-        trim(&normalize_whitespace(&html_entity_decode(&strip_tags(
-            &text,
-        ))))
-        .to_owned()
+        let text = PATTERNS.iter().fold(content, |content, (regex, replacement)| {
+            regex.replace_all(&content, *replacement).into_owned()
+        });
+        trim(&normalize_whitespace(&html_entity_decode(&strip_tags(&text)))).to_owned()
     }
 }
 
@@ -113,9 +107,8 @@ pub(crate) fn word_count(text: &str) -> usize {
 
 /// Return the object captured inside the first matching JSON fence.
 pub(crate) fn fenced_json(text: &str) -> Option<&str> {
-    static FENCE: LazyLock<Option<Regex>> = LazyLock::new(|| {
-        Regex::new(r"(?is)```(?:json)?[\x09-\x0D ]*(\{.*\})[\x09-\x0D ]*```").ok()
-    });
+    static FENCE: LazyLock<Option<Regex>> =
+        LazyLock::new(|| Regex::new(r"(?is)```(?:json)?[\x09-\x0D ]*(\{.*\})[\x09-\x0D ]*```").ok());
     let capture = FENCE.as_ref()?.captures(text)?.get(1)?;
     Some(trim(capture.as_str()))
 }

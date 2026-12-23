@@ -86,19 +86,15 @@ pub mod schema;
 pub mod transport;
 
 pub use client::{
-    Authentication, Client, ClientOptions, Connection, DEFAULT_REQUEST_TIMEOUT, Limits, Secret,
-    Server, ServerInfo,
+    Authentication, Client, ClientOptions, Connection, DEFAULT_REQUEST_TIMEOUT, Limits, Secret, Server, ServerInfo,
 };
 pub use config::{ImportedServer, ServerKind};
 pub use error::{Challenge, ConfigError, Error, NotFinite};
 pub use oauth::{
-    Authorization, AuthorizationStateStore, ClientIdentity, InMemoryAuthorizationStateStore,
-    InMemoryTokenStore, OAuth, OAuthError, OAuthOptions, PendingAuthorization, StoredToken,
-    TokenStore,
+    Authorization, AuthorizationStateStore, ClientIdentity, InMemoryAuthorizationStateStore, InMemoryTokenStore, OAuth,
+    OAuthError, OAuthOptions, PendingAuthorization, StoredToken, TokenStore,
 };
-pub use pinning::{
-    DefinitionHash, Diff, PinnedSet, ToolDefinition, ToolHints, ToolStatus, definition_hash,
-};
+pub use pinning::{DefinitionHash, Diff, PinnedSet, ToolDefinition, ToolHints, ToolStatus, definition_hash};
 pub use result::{CallToolResponse, NO_CONTENT, Normalized};
 pub use schema::{parameters, translate};
 

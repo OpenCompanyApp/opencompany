@@ -18,8 +18,8 @@ use crate::{
 use super::{
     Binding,
     mounts::{
-        Changed, Mount, Reach, ReachWrite, Write, WriteMode, content, domain_error, entry,
-        not_found, not_readable, not_writable, slug, suffix,
+        Changed, Mount, Reach, ReachWrite, Write, WriteMode, content, domain_error, entry, not_found, not_readable,
+        not_writable, slug, suffix,
     },
     records::staged_read_limit,
     tables::{count, workspace},
@@ -50,18 +50,9 @@ impl Mount for ListsMount {
         }
     }
 
-    async fn stat(
-        &self,
-        actor: &Binding<'_>,
-        path: &str,
-        relative: &str,
-    ) -> Result<Entry, ShellError> {
+    async fn stat(&self, actor: &Binding<'_>, path: &str, relative: &str) -> Result<Entry, ShellError> {
         let view = workspace(actor, path).await?;
-        if relative.is_empty()
-            || ROOT.contains(&relative)
-            || relative == ".trash"
-            || group_route(relative).is_some()
-        {
+        if relative.is_empty() || ROOT.contains(&relative) || relative == ".trash" || group_route(relative).is_some() {
             let mut item = entry(path, FileKind::Directory);
             item.alias = matches!(relative, "by-status" | "by-assignee" | "by-id");
             return Ok(item);
@@ -91,8 +82,7 @@ impl Mount for ListsMount {
                 .collect());
         }
         if relative == "by-status" {
-            let rows =
-                item_collection(actor, &view, path, None, None, false, DISCOVERY_LIMIT).await?;
+            let rows = item_collection(actor, &view, path, None, None, false, DISCOVERY_LIMIT).await?;
             return Ok(rows
                 .into_iter()
                 .map(|row| row.status)
@@ -109,27 +99,13 @@ impl Mount for ListsMount {
                 .map_err(|error| domain_error(path, error))?
                 .into_iter()
                 .take(limit)
-                .map(|person| {
-                    entry(
-                        &format!("{path}/{}", slug(&person.name)),
-                        FileKind::Directory,
-                    )
-                })
+                .map(|person| entry(&format!("{path}/{}", slug(&person.name)), FileKind::Directory))
                 .collect());
         }
         let (rows, aliases) = match relative {
             "projects" => (projects(actor, &view, path).await?, false),
             "by-id" | ".trash" => (
-                item_collection(
-                    actor,
-                    &view,
-                    path,
-                    None,
-                    None,
-                    relative == ".trash",
-                    limit_value,
-                )
-                .await?,
+                item_collection(actor, &view, path, None, None, relative == ".trash", limit_value).await?,
                 true,
             ),
             _ if group_route(relative).is_some() => {
@@ -208,11 +184,7 @@ impl Mount for ListsMount {
         relative: &str,
         ceiling: usize,
     ) -> Result<Content, ShellError> {
-        if ROOT.contains(&relative)
-            || relative.is_empty()
-            || relative == ".trash"
-            || group_route(relative).is_some()
-        {
+        if ROOT.contains(&relative) || relative.is_empty() || relative == ".trash" || group_route(relative).is_some() {
             return Err(not_readable(path));
         }
         let view = workspace(actor, path).await?;
@@ -223,12 +195,7 @@ impl Mount for ListsMount {
         let text = views::item_markdown(&view, &item)
             .await
             .map_err(|error| domain_error(path, error))?;
-        content(
-            path,
-            text.into_bytes(),
-            Some(views::list_version(&item)),
-            ceiling,
-        )
+        content(path, text.into_bytes(), Some(views::list_version(&item)), ceiling)
     }
     async fn write(
         &self,
@@ -247,11 +214,9 @@ impl Mount for ListsMount {
                     mode: WriteMode::Create,
                     version: None,
                 } => text.as_str(),
-                Write::Overwrite {
-                    bytes,
-                    version: None,
-                } => std::str::from_utf8(bytes)
-                    .map_err(|_| ShellError::invalid("List items require UTF-8 markdown."))?,
+                Write::Overwrite { bytes, version: None } => {
+                    std::str::from_utf8(bytes).map_err(|_| ShellError::invalid("List items require UTF-8 markdown."))?
+                }
                 _ => return Err(not_writable(path)),
             };
             actor.require_domain_tool("create_list_item", path).await?;
@@ -260,11 +225,9 @@ impl Mount for ListsMount {
                 return Err(not_writable(path));
             }
             let (front, body) = front_matter(text)?;
-            let fields: ListFields = yaml_serde::from_str(front)
-                .map_err(|_| ShellError::invalid("Invalid list item front matter."))?;
-            let assignee = resolve_assignee(&view, path, fields.assignee)
-                .await?
-                .flatten();
+            let fields: ListFields =
+                yaml_serde::from_str(front).map_err(|_| ShellError::invalid("Invalid list item front matter."))?;
+            let assignee = resolve_assignee(&view, path, fields.assignee).await?.flatten();
             let input = items::NewItem {
                 title: fields
                     .title
@@ -295,9 +258,7 @@ impl Mount for ListsMount {
         if item.is_folder {
             return Err(not_writable(path));
         }
-        if item.creator_id.as_deref() != Some(actor.agent)
-            && item.assignee_id.as_deref() != Some(actor.agent)
-        {
+        if item.creator_id.as_deref() != Some(actor.agent) && item.assignee_id.as_deref() != Some(actor.agent) {
             return Err(ShellError::new(
                 "permission_denied",
                 "The list item must be owned by or assigned to this agent.",
@@ -373,9 +334,7 @@ impl Mount for ListsMount {
         actor.require_domain_tool("update_list_item", path).await?;
         let current = views::list_version(&item);
         if matches!(write, Write::Content { .. } | Write::Overwrite { .. }) && version.is_none() {
-            return Err(ShellError::invalid(
-                "Read the list item and pass its version.",
-            ));
+            return Err(ShellError::invalid("Read the list item and pass its version."));
         }
         if version.as_deref().is_some_and(|version| version != current) {
             return Err(ShellError::new(
@@ -413,15 +372,13 @@ fn group_route(relative: &str) -> Option<(&str, &str)> {
 }
 
 async fn require_leaf(actor: &Binding<'_>, item: &ListItem, path: &str) -> Result<(), ShellError> {
-    items::require_leaf(actor.scope(), &item.id)
-        .await
-        .map_err(|error| {
-            if error.status().as_u16() == 409 {
-                staged_read_limit(path)
-            } else {
-                domain_error(path, error)
-            }
-        })
+    items::require_leaf(actor.scope(), &item.id).await.map_err(|error| {
+        if error.status().as_u16() == 409 {
+            staged_read_limit(path)
+        } else {
+            domain_error(path, error)
+        }
+    })
 }
 
 /// A staged list can be merged exactly when the live result fits the mount's
@@ -439,11 +396,7 @@ async fn item_collection(
         Some(journal) => journal.lock().await.item_drafts(),
         None => Vec::new(),
     };
-    let request = if drafts.is_empty() {
-        limit
-    } else {
-        DISCOVERY_LIMIT
-    };
+    let request = if drafts.is_empty() { limit } else { DISCOVERY_LIMIT };
     let rows = views::items(view, parent, folder, trash, request)
         .await
         .map_err(|error| domain_error(path, error))?;
@@ -473,11 +426,7 @@ async fn item_collection(
     Ok(rows)
 }
 
-async fn projects(
-    actor: &Binding<'_>,
-    view: &WorkspaceView,
-    path: &str,
-) -> Result<Vec<ListItem>, ShellError> {
+async fn projects(actor: &Binding<'_>, view: &WorkspaceView, path: &str) -> Result<Vec<ListItem>, ShellError> {
     Ok(
         item_collection(actor, view, path, None, Some(true), false, DISCOVERY_LIMIT)
             .await?
@@ -493,16 +442,7 @@ async fn children(
     path: &str,
     parent: &str,
 ) -> Result<Vec<ListItem>, ShellError> {
-    item_collection(
-        actor,
-        view,
-        path,
-        Some(parent),
-        None,
-        false,
-        DISCOVERY_LIMIT,
-    )
-    .await
+    item_collection(actor, view, path, Some(parent), None, false, DISCOVERY_LIMIT).await
 }
 
 async fn resolve(
@@ -588,8 +528,7 @@ fn list_entry(path: &str, row: &ListItem) -> Entry {
     } else {
         format!("/lists/by-id/{}", row.id)
     });
-    item.metadata
-        .insert("backend_type".into(), json!("list_item"));
+    item.metadata.insert("backend_type".into(), json!("list_item"));
     item.metadata.insert("backend_id".into(), json!(row.id));
     item
 }
@@ -607,9 +546,7 @@ struct ListFields {
     due_date: Option<Option<laravel::time::civil::Date>>,
 }
 
-fn present<'de, D: serde::Deserializer<'de>, T: serde::Deserialize<'de>>(
-    d: D,
-) -> Result<Option<T>, D::Error> {
+fn present<'de, D: serde::Deserializer<'de>, T: serde::Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
     T::deserialize(d).map(Some)
 }
 
@@ -639,10 +576,7 @@ async fn resolve_assignee(
     let Some(name) = value.filter(|value| !value.is_empty()) else {
         return Ok(Some(None));
     };
-    let members = view
-        .members()
-        .await
-        .map_err(|error| domain_error(path, error))?;
+    let members = view.members().await.map_err(|error| domain_error(path, error))?;
     let matches: Vec<_> = members
         .iter()
         .filter(|person| person.id == name || person.name == name)
@@ -650,9 +584,7 @@ async fn resolve_assignee(
     match matches.as_slice() {
         [person] => Ok(Some(Some(person.id.clone()))),
         [] => Err(ShellError::invalid("Unknown assignee.")),
-        _ => Err(ShellError::invalid(
-            "Assignee name is ambiguous. Use an ID.",
-        )),
+        _ => Err(ShellError::invalid("Assignee name is ambiguous. Use an ID.")),
     }
 }
 
@@ -666,10 +598,7 @@ pub(super) fn changed(path: &str, row: ListItem, status: &'static str) -> Change
 
 /// Round-trip the generated front matter while treating identity and project
 /// fields as read-only. Either the request or the embedded token can pin the base.
-fn edit_front_matter(
-    front: &str,
-    item: &ListItem,
-) -> Result<(ListFields, Option<String>), ShellError> {
+fn edit_front_matter(front: &str, item: &ListItem) -> Result<(ListFields, Option<String>), ShellError> {
     let bad = || ShellError::invalid("Invalid list item front matter.");
     let mut fields: yaml_serde::Mapping = yaml_serde::from_str(front).map_err(|_| bad())?;
     for (field, expected) in [

@@ -63,12 +63,8 @@ pub fn truncate(
         let limit = usize::try_from(config.max_bytes).unwrap_or(0);
         truncated = php::mb_strcut(truncated, limit);
     }
-    let preview =
-        format!("{truncated}\n\n[truncated - full output stored at storage:{storage_path}]");
-    Truncation::Truncate {
-        storage_path,
-        preview,
-    }
+    let preview = format!("{truncated}\n\n[truncated - full output stored at storage:{storage_path}]");
+    Truncation::Truncate { storage_path, preview }
 }
 
 /// The first `count` lines, which is the text up to the `count`-th newline.
@@ -94,15 +90,7 @@ fn newlines(text: &str) -> impl Iterator<Item = usize> + '_ {
 /// for a negative one, never more than the text has.
 fn kept_lines(result: &str, max_lines: i64) -> usize {
     let total = newlines(result).count() as i64 + 1;
-    usize::try_from(
-        if max_lines >= 0 {
-            max_lines
-        } else {
-            total + max_lines
-        }
-        .max(0),
-    )
-    .unwrap_or(0)
+    usize::try_from(if max_lines >= 0 { max_lines } else { total + max_lines }.max(0)).unwrap_or(0)
 }
 
 /// Tool call ids may come from providers and are not guaranteed to be
@@ -110,11 +98,7 @@ fn kept_lines(result: &str, max_lines: i64) -> usize {
 fn safe_id(tool_call_id: &str, random_id: impl FnOnce() -> String) -> String {
     let replaced = php::replace_unsafe_bytes(tool_call_id);
     let safe = php::trim(&replaced).trim_matches('_');
-    if safe.is_empty() {
-        random_id()
-    } else {
-        safe.to_owned()
-    }
+    if safe.is_empty() { random_id() } else { safe.to_owned() }
 }
 
 #[cfg(test)]
@@ -168,7 +152,9 @@ mod tests {
             truncation,
             Truncation::Truncate {
                 storage_path: "agent-tool-results/2026/01/02/tool_call-1.txt".into(),
-                preview: "a\nb\n\n[truncated - full output stored at storage:agent-tool-results/2026/01/02/tool_call-1.txt]".into(),
+                preview:
+                    "a\nb\n\n[truncated - full output stored at storage:agent-tool-results/2026/01/02/tool_call-1.txt]"
+                        .into(),
             }
         );
     }
@@ -176,13 +162,11 @@ mod tests {
     #[test]
     fn bytes_are_cut_on_character_boundaries() {
         let result = "é".repeat(30);
-        let Truncation::Truncate { preview, .. } = truncate(
-            &Value::String(result),
-            "call-1",
-            "2026/01/02",
-            &config(10, 5),
-            || "x".into(),
-        ) else {
+        let Truncation::Truncate { preview, .. } =
+            truncate(&Value::String(result), "call-1", "2026/01/02", &config(10, 5), || {
+                "x".into()
+            })
+        else {
             panic!("expected truncation");
         };
         assert!(preview.starts_with("éé"));

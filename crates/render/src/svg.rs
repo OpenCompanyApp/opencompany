@@ -92,16 +92,9 @@ impl serde::Serialize for SvgError {
 /// a width or a height the drawing is scaled to fit inside that box, keeping
 /// its aspect ratio, and centred on a canvas of exactly that size; the canvas
 /// stays transparent where the drawing does not reach.
-pub fn to_png(
-    svg: &str,
-    options: &PngOptions,
-    limits: &Limits,
-    fonts: &Fonts,
-) -> Result<Png, SvgError> {
+pub fn to_png(svg: &str, options: &PngOptions, limits: &Limits, fonts: &Fonts) -> Result<Png, SvgError> {
     if options.width == Some(0) || options.height == Some(0) {
-        return Err(SvgError::Size(
-            "width and height must be at least 1 pixel".into(),
-        ));
+        return Err(SvgError::Size("width and height must be at least 1 pixel".into()));
     }
     limits.check_input_bytes(svg.len())?;
 
@@ -111,9 +104,7 @@ pub fn to_png(
     let resolver = {
         let oversized = Arc::clone(&oversized);
         ImageHrefResolver {
-            resolve_data: Box::new(move |mime, data, options| {
-                resolve_data(mime, data, options, limits, &oversized)
-            }),
+            resolve_data: Box::new(move |mime, data, options| resolve_data(mime, data, options, limits, &oversized)),
             // No path is ever opened: a file name, a URL or `file://` here
             // resolves to nothing.
             resolve_string: Box::new(|_, _| None),
@@ -126,13 +117,8 @@ pub fn to_png(
         image_href_resolver: resolver,
         ..usvg::Options::default()
     };
-    let tree =
-        usvg::Tree::from_str(svg, &usvg_options).map_err(|err| SvgError::Parse(err.to_string()))?;
-    if let Some(limit) = oversized
-        .lock()
-        .unwrap_or_else(|err| err.into_inner())
-        .take()
-    {
+    let tree = usvg::Tree::from_str(svg, &usvg_options).map_err(|err| SvgError::Parse(err.to_string()))?;
+    if let Some(limit) = oversized.lock().unwrap_or_else(|err| err.into_inner()).take() {
         return Err(limit.into());
     }
 
@@ -154,20 +140,13 @@ pub fn to_png(
         .ok_or_else(|| SvgError::Size(format!("{width}x{height} pixels cannot be allocated")))?;
     resvg::render(
         &tree,
-        tiny_skia::Transform::from_scale(scale as f32, scale as f32)
-            .post_translate(offset_x as f32, offset_y as f32),
+        tiny_skia::Transform::from_scale(scale as f32, scale as f32).post_translate(offset_x as f32, offset_y as f32),
         &mut pixmap.as_mut(),
     );
-    let bytes = pixmap
-        .encode_png()
-        .map_err(|err| SvgError::Encode(err.to_string()))?;
+    let bytes = pixmap.encode_png().map_err(|err| SvgError::Encode(err.to_string()))?;
     limits.check_output_bytes(bytes.len())?;
 
-    Ok(Png {
-        bytes,
-        width,
-        height,
-    })
+    Ok(Png { bytes, width, height })
 }
 
 /// Scale and centring offsets that fit the drawing into the requested canvas.
@@ -177,9 +156,7 @@ fn fit(size: usvg::Size, options: &PngOptions) -> Result<(f64, f64, f64), SvgErr
         if length > 0.0 {
             Ok(f64::from(requested) / length)
         } else {
-            Err(SvgError::Size(
-                "the SVG has no width or height to scale".into(),
-            ))
+            Err(SvgError::Size("the SVG has no width or height to scale".into()))
         }
     };
     Ok(match (options.width, options.height) {
@@ -204,8 +181,7 @@ fn to_pixels(value: f64) -> Result<u32, SvgError> {
             "the image would be {value} pixels, which is not a size a PNG can have"
         )));
     }
-    u32::try_from(rounded as u64)
-        .map_err(|_| SvgError::Size("the image is too large for a PNG".into()))
+    u32::try_from(rounded as u64).map_err(|_| SvgError::Size("the image is too large for a PNG".into()))
 }
 
 /// The parser's data-URL resolver, refusing images beyond the limits.
@@ -222,10 +198,7 @@ fn resolve_data(
 ) -> Option<ImageKind> {
     let kind = ImageHrefResolver::default_data_resolver()(mime, data, options)?;
     let (width, height) = match &kind {
-        ImageKind::SVG(tree) => (
-            tree.size().width().ceil() as u32,
-            tree.size().height().ceil() as u32,
-        ),
+        ImageKind::SVG(tree) => (tree.size().width().ceil() as u32, tree.size().height().ceil() as u32),
         raster => header_size(raster)?,
     };
     if let Err(limit) = limits.check_image(width, height) {
@@ -241,10 +214,7 @@ fn resolve_data(
 /// `(width, height)` from the header of a PNG, JPEG, GIF or WebP buffer.
 fn header_size(kind: &ImageKind) -> Option<(u32, u32)> {
     let data = match kind {
-        ImageKind::JPEG(data)
-        | ImageKind::PNG(data)
-        | ImageKind::GIF(data)
-        | ImageKind::WEBP(data) => data,
+        ImageKind::JPEG(data) | ImageKind::PNG(data) | ImageKind::GIF(data) | ImageKind::WEBP(data) => data,
         ImageKind::SVG(_) => return None,
     };
     image::ImageReader::new(Cursor::new(data.as_slice()))

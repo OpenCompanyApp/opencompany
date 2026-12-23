@@ -33,10 +33,7 @@ use crate::{
 
 /// Read every setting now, so a wrong value stops the start instead of a later request.
 /// The returned function registers the services once Laravel builds its container.
-pub(crate) fn from_env(
-    env: &Env,
-    database: &Url,
-) -> Result<impl FnOnce(&mut Registrar) + use<>, Box<dyn Error>> {
+pub(crate) fn from_env(env: &Env, database: &Url) -> Result<impl FnOnce(&mut Registrar) + use<>, Box<dyn Error>> {
     let vault = Arc::new(Vault::from_env(env));
     let codex = Arc::new(Codex::from_env(env)?);
     let mcp = Mcp::from_env(env, Arc::clone(&vault))?;

@@ -137,17 +137,11 @@ mod tests {
              \"location\":{\"file\":\"/main.typ\",\"line\":3,\"column\":5},\
              \"hints\":[\"did you mean `y`?\"]}"
         );
-        assert_eq!(
-            serde_json::from_str::<Diagnostic>(&json).unwrap(),
-            diagnostic
-        );
+        assert_eq!(serde_json::from_str::<Diagnostic>(&json).unwrap(), diagnostic);
         assert_eq!(
             diagnostic.to_string(),
             "error: unknown variable: x (at /main.typ:3:5)\n  hint: did you mean `y`?"
         );
-        assert_eq!(
-            Diagnostic::warning("low ink").to_string(),
-            "warning: low ink"
-        );
+        assert_eq!(Diagnostic::warning("low ink").to_string(), "warning: low ink");
     }
 }

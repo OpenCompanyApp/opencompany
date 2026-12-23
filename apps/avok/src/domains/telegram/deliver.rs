@@ -6,9 +6,7 @@ use laravel::{
     str::Uuid,
     time::{Span, Timestamp},
 };
-use opencompany_channels::{
-    Adapter, Card, Content, Delivered, Destination, Error, Outbound, RichText, SendOptions,
-};
+use opencompany_channels::{Adapter, Card, Content, Delivered, Destination, Error, Outbound, RichText, SendOptions};
 use serde::{Deserialize, Serialize};
 
 use super::settings::{ChatAdapterSettings, StoredSettings, TelegramSettings};
@@ -45,13 +43,9 @@ pub fn parts(text: &str) -> Vec<&str> {
 pub fn retry_delay(error: &Error) -> Option<i64> {
     match error {
         Error::RateLimited { retry_after } => Some(retry_after.map_or(15, |delay| {
-            i64::try_from(
-                delay
-                    .as_secs()
-                    .saturating_add(u64::from(delay.subsec_nanos() != 0)),
-            )
-            .unwrap_or(i64::MAX)
-            .max(1)
+            i64::try_from(delay.as_secs().saturating_add(u64::from(delay.subsec_nanos() != 0)))
+                .unwrap_or(i64::MAX)
+                .max(1)
         })),
         _ => None,
     }
@@ -169,10 +163,7 @@ pub(super) async fn record_notice(
         key,
         Payload {
             to: to.clone(),
-            operation: Operation::Text {
-                text,
-                reply_to: None,
-            },
+            operation: Operation::Text { text, reply_to: None },
             binding: None,
             local_message: None,
         },
@@ -198,10 +189,7 @@ pub(super) async fn record_digest(
         key,
         Payload {
             to: lane.destination(),
-            operation: Operation::Text {
-                text,
-                reply_to: None,
-            },
+            operation: Operation::Text { text, reply_to: None },
             binding: Some(ReplyBinding {
                 lane: lane.id,
                 channel: channel.to_owned(),
@@ -339,10 +327,7 @@ impl SendDelivery {
     /// adapter's typed result. Secrets and provider body text stay off the queue.
     async fn handle(self, attempt: &Attempt) -> laravel::Result<()> {
         let scope = WorkspaceScope::new(self.workspace);
-        let row = match scope
-            .serialize(async || admit(&scope, self.id).await)
-            .await?
-        {
+        let row = match scope.serialize(async || admit(&scope, self.id).await).await? {
             Admission::Wait(delay) => {
                 attempt.release(Span::new().seconds(delay));
                 return Ok(());
@@ -381,9 +366,7 @@ impl SendDelivery {
             })
             .await?;
         if let Some(when) = due {
-            attempt.release(
-                Span::new().seconds((when.as_second() - Timestamp::now().as_second()).max(1)),
-            );
+            attempt.release(Span::new().seconds((when.as_second() - Timestamp::now().as_second()).max(1)));
         }
         Ok(())
     }
@@ -391,11 +374,7 @@ impl SendDelivery {
 
 /// Preserve the Telegram message ID as a thread anchor for future replies.
 /// Only an exact runtime-produced message can be attached to a lane.
-async fn map_reply(
-    scope: &WorkspaceScope,
-    delivery: &telegram::Delivery,
-    external_id: &str,
-) -> laravel::Result<()> {
+async fn map_reply(scope: &WorkspaceScope, delivery: &telegram::Delivery, external_id: &str) -> laravel::Result<()> {
     let Some(value) = delivery.request_payload.as_ref() else {
         return Ok(());
     };
@@ -403,22 +382,17 @@ async fn map_reply(
     let (Some(binding), Some(message)) = (payload.binding, payload.local_message) else {
         return Ok(());
     };
-    let Some(lane) = telegram::conversation(scope, binding.lane)
-        .await?
-        .filter(|lane| {
-            lane.channel_id.as_deref() == Some(binding.channel.as_str())
-                && lane.integration_setting_id == delivery.integration_setting_id
-                && lane.destination() == payload.to
-        })
-    else {
+    let Some(lane) = telegram::conversation(scope, binding.lane).await?.filter(|lane| {
+        lane.channel_id.as_deref() == Some(binding.channel.as_str())
+            && lane.integration_setting_id == delivery.integration_setting_id
+            && lane.destination() == payload.to
+    }) else {
         return Ok(());
     };
     if telegram::mapping_for_external(scope, &lane, external_id)
         .await?
         .is_none()
-        && chat::message(scope, &binding.channel, &message)
-            .await?
-            .is_some()
+        && chat::message(scope, &binding.channel, &message).await?.is_some()
     {
         telegram::map_message(
             scope,
@@ -489,8 +463,7 @@ async fn send(
         return Ok(None);
     };
     let mut payload: Payload =
-        serde_json::from_value(row.request_payload.clone().ok_or(SendError::Local)?)
-            .map_err(|_| SendError::Local)?;
+        serde_json::from_value(row.request_payload.clone().ok_or(SendError::Local)?).map_err(|_| SendError::Local)?;
     if let Some(binding) = &payload.binding {
         let lane = telegram::conversation(scope, binding.lane)
             .await
@@ -522,18 +495,10 @@ async fn send(
             if let Operation::Approval { id, card, expires } = &mut payload.operation {
                 let row = crate::models::runtime::find_approval(scope, id)
                     .await?
-                    .filter(|row| {
-                        row.status == "pending"
-                            && row.channel_id.as_deref() == Some(&binding.channel)
-                    })
+                    .filter(|row| row.status == "pending" && row.channel_id.as_deref() == Some(&binding.channel))
                     .ok_or_else(crate::domains::chat::not_found)?;
                 if *expires <= Timestamp::now()
-                    || !crate::domains::work::approvals::can_resolve(
-                        &workspace,
-                        &binding.human,
-                        &row,
-                    )
-                    .await?
+                    || !crate::domains::work::approvals::can_resolve(&workspace, &binding.human, &row).await?
                 {
                     card.buttons.clear();
                 }

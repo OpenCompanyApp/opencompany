@@ -17,10 +17,8 @@ fn fixture(name: &str) -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../tests/conformance/mcp")
         .join(format!("{name}.json"));
-    let text = std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("reading {}: {error}", path.display()));
-    serde_json::from_str(&text)
-        .unwrap_or_else(|error| panic!("parsing {}: {error}", path.display()))
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("reading {}: {error}", path.display()));
+    serde_json::from_str(&text).unwrap_or_else(|error| panic!("parsing {}: {error}", path.display()))
 }
 
 fn cases<'a>(document: &'a Value, format: &str) -> &'a [Value] {
@@ -36,13 +34,9 @@ fn php_equal(actual: &Value, expected: &Value) -> bool {
     match (actual, expected) {
         (Value::Array(a), Value::Object(b)) => a.is_empty() && b.is_empty(),
         (Value::Object(a), Value::Array(b)) => a.is_empty() && b.is_empty(),
-        (Value::Array(a), Value::Array(b)) => {
-            a.len() == b.len() && a.iter().zip(b).all(|(x, y)| php_equal(x, y))
-        }
+        (Value::Array(a), Value::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(x, y)| php_equal(x, y)),
         (Value::Object(a), Value::Object(b)) => {
-            a.len() == b.len()
-                && a.iter()
-                    .all(|(key, x)| b.get(key).is_some_and(|y| php_equal(x, y)))
+            a.len() == b.len() && a.iter().all(|(key, x)| b.get(key).is_some_and(|y| php_equal(x, y)))
         }
         _ => actual == expected,
     }
@@ -150,12 +144,7 @@ fn result_normalization_matches_php() {
             .expect("the recorded raw value is a valid result")
             .expect("the recorded raw value is a complete result")
             .raw;
-        assert_php_equal(
-            case,
-            normalized.raw.clone(),
-            &php_raw,
-            "raw (through the typed model)",
-        );
+        assert_php_equal(case, normalized.raw.clone(), &php_raw, "raw (through the typed model)");
         compared += 1;
     }
     assert!(compared >= 10, "the fixture lost cases: {compared}");

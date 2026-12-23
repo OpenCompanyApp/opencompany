@@ -76,15 +76,7 @@ impl<'a> WorkAccess<'a> {
         channel: Option<&str>,
         body: Value,
     ) -> laravel::Result<()> {
-        append_for_human(
-            self.workspace,
-            self.principal.id(),
-            kind,
-            route,
-            channel,
-            body,
-        )
-        .await
+        append_for_human(self.workspace, self.principal.id(), kind, route, channel, body).await
     }
 }
 
@@ -135,16 +127,9 @@ pub(crate) fn actor(person: &Participant) -> Value {
 }
 
 /// Resolve an embedded actor through workspace membership or agent ownership.
-pub(crate) async fn resolve_actor(
-    scope: &WorkspaceScope,
-    id: Option<&str>,
-) -> laravel::Result<Value> {
+pub(crate) async fn resolve_actor(scope: &WorkspaceScope, id: Option<&str>) -> laravel::Result<Value> {
     match id {
-        Some(id) => Ok(participant(scope, id)
-            .await?
-            .as_ref()
-            .map(actor)
-            .unwrap_or(Value::Null)),
+        Some(id) => Ok(participant(scope, id).await?.as_ref().map(actor).unwrap_or(Value::Null)),
         None => Ok(Value::Null),
     }
 }

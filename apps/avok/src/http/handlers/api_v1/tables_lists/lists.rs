@@ -9,8 +9,7 @@ use laravel::{
 use serde_json::{Value, json};
 
 use super::{
-    Body, Input, Path, bounded, choice, created, json_page, key, parse_page, query_fields, replay,
-    response, timestamp,
+    Body, Input, Path, bounded, choice, created, json_page, key, parse_page, query_fields, replay, response, timestamp,
 };
 use crate::{
     domains::{
@@ -76,10 +75,7 @@ fn decimal_number(value: Option<Decimal>) -> Option<serde_json::Number> {
     value.and_then(|number| number.to_string().parse().ok())
 }
 
-pub(crate) async fn items_index(
-    workspace: AuthorizedWorkspace,
-    request: Request,
-) -> Result<Json<CursorPage<Value>>> {
+pub(crate) async fn items_index(workspace: AuthorizedWorkspace, request: Request) -> Result<Json<CursorPage<Value>>> {
     let query = query_fields(&request);
     let page = parse_page(&query)?;
     let state = choice(
@@ -96,8 +92,7 @@ pub(crate) async fn items_index(
         .map(|value| bounded("parent_id", value, 255))
         .transpose()?;
     let scope = workspace.scope();
-    let page =
-        repository::item_page(scope, state == "trashed", folder, parent.as_deref(), page).await?;
+    let page = repository::item_page(scope, state == "trashed", folder, parent.as_deref(), page).await?;
     let mut data = Vec::new();
     for row in page.data {
         data.push(item_resource(scope, row).await?);
@@ -152,11 +147,7 @@ fn edit(input: &Input, title_required: bool, patch: bool) -> Result<ItemEdit> {
         channel_id: input.nullable_text("channel_id", 255)?,
         due_date: date,
         collaborator_ids: collaborators,
-        position: if patch {
-            input.position("position")?
-        } else {
-            None
-        },
+        position: if patch { input.position("position")? } else { None },
     })
 }
 
@@ -171,9 +162,7 @@ fn new_item(edit: ItemEdit, is_folder: bool, template: Option<&ListTemplate>) ->
             .unwrap_or_else(|| template.and_then(|t| t.default_description.clone())),
         parent_id: edit.parent_id.flatten(),
         status: edit.status,
-        priority: edit
-            .priority
-            .or_else(|| template.map(|t| t.default_priority.clone())),
+        priority: edit.priority.or_else(|| template.map(|t| t.default_priority.clone())),
         assignee_id: edit
             .assignee_id
             .unwrap_or_else(|| template.and_then(|t| t.default_assignee_id.clone())),
@@ -184,11 +173,7 @@ fn new_item(edit: ItemEdit, is_folder: bool, template: Option<&ListTemplate>) ->
     }
 }
 
-pub(crate) async fn item_store(
-    workspace: AuthorizedWorkspace,
-    principal: Principal,
-    request: Request,
-) -> Result<Body> {
+pub(crate) async fn item_store(workspace: AuthorizedWorkspace, principal: Principal, request: Request) -> Result<Body> {
     let input = Input::request(&request)?;
     let item = new_item(
         edit(&input, true, false)?,
@@ -198,29 +183,17 @@ pub(crate) async fn item_store(
     let log = laravel::resolve::<EventLog>().await?;
     let editor = Editor::human(&workspace, principal.id(), &log);
     check_new_item(&editor, &item).await?;
-    replay::command(
-        workspace.scope(),
-        principal.id(),
-        &request,
-        input.payload(),
-        || {
-            Box::pin(async {
-                let row = items::create_item(&editor, item).await?;
-                Ok(created(item_resource(workspace.scope(), row).await?))
-            })
-        },
-    )
+    replay::command(workspace.scope(), principal.id(), &request, input.payload(), || {
+        Box::pin(async {
+            let row = items::create_item(&editor, item).await?;
+            Ok(created(item_resource(workspace.scope(), row).await?))
+        })
+    })
     .await
 }
 
 async fn check_new_item(editor: &Editor<'_>, item: &NewItem) -> Result<()> {
-    items::check_parent(
-        editor.scope(),
-        item.parent_id.as_deref(),
-        item.is_folder,
-        None,
-    )
-    .await?;
+    items::check_parent(editor.scope(), item.parent_id.as_deref(), item.is_folder, None).await?;
     items::check_references(
         editor,
         item.assignee_id.as_deref(),
@@ -267,17 +240,9 @@ pub(crate) async fn item_destroy(
     .await
 }
 
-pub(crate) async fn item_restore(
-    workspace: AuthorizedWorkspace,
-    principal: Principal,
-    path: Path,
-) -> Result<Body> {
+pub(crate) async fn item_restore(workspace: AuthorizedWorkspace, principal: Principal, path: Path) -> Result<Body> {
     let log = laravel::resolve::<EventLog>().await?;
-    let row = items::restore_item(
-        &Editor::human(&workspace, principal.id(), &log),
-        key(&path, "item")?,
-    )
-    .await?;
+    let row = items::restore_item(&Editor::human(&workspace, principal.id(), &log), key(&path, "item")?).await?;
     Ok(response(item_resource(workspace.scope(), row).await?))
 }
 
@@ -338,24 +303,14 @@ pub(crate) async fn comment_store(
     {
         return Err(laravel::abort(404));
     }
-    replay::command(
-        workspace.scope(),
-        principal.id(),
-        &request,
-        input.payload(),
-        || {
-            Box::pin(async {
-                let row = list_settings::add_comment(
-                    &Editor::human(&workspace, principal.id(), &log),
-                    item,
-                    content,
-                    reply,
-                )
-                .await?;
-                Ok(created(comment_resource(row)))
-            })
-        },
-    )
+    replay::command(workspace.scope(), principal.id(), &request, input.payload(), || {
+        Box::pin(async {
+            let row =
+                list_settings::add_comment(&Editor::human(&workspace, principal.id(), &log), item, content, reply)
+                    .await?;
+            Ok(created(comment_resource(row)))
+        })
+    })
     .await
 }
 
@@ -405,22 +360,12 @@ pub(crate) async fn status_store(
         is_default: false,
     };
     let log = laravel::resolve::<EventLog>().await?;
-    replay::command(
-        workspace.scope(),
-        principal.id(),
-        &request,
-        input.payload(),
-        || {
-            Box::pin(async {
-                let status = list_settings::create_status(
-                    &Editor::human(&workspace, principal.id(), &log),
-                    fields,
-                )
-                .await?;
-                Ok(created(status_resource(status)))
-            })
-        },
-    )
+    replay::command(workspace.scope(), principal.id(), &request, input.payload(), || {
+        Box::pin(async {
+            let status = list_settings::create_status(&Editor::human(&workspace, principal.id(), &log), fields).await?;
+            Ok(created(status_resource(status)))
+        })
+    })
     .await
 }
 
@@ -483,8 +428,7 @@ pub(crate) async fn statuses_order(
         .map(|p| (p.id, p.position))
         .collect();
     let log = laravel::resolve::<EventLog>().await?;
-    list_settings::order_statuses(&Editor::human(&workspace, principal.id(), &log), positions)
-        .await?;
+    list_settings::order_statuses(&Editor::human(&workspace, principal.id(), &log), positions).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -511,10 +455,7 @@ pub(crate) async fn template_show(workspace: AuthorizedWorkspace, path: Path) ->
     )))
 }
 
-fn template_edit(
-    input: &Input,
-    create: bool,
-) -> Result<impl FnOnce(Option<ListTemplate>) -> TemplateFields + use<>> {
+fn template_edit(input: &Input, create: bool) -> Result<impl FnOnce(Option<ListTemplate>) -> TemplateFields + use<>> {
     let name = input.text("name", create, 255)?;
     let title = input.text("default_title", create, 255)?;
     let description = input.nullable_text("description", usize::MAX)?;
@@ -544,9 +485,7 @@ fn template_edit(
                         .as_f64()
                         .is_some_and(|cost| (0.0..=9999999999.99).contains(&cost))
                         && !text.contains(['e', 'E'])
-                        && text
-                            .split_once('.')
-                            .is_none_or(|(_, digits)| digits.len() <= 2);
+                        && text.split_once('.').is_none_or(|(_, digits)| digits.len() <= 2);
                     if valid && let Ok(decimal) = text.parse::<Decimal>() {
                         return Ok(decimal);
                     }
@@ -590,9 +529,7 @@ fn template_edit(
         fields.default_priority = priority.unwrap_or(fields.default_priority);
         fields.default_assignee_id = assignee.unwrap_or(fields.default_assignee_id);
         fields.estimated_cost = cost.unwrap_or(fields.estimated_cost);
-        fields.tags = tags
-            .map(|tags| tags.map(|tags| json!(tags)))
-            .unwrap_or(fields.tags);
+        fields.tags = tags.map(|tags| tags.map(|tags| json!(tags))).unwrap_or(fields.tags);
         fields.is_active = is_active.unwrap_or(fields.is_active);
         fields
     })
@@ -608,18 +545,12 @@ pub(crate) async fn template_store(
     let log = laravel::resolve::<EventLog>().await?;
     let editor = Editor::human(&workspace, principal.id(), &log);
     items::check_references(&editor, fields.default_assignee_id.as_deref(), None, &[]).await?;
-    replay::command(
-        workspace.scope(),
-        principal.id(),
-        &request,
-        input.payload(),
-        || {
-            Box::pin(async {
-                let row = list_settings::save_template(&editor, None, |_| fields).await?;
-                Ok(created(template_resource(row)))
-            })
-        },
-    )
+    replay::command(workspace.scope(), principal.id(), &request, input.payload(), || {
+        Box::pin(async {
+            let row = list_settings::save_template(&editor, None, |_| fields).await?;
+            Ok(created(template_resource(row)))
+        })
+    })
     .await
 }
 
@@ -668,28 +599,16 @@ pub(crate) async fn template_item(
     let template = repository::template(workspace.scope(), id).await?;
     let editor = Editor::human(&workspace, principal.id(), &log);
     check_new_item(&editor, &new_item(edit.clone(), false, Some(&template))).await?;
-    replay::command(
-        workspace.scope(),
-        principal.id(),
-        &request,
-        input.payload(),
-        || {
-            Box::pin(async {
-                let row = list_settings::instantiate(&editor, id, |template| {
-                    new_item(edit, false, Some(template))
-                })
-                .await?;
-                Ok(created(item_resource(workspace.scope(), row).await?))
-            })
-        },
-    )
+    replay::command(workspace.scope(), principal.id(), &request, input.payload(), || {
+        Box::pin(async {
+            let row = list_settings::instantiate(&editor, id, |template| new_item(edit, false, Some(template))).await?;
+            Ok(created(item_resource(workspace.scope(), row).await?))
+        })
+    })
     .await
 }
 
-pub(crate) async fn assignees(
-    workspace: AuthorizedWorkspace,
-    request: Request,
-) -> Result<Json<CursorPage<Value>>> {
+pub(crate) async fn assignees(workspace: AuthorizedWorkspace, request: Request) -> Result<Json<CursorPage<Value>>> {
     let page = parse_page(&query_fields(&request))?;
     let users = workspaces::list_participants(workspace.scope()).await?;
     let page = page_directory(users, page, |user| (user.name.clone(), user.id.clone()))?;
@@ -715,9 +634,7 @@ pub(crate) async fn channels(
         .into_iter()
         .filter(|channel| !routine_channels.contains(&channel.id))
         .collect();
-    let page = page_directory(visible, page, |channel| {
-        (channel.id.clone(), channel.id.clone())
-    })?;
+    let page = page_directory(visible, page, |channel| (channel.id.clone(), channel.id.clone()))?;
     Ok(json_page(
         page,
         |channel| json!({"id": channel.id, "name": channel.name, "type": channel.r#type}),

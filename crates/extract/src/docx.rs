@@ -27,10 +27,7 @@ const MAIN: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main
 const MARKUP: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
 
 /// Projects the document body, then its footnotes and endnotes.
-pub(crate) fn extract(
-    archive: &mut Archive<'_>,
-    budget: OutputBudget,
-) -> Result<Output, DocumentError> {
+pub(crate) fn extract(archive: &mut Archive<'_>, budget: OutputBudget) -> Result<Output, DocumentError> {
     let document = archive
         .read("word/document.xml")?
         .ok_or_else(|| DocumentError::Malformed {
@@ -85,13 +82,9 @@ impl ListFormat {
             Self::Bullet | Self::None => "-".to_string(),
             Self::Decimal => format!("{n}."),
             Self::LowerLetter => letters(n).unwrap_or_else(|| format!("{n}.")),
-            Self::UpperLetter => {
-                letters(n).map_or_else(|| format!("{n}."), |text| text.to_uppercase())
-            }
+            Self::UpperLetter => letters(n).map_or_else(|| format!("{n}."), |text| text.to_uppercase()),
             Self::LowerRoman => numerals(n).unwrap_or_else(|| format!("{n}.")),
-            Self::UpperRoman => {
-                numerals(n).map_or_else(|| format!("{n}."), |text| text.to_uppercase())
-            }
+            Self::UpperRoman => numerals(n).map_or_else(|| format!("{n}."), |text| text.to_uppercase()),
         }
     }
 }
@@ -108,9 +101,7 @@ fn letters(mut n: u32) -> Option<String> {
         n /= 26;
     }
     out.reverse();
-    String::from_utf8(out)
-        .ok()
-        .map(|letters| format!("{letters}."))
+    String::from_utf8(out).ok().map(|letters| format!("{letters}."))
 }
 
 /// `n` as Roman numerals; `None` past 3999.
@@ -200,8 +191,7 @@ impl Styles {
             match xml.read()? {
                 Event::Start(start) if is(xml.namespaces(), start.name(), "style") => {
                     style = Some((
-                        attribute(&xml, &start, "styleId")?
-                            .map_or_else(String::new, |v| v.into_owned()),
+                        attribute(&xml, &start, "styleId")?.map_or_else(String::new, |v| v.into_owned()),
                         None,
                         0,
                     ));
@@ -265,8 +255,7 @@ fn parse_numbering(numbering: Option<&[u8]>) -> Result<Numbering, DocumentError>
     loop {
         match xml.read()? {
             Event::Start(start) if is(xml.namespaces(), start.name(), "abstractNum") => {
-                abstract_id = attribute(&xml, &start, "abstractNumId")?
-                    .map_or_else(String::new, |v| v.into_owned());
+                abstract_id = attribute(&xml, &start, "abstractNumId")?.map_or_else(String::new, |v| v.into_owned());
                 levels.clear();
             }
             Event::Start(start) if is(xml.namespaces(), start.name(), "num") => {
@@ -280,21 +269,17 @@ fn parse_numbering(numbering: Option<&[u8]>) -> Result<Numbering, DocumentError>
             Event::Empty(empty) => {
                 let ns = xml.namespaces();
                 if ns.is(empty.name(), MAIN, "numFmt") {
-                    let format =
-                        attribute(&xml, &empty, "val")?.map_or(String::new(), |v| v.into_owned());
+                    let format = attribute(&xml, &empty, "val")?.map_or(String::new(), |v| v.into_owned());
                     levels.resize(levels.len().max(level + 1), ListFormat::Bullet);
                     levels[level] = ListFormat::parse(&format);
                 } else if ns.is(empty.name(), MAIN, "abstractNumId")
-                    && let (Some(num_id), Some(target)) =
-                        (num_id.take(), attribute(&xml, &empty, "val")?)
+                    && let (Some(num_id), Some(target)) = (num_id.take(), attribute(&xml, &empty, "val")?)
                 {
                     result.nums.insert(num_id, target.into_owned());
                 }
             }
             Event::End(end) if is(xml.namespaces(), end.name(), "abstractNum") => {
-                result
-                    .abstracts
-                    .insert(abstract_id.clone(), levels.split_off(0));
+                result.abstracts.insert(abstract_id.clone(), levels.split_off(0));
                 abstract_id.clear();
             }
             Event::Eof => break,
@@ -450,9 +435,7 @@ impl<'a> Renderer<'a> {
                         .is_some_and(|id| id >= 0);
                     note = is_note.then(String::new);
                 }
-                Event::Start(start) if is(xml.namespaces(), start.name(), "t") => {
-                    reading_text = true
-                }
+                Event::Start(start) if is(xml.namespaces(), start.name(), "t") => reading_text = true,
                 Event::End(end) if is(xml.namespaces(), end.name(), "t") => reading_text = false,
                 Event::Text(raw) if reading_text => {
                     if let Some(note) = note.as_mut() {
@@ -465,8 +448,7 @@ impl<'a> Renderer<'a> {
                     }
                 }
                 Event::End(end)
-                    if is(xml.namespaces(), end.name(), "footnote")
-                        || is(xml.namespaces(), end.name(), "endnote") =>
+                    if is(xml.namespaces(), end.name(), "footnote") || is(xml.namespaces(), end.name(), "endnote") =>
                 {
                     if let Some(text) = note.take() {
                         let text = collapse(&text);
@@ -516,9 +498,7 @@ impl<'a> Renderer<'a> {
 
     /// Paragraphs preserve their boundaries when added to a table cell.
     fn text_target(&mut self) -> Option<&mut String> {
-        self.paragraphs
-            .last_mut()
-            .map(|paragraph| &mut paragraph.text)
+        self.paragraphs.last_mut().map(|paragraph| &mut paragraph.text)
     }
 
     fn start(&mut self, xml: &Xml<'_>, start: &BytesStart<'_>) -> Result<(), DocumentError> {
@@ -634,10 +614,7 @@ impl<'a> Renderer<'a> {
             .outline
             .or_else(|| self.styles.heading_level(&paragraph.style));
         let (block, is_list) = match (heading, list) {
-            (Some(level), _) => (
-                format!("{} {text}", "#".repeat(usize::from(level.min(6)))),
-                false,
-            ),
+            (Some(level), _) => (format!("{} {text}", "#".repeat(usize::from(level.min(6)))), false),
             (None, Some(list)) => (self.list_item(&list, &text), true),
             (None, None) => (text, false),
         };
@@ -723,14 +700,8 @@ mod tests {
                 "word/document.xml",
                 document(&format!(
                     "{}{}",
-                    paragraph(
-                        "<w:pStyle w:val=\"berschrift1\"/>",
-                        &run("Titel").replace("w:", "q:")
-                    ),
-                    paragraph(
-                        "",
-                        &format!("{}{}", run("Hallo "), run("Welt").replace("w:", "q:"))
-                    )
+                    paragraph("<w:pStyle w:val=\"berschrift1\"/>", &run("Titel").replace("w:", "q:")),
+                    paragraph("", &format!("{}{}", run("Hallo "), run("Welt").replace("w:", "q:")))
                 ))
                 .as_bytes(),
             ),
@@ -775,9 +746,7 @@ mod tests {
             <w:num w:numId=\"9\"><w:abstractNumId w:val=\"404\"/></w:num></w:numbering>";
         let item = |num: u8, level: u8, text: &str| {
             paragraph(
-                &format!(
-                    "<w:numPr><w:ilvl w:val=\"{level}\"/><w:numId w:val=\"{num}\"/></w:numPr>"
-                ),
+                &format!("<w:numPr><w:ilvl w:val=\"{level}\"/><w:numId w:val=\"{num}\"/></w:numPr>"),
                 &run(text),
             )
         };
@@ -805,8 +774,7 @@ mod tests {
     // break out of the column.
     #[test]
     fn a_table_nested_in_a_cell_stays_inside_the_cell() {
-        let inner =
-            "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Inner</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
+        let inner = "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Inner</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
         let text = render(&[(
             "word/document.xml",
             document(&format!(
@@ -815,10 +783,7 @@ mod tests {
             ))
             .as_bytes(),
         )]);
-        assert_eq!(
-            text,
-            "| Outer |\n| --- |\n| \\| Inner \\|<br>\\| --- \\| |\n"
-        );
+        assert_eq!(text, "| Outer |\n| --- |\n| \\| Inner \\|<br>\\| --- \\| |\n");
     }
 
     // Word writes every text box twice, once per `mc:AlternateContent` branch; only the

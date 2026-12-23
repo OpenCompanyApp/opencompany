@@ -17,12 +17,10 @@ pub use runtime::cancel_response_task;
 
 pub use access::{ChatAccess, invalid, not_found};
 pub use attachments::{CHAT_UPLOAD_LIMIT, resolve_attachment, stage_upload};
-pub use channels::{
-    create_channel, join_channel, leave_channel, mark_read, open_direct, unread_count,
-};
+pub use channels::{create_channel, join_channel, leave_channel, mark_read, open_direct, unread_count};
 pub use messages::{
-    MessageActor, add_reaction, delete_message, edit_message, get_message, history, pin_message,
-    post_message, remove_reaction, search_messages,
+    MessageActor, add_reaction, delete_message, edit_message, get_message, history, pin_message, post_message,
+    remove_reaction, search_messages,
 };
 pub use presence::publish_member_presence;
 
@@ -111,9 +109,7 @@ impl InvalidDraft {
 impl fmt::Display for InvalidDraft {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::Content => {
-                "Provide message text or an attachment. Text must be at most 100,000 characters."
-            }
+            Self::Content => "Provide message text or an attachment. Text must be at most 100,000 characters.",
             Self::Reply => "The reply ID is invalid.",
             Self::Attachments => "Supply at most 10 distinct attachment IDs.",
         })
@@ -130,20 +126,11 @@ pub struct MentionCandidate<'a> {
 
 /// Match case-insensitive display names for the supplied candidates. IDs are
 /// returned once in stable order. A mention never targets the sender.
-pub fn mentioned_participants<'a>(
-    content: &str,
-    sender: &str,
-    candidates: &[MentionCandidate<'a>],
-) -> Vec<&'a str> {
+pub fn mentioned_participants<'a>(content: &str, sender: &str, candidates: &[MentionCandidate<'a>]) -> Vec<&'a str> {
     let lowercase = content.to_lowercase();
     let mentions: Vec<_> = lowercase
         .match_indices('@')
-        .filter(|(index, _)| {
-            !lowercase[..*index]
-                .chars()
-                .next_back()
-                .is_some_and(name_character)
-        })
+        .filter(|(index, _)| !lowercase[..*index].chars().next_back().is_some_and(name_character))
         .map(|(index, _)| &lowercase[index + 1..])
         .collect();
 

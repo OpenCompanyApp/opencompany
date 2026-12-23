@@ -47,11 +47,7 @@ impl Causality {
     }
 
     /// Advance the chain, preserving its last event link if none is supplied.
-    pub fn next(
-        self,
-        log: &EventLog,
-        parent_event_id: Option<Uuid>,
-    ) -> Result<Self, CausalityDepthExceeded> {
+    pub fn next(self, log: &EventLog, parent_event_id: Option<Uuid>) -> Result<Self, CausalityDepthExceeded> {
         let depth = self.depth.checked_add(1).ok_or(CausalityDepthExceeded {
             max_depth: log.max_depth,
         })?;

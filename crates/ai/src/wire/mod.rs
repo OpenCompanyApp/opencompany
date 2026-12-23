@@ -18,11 +18,7 @@ pub(crate) struct RequestBody {
 }
 
 /// Select the body shape and endpoint without resolving credentials or doing I/O.
-pub(crate) fn request(
-    provider: &ProviderInfo,
-    turn: &ChatRequest,
-    stream: bool,
-) -> Result<RequestBody, AiError> {
+pub(crate) fn request(provider: &ProviderInfo, turn: &ChatRequest, stream: bool) -> Result<RequestBody, AiError> {
     if turn.model.trim().is_empty() {
         return Err(AiError::InvalidRequest("model must be specified"));
     }
@@ -34,11 +30,7 @@ pub(crate) fn request(
         ),
         // The ChatGPT backend requires SSE even when the caller uses generate().
         ApiFormat::Responses => ("responses".into(), responses::request(turn)?, true),
-        ApiFormat::Anthropic => (
-            "messages".into(),
-            anthropic::request(provider, turn, stream)?,
-            stream,
-        ),
+        ApiFormat::Anthropic => ("messages".into(), anthropic::request(provider, turn, stream)?, stream),
         ApiFormat::Gemini => {
             let model = gemini::model_id(&turn.model)?;
             let method = if stream {
@@ -46,17 +38,11 @@ pub(crate) fn request(
             } else {
                 "generateContent"
             };
-            (
-                format!("models/{model}:{method}"),
-                gemini::request(turn)?,
-                stream,
-            )
+            (format!("models/{model}:{method}"), gemini::request(turn)?, stream)
         }
         ApiFormat::Ollama => ("api/chat".into(), ollama::request(turn, stream)?, stream),
         ApiFormat::Cohere => {
-            return Err(AiError::InvalidRequest(
-                "provider is configured for reranking",
-            ));
+            return Err(AiError::InvalidRequest("provider is configured for reranking"));
         }
     };
     Ok(RequestBody {
@@ -148,8 +134,7 @@ impl Decoder {
             }
             return Ok(Vec::new());
         }
-        let value: Value =
-            serde_json::from_slice(bytes).map_err(|_| AiError::Protocol("invalid JSON payload"))?;
+        let value: Value = serde_json::from_slice(bytes).map_err(|_| AiError::Protocol("invalid JSON payload"))?;
         if !value.is_object() {
             return Err(AiError::Protocol("expected a JSON object"));
         }
@@ -174,8 +159,8 @@ impl Decoder {
     /// A protocol's terminal signal must precede tool authorization. Some compatible
     /// chat servers and Gemini close after finish_reason without a separate sentinel.
     pub(crate) fn finish(mut self) -> Result<Vec<Event>, AiError> {
-        let finished_at_eof = matches!(self.format, ApiFormat::ChatCompletions | ApiFormat::Gemini)
-            && self.stop.is_some();
+        let finished_at_eof =
+            matches!(self.format, ApiFormat::ChatCompletions | ApiFormat::Gemini) && self.stop.is_some();
         if !self.terminal && !finished_at_eof {
             return Err(AiError::Interrupted);
         }
@@ -223,11 +208,7 @@ impl Decoder {
 
     fn reasoning_text(&mut self, index: usize, delta: &str) {
         if !delta.is_empty() {
-            self.reasoning
-                .entry(index)
-                .or_default()
-                .text
-                .push_str(delta);
+            self.reasoning.entry(index).or_default().text.push_str(delta);
             self.events.push(Event::ReasoningDelta {
                 index,
                 delta: delta.to_owned(),
@@ -264,11 +245,7 @@ impl Decoder {
         }
         call.arguments.push_str(delta);
 
-        if !call.started
-            && !call.id.is_empty()
-            && !call.name.is_empty()
-            && !call.arguments.is_empty()
-        {
+        if !call.started && !call.id.is_empty() && !call.name.is_empty() && !call.arguments.is_empty() {
             call.started = true;
             self.events.push(Event::ToolCallStart {
                 index,
@@ -291,11 +268,7 @@ impl Decoder {
         self.end_call_with_signature(index, None)
     }
 
-    fn end_call_with_signature(
-        &mut self,
-        index: usize,
-        signature: Option<String>,
-    ) -> Result<(), AiError> {
+    fn end_call_with_signature(&mut self, index: usize, signature: Option<String>) -> Result<(), AiError> {
         let Some(mut pending) = self.calls.remove(&index) else {
             return Ok(());
         };
@@ -311,8 +284,8 @@ impl Decoder {
         let mut arguments = pending.object_arguments;
         if !pending.arguments.is_empty() {
             // Complete JSON fragments override parallel object fields, like Laravel AI.
-            let streamed: serde_json::Map<String, Value> = serde_json::from_str(&pending.arguments)
-                .map_err(|_| AiError::Protocol("invalid tool arguments"))?;
+            let streamed: serde_json::Map<String, Value> =
+                serde_json::from_str(&pending.arguments).map_err(|_| AiError::Protocol("invalid tool arguments"))?;
             arguments.extend(streamed);
         }
         let arguments = Value::Object(arguments);
@@ -322,11 +295,7 @@ impl Decoder {
                 id: pending.id.clone(),
                 name: pending.name.clone(),
             });
-            if arguments
-                .as_object()
-                .is_some_and(|fields| !fields.is_empty())
-                || !pending.arguments.is_empty()
-            {
+            if arguments.as_object().is_some_and(|fields| !fields.is_empty()) || !pending.arguments.is_empty() {
                 self.events.push(Event::ToolCallDelta {
                     index,
                     delta: arguments.to_string(),
@@ -403,11 +372,9 @@ fn reason(value: &Value) -> Option<StopReason> {
         "tool_calls" | "tool_use" | "function_call" => StopReason::ToolCalls,
         // Anthropic and Z.ai report an output cut by the context window as a stop
         // reason; the reply is truncated exactly like a token limit.
-        "length"
-        | "max_tokens"
-        | "max_output_tokens"
-        | "MAX_TOKENS"
-        | "model_context_window_exceeded" => StopReason::MaxTokens,
+        "length" | "max_tokens" | "max_output_tokens" | "MAX_TOKENS" | "model_context_window_exceeded" => {
+            StopReason::MaxTokens
+        }
         "content_filter"
         | "refusal"
         | "sensitive"
@@ -464,19 +431,22 @@ pub(crate) fn embedding_request(
         }
         ApiFormat::Gemini => {
             let model = gemini::model_id(model)?;
-            let requests: Vec<_> = inputs.iter().map(|text| {
-                let mut body = json!({"model":format!("models/{model}"),"content":{"parts":[{"text":text}]}});
-                if let Some(dimensions) = dimensions { body["outputDimensionality"] = json!(dimensions); }
-                body
-            }).collect();
+            let requests: Vec<_> = inputs
+                .iter()
+                .map(|text| {
+                    let mut body = json!({"model":format!("models/{model}"),"content":{"parts":[{"text":text}]}});
+                    if let Some(dimensions) = dimensions {
+                        body["outputDimensionality"] = json!(dimensions);
+                    }
+                    body
+                })
+                .collect();
             Ok((
                 format!("models/{model}:batchEmbedContents"),
                 json!({"requests":requests}),
             ))
         }
-        _ => Err(AiError::InvalidRequest(
-            "provider does not expose embeddings",
-        )),
+        _ => Err(AiError::InvalidRequest("provider does not expose embeddings")),
     }
 }
 
@@ -512,11 +482,7 @@ pub(crate) fn embeddings(
             }
             let mut rows: Vec<Row> = crate::client::decode(data["data"].clone())?;
             rows.sort_by_key(|row| row.index);
-            if rows
-                .iter()
-                .enumerate()
-                .any(|(index, row)| index != row.index)
-            {
+            if rows.iter().enumerate().any(|(index, row)| index != row.index) {
                 return Err(AiError::Protocol("invalid embedding result index"));
             }
             rows.into_iter().map(|row| row.embedding).collect()

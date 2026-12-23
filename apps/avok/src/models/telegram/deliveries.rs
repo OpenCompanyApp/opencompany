@@ -8,9 +8,7 @@ use laravel::{
 };
 use serde_json::Value;
 
-use crate::models::workspace_scope::{
-    Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope,
-};
+use crate::models::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
 
 /// One independently recoverable provider operation.
 #[model(table = "telegram_deliveries")]
@@ -51,16 +49,10 @@ pub(crate) struct DeliveryDraft<'a> {
 }
 
 /// Materialize a logical operation once. Requires the caller's workspace lock.
-pub(crate) async fn enqueue(
-    scope: &WorkspaceScope,
-    draft: DeliveryDraft<'_>,
-) -> laravel::Result<Uuid> {
+pub(crate) async fn enqueue(scope: &WorkspaceScope, draft: DeliveryDraft<'_>) -> laravel::Result<Uuid> {
     if let Some(row) = scope
         .query::<Delivery>()
-        .filter(
-            Delivery::integration_setting_id.eq(draft.setting)
-                & Delivery::avok_key.eq(Some(draft.key.to_owned())),
-        )
+        .filter(Delivery::integration_setting_id.eq(draft.setting) & Delivery::avok_key.eq(Some(draft.key.to_owned())))
         .first()
         .await?
     {
@@ -92,18 +84,12 @@ pub(crate) async fn enqueue(
 }
 
 /// Read a delivery without exposing another workspace's destination or content.
-pub(crate) async fn delivery(
-    scope: &WorkspaceScope,
-    id: Uuid,
-) -> laravel::Result<Option<Delivery>> {
+pub(crate) async fn delivery(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Option<Delivery>> {
     scope.find(id).await
 }
 
 /// Return due work or stale sends that need reconciliation.
-pub(crate) async fn due_deliveries(
-    scope: &WorkspaceScope,
-    setting: &str,
-) -> laravel::Result<Vec<Delivery>> {
+pub(crate) async fn due_deliveries(scope: &WorkspaceScope, setting: &str) -> laravel::Result<Vec<Delivery>> {
     scope
         .query::<Delivery>()
         .filter(Delivery::integration_setting_id.eq(setting))
@@ -193,35 +179,20 @@ pub(crate) async fn deliveries(
 }
 
 /// Count current failures without exposing payloads to diagnostics.
-pub(crate) async fn failed_deliveries(
-    scope: &WorkspaceScope,
-    setting: &str,
-    from: Timestamp,
-) -> laravel::Result<u64> {
+pub(crate) async fn failed_deliveries(scope: &WorkspaceScope, setting: &str, from: Timestamp) -> laravel::Result<u64> {
     scope
         .query::<Delivery>()
         .filter(Delivery::integration_setting_id.eq(setting) & Delivery::created_at.ge(Some(from)))
-        .filter(
-            Delivery::status.eq("failed")
-                | Delivery::status.eq("uncertain")
-                | Delivery::status.eq("blocked"),
-        )
+        .filter(Delivery::status.eq("failed") | Delivery::status.eq("uncertain") | Delivery::status.eq("blocked"))
         .count()
         .await
 }
 
 /// Check the logical outbox key before creating new button tokens.
-pub(crate) async fn has_delivery(
-    scope: &WorkspaceScope,
-    setting: &str,
-    key: &str,
-) -> laravel::Result<bool> {
+pub(crate) async fn has_delivery(scope: &WorkspaceScope, setting: &str, key: &str) -> laravel::Result<bool> {
     scope
         .query::<Delivery>()
-        .filter(
-            Delivery::integration_setting_id.eq(setting)
-                & Delivery::avok_key.eq(Some(key.to_owned())),
-        )
+        .filter(Delivery::integration_setting_id.eq(setting) & Delivery::avok_key.eq(Some(key.to_owned())))
         .exists()
         .await
 }

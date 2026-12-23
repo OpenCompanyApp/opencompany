@@ -33,16 +33,12 @@ impl ApprovalHook for WorkApprovalHook {
         pin: &CallPin,
         _: &Decision,
     ) -> laravel::Result<Approval> {
-        let Some(row) =
-            request_approval(context.scope, context.lease(), *position, pin, None).await?
-        else {
+        let Some(row) = request_approval(context.scope, context.lease(), *position, pin, None).await? else {
             return Ok(Approval::Denied);
         };
         match row.status.as_str() {
             "pending" | "partially_approved" => Ok(Approval::Pending(Uuid::parse_str(&row.id)?)),
-            "approved" if valid_human_decision(context.scope, &row).await? => {
-                Ok(Approval::Approved)
-            }
+            "approved" if valid_human_decision(context.scope, &row).await? => Ok(Approval::Approved),
             _ => Ok(Approval::Denied),
         }
     }
@@ -57,17 +53,13 @@ pub async fn resume_resolved_step(scope: &WorkspaceScope, approval: &str) -> lar
     let Some(id) = row.run_id() else {
         return Ok(false);
     };
-    if !matches!(row.status.as_str(), "approved" | "rejected")
-        || !valid_human_decision(scope, &row).await?
-    {
+    if !matches!(row.status.as_str(), "approved" | "rejected") || !valid_human_decision(scope, &row).await? {
         return Ok(false);
     }
     let Some(run) = crate::models::runtime::find_run(scope, id).await? else {
         return Ok(false);
     };
-    if run.agent_id.as_deref() != Some(row.requester_id.as_str())
-        || run.channel_id != row.channel_id
-    {
+    if run.agent_id.as_deref() != Some(row.requester_id.as_str()) || run.channel_id != row.channel_id {
         return Ok(false);
     }
     ProcessAgentRun::queue_approval_resume(scope, id).await
@@ -75,19 +67,11 @@ pub async fn resume_resolved_step(scope: &WorkspaceScope, approval: &str) -> lar
 
 /// Recheck that the recorded responder is an authorized human in this
 /// workspace. Legacy orphaned or manually forged non-human decisions fail shut.
-pub(crate) async fn valid_human_decision(
-    scope: &WorkspaceScope,
-    row: &RuntimeApproval,
-) -> laravel::Result<bool> {
-    let Some(responder) = row
-        .responded_by_id
-        .as_ref()
-        .filter(|_| row.responded_at.is_some())
-    else {
+pub(crate) async fn valid_human_decision(scope: &WorkspaceScope, row: &RuntimeApproval) -> laravel::Result<bool> {
+    let Some(responder) = row.responded_by_id.as_ref().filter(|_| row.responded_at.is_some()) else {
         return Ok(false);
     };
-    let Some((workspace, role)) = global_tables::workspace_facts(responder, scope.id()).await?
-    else {
+    let Some((workspace, role)) = global_tables::workspace_facts(responder, scope.id()).await? else {
         return Ok(false);
     };
     let request = Request {

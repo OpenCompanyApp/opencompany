@@ -109,10 +109,7 @@ async fn execute_inner(
         ),
         "clear_embedding_cache" => (
             StatusCode::OK,
-            format!(
-                "{} cache entries cleared.",
-                operations::clear_cache(scope).await?
-            ),
+            format!("{} cache entries cleared.", operations::clear_cache(scope).await?),
         ),
         "clear_conversation_summaries" => (
             StatusCode::OK,
@@ -159,11 +156,7 @@ async fn execute_inner(
 }
 
 /// Publish the SPA's workspace agent-status topic without including private run data.
-async fn agent_status(
-    workspace: &AuthorizedWorkspace,
-    principal: &Principal,
-    agent: &AgentStatusChange,
-) -> Result<()> {
+async fn agent_status(workspace: &AuthorizedWorkspace, principal: &Principal, agent: &AgentStatusChange) -> Result<()> {
     let mut event = EventEnvelope::new(
         "agent.status.updated".parse()?,
         "internal".parse()?,
@@ -175,8 +168,7 @@ async fn agent_status(
     );
     event.subject = Some(format!("agent:{}", agent.id));
     event.route = Some(EventRoute::AgentStatus);
-    event.public_payload =
-        Some(json!({"id":agent.id, "status":agent.status, "current_task":agent.current_task}));
+    event.public_payload = Some(json!({"id":agent.id, "status":agent.status, "current_task":agent.current_task}));
     laravel::resolve::<EventLog>()
         .await?
         .append_current(workspace.scope(), event)
@@ -212,10 +204,7 @@ async fn telegram(workspace: &AuthorizedWorkspace) -> Result<(StatusCode, String
             "Telegram is not configured. Add a bot token in integration settings.".into(),
         ));
     };
-    if !token
-        .bytes()
-        .all(|c| c.is_ascii_alphanumeric() || b":_-".contains(&c))
-    {
+    if !token.bytes().all(|c| c.is_ascii_alphanumeric() || b":_-".contains(&c)) {
         return Ok(failed());
     }
     let Ok(client) = reqwest::Client::builder()
@@ -257,10 +246,7 @@ pub(crate) async fn recent_logs() -> Result<Vec<Value>> {
         .join(&config.logging.path)
         .join(format!("laravel.{date}.log"));
     let legacy = config.app.storage_path("logs/laravel.log");
-    Ok(tokio::task::spawn_blocking(move || {
-        tail(daily).or_else(|| tail(legacy)).unwrap_or_default()
-    })
-    .await?)
+    Ok(tokio::task::spawn_blocking(move || tail(daily).or_else(|| tail(legacy)).unwrap_or_default()).await?)
 }
 
 fn tail(path: std::path::PathBuf) -> Option<Vec<Value>> {
@@ -270,10 +256,7 @@ fn tail(path: std::path::PathBuf) -> Option<Vec<Value>> {
     let Ok(length) = file.metadata().map(|metadata| metadata.len()) else {
         return None;
     };
-    if file
-        .seek(SeekFrom::Start(length.saturating_sub(65_536)))
-        .is_err()
-    {
+    if file.seek(SeekFrom::Start(length.saturating_sub(65_536))).is_err() {
         return None;
     }
     let mut tail = Vec::new();
@@ -343,8 +326,7 @@ mod tests {
             })
         );
         assert!(log_entry("[2026-12-02 18:30:01] production.INFO: Ready").is_none());
-        let structured =
-            json!({"time":"2026-12-02T18:30:01Z","level":"error","message":"Unavailable"});
+        let structured = json!({"time":"2026-12-02T18:30:01Z","level":"error","message":"Unavailable"});
         assert_eq!(log_entry(&structured.to_string()), Some(line));
     }
 }

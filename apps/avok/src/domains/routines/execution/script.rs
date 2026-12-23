@@ -23,8 +23,8 @@ use crate::{
         runtime::{
             lease::while_renewed,
             tools::{
-                Approval, ApprovalHook, CallPin, CallSlot, Invocation, RunBudgets, Surface, Tool,
-                ToolContext, ToolGuard, ToolPolicy, ToolRegistry, ToolSource, ToolSpec,
+                Approval, ApprovalHook, CallPin, CallSlot, Invocation, RunBudgets, Surface, Tool, ToolContext,
+                ToolGuard, ToolPolicy, ToolRegistry, ToolSource, ToolSpec,
             },
         },
     },
@@ -39,11 +39,7 @@ use super::live_definition;
 
 /// Start the verified guest only after the durable attempt was consumed.
 /// An interrupted script can have effects and cannot be resumed or replayed.
-pub(crate) async fn run_script(
-    scope: &WorkspaceScope,
-    run: &AgentRun,
-    lease: Lease,
-) -> laravel::Result<()> {
+pub(crate) async fn run_script(scope: &WorkspaceScope, run: &AgentRun, lease: Lease) -> laravel::Result<()> {
     let task = runtime::task_for(scope, run).await?;
     let Some(routine) = live_definition(scope, run, &task).await? else {
         runtime::settle(scope, lease, RunState::Cancelled, None).await?;
@@ -54,20 +50,31 @@ pub(crate) async fn run_script(
     let (client, source) = match (engine.verified().await, routine.script.as_ref()) {
         (Ok((client, hash)), Some(source)) if ruby::matches(&routine, &hash) => (client, source),
         _ => {
-            scope.serialize(async || {
-                let current = live_definition(scope, run, &task).await?;
-                runtime::settle(
-                    scope, lease, RunState::Failed,
-                    Some("Validate the exact Ruby source with the installed engine before running it."),
-                ).await?;
-                if current.is_some() {
-                    routines::save(
-                        scope, &routine.id,
-                        RoutineWrite { is_active: Some(false), ..Default::default() }, false,
-                    ).await?;
-                }
-                Ok(())
-            }).await?;
+            scope
+                .serialize(async || {
+                    let current = live_definition(scope, run, &task).await?;
+                    runtime::settle(
+                        scope,
+                        lease,
+                        RunState::Failed,
+                        Some("Validate the exact Ruby source with the installed engine before running it."),
+                    )
+                    .await?;
+                    if current.is_some() {
+                        routines::save(
+                            scope,
+                            &routine.id,
+                            RoutineWrite {
+                                is_active: Some(false),
+                                ..Default::default()
+                            },
+                            false,
+                        )
+                        .await?;
+                    }
+                    Ok(())
+                })
+                .await?;
             return Ok(());
         }
     };
@@ -116,13 +123,11 @@ pub(crate) async fn run_script(
     let execution = ruby::execute(&client, request, &host);
     let still_wanted = || async {
         Ok(runtime::checkpoint(scope, lease).await?
-            && live_definition(scope, run, &task)
-                .await?
-                .is_some_and(|current| {
-                    current.script_digest == routine.script_digest
-                        && current.script_engine_digest == routine.script_engine_digest
-                        && current.script_runtime == routine.script_runtime
-                }))
+            && live_definition(scope, run, &task).await?.is_some_and(|current| {
+                current.script_digest == routine.script_digest
+                    && current.script_engine_digest == routine.script_engine_digest
+                    && current.script_runtime == routine.script_runtime
+            }))
     };
 
     // Check even while the guest is computing. Dropping the client future
@@ -204,12 +209,7 @@ struct ScriptPolicy;
 
 #[async_trait]
 impl ToolPolicy for ScriptPolicy {
-    async fn context(
-        &self,
-        _: &ToolContext<'_>,
-        _: &ToolSpec,
-        _: &ToolCall,
-    ) -> laravel::Result<PolicyContext> {
+    async fn context(&self, _: &ToolContext<'_>, _: &ToolSpec, _: &ToolCall) -> laravel::Result<PolicyContext> {
         Ok(PolicyContext::default())
     }
 }

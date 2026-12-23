@@ -18,10 +18,7 @@ use super::{
 
 /// Authenticate a provider webhook. Workspace identifiers in the body have no
 /// effect on connection selection, including on malformed or duplicate events.
-pub(crate) async fn webhook(
-    config: Inject<TelegramSettings>,
-    request: Request,
-) -> laravel::Result<Response> {
+pub(crate) async fn webhook(config: Inject<TelegramSettings>, request: Request) -> laravel::Result<Response> {
     let header = request.headers().get_all(SECRET_HEADER);
     let mut values = header.iter();
     let presented = values
@@ -30,31 +27,21 @@ pub(crate) async fn webhook(
         .filter(|_| values.next().is_none())
         .ok_or_else(|| laravel::abort(401))?;
     let digest = Sha256::digest(presented.as_bytes());
-    let mut matches = StoredSettings
-        .candidates()
-        .await?
-        .into_iter()
-        .filter_map(|row| {
-            let matches = |secret: &str| {
-                bool::from(
-                    digest
-                        .as_slice()
-                        .ct_eq(Sha256::digest(secret.as_bytes()).as_slice()),
-                )
-            };
-            let current = matches(&row.config.webhook_secret);
-            let pending = row
-                .config
-                .pending_webhook_rotation
-                .as_ref()
-                .filter(|rotation| matches(&rotation.secret));
-            let secret = if current {
-                row.config.webhook_secret.clone()
-            } else {
-                pending?.secret.clone()
-            };
-            Some((row, secret))
-        });
+    let mut matches = StoredSettings.candidates().await?.into_iter().filter_map(|row| {
+        let matches = |secret: &str| bool::from(digest.as_slice().ct_eq(Sha256::digest(secret.as_bytes()).as_slice()));
+        let current = matches(&row.config.webhook_secret);
+        let pending = row
+            .config
+            .pending_webhook_rotation
+            .as_ref()
+            .filter(|rotation| matches(&rotation.secret));
+        let secret = if current {
+            row.config.webhook_secret.clone()
+        } else {
+            pending?.secret.clone()
+        };
+        Some((row, secret))
+    });
     let (row, secret) = matches
         .next()
         .filter(|_| matches.next().is_none())
@@ -75,13 +62,7 @@ pub(crate) async fn webhook(
             received_at: Timestamp::now().as_second(),
         })
         .await
-        .map_err(|error| {
-            laravel::abort(if error == Error::Unauthorized {
-                401
-            } else {
-                400
-            })
-        })?;
+        .map_err(|error| laravel::abort(if error == Error::Unauthorized { 401 } else { 400 }))?;
     receipt::accept(&row, result.events, config.batch_seconds).await?;
     Ok(result.response.map(Body::from))
 }

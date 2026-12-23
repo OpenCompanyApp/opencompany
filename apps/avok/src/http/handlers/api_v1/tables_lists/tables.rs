@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value, json};
 
 use super::{
-    Body, Input, Path, choice, created, json_page, page_params, parse_page, query_fields, replay,
-    response, timestamp, uuid,
+    Body, Input, Path, choice, created, json_page, page_params, parse_page, query_fields, replay, response, timestamp,
+    uuid,
 };
 use crate::{
     domains::{
@@ -131,21 +131,13 @@ fn view_resource(view: DataTableView) -> Value {
     })
 }
 
-pub(crate) async fn index(
-    workspace: AuthorizedWorkspace,
-    request: Request,
-) -> Result<Json<CursorPage<Value>>> {
-    let page =
-        repository::table_page(workspace.scope(), parse_page(&query_fields(&request))?).await?;
+pub(crate) async fn index(workspace: AuthorizedWorkspace, request: Request) -> Result<Json<CursorPage<Value>>> {
+    let page = repository::table_page(workspace.scope(), parse_page(&query_fields(&request))?).await?;
     Ok(json_page(page, table_resource))
 }
 
-pub(crate) async fn stats(
-    workspace: AuthorizedWorkspace,
-    request: Request,
-) -> Result<Json<CursorPage<Value>>> {
-    let page =
-        repository::table_page(workspace.scope(), parse_page(&query_fields(&request))?).await?;
+pub(crate) async fn stats(workspace: AuthorizedWorkspace, request: Request) -> Result<Json<CursorPage<Value>>> {
+    let page = repository::table_page(workspace.scope(), parse_page(&query_fields(&request))?).await?;
     let mut counts = Vec::new();
     for table in &page.data {
         counts.push(repository::counts(workspace.scope(), table.id).await?);
@@ -163,11 +155,7 @@ pub(crate) async fn show(workspace: AuthorizedWorkspace, path: Path) -> Result<B
     )))
 }
 
-pub(crate) async fn store(
-    workspace: AuthorizedWorkspace,
-    principal: Principal,
-    request: Request,
-) -> Result<Body> {
+pub(crate) async fn store(workspace: AuthorizedWorkspace, principal: Principal, request: Request) -> Result<Body> {
     let input = Input::request(&request)?;
     let name = input.text("name", true, 255)?.unwrap_or_default();
     let description = input.nullable_text("description", usize::MAX)?.flatten();
@@ -177,12 +165,7 @@ pub(crate) async fn store(
         .into_iter()
         .enumerate()
         .map(|(order, column)| {
-            let change = ColumnEdit::parse(
-                &Input::object(column, &format!("columns.{order}"))?,
-                true,
-                false,
-                false,
-            )?;
+            let change = ColumnEdit::parse(&Input::object(column, &format!("columns.{order}"))?, true, false, false)?;
             Ok(change.apply(ColumnFields {
                 name: String::new(),
                 kind: "text".into(),
@@ -193,25 +176,19 @@ pub(crate) async fn store(
         })
         .collect::<Result<Vec<_>>>()?;
     let log = laravel::resolve::<EventLog>().await?;
-    replay::command(
-        workspace.scope(),
-        principal.id(),
-        &request,
-        input.payload(),
-        || {
-            Box::pin(async {
-                let result = schema::create_table(
-                    &Editor::human(&workspace, principal.id(), &log),
-                    name,
-                    description,
-                    icon,
-                    columns,
-                )
-                .await?;
-                Ok(created(table_resource(result)))
-            })
-        },
-    )
+    replay::command(workspace.scope(), principal.id(), &request, input.payload(), || {
+        Box::pin(async {
+            let result = schema::create_table(
+                &Editor::human(&workspace, principal.id(), &log),
+                name,
+                description,
+                icon,
+                columns,
+            )
+            .await?;
+            Ok(created(table_resource(result)))
+        })
+    })
     .await
 }
 
@@ -257,12 +234,8 @@ pub(crate) async fn trash_definition(
     .await
 }
 
-pub(crate) async fn trash_index(
-    workspace: AuthorizedWorkspace,
-    request: Request,
-) -> Result<Json<CursorPage<Value>>> {
-    let page =
-        repository::trash_page(workspace.scope(), parse_page(&query_fields(&request))?).await?;
+pub(crate) async fn trash_index(workspace: AuthorizedWorkspace, request: Request) -> Result<Json<CursorPage<Value>>> {
+    let page = repository::trash_page(workspace.scope(), parse_page(&query_fields(&request))?).await?;
     use laravel::time::ToSpan;
     let cutoff = crate::domains::tables_lists::now().checked_sub(30.days())?;
     let requires_review = opencompany_authz::policy::preset_gate(
@@ -271,11 +244,8 @@ pub(crate) async fn trash_index(
     ) != opencompany_authz::Effect::Allow;
     let mut data = Vec::new();
     for table in page.data {
-        let pending = crate::domains::work::purge::pending(
-            workspace.scope(),
-            table.purge_approval_id.as_deref(),
-        )
-        .await?;
+        let pending =
+            crate::domains::work::purge::pending(workspace.scope(), table.purge_approval_id.as_deref()).await?;
         data.push(json!({
             "id": table.id, "name": table.name, "deleted_at": timestamp(table.deleted_at),
             "purge_in_progress": false,
@@ -293,11 +263,7 @@ pub(crate) async fn trash_index(
     }))
 }
 
-pub(crate) async fn restore(
-    workspace: AuthorizedWorkspace,
-    principal: Principal,
-    path: Path,
-) -> Result<StatusCode> {
+pub(crate) async fn restore(workspace: AuthorizedWorkspace, principal: Principal, path: Path) -> Result<StatusCode> {
     let log = laravel::resolve::<EventLog>().await?;
     schema::table_trash(
         &Editor::human(&workspace, principal.id(), &log),
@@ -337,20 +303,12 @@ pub(crate) async fn duplicate(
     let log = laravel::resolve::<EventLog>().await?;
     let table = uuid(&path, "table")?;
     repository::live_table(workspace.scope(), table).await?;
-    replay::command(
-        workspace.scope(),
-        principal.id(),
-        &request,
-        &json!({}),
-        || {
-            Box::pin(async {
-                let copy =
-                    schema::duplicate(&Editor::human(&workspace, principal.id(), &log), table)
-                        .await?;
-                Ok(created(table_resource(copy)))
-            })
-        },
-    )
+    replay::command(workspace.scope(), principal.id(), &request, &json!({}), || {
+        Box::pin(async {
+            let copy = schema::duplicate(&Editor::human(&workspace, principal.id(), &log), table).await?;
+            Ok(created(table_resource(copy)))
+        })
+    })
     .await
 }
 
@@ -371,12 +329,7 @@ pub(crate) async fn columns_index(
 pub(crate) async fn column_show(workspace: AuthorizedWorkspace, path: Path) -> Result<Body> {
     repository::live_table(workspace.scope(), uuid(&path, "table")?).await?;
     Ok(response(column_resource(
-        repository::column(
-            workspace.scope(),
-            uuid(&path, "table")?,
-            uuid(&path, "column")?,
-        )
-        .await?,
+        repository::column(workspace.scope(), uuid(&path, "table")?, uuid(&path, "column")?).await?,
     )))
 }
 
@@ -390,12 +343,7 @@ struct ColumnEdit {
 }
 
 impl ColumnEdit {
-    fn parse(
-        input: &Input,
-        name_required: bool,
-        type_required: bool,
-        allow_order: bool,
-    ) -> Result<Self> {
+    fn parse(input: &Input, name_required: bool, type_required: bool, allow_order: bool) -> Result<Self> {
         let kind = input.text("type", type_required, 30)?;
         if let Some(kind) = &kind {
             choice(&input.field("type"), kind, COLUMN_TYPES)?;
@@ -405,11 +353,7 @@ impl ColumnEdit {
             kind,
             options: input.nullable_value("options")?,
             required: input.optional("required")?,
-            order: if allow_order {
-                input.position("order")?
-            } else {
-                None
-            },
+            order: if allow_order { input.position("order")? } else { None },
         })
     }
 
@@ -438,24 +382,15 @@ pub(crate) async fn column_store(
     let log = laravel::resolve::<EventLog>().await?;
     let table = uuid(&path, "table")?;
     repository::live_table(workspace.scope(), table).await?;
-    replay::command(
-        workspace.scope(),
-        principal.id(),
-        &request,
-        input.payload(),
-        || {
-            Box::pin(async {
-                let result = schema::save_column(
-                    &Editor::human(&workspace, principal.id(), &log),
-                    table,
-                    None,
-                    |old| Ok(change.apply(old)),
-                )
-                .await?;
-                Ok(created(column_resource(result)))
+    replay::command(workspace.scope(), principal.id(), &request, input.payload(), || {
+        Box::pin(async {
+            let result = schema::save_column(&Editor::human(&workspace, principal.id(), &log), table, None, |old| {
+                Ok(change.apply(old))
             })
-        },
-    )
+            .await?;
+            Ok(created(column_resource(result)))
+        })
+    })
     .await
 }
 
@@ -533,11 +468,7 @@ pub(crate) async fn rows_index(
 }
 
 /// Count the rows that the same parameters list, without a page limit.
-pub(crate) async fn rows_count(
-    workspace: AuthorizedWorkspace,
-    path: Path,
-    request: Request,
-) -> Result<Body> {
+pub(crate) async fn rows_count(workspace: AuthorizedWorkspace, path: Path, request: Request) -> Result<Body> {
     let selection = row_selection(&query_fields(&request))?;
     let table = uuid(&path, "table")?;
     repository::live_table(workspace.scope(), table).await?;
@@ -569,15 +500,11 @@ fn row_selection(query: &BTreeMap<String, String>) -> Result<RowSelection> {
 }
 
 /// Decode a query parameter that holds a JSON list.
-fn json_param<T: DeserializeOwned>(
-    query: &BTreeMap<String, String>,
-    field: &str,
-) -> Result<Option<Vec<T>>> {
+fn json_param<T: DeserializeOwned>(query: &BTreeMap<String, String>, field: &str) -> Result<Option<Vec<T>>> {
     query
         .get(field)
         .map(|text| {
-            serde_json::from_str(text)
-                .map_err(|_| invalid(field, "Supply a JSON list in the documented form."))
+            serde_json::from_str(text).map_err(|_| invalid(field, "Supply a JSON list in the documented form."))
         })
         .transpose()
 }
@@ -585,13 +512,7 @@ fn json_param<T: DeserializeOwned>(
 pub(crate) async fn row_show(workspace: AuthorizedWorkspace, path: Path) -> Result<Response> {
     repository::live_table(workspace.scope(), uuid(&path, "table")?).await?;
     Ok(row_response(response(row_resource(
-        repository::row(
-            workspace.scope(),
-            uuid(&path, "table")?,
-            uuid(&path, "row")?,
-            false,
-        )
-        .await?,
+        repository::row(workspace.scope(), uuid(&path, "table")?, uuid(&path, "row")?, false).await?,
     ))))
 }
 
@@ -615,23 +536,12 @@ pub(crate) async fn row_store(
     let table = uuid(&path, "table")?;
     repository::live_table(workspace.scope(), table).await?;
     rows::validate_cells(workspace.scope(), table, &cells).await?;
-    replay::command(
-        workspace.scope(),
-        principal.id(),
-        &request,
-        input.payload(),
-        || {
-            Box::pin(async {
-                let result = rows::create_row(
-                    &Editor::human(&workspace, principal.id(), &log),
-                    table,
-                    cells,
-                )
-                .await?;
-                Ok(created(row_resource(result)))
-            })
-        },
-    )
+    replay::command(workspace.scope(), principal.id(), &request, input.payload(), || {
+        Box::pin(async {
+            let result = rows::create_row(&Editor::human(&workspace, principal.id(), &log), table, cells).await?;
+            Ok(created(row_resource(result)))
+        })
+    })
     .await
     .map(row_response)
 }
@@ -689,11 +599,7 @@ pub(crate) async fn row_destroy(
     .await
 }
 
-pub(crate) async fn row_restore(
-    workspace: AuthorizedWorkspace,
-    principal: Principal,
-    path: Path,
-) -> Result<Response> {
+pub(crate) async fn row_restore(workspace: AuthorizedWorkspace, principal: Principal, path: Path) -> Result<Response> {
     let log = laravel::resolve::<EventLog>().await?;
     let result = rows::restore_row(
         &Editor::human(&workspace, principal.id(), &log),
@@ -723,25 +629,14 @@ pub(crate) async fn bulk_create(
     for data in &batch {
         rows::validate_cells(workspace.scope(), table, data).await?;
     }
-    replay::command(
-        workspace.scope(),
-        principal.id(),
-        &request,
-        input.payload(),
-        || {
-            Box::pin(async {
-                let result = rows::create_rows(
-                    &Editor::human(&workspace, principal.id(), &log),
-                    table,
-                    batch,
-                )
-                .await?;
-                Ok(created(
-                    json!({"rows": result.into_iter().map(row_resource).collect::<Vec<_>>()}),
-                ))
-            })
-        },
-    )
+    replay::command(workspace.scope(), principal.id(), &request, input.payload(), || {
+        Box::pin(async {
+            let result = rows::create_rows(&Editor::human(&workspace, principal.id(), &log), table, batch).await?;
+            Ok(created(
+                json!({"rows": result.into_iter().map(row_resource).collect::<Vec<_>>()}),
+            ))
+        })
+    })
     .await
 }
 
@@ -792,32 +687,18 @@ pub(crate) async fn views_index(
 pub(crate) async fn view_show(workspace: AuthorizedWorkspace, path: Path) -> Result<Body> {
     repository::live_table(workspace.scope(), uuid(&path, "table")?).await?;
     Ok(response(view_resource(
-        repository::view(
-            workspace.scope(),
-            uuid(&path, "table")?,
-            uuid(&path, "view")?,
-        )
-        .await?,
+        repository::view(workspace.scope(), uuid(&path, "table")?, uuid(&path, "view")?).await?,
     )))
 }
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct ViewConfig {
-    #[serde(
-        rename(serialize = "groupByColumnId"),
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename(serialize = "groupByColumnId"), skip_serializing_if = "Option::is_none")]
     group_by_column_id: Option<Uuid>,
-    #[serde(
-        rename(serialize = "dateColumnId"),
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename(serialize = "dateColumnId"), skip_serializing_if = "Option::is_none")]
     date_column_id: Option<Uuid>,
-    #[serde(
-        rename(serialize = "titleColumnId"),
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(rename(serialize = "titleColumnId"), skip_serializing_if = "Option::is_none")]
     title_column_id: Option<Uuid>,
 }
 
@@ -871,13 +752,9 @@ impl ViewEdit {
         }
         if let Some(config) = config.as_ref().and_then(Option::as_ref) {
             columns.extend(
-                [
-                    config.group_by_column_id,
-                    config.date_column_id,
-                    config.title_column_id,
-                ]
-                .into_iter()
-                .flatten(),
+                [config.group_by_column_id, config.date_column_id, config.title_column_id]
+                    .into_iter()
+                    .flatten(),
             );
         }
         Ok(Self {
@@ -920,24 +797,15 @@ pub(crate) async fn view_store(
     for &column in &edit.columns {
         repository::column(workspace.scope(), table, column).await?;
     }
-    replay::command(
-        workspace.scope(),
-        principal.id(),
-        &request,
-        input.payload(),
-        || {
-            Box::pin(async {
-                let result = schema::save_view(
-                    &Editor::human(&workspace, principal.id(), &log),
-                    table,
-                    None,
-                    |old| edit.apply(old),
-                )
-                .await?;
-                Ok(created(view_resource(result)))
+    replay::command(workspace.scope(), principal.id(), &request, input.payload(), || {
+        Box::pin(async {
+            let result = schema::save_view(&Editor::human(&workspace, principal.id(), &log), table, None, |old| {
+                edit.apply(old)
             })
-        },
-    )
+            .await?;
+            Ok(created(view_resource(result)))
+        })
+    })
     .await
 }
 

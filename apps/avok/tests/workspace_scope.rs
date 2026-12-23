@@ -21,9 +21,7 @@ async fn workspaces() -> laravel::Result<(WorkspaceScope, WorkspaceScope)> {
 }
 
 #[laravel::test]
-async fn direct_ownership_is_enforced_for_reads_and_writes(
-    _app: Application,
-) -> laravel::Result<()> {
+async fn direct_ownership_is_enforced_for_reads_and_writes(_app: Application) -> laravel::Result<()> {
     let (owner, foreign) = workspaces().await?;
     let key = "test-disk".to_owned();
     let disk = owner
@@ -68,11 +66,7 @@ async fn direct_ownership_is_enforced_for_reads_and_writes(
     );
     assert_eq!(foreign.delete::<WorkspaceDisk>(key.clone()).await?, 0);
     assert_eq!(
-        owner
-            .find::<WorkspaceDisk>(key.clone())
-            .await?
-            .unwrap()
-            .name,
+        owner.find::<WorkspaceDisk>(key.clone()).await?.unwrap().name,
         "Owner disk"
     );
 
@@ -86,11 +80,7 @@ async fn direct_ownership_is_enforced_for_reads_and_writes(
         1
     );
     assert_eq!(
-        owner
-            .find::<WorkspaceDisk>(key.clone())
-            .await?
-            .unwrap()
-            .name,
+        owner.find::<WorkspaceDisk>(key.clone()).await?.unwrap().name,
         "Owner edit"
     );
     assert_eq!(owner.delete::<WorkspaceDisk>(key).await?, 1);
@@ -102,21 +92,12 @@ async fn child_ownership_is_enforced_through_the_parent(_app: Application) -> la
     let (owner, foreign) = workspaces().await?;
     let parent = Uuid::new_v4();
     owner
-        .create::<DataTable>(
-            parent,
-            (),
-            ScopedChanges::default().set(DataTable::name, "Records")?,
-        )
+        .create::<DataTable>(parent, (), ScopedChanges::default().set(DataTable::name, "Records")?)
         .await?;
 
     let key = Uuid::new_v4();
     let view = || ScopedChanges::default().set(DataTableView::name, "Owner view");
-    assert!(
-        foreign
-            .create::<DataTableView>(key, parent, view()?)
-            .await?
-            .is_none()
-    );
+    assert!(foreign.create::<DataTableView>(key, parent, view()?).await?.is_none());
     assert!(
         owner
             .create::<DataTableView>(key, Uuid::new_v4(), view()?)
@@ -141,32 +122,20 @@ async fn child_ownership_is_enforced_through_the_parent(_app: Application) -> la
     assert!(foreign.find::<DataTableView>(key).await?.is_none());
     assert_eq!(
         foreign
-            .update::<DataTableView>(
-                key,
-                ScopedChanges::default().set(DataTableView::name, "Foreign edit")?
-            )
+            .update::<DataTableView>(key, ScopedChanges::default().set(DataTableView::name, "Foreign edit")?)
             .await?,
         0
     );
     assert_eq!(foreign.delete::<DataTableView>(key).await?, 0);
-    assert_eq!(
-        owner.find::<DataTableView>(key).await?.unwrap().name,
-        "Owner view"
-    );
+    assert_eq!(owner.find::<DataTableView>(key).await?.unwrap().name, "Owner view");
 
     assert_eq!(
         owner
-            .update::<DataTableView>(
-                key,
-                ScopedChanges::default().set(DataTableView::name, "Owner edit")?
-            )
+            .update::<DataTableView>(key, ScopedChanges::default().set(DataTableView::name, "Owner edit")?)
             .await?,
         1
     );
-    assert_eq!(
-        owner.find::<DataTableView>(key).await?.unwrap().name,
-        "Owner edit"
-    );
+    assert_eq!(owner.find::<DataTableView>(key).await?.unwrap().name, "Owner edit");
     assert_eq!(owner.delete::<DataTableView>(key).await?, 1);
     Ok(())
 }

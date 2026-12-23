@@ -33,9 +33,7 @@ use super::{Query, meta};
 
 /// Reject bearer calls and use the exact idle window of the active session store.
 fn database_lifetime(principal: &Principal) -> laravel::Result<i64> {
-    if principal.authentication() != &Authentication::Session
-        || !matches!(principal.identity(), Identity::Human(_))
-    {
+    if principal.authentication() != &Authentication::Session || !matches!(principal.identity(), Identity::Human(_)) {
         return Err(laravel::abort(403));
     }
     let settings = &laravel::config().session;
@@ -67,11 +65,7 @@ pub(crate) async fn devices(
     let page = PageRequest::<String, String>::parse(query.limit, query.cursor.as_deref())?
         .validate_keys(|key, id| valid_selector(id) && key == Some(id))?;
     let rows = sessions::active_account_sessions(principal.id(), &session.id(), lifetime).await?;
-    let Page {
-        data,
-        next,
-        previous,
-    } = page_directory(rows, page, |row| (row.id.clone(), row.id.clone()))?;
+    let Page { data, next, previous } = page_directory(rows, page, |row| (row.id.clone(), row.id.clone()))?;
     Ok(Json(CursorPage {
         data,
         meta: meta(next, previous),
@@ -95,10 +89,9 @@ pub(crate) async fn revoke_device(
     if !valid_selector(&path.session) {
         return Err(laravel::abort(404));
     }
-    let current =
-        sessions::revoke_account_session(principal.id(), &path.session, &session.id(), lifetime)
-            .await?
-            .ok_or_else(|| laravel::abort(404))?;
+    let current = sessions::revoke_account_session(principal.id(), &path.session, &session.id(), lifetime)
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
     if current {
         auth.logout().await?;
     }
@@ -115,11 +108,7 @@ pub(crate) async fn tokens(
     let page = PageRequest::<String, String>::parse(query.limit, query.cursor.as_deref())?
         .validate_keys(|key, id| Uuid::parse_str(id).is_ok() && key == Some(id))?;
     let rows = Tokens::list_personal(&principal, &workspace).await?;
-    let Page {
-        data,
-        next,
-        previous,
-    } = page_directory(rows, page, |row| {
+    let Page { data, next, previous } = page_directory(rows, page, |row| {
         let id = row.id.to_string();
         (id.clone(), id)
     })?;
@@ -145,24 +134,17 @@ pub(crate) async fn issue_token(
     principal: Principal,
     request: Request,
 ) -> laravel::Result<Response> {
-    let input: TokenInput = serde_json::from_value(request.json()?).map_err(|_| {
-        InvalidInput::new().with("token", "Supply the token name, scopes and lifetime.")
-    })?;
+    let input: TokenInput = serde_json::from_value(request.json()?)
+        .map_err(|_| InvalidInput::new().with("token", "Supply the token name, scopes and lifetime."))?;
     let name = input.name.trim();
     let mut invalid = InvalidInput::new();
     if !valid_id(name) {
         invalid.add("name", "Enter a token name of 1 to 255 characters.");
     }
     if !(1..=31_536_000).contains(&input.expires_in_seconds) {
-        invalid.add(
-            "expires_in_seconds",
-            "Enter a lifetime between 1 second and 365 days.",
-        );
+        invalid.add("expires_in_seconds", "Enter a lifetime between 1 second and 365 days.");
     }
-    let unique = input
-        .scopes
-        .iter()
-        .collect::<std::collections::BTreeSet<_>>();
+    let unique = input.scopes.iter().collect::<std::collections::BTreeSet<_>>();
     if !(1..=32).contains(&input.scopes.len())
         || unique.len() != input.scopes.len()
         || input.scopes.iter().any(String::is_empty)
@@ -183,12 +165,7 @@ pub(crate) async fn issue_token(
                     .bytes()
                     .all(|byte| byte.is_ascii_alphanumeric() || b"._~-".contains(&byte))
         })
-        .ok_or_else(|| {
-            InvalidInput::new().with(
-                "idempotency_key",
-                "A valid Idempotency-Key header is required.",
-            )
-        })?;
+        .ok_or_else(|| InvalidInput::new().with("idempotency_key", "A valid Idempotency-Key header is required."))?;
     let token = issue_personal(
         &principal,
         &workspace,
@@ -214,10 +191,7 @@ pub(crate) struct TokenPath {
 }
 
 /// Revoke only a credential belonging to this human and workspace.
-pub(crate) async fn revoke_token(
-    principal: Principal,
-    Params(path): Params<TokenPath>,
-) -> laravel::Result<StatusCode> {
+pub(crate) async fn revoke_token(principal: Principal, Params(path): Params<TokenPath>) -> laravel::Result<StatusCode> {
     let workspace_id = Uuid::parse_str(&path.workspace).map_err(|_| laravel::abort(404))?;
     let workspace = AuthorizedWorkspace::read(&principal, workspace_id).await?;
     let id = Uuid::parse_str(&path.token).map_err(|_| laravel::abort(404))?;

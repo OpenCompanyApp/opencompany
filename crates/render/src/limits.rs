@@ -207,25 +207,16 @@ mod tests {
         assert!(limits.check_rows(2).is_ok());
         assert_eq!(
             limits.check_rows(3).unwrap_err(),
-            LimitError::Rows {
-                limit: 2,
-                actual: 3
-            }
+            LimitError::Rows { limit: 2, actual: 3 }
         );
         assert!(limits.check_image(10, 10).is_ok());
         assert_eq!(
             limits.check_image(11, 10).unwrap_err(),
-            LimitError::ImageWidth {
-                limit: 10,
-                actual: 11
-            }
+            LimitError::ImageWidth { limit: 10, actual: 11 }
         );
         assert_eq!(
             limits.check_image(10, 11).unwrap_err(),
-            LimitError::ImageHeight {
-                limit: 10,
-                actual: 11
-            }
+            LimitError::ImageHeight { limit: 10, actual: 11 }
         );
 
         let closed = Limits {

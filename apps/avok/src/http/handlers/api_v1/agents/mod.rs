@@ -104,9 +104,7 @@ pub(crate) async fn models(
     }
     .authorize("agent.read", None, Context::None)
     .await??;
-    Ok(Json(
-        json!({"models": catalog.options(workspace.scope()).await?}),
-    ))
+    Ok(Json(json!({"models": catalog.options(workspace.scope()).await?})))
 }
 
 /// Provision an agent with the required replay key.

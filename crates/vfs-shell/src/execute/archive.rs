@@ -84,9 +84,7 @@ pub(super) fn decode_gzip(bytes: &[u8], limit: usize, label: &str) -> Result<Vec
     let too_large = || {
         ShellError::new(
             "invalid_request",
-            format!(
-                "{label} expands beyond the VFS decompression limit ({limit} bytes = {FACTOR} x maxBytes)."
-            ),
+            format!("{label} expands beyond the VFS decompression limit ({limit} bytes = {FACTOR} x maxBytes)."),
             json!({"max_decompressed_bytes":limit,"hint":"Raise maxBytes, or decompress a smaller archive."}),
         )
     };
@@ -152,10 +150,7 @@ fn gzip(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment> 
             bytes.clear();
         }
     } else {
-        let level = (1..=9)
-            .rev()
-            .find(|level| args.has(&format!("-{level}")))
-            .unwrap_or(6);
+        let level = (1..=9).rev().find(|level| args.has(&format!("-{level}"))).unwrap_or(6);
         bytes = encode_gzip(&bytes, level)?;
     }
     Ok(binary_output(bytes))
@@ -171,9 +166,10 @@ fn binary_output(stdout: Vec<u8>) -> Segment {
 
 /// Build a ZIP in memory and write it once through the workspace mount.
 fn zip(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment> {
-    let (destination, sources) = args.operands.split_first().ok_or_else(|| {
-        ShellError::invalid("zip requires an archive path and inputs: zip -r out.zip DIR")
-    })?;
+    let (destination, sources) = args
+        .operands
+        .split_first()
+        .ok_or_else(|| ShellError::invalid("zip requires an archive path and inputs: zip -r out.zip DIR"))?;
     if sources.is_empty() {
         return Err(ShellError::invalid("zip requires at least one input path."));
     }
@@ -229,9 +225,7 @@ fn unzip(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment>
     let too_large = || {
         ShellError::new(
             "invalid_request",
-            format!(
-                "zip archive expands beyond the VFS decompression limit ({limit} bytes = {FACTOR} x maxBytes)."
-            ),
+            format!("zip archive expands beyond the VFS decompression limit ({limit} bytes = {FACTOR} x maxBytes)."),
             json!({"max_decompressed_bytes":limit,"hint":"Raise maxBytes or extract a smaller archive."}),
         )
     };
@@ -249,9 +243,7 @@ fn unzip(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment>
         if declared > remaining as u64 {
             return Err(too_large());
         }
-        let ratio = item
-            .compressed_size()
-            .saturating_mul(MAX_COMPRESSION_RATIO as u64);
+        let ratio = item.compressed_size().saturating_mul(MAX_COMPRESSION_RATIO as u64);
         if declared > ratio {
             return Err(ratio_error(&name));
         }
@@ -297,15 +289,8 @@ fn unzip(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment>
 
 /// Create, list or extract ordinary tar members through workspace storage.
 fn tar(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment> {
-    if ["-c", "-x", "-t"]
-        .into_iter()
-        .filter(|mode| args.has(mode))
-        .count()
-        != 1
-    {
-        return Err(ShellError::invalid(
-            "tar requires exactly one of -c, -x, or -t.",
-        ));
+    if ["-c", "-x", "-t"].into_iter().filter(|mode| args.has(mode)).count() != 1 {
+        return Err(ShellError::invalid("tar requires exactly one of -c, -x, or -t."));
     }
     let archive_path = args.value("-f");
     if args.has("-c") {
@@ -333,11 +318,7 @@ fn tar(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment> {
             .into_inner()
             .map_err(|_| ShellError::invalid("tar could not create the archive."))?;
         check_archive_size(bytes.len())?;
-        let bytes = if args.has("-z") {
-            encode_gzip(&bytes, 6)?
-        } else {
-            bytes
-        };
+        let bytes = if args.has("-z") { encode_gzip(&bytes, 6)? } else { bytes };
         let listing = if args.has("-v") {
             members.into_iter().map(|(name, _)| name).collect()
         } else {
@@ -376,12 +357,7 @@ fn tar(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment> {
     let mut members = Vec::new();
     let mut size = 0usize;
     let mut end_of_members = 0;
-    for (index, item) in reader
-        .entries()
-        .map_err(|_| invalid())?
-        .raw(true)
-        .enumerate()
-    {
+    for (index, item) in reader.entries().map_err(|_| invalid())?.raw(true).enumerate() {
         cx.checkpoint()?;
         let item = item.map_err(|_| invalid())?;
         check_members(cx, index, "tar")?;
@@ -441,9 +417,8 @@ fn tar(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment> {
     let strip = args
         .value("--strip-components")
         .map(|raw| {
-            raw.parse::<usize>().map_err(|_| {
-                ShellError::invalid("tar --strip-components requires a non-negative integer.")
-            })
+            raw.parse::<usize>()
+                .map_err(|_| ShellError::invalid("tar --strip-components requires a non-negative integer."))
         })
         .transpose()?
         .unwrap_or(0);
@@ -464,10 +439,7 @@ fn collect(
             "archive creation requires at least one input path.",
         ));
     }
-    let excludes: Vec<_> = exclude
-        .iter()
-        .map(|pattern| Pattern::parse(pattern))
-        .collect();
+    let excludes: Vec<_> = exclude.iter().map(|pattern| Pattern::parse(pattern)).collect();
     let mut members: Members = Vec::new();
     let max_files = cx.run.limits.max_files.clamp(1, MAX_ARCHIVE_MEMBERS);
     let mut bytes = 0usize;
@@ -541,9 +513,7 @@ fn collect(
             if members.len() >= max_files {
                 return Err(ShellError::new(
                     "invalid_request",
-                    format!(
-                        "archive would contain more than maxFiles ({max_files}) members; nothing was written."
-                    ),
+                    format!("archive would contain more than maxFiles ({max_files}) members; nothing was written."),
                     json!({"hint":"Raise maxFiles or archive fewer paths."}),
                 ));
             }
@@ -559,8 +529,7 @@ fn collect(
                     json!({"bytes":bytes,"max_content_bytes":limit.content_bytes}),
                 ));
             }
-            if let Some((_, previous)) = members.iter_mut().find(|(previous, _)| *previous == name)
-            {
+            if let Some((_, previous)) = members.iter_mut().find(|(previous, _)| *previous == name) {
                 *previous = content;
             } else {
                 members.push((name, content));
@@ -568,9 +537,7 @@ fn collect(
         }
     }
     if members.is_empty() {
-        return Err(ShellError::invalid(
-            "archive creation found no readable files.",
-        ));
+        return Err(ShellError::invalid("archive creation found no readable files."));
     }
     Ok(members)
 }
@@ -620,9 +587,7 @@ fn check_members(cx: &CommandContext<'_, '_>, count: usize, archive: &str) -> Re
 fn safe_path(name: &str) -> Result<String> {
     let name = name.replace('\\', "/");
     if name.starts_with('/') || name.contains('\0') || name.split('/').any(|part| part == "..") {
-        return Err(ShellError::invalid(
-            "archive entry path is empty or unsafe.",
-        ));
+        return Err(ShellError::invalid("archive entry path is empty or unsafe."));
     }
     let safe = name
         .split('/')
@@ -634,9 +599,7 @@ fn safe_path(name: &str) -> Result<String> {
         .get(..2)
         .is_some_and(|prefix| prefix[0].is_ascii_alphabetic() && prefix[1] == b':');
     if safe.is_empty() || drive_prefix || safe.ends_with([' ', '\t', '\n', '\r', '\x0b']) {
-        return Err(ShellError::invalid(
-            "archive entry path is empty or unsafe.",
-        ));
+        return Err(ShellError::invalid("archive entry path is empty or unsafe."));
     }
     Ok(safe)
 }
@@ -668,9 +631,7 @@ fn extract(
         }
         let path = normalize_path(&format!("{base_prefix}{name}"), "/");
         if !path.starts_with(&base_prefix) {
-            return Err(ShellError::invalid(
-                "archive entry path is empty or unsafe.",
-            ));
+            return Err(ShellError::invalid("archive entry path is empty or unsafe."));
         }
         if zip.is_some_and(|args| !args.has("-o")) && cx.run.stat_optional(&path)?.is_some() {
             return Err(ShellError::new(
@@ -686,10 +647,7 @@ fn extract(
         if args.has("-q") {
             Vec::new()
         } else {
-            written
-                .iter()
-                .map(|path| format!("  inflating: {path}"))
-                .collect()
+            written.iter().map(|path| format!("  inflating: {path}")).collect()
         }
     } else {
         written.clone()

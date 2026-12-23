@@ -4,11 +4,7 @@
 use super::*;
 
 /// Map conversation history and provider-specific Chat Completions options.
-pub(super) fn request(
-    provider: &ProviderInfo,
-    turn: &ChatRequest,
-    stream: bool,
-) -> Result<Value, AiError> {
+pub(super) fn request(provider: &ProviderInfo, turn: &ChatRequest, stream: bool) -> Result<Value, AiError> {
     let mut messages = Vec::new();
     for message in &turn.messages {
         match message {
@@ -22,9 +18,11 @@ pub(super) fn request(
                 messages.push(json!({"role":"user","content":content}));
             }
             Message::Assistant { content } => messages.push(assistant(provider, content)),
-            Message::Tool { results } => messages.extend(results.iter().map(|result| {
-                json!({"role":"tool","tool_call_id": result.call_id,"content":result.text()})
-            })),
+            Message::Tool { results } => messages.extend(
+                results
+                    .iter()
+                    .map(|result| json!({"role":"tool","tool_call_id": result.call_id,"content":result.text()})),
+            ),
         }
     }
 
@@ -52,9 +50,7 @@ pub(super) fn request(
     if let Some(thinking) = turn.options.thinking {
         let enabled = matches!(thinking, Thinking::Enabled { .. });
         match provider.chat_options.thinking_style {
-            ChatThinkingStyle::Typed => {
-                body["thinking"] = json!({"type":if enabled {"enabled"} else {"disabled"}})
-            }
+            ChatThinkingStyle::Typed => body["thinking"] = json!({"type":if enabled {"enabled"} else {"disabled"}}),
             ChatThinkingStyle::EnableThinking => body["enable_thinking"] = json!(enabled),
             ChatThinkingStyle::None => (),
         }
@@ -70,9 +66,7 @@ fn input_part(part: &InputPart) -> Result<Value, AiError> {
                 MediaSource::Base64(data) => data_uri(mime_type, data),
                 MediaSource::Url(url) => url.clone(),
                 MediaSource::FileId(_) => {
-                    return Err(AiError::InvalidRequest(
-                        "chat image requires a URL or inline data",
-                    ));
+                    return Err(AiError::InvalidRequest("chat image requires a URL or inline data"));
                 }
             };
             json!({"type":"image_url","image_url":{"url":url}})
@@ -88,9 +82,7 @@ fn input_part(part: &InputPart) -> Result<Value, AiError> {
                 }
                 MediaSource::FileId(id) => json!({"file_id":id}),
                 MediaSource::Url(_) => {
-                    return Err(AiError::InvalidRequest(
-                        "chat file requires inline data or a file ID",
-                    ));
+                    return Err(AiError::InvalidRequest("chat file requires inline data or a file ID"));
                 }
             };
             json!({"type":"file","file":file})
@@ -173,11 +165,7 @@ impl Decoder {
             if string(&choice["finish_reason"]) == "network_error" {
                 return Err(AiError::Network);
             }
-            let message = if streamed {
-                &choice["delta"]
-            } else {
-                &choice["message"]
-            };
+            let message = if streamed { &choice["delta"] } else { &choice["message"] };
             let details = items(&message["reasoning_details"]);
             let text = message
                 .get("reasoning_content")
@@ -224,9 +212,7 @@ impl Decoder {
                 } else {
                     position
                 };
-                let index = index
-                    .checked_add(2)
-                    .ok_or(AiError::Protocol("invalid tool index"))?;
+                let index = index.checked_add(2).ok_or(AiError::Protocol("invalid tool index"))?;
                 let id = string(&call["id"]);
                 if !id.is_empty()
                     && self
@@ -293,9 +279,7 @@ fn usd(cost: f64) -> f64 {
 /// signatures and indexes as received, joining the stream fields for the same block.
 fn merge_detail(existing: &mut Vec<Value>, value: &Value) {
     let same = existing.iter_mut().find(|candidate| {
-        value["index"].is_number()
-            && candidate["index"] == value["index"]
-            && candidate["type"] == value["type"]
+        value["index"].is_number() && candidate["index"] == value["index"] && candidate["type"] == value["type"]
     });
     let (Some(same), Some(fields)) = (same, value.as_object()) else {
         existing.push(value.clone());

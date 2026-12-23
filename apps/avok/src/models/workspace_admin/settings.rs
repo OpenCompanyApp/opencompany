@@ -8,9 +8,7 @@ use laravel::{
 };
 use serde_json::{Map, Value};
 
-use crate::models::workspace_scope::{
-    Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope,
-};
+use crate::models::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
 
 /// Legacy JSON settings owned by one workspace, independent of global config.
 #[model(table = "app_settings")]
@@ -35,13 +33,7 @@ impl WorkspaceOwned for Setting {
 pub(crate) async fn list(scope: &WorkspaceScope) -> Result<Vec<Setting>> {
     scope
         .query::<Setting>()
-        .filter(Setting::category.is_in([
-            "organization",
-            "agents",
-            "notifications",
-            "policies",
-            "web",
-        ]))
+        .filter(Setting::category.is_in(["organization", "agents", "notifications", "policies", "web"]))
         .get()
         .await
 }
@@ -90,9 +82,7 @@ pub(crate) async fn patch(scope: &WorkspaceScope, categories: Map<String, Value>
             if let Some(previous) = previous {
                 WorkspaceScope::update(scope, previous.id, changes).await?;
             } else {
-                let changes = changes
-                    .set(Setting::key, key)?
-                    .set(Setting::created_at, Some(now))?;
+                let changes = changes.set(Setting::key, key)?.set(Setting::created_at, Some(now))?;
                 WorkspaceScope::create(scope, Uuid::new_v4().to_string(), (), changes).await?;
             }
         }
@@ -131,9 +121,6 @@ pub(crate) async fn seed_disk(scope: &WorkspaceScope) -> Result<()> {
 }
 
 /// Resolve configuration only in the currently authorized workspace.
-pub(crate) async fn disk(
-    scope: &WorkspaceScope,
-    id: String,
-) -> Result<crate::models::workspaces::WorkspaceDisk> {
+pub(crate) async fn disk(scope: &WorkspaceScope, id: String) -> Result<crate::models::workspaces::WorkspaceDisk> {
     scope.find(id).await?.ok_or_else(|| laravel::abort(404))
 }

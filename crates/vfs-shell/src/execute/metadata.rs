@@ -44,10 +44,7 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
                         'N' => format!("'{}'", entry.path),
                         's' => entry.size.unwrap_or(0).to_string(),
                         'F' => kind(entry).into(),
-                        'y' => modified(entry)
-                            .or(entry.version.as_deref())
-                            .unwrap_or_default()
-                            .into(),
+                        'y' => modified(entry).or(entry.version.as_deref()).unwrap_or_default().into(),
                         'i' => entry
                             .metadata
                             .get("backend_id")
@@ -72,13 +69,10 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
     let mut bytes = Vec::new();
     let format = serde_json::ser::PrettyFormatter::with_indent(b"    ");
     value
-        .serialize(&mut serde_json::Serializer::with_formatter(
-            &mut bytes, format,
-        ))
+        .serialize(&mut serde_json::Serializer::with_formatter(&mut bytes, format))
         .map_err(|_| ShellError::invalid("Could not serialize stat metadata."))?;
     // PHP's stat JSON escapes non-ASCII text but leaves virtual slashes alone.
-    let text =
-        String::from_utf8(bytes).map_err(|_| ShellError::invalid("Invalid stat metadata."))?;
+    let text = String::from_utf8(bytes).map_err(|_| ShellError::invalid("Invalid stat metadata."))?;
     let mut escaped = String::new();
     for character in text.chars() {
         if character.is_ascii() {
@@ -200,12 +194,7 @@ fn du(cx: &mut CommandContext<'_, '_>, args: &Options<'_>, paths: &[String]) -> 
     let mut result = output(usage.lines, "read");
     result.result = json!({"truncated":usage.truncated,"skipped":usage.skipped});
     if usage.truncated {
-        let line = truncation_line(
-            usage.visited,
-            "entries (sizes are partial)",
-            None,
-            "maxFiles/maxDepth",
-        );
+        let line = truncation_line(usage.visited, "entries (sizes are partial)", None, "maxFiles/maxDepth");
         attach_truncation(&mut result, cx.displaying, "du", &line);
     }
     Ok(result)
@@ -222,12 +211,7 @@ impl Usage {
     }
 
     /// Check the global entry cap before traversing another visible object.
-    fn collect(
-        &mut self,
-        cx: &mut CommandContext<'_, '_>,
-        entry: &Entry,
-        depth: usize,
-    ) -> Result<usize> {
+    fn collect(&mut self, cx: &mut CommandContext<'_, '_>, entry: &Entry, depth: usize) -> Result<usize> {
         cx.checkpoint()?;
         if self.visited >= cx.run.limits.max_files {
             self.truncated = true;

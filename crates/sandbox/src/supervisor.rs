@@ -26,9 +26,7 @@ use crate::error::{STDERR_TAIL_BYTES, SandboxError, StderrTail};
 use crate::isolation::{self, EXIT_PROTOCOL, WALL_TIMEOUT_MARKER};
 use crate::limits::Limits;
 use crate::payload::{PROBE_PAYLOAD, PayloadError, PayloadFn, Registry};
-use crate::protocol::{
-    self, FRAME_HEADER_BYTES, FrameDecoder, FrameError, MAX_HEADER_BYTES, Response, codes,
-};
+use crate::protocol::{self, FRAME_HEADER_BYTES, FrameDecoder, FrameError, MAX_HEADER_BYTES, Response, codes};
 use rustix::event::{PollFd, PollFlags};
 use rustix::fs::{OFlags, fcntl_getfl, fcntl_setfl};
 use rustix::time::Timespec;
@@ -123,14 +121,7 @@ impl Sandbox {
     /// Call it at startup to log the [`isolation::IsolationReport::gaps`], or to refuse
     /// to extract documents on a host that lacks full confinement.
     pub fn probe(&self, limits: &Limits) -> Result<isolation::IsolationReport, SandboxError> {
-        let response = supervise(
-            &self.worker,
-            &self.registry,
-            PROBE_PAYLOAD,
-            &Value::Null,
-            &[],
-            limits,
-        )?;
+        let response = supervise(&self.worker, &self.registry, PROBE_PAYLOAD, &Value::Null, &[], limits)?;
         let (outcome, report) = response.into_outcome();
         outcome
             .map_err(|error| SandboxError::Protocol {
@@ -176,13 +167,10 @@ fn supervise(
             limit: limits.max_input_bytes,
         });
     }
-    let header = protocol::encode_json_frame(args)
-        .map_err(|error| SandboxError::invalid("arguments", error.to_string()))?;
+    let header =
+        protocol::encode_json_frame(args).map_err(|error| SandboxError::invalid("arguments", error.to_string()))?;
     if header.len() as u64 > MAX_HEADER_BYTES + protocol::FRAME_HEADER_BYTES as u64 {
-        return Err(SandboxError::invalid(
-            "arguments",
-            "exceed the 256 KiB header limit",
-        ));
+        return Err(SandboxError::invalid("arguments", "exceed the 256 KiB header limit"));
     }
     let mut child = ChildProcess::spawn(worker, payload, limits)?;
     let outcome = child.drive(&header, input, limits);
@@ -230,13 +218,11 @@ impl ChildProcess {
     /// receives exactly the two variables it reads.
     fn spawn(worker: &Worker, payload: &str, limits: &Limits) -> Result<Self, SandboxError> {
         let program = match worker {
-            Worker::CurrentExe => {
-                std::env::current_exe().map_err(|source| SandboxError::Spawn { source })?
-            }
+            Worker::CurrentExe => std::env::current_exe().map_err(|source| SandboxError::Spawn { source })?,
             Worker::Binary(path) => path.clone(),
         };
-        let limits_json = serde_json::to_string(limits)
-            .map_err(|error| SandboxError::invalid("limits", error.to_string()))?;
+        let limits_json =
+            serde_json::to_string(limits).map_err(|error| SandboxError::invalid("limits", error.to_string()))?;
         let mut command = Command::new(&program);
         command
             .arg(CHILD_SUBCOMMAND)
@@ -248,9 +234,7 @@ impl ChildProcess {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let mut handle = command
-            .spawn()
-            .map_err(|source| SandboxError::Spawn { source })?;
+        let mut handle = command.spawn().map_err(|source| SandboxError::Spawn { source })?;
         match connect_pipes(&mut handle) {
             Ok(pipes) => Ok(Self {
                 handle,
@@ -269,12 +253,7 @@ impl ChildProcess {
     }
 
     /// Drives one run to its end: a response, a death or the deadline.
-    fn drive(
-        &mut self,
-        header: &[u8],
-        input: &[u8],
-        limits: &Limits,
-    ) -> Result<Response, SandboxError> {
+    fn drive(&mut self, header: &[u8], input: &[u8], limits: &Limits) -> Result<Response, SandboxError> {
         let deadline = Instant::now() + limits.wall_time();
         let mut session = Session {
             outbound: Outbound::new(header, input),
@@ -320,9 +299,7 @@ impl ChildProcess {
         if outbound.pending() && self.stdin.is_none() {
             outbound.abandon();
         }
-        let timeout = deadline
-            .saturating_duration_since(Instant::now())
-            .min(POLL_SLICE);
+        let timeout = deadline.saturating_duration_since(Instant::now()).min(POLL_SLICE);
         let ready = self.wait(timeout)?;
         if ready.stdin {
             self.write_stdin(outbound)?;
@@ -380,11 +357,7 @@ impl ChildProcess {
             return Ok(());
         };
         match stdin.write(outbound.chunk()) {
-            Ok(0) => Err(io::Error::new(
-                ErrorKind::WriteZero,
-                "sandbox child stopped reading its input",
-            )
-            .into()),
+            Ok(0) => Err(io::Error::new(ErrorKind::WriteZero, "sandbox child stopped reading its input").into()),
             Ok(written) => {
                 outbound.advance(written);
                 if outbound.finished() {
@@ -393,11 +366,7 @@ impl ChildProcess {
                 }
                 Ok(())
             }
-            Err(error)
-                if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::Interrupted) =>
-            {
-                Ok(())
-            }
+            Err(error) if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::Interrupted) => Ok(()),
             // The child is gone or refused the request (failed isolation, input over
             // its cap). Its exit status or error frame says why; stop writing.
             Err(error) if error.kind() == ErrorKind::BrokenPipe => {
@@ -410,11 +379,7 @@ impl ChildProcess {
     }
 
     /// Reads one chunk and rejects a bad length or trailing data immediately.
-    fn read_stdout(
-        &mut self,
-        decoder: &mut FrameDecoder,
-        output_limit: u64,
-    ) -> Result<bool, SandboxError> {
+    fn read_stdout(&mut self, decoder: &mut FrameDecoder, output_limit: u64) -> Result<bool, SandboxError> {
         let Some(stdout) = self.stdout.as_mut() else {
             return Ok(false);
         };
@@ -424,16 +389,12 @@ impl ChildProcess {
                 Ok(false)
             }
             Ok(read) => {
-                decoder
-                    .push(&self.chunk[..read])
-                    .map_err(|error| match error {
-                        FrameError::TooLarge { .. } => SandboxError::OutputTooLarge {
-                            limit: output_limit,
-                        },
-                        other => SandboxError::Protocol {
-                            detail: other.to_string(),
-                        },
-                    })?;
+                decoder.push(&self.chunk[..read]).map_err(|error| match error {
+                    FrameError::TooLarge { .. } => SandboxError::OutputTooLarge { limit: output_limit },
+                    other => SandboxError::Protocol {
+                        detail: other.to_string(),
+                    },
+                })?;
                 let trailing = decoder.trailing_bytes();
                 if trailing > 0 {
                     return Err(SandboxError::Protocol {
@@ -442,11 +403,7 @@ impl ChildProcess {
                 }
                 Ok(true)
             }
-            Err(error)
-                if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::Interrupted) =>
-            {
-                Ok(false)
-            }
+            Err(error) if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::Interrupted) => Ok(false),
             Err(error) => Err(error.into()),
         }
     }
@@ -465,23 +422,14 @@ impl ChildProcess {
                 tail.push(&self.chunk[..read]);
                 Ok(true)
             }
-            Err(error)
-                if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::Interrupted) =>
-            {
-                Ok(false)
-            }
+            Err(error) if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::Interrupted) => Ok(false),
             Err(error) => Err(error.into()),
         }
     }
 
     /// A fast exit can leave a response buffered in the pipes. Consume it without
     /// waiting for a writer still holding a pipe, and keep checking the deadline.
-    fn drain(
-        &mut self,
-        session: &mut Session<'_>,
-        deadline: Instant,
-        limits: &Limits,
-    ) -> Result<(), SandboxError> {
+    fn drain(&mut self, session: &mut Session<'_>, deadline: Instant, limits: &Limits) -> Result<(), SandboxError> {
         loop {
             self.check_deadline(deadline, limits)?;
             let stdout = self.read_stdout(&mut session.decoder, limits.max_output_bytes)?;
@@ -511,11 +459,7 @@ fn connect_pipes(handle: &mut Child) -> Result<Pipes, SandboxError> {
     set_nonblocking(&stdin)?;
     set_nonblocking(&stdout)?;
     set_nonblocking(&stderr)?;
-    Ok(Pipes {
-        stdin,
-        stdout,
-        stderr,
-    })
+    Ok(Pipes { stdin, stdout, stderr })
 }
 
 struct Pipes {
@@ -531,11 +475,7 @@ fn set_nonblocking<Fd: AsFd>(fd: &Fd) -> Result<(), SandboxError> {
 }
 
 /// Turns the end state of a run into a response or a typed failure.
-fn finish(
-    mut session: Session<'_>,
-    status: ExitStatus,
-    limits: &Limits,
-) -> Result<Response, SandboxError> {
+fn finish(mut session: Session<'_>, status: ExitStatus, limits: &Limits) -> Result<Response, SandboxError> {
     if status.success()
         && let Some(frame) = session.decoder.take_frame()
     {
@@ -546,12 +486,7 @@ fn finish(
     Err(classify(status, &session.tail, &session.decoder, limits))
 }
 
-fn classify(
-    status: ExitStatus,
-    tail: &Tail,
-    decoder: &FrameDecoder,
-    limits: &Limits,
-) -> SandboxError {
+fn classify(status: ExitStatus, tail: &Tail, decoder: &FrameDecoder, limits: &Limits) -> SandboxError {
     use rustix::process::Signal;
     let tail = StderrTail::new(tail.as_bytes());
     // The in-child watchdog fired (the supervisor's own deadline kill is recorded
@@ -675,10 +610,7 @@ struct Tail {
 
 impl Tail {
     fn new(cap: usize) -> Self {
-        Self {
-            bytes: Vec::new(),
-            cap,
-        }
+        Self { bytes: Vec::new(), cap }
     }
 
     fn push(&mut self, chunk: &[u8]) {
@@ -759,11 +691,8 @@ mod tests {
     fn response_from_a_crashed_worker_is_discarded() {
         let limits = Limits::default();
         let mut decoder = FrameDecoder::new(limits.max_output_bytes);
-        let frame = protocol::encode_json_frame(&Response::ok(
-            Value::Null,
-            isolation::IsolationReport::default(),
-        ))
-        .unwrap();
+        let frame =
+            protocol::encode_json_frame(&Response::ok(Value::Null, isolation::IsolationReport::default())).unwrap();
         decoder.push(&frame).unwrap();
         let session = Session {
             outbound: Outbound::new(&[], &[]),

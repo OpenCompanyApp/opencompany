@@ -80,14 +80,7 @@ pub fn snapshot(
         overrides,
         config.context_windows.default_window,
     );
-    snapshot_for_window(
-        provider,
-        model,
-        window,
-        message_tokens,
-        system_prompt,
-        config,
-    )
+    snapshot_for_window(provider, model, window, message_tokens, system_prompt, config)
 }
 
 /// Computes the same thresholds when the runtime already resolved the context window.
@@ -120,19 +113,14 @@ pub fn snapshot_for_window(
     let warning_threshold = (effective_window as f64 * config.budget.warning_ratio).floor() as i64;
     let compaction_threshold = (effective_window as f64 * threshold_ratio).floor() as i64;
     let MemoryFlushConfig {
-        soft_threshold_tokens,
-        ..
+        soft_threshold_tokens, ..
     } = config.memory_flush;
-    let flush_threshold = compaction_threshold
-        .saturating_sub(soft_threshold_tokens)
-        .max(1);
-    let blocking_threshold = compaction_threshold
-        .max(effective_window.saturating_sub(config.budget.blocking_margin_tokens));
-    let percent_left = php_round(
-        (effective_window.saturating_sub(adjusted_message_tokens) as f64 / effective_window as f64)
-            * 100.0,
-    )
-    .max(0.0) as i64;
+    let flush_threshold = compaction_threshold.saturating_sub(soft_threshold_tokens).max(1);
+    let blocking_threshold =
+        compaction_threshold.max(effective_window.saturating_sub(config.budget.blocking_margin_tokens));
+    let percent_left =
+        php_round((effective_window.saturating_sub(adjusted_message_tokens) as f64 / effective_window as f64) * 100.0)
+            .max(0.0) as i64;
 
     ContextSnapshot {
         provider: provider.to_owned(),

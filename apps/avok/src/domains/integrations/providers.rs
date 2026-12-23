@@ -9,8 +9,8 @@ use url::Url;
 
 use crate::{
     domains::runtime::providers::{
-        CodexCredentials, ProviderDefaults, ProviderResolver, WorkspaceSettings,
-        configured as usable, workspace_settings,
+        CodexCredentials, ProviderDefaults, ProviderResolver, WorkspaceSettings, configured as usable,
+        workspace_settings,
     },
     http::api_v1::{ApiError, ErrorCode, ErrorEnvelope},
     models::{
@@ -88,8 +88,7 @@ impl AiSettings {
         let row = selected(scope, &provider.id, alias).await?;
         let fields = merge(&definition(provider), row.as_ref(), patch.config)?;
         let failure = || invalid("config", "Could not connect to the AI provider.");
-        let workspace_settings =
-            serde_json::from_value(Value::Object(fields)).map_err(|_| failure())?;
+        let workspace_settings = serde_json::from_value(Value::Object(fields)).map_err(|_| failure())?;
         let key = encrypter()?;
         let resolved = self
             .resolver(&key, codex)
@@ -99,13 +98,10 @@ impl AiSettings {
         let mut turn = ChatRequest::new(resolved.model, vec![Message::user("Reply with OK.")]);
         turn.options.max_output_tokens = Some(16);
         // Keep the diagnostic bounded independently of runtime turn timeouts.
-        tokio::time::timeout(
-            std::time::Duration::from_secs(20),
-            resolved.client.generate(&turn),
-        )
-        .await
-        .map_err(|_| failure())?
-        .map_err(|_| failure())?;
+        tokio::time::timeout(std::time::Duration::from_secs(20), resolved.client.generate(&turn))
+            .await
+            .map_err(|_| failure())?
+            .map_err(|_| failure())?;
         Ok(())
     }
 }
@@ -167,22 +163,12 @@ pub(crate) fn definition(provider: &ProviderInfo) -> Definition<'_> {
         ApiFormat::Cohere => "cohere",
     };
     let fields = if provider.auth == AuthMode::Oauth {
-        vec![Field::new(
-            "oauth",
-            "oauth_connect",
-            "Connect account",
-            Value::Null,
-        )]
+        vec![Field::new("oauth", "oauth_connect", "Connect account", Value::Null)]
     } else {
         vec![
             Field::new("api_key", "secret", "API Key", Value::Null),
             Field::new("url", "url", "API URL", json!(provider.default_url)),
-            Field::new(
-                "default_model",
-                "text",
-                "Default Model",
-                json!(provider.default_model),
-            ),
+            Field::new("default_model", "text", "Default Model", json!(provider.default_model)),
         ]
     };
     Definition {
@@ -242,9 +228,7 @@ pub(crate) struct Patch {
     pub config: Map<String, Value>,
 }
 
-fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
-    d: D,
-) -> Result<Option<T>, D::Error> {
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
     T::deserialize(d).map(Some)
 }
 
@@ -255,16 +239,10 @@ pub(crate) fn merge(
     row: Option<&ProviderSettings>,
     patch: Map<String, Value>,
 ) -> laravel::Result<Map<String, Value>> {
-    let mut previous = row
-        .map(|row| config(&row.config))
-        .transpose()?
-        .unwrap_or_default();
+    let mut previous = row.map(|row| config(&row.config)).transpose()?.unwrap_or_default();
     for (name, value) in &patch {
         let Some(field) = definition.fields.iter().find(|field| field.key == name) else {
-            return Err(invalid(
-                "config",
-                "Use the fields declared by this provider.",
-            ));
+            return Err(invalid("config", "Use the fields declared by this provider."));
         };
         let valid = field.kind != "oauth_connect"
             && (value.is_null()
@@ -276,36 +254,22 @@ pub(crate) fn merge(
                     "number" => value.is_number(),
                     "string_list" => value.as_array().is_some_and(|values| {
                         values.len() <= 100
-                            && values.iter().all(|v| {
-                                v.as_str().is_some_and(|v| !v.is_empty() && v.len() <= 2048)
-                            })
+                            && values
+                                .iter()
+                                .all(|v| v.as_str().is_some_and(|v| !v.is_empty() && v.len() <= 2048))
                     }),
-                    _ => value
-                        .as_str()
-                        .is_some_and(|text| text.chars().count() <= 8192),
+                    _ => value.as_str().is_some_and(|text| text.chars().count() <= 8192),
                 });
         if !valid {
-            return Err(invalid(
-                &format!("config.{name}"),
-                "Enter a valid provider setting.",
-            ));
+            return Err(invalid(&format!("config.{name}"), "Enter a valid provider setting."));
         }
         if field.kind == "url" {
             let origin = |v: &Value| v.as_str().and_then(endpoint).map(|url| url.origin());
-            let saved = previous
-                .get(name)
-                .filter(|v| !v.is_null())
-                .unwrap_or(&field.default);
-            let target = if value.is_null() {
-                &field.default
-            } else {
-                value
-            };
+            let saved = previous.get(name).filter(|v| !v.is_null()).unwrap_or(&field.default);
+            let target = if value.is_null() { &field.default } else { value };
             if origin(saved) != origin(target)
                 && definition.fields.iter().any(|field| {
-                    field.kind == "secret"
-                        && filled(previous.get(field.key))
-                        && !patch.contains_key(field.key)
+                    field.kind == "secret" && filled(previous.get(field.key)) && !patch.contains_key(field.key)
                 })
             {
                 return Err(invalid(
@@ -337,9 +301,7 @@ pub(crate) async fn save(
         let config = merge(definition, row.as_ref(), patch.config)?;
         if let Some(agent) = config.get("default_agent_id").and_then(Value::as_str)
             && (laravel::str::Uuid::parse_str(agent).is_err()
-                || crate::models::agents::find_agent(scope, agent)
-                    .await?
-                    .is_none())
+                || crate::models::agents::find_agent(scope, agent).await?.is_none())
         {
             return Err(laravel::abort(404));
         }
@@ -370,10 +332,7 @@ pub(crate) fn resource(
     row: Option<&ProviderSettings>,
     installation: Installation,
 ) -> laravel::Result<Value> {
-    let value = row
-        .map(|row| config(&row.config))
-        .transpose()?
-        .unwrap_or_default();
+    let value = row.map(|row| config(&row.config)).transpose()?.unwrap_or_default();
     let mut visible = Map::new();
     let mut credentials = Map::new();
     let mut fields = Vec::new();
@@ -388,10 +347,7 @@ pub(crate) fn resource(
                 credentials.insert(field.key.into(), json!(filled(saved)));
             }
             "url" => {
-                let url = saved
-                    .unwrap_or(&field.default)
-                    .as_str()
-                    .filter(|url| public_url(url));
+                let url = saved.unwrap_or(&field.default).as_str().filter(|url| public_url(url));
                 visible.insert(field.key.into(), json!(url));
             }
             _ => {
@@ -447,10 +403,7 @@ pub(super) fn endpoint(value: &str) -> Option<Url> {
 
 pub(super) fn public_url(value: &str) -> bool {
     endpoint(value).is_some_and(|url| {
-        url.username().is_empty()
-            && url.password().is_none()
-            && url.query().is_none()
-            && url.fragment().is_none()
+        url.username().is_empty() && url.password().is_none() && url.query().is_none() && url.fragment().is_none()
     })
 }
 
@@ -463,32 +416,17 @@ pub(crate) fn account_resource(row: &ProviderSettings) -> laravel::Result<Value>
 }
 
 /// Create the first account as default, keeping later aliases opt-in.
-pub(crate) async fn create_account(
-    scope: &WorkspaceScope,
-    id: &str,
-    alias: &str,
-) -> laravel::Result<Value> {
+pub(crate) async fn create_account(scope: &WorkspaceScope, id: &str, alias: &str) -> laravel::Result<Value> {
     settings::mutate(scope, async || {
         let rows = settings::accounts(scope, id).await?;
         if rows.iter().any(|row| row.account_alias == alias) {
             return Err(ApiError {
                 status: StatusCode::CONFLICT,
-                body: ErrorEnvelope::new(
-                    ErrorCode::Conflict,
-                    "This account alias is already in use.",
-                ),
+                body: ErrorEnvelope::new(ErrorCode::Conflict, "This account alias is already in use."),
             }
             .into_laravel_error());
         }
-        let row = settings::add_account(
-            scope,
-            id,
-            alias,
-            encrypt(&json!({}))?,
-            true,
-            rows.is_empty(),
-        )
-        .await?;
+        let row = settings::add_account(scope, id, alias, encrypt(&json!({}))?, true, rows.is_empty()).await?;
         account_resource(&row)
     })
     .await
@@ -496,12 +434,7 @@ pub(crate) async fn create_account(
 
 /// Switch the default or remove a named account, restoring the legacy
 /// account first when promoting a replacement.
-pub(crate) async fn change_account(
-    scope: &WorkspaceScope,
-    id: &str,
-    alias: &str,
-    remove: bool,
-) -> laravel::Result<()> {
+pub(crate) async fn change_account(scope: &WorkspaceScope, id: &str, alias: &str, remove: bool) -> laravel::Result<()> {
     if !valid_alias(alias, false) {
         return Err(laravel::abort(404));
     }
@@ -534,9 +467,7 @@ pub(crate) async fn change_account(
 /// for on-premises deployments while keeping redirects disabled.
 pub(crate) fn provider_policy(env: &Env) -> Result<NetPolicy, net::ConfigError> {
     let mut policy = NetPolicy::new();
-    let allowed = env
-        .get::<String>("AI_ALLOWED_PRIVATE_HOSTS")
-        .unwrap_or_default();
+    let allowed = env.get::<String>("AI_ALLOWED_PRIVATE_HOSTS").unwrap_or_default();
     policy.allow_private_hosts(allowed.split(',').map(str::trim).filter(|s| !s.is_empty()))?;
     policy.any_port();
     Ok(policy)
@@ -570,10 +501,7 @@ pub(crate) async fn discover(
     if models.is_empty() {
         return resource(&definition, row.as_ref(), installation);
     }
-    definition.models = models
-        .iter()
-        .map(|(id, name)| (id.clone(), json!(name)))
-        .collect();
+    definition.models = models.iter().map(|(id, name)| (id.clone(), json!(name))).collect();
     if let Some(original) = row {
         return settings::mutate(scope, async || {
             let mut row = selected(scope, &provider.id, None)

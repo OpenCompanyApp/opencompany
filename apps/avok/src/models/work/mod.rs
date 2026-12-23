@@ -74,9 +74,7 @@ pub(crate) async fn replay_response<'a>(
                     ))
                 };
             }
-            if let Some((status, body)) =
-                php_approval_receipt(scope, actor, operation, key, &payload).await?
-            {
+            if let Some((status, body)) = php_approval_receipt(scope, actor, operation, key, &payload).await? {
                 return Ok((status, approval_receipt(body)));
             }
             let (status, body) = scope.serialize(async || create().await).await?;
@@ -121,8 +119,7 @@ async fn php_approval_receipt(
     };
     let path = format!("api/v1/workspaces/{}{path}", scope.id());
     let identity = php_json_hash(&json!([actor, scope.id(), method, path, key]))?;
-    let Some((status, fingerprint, body)) = global_tables::legacy_work_receipt(&identity).await?
-    else {
+    let Some((status, fingerprint, body)) = global_tables::legacy_work_receipt(&identity).await? else {
         return Ok(None);
     };
     if fingerprint != php_json_hash(&payload)? {
@@ -158,9 +155,7 @@ fn approval_receipt(mut body: Value) -> Value {
     {
         let response = match (
             record.get("status").and_then(Value::as_str),
-            record
-                .get("responder")
-                .filter(|actor| actor["id"].is_string()),
+            record.get("responder").filter(|actor| actor["id"].is_string()),
             record.get("responded_at").filter(|at| at.is_string()),
         ) {
             (Some(decision @ ("approved" | "rejected")), Some(actor), Some(at)) => json!([{

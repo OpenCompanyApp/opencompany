@@ -40,12 +40,8 @@ async fn workspace_extractors_distinguish_visibility_from_write_access(app: Appl
     let workspace = Uuid::new_v4();
     let foreign = Uuid::new_v4();
     let actor = Uuid::new_v4().to_string();
-    actor_in_workspace(&actor, workspace, "viewer")
-        .await
-        .unwrap();
-    actor_in_workspace("another-member", foreign, "member")
-        .await
-        .unwrap();
+    actor_in_workspace(&actor, workspace, "viewer").await.unwrap();
+    actor_in_workspace("another-member", foreign, "member").await.unwrap();
 
     let path = |id| format!("/api/v1/contract/workspaces/{id}");
     app.get(path(workspace)).await.assert_status(401);

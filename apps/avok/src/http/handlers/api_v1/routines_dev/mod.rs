@@ -24,9 +24,7 @@ use crate::{
     http::{
         api_v1::{CursorPage, CursorQuery},
         auth::{AuthorizedWorkspace, Principal},
-        handlers::api_v1::chat::pagination::{
-            metadata, validate_time_key_cursor, validate_timestamp_cursor,
-        },
+        handlers::api_v1::chat::pagination::{metadata, validate_time_key_cursor, validate_timestamp_cursor},
     },
     models::{agents, routines},
 };
@@ -41,10 +39,7 @@ pub(crate) struct Target {
 type Page = Json<CursorPage<Value>>;
 
 /// List definitions by name and identifier.
-pub(crate) async fn index(
-    workspace: AuthorizedWorkspace,
-    request: Request,
-) -> laravel::Result<Page> {
+pub(crate) async fn index(workspace: AuthorizedWorkspace, request: Request) -> laravel::Result<Page> {
     let (limit, cursor) = pagination(&request)?;
     validate_definition_cursor(cursor.as_deref(), false)?;
     let scope = workspace.scope();
@@ -58,10 +53,7 @@ pub(crate) async fn index(
 }
 
 /// Read the active definition inside the selected workspace.
-pub(crate) async fn show(
-    workspace: AuthorizedWorkspace,
-    Params(path): Params<Target>,
-) -> laravel::Result<Json<Value>> {
+pub(crate) async fn show(workspace: AuthorizedWorkspace, Params(path): Params<Target>) -> laravel::Result<Json<Value>> {
     let row = domain::definition(workspace.scope(), &path.routine, false).await?;
     Ok(Json(resources::routine(workspace.scope(), &row).await?))
 }
@@ -108,24 +100,16 @@ pub(crate) async fn patch(
 }
 
 /// List the trash without exposing source bodies.
-pub(crate) async fn trash(
-    workspace: AuthorizedWorkspace,
-    request: Request,
-) -> laravel::Result<Page> {
+pub(crate) async fn trash(workspace: AuthorizedWorkspace, request: Request) -> laravel::Result<Page> {
     let (limit, cursor) = pagination(&request)?;
     validate_definition_cursor(cursor.as_deref(), true)?;
     let page = routines::definitions(workspace.scope(), true, limit, cursor.as_deref()).await?;
     let meta = metadata(&page);
     let mut data = Vec::new();
-    let cutoff =
-        Timestamp::now().checked_sub(laravel::time::SignedDuration::from_secs(30 * 86_400))?;
+    let cutoff = Timestamp::now().checked_sub(laravel::time::SignedDuration::from_secs(30 * 86_400))?;
     let requires_review = crate::domains::work::purge::requires_approval(&workspace);
     for row in page.into_items() {
-        let active = crate::domains::work::purge::pending(
-            workspace.scope(),
-            row.purge_approval_id.as_deref(),
-        )
-        .await?;
+        let active = crate::domains::work::purge::pending(workspace.scope(), row.purge_approval_id.as_deref()).await?;
         data.push(json!({
             "id": row.id, "name": row.name, "deleted_at": row.deleted_at.map(|time| time.to_string()),
             "purge_in_progress": false,
@@ -196,16 +180,7 @@ async fn trash_action(
     let scope = workspace.scope();
     let preset = workspace.facts().workspace.preset;
     scope
-        .serialize(async || {
-            Box::pin(domain::mutate_trash(
-                scope,
-                principal.id(),
-                preset,
-                id,
-                action,
-            ))
-            .await
-        })
+        .serialize(async || Box::pin(domain::mutate_trash(scope, principal.id(), preset, id, action)).await)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -277,10 +252,7 @@ pub(crate) async fn start(
         Box::pin(async {
             let row = domain::definition(scope, &path.routine, false).await?;
             let run = Box::pin(domain::dispatch(scope, &row, Causality::root(), false)).await?;
-            Ok((
-                json!({"triggered": 1, "skipped": 0}),
-                run.into_iter().collect(),
-            ))
+            Ok((json!({"triggered": 1, "skipped": 0}), run.into_iter().collect()))
         }),
     )
     .await?;
@@ -307,15 +279,10 @@ pub(crate) async fn start_bulk(
             let mut runs = Vec::new();
             let mut count = 0;
             for row in rows.iter().filter(|row| row.is_active) {
-                runs.extend(
-                    Box::pin(domain::dispatch(scope, row, Causality::root(), false)).await?,
-                );
+                runs.extend(Box::pin(domain::dispatch(scope, row, Causality::root(), false)).await?);
                 count += 1;
             }
-            Ok((
-                json!({"triggered": count, "skipped": rows.len() - count}),
-                runs,
-            ))
+            Ok((json!({"triggered": count, "skipped": rows.len() - count}), runs))
         }),
     )
     .await?;
@@ -334,11 +301,7 @@ pub(crate) async fn revisions(
     domain::definition(scope, &path.routine, false).await?;
     let page = routines::revisions(scope, &path.routine, limit, cursor.as_deref()).await?;
     let meta = metadata(&page);
-    let data = page
-        .items()
-        .iter()
-        .map(resources::revision_summary)
-        .collect();
+    let data = page.items().iter().map(resources::revision_summary).collect();
     Ok(Json(CursorPage { data, meta }))
 }
 
@@ -361,15 +324,11 @@ pub(crate) async fn revision(
 }
 
 /// Return the next five instants in UTC using the selected named timezone.
-pub(crate) async fn preview(
-    _: AuthorizedWorkspace,
-    request: Request,
-) -> laravel::Result<Json<Value>> {
+pub(crate) async fn preview(_: AuthorizedWorkspace, request: Request) -> laravel::Result<Json<Value>> {
     let fields = query(&request);
     let cron = fields.get("cron_expression").map_or("", String::as_str);
     let zone = fields.get("timezone").map_or("UTC", String::as_str);
-    let times = domain::schedule::occurrences::<5>(cron, zone, Timestamp::now())?
-        .map(|time| time.to_string());
+    let times = domain::schedule::occurrences::<5>(cron, zone, Timestamp::now())?.map(|time| time.to_string());
     Ok(Json(json!({"next_runs": times})))
 }
 
@@ -381,10 +340,7 @@ pub(crate) async fn catalog(workspace: AuthorizedWorkspace) -> laravel::Result<J
 }
 
 /// Validate or execute standalone code with an empty capability set.
-pub(crate) async fn console(
-    _: AuthorizedWorkspace,
-    request: Request,
-) -> laravel::Result<Json<domain::ruby::Outcome>> {
+pub(crate) async fn console(_: AuthorizedWorkspace, request: Request) -> laravel::Result<Json<domain::ruby::Outcome>> {
     let payload = body(&request)?;
     let code = payload["code"]
         .as_str()
@@ -403,9 +359,7 @@ pub(crate) async fn console(
     let (Some(code), Some(mode)) = (code, mode) else {
         return Err(errors.into());
     };
-    Ok(Json(
-        domain::ruby::console(code.to_owned(), mode == "validate").await?,
-    ))
+    Ok(Json(domain::ruby::console(code.to_owned(), mode == "validate").await?))
 }
 
 fn body(request: &Request) -> laravel::Result<Value> {
@@ -420,12 +374,7 @@ fn body(request: &Request) -> laravel::Result<Value> {
 
 fn selection(request: &Request) -> laravel::Result<(Value, Vec<String>)> {
     let payload = body(request)?;
-    let error = || {
-        invalid(
-            "routine_ids",
-            "Supply between 1 and 100 distinct routine identifiers.",
-        )
-    };
+    let error = || invalid("routine_ids", "Supply between 1 and 100 distinct routine identifiers.");
     let input = payload["routine_ids"]
         .as_array()
         .filter(|ids| (1..=100).contains(&ids.len()))

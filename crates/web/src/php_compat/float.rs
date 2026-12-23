@@ -39,11 +39,7 @@ pub fn zend_gcvt(value: f64, ndigit: i32, exponent: char) -> String {
 
     let shortest = ndigit < 0;
     let precision = if shortest { 17 } else { ndigit.max(1) };
-    let (digits, point) = digit_string(
-        value.abs(),
-        precision.min(MAX_DIGITS as i32) as usize,
-        shortest,
-    );
+    let (digits, point) = digit_string(value.abs(), precision.min(MAX_DIGITS as i32) as usize, shortest);
 
     let mut out = String::new();
     if value.is_sign_negative() {
@@ -136,10 +132,7 @@ mod tests {
         assert_eq!(json_float(0.30000000000000004), "0.30000000000000004");
         assert_eq!(float_to_string(123_456_789.123_456_79), "123456789.12346");
         assert_eq!(float_to_string(1e14), "1.0E+14");
-        assert_eq!(
-            float_to_string(0.0001234567890123456),
-            "0.00012345678901235"
-        );
+        assert_eq!(float_to_string(0.0001234567890123456), "0.00012345678901235");
         assert_eq!(float_to_string(1.0000000000000002), "1");
     }
 }

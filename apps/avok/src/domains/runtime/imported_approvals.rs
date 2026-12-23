@@ -36,10 +36,7 @@ struct SendMessage<'a> {
 
 /// Execute a supported imported approval inside the pending decision's
 /// transaction. This dispatch only writes Avok's message and event store.
-pub(crate) async fn execute(
-    scope: &WorkspaceScope,
-    row: &RuntimeApproval,
-) -> laravel::Result<Option<Value>> {
+pub(crate) async fn execute(scope: &WorkspaceScope, row: &RuntimeApproval) -> laravel::Result<Option<Value>> {
     let Some(context) = row
         .tool_execution_context
         .as_ref()
@@ -53,14 +50,7 @@ pub(crate) async fn execute(
 
     let disposition = match dispatch(scope, row, context).await {
         Ok(result) => result,
-        Err(error)
-            if matches!(
-                error.status(),
-                StatusCode::NOT_FOUND | StatusCode::FORBIDDEN
-            ) =>
-        {
-            "denied"
-        }
+        Err(error) if matches!(error.status(), StatusCode::NOT_FOUND | StatusCode::FORBIDDEN) => "denied",
         Err(error) if error.status() == StatusCode::UNPROCESSABLE_ENTITY => "invalid",
         Err(error) => return Err(error),
     };
@@ -73,11 +63,7 @@ pub(crate) async fn execute(
 /// represented human, the agent's current tool rule and the scoped target
 /// before entering the messenger. No saved Ruby source or arbitrary tool
 /// slug can become a dispatch target.
-async fn dispatch(
-    scope: &WorkspaceScope,
-    row: &RuntimeApproval,
-    context: &Value,
-) -> laravel::Result<&'static str> {
+async fn dispatch(scope: &WorkspaceScope, row: &RuntimeApproval, context: &Value) -> laravel::Result<&'static str> {
     if row.kind != "action"
         || context["tool_slug"].as_str() != Some("send_channel_message")
         || context.get("vfs_approval").is_some()
@@ -99,10 +85,7 @@ async fn dispatch(
     }
     let represented = match context.get("on_behalf_of_user_id") {
         None | Some(Value::Null) => None,
-        Some(value) => match value
-            .as_str()
-            .filter(|id| !id.is_empty() && !id.contains('\0'))
-        {
+        Some(value) => match value.as_str().filter(|id| !id.is_empty() && !id.contains('\0')) {
             Some(id) => Some(id),
             None => return Ok("denied"),
         },

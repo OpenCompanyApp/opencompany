@@ -40,15 +40,7 @@ pub(super) struct Svg {
 
 impl Svg {
     /// A filled rectangle.
-    pub(super) fn rect(
-        &mut self,
-        x: f64,
-        y: f64,
-        width: f64,
-        height: f64,
-        fill: Colour,
-        extra: &str,
-    ) {
+    pub(super) fn rect(&mut self, x: f64, y: f64, width: f64, height: f64, fill: Colour, extra: &str) {
         self.write(format_args!(
             r#"<rect x="{}" y="{}" width="{}" height="{}" fill="{}" {extra}/>"#,
             coordinate(x),
@@ -60,14 +52,7 @@ impl Svg {
     }
 
     /// A line segment.
-    pub(super) fn line(
-        &mut self,
-        (x1, y1): (f64, f64),
-        (x2, y2): (f64, f64),
-        stroke: Colour,
-        width: f64,
-        extra: &str,
-    ) {
+    pub(super) fn line(&mut self, (x1, y1): (f64, f64), (x2, y2): (f64, f64), stroke: Colour, width: f64, extra: &str) {
         self.write(format_args!(
             r#"<line x1="{}" y1="{}" x2="{}" y2="{}" stroke="{}" stroke-width="{}" {extra}/>"#,
             coordinate(x1),
@@ -80,14 +65,7 @@ impl Svg {
     }
 
     /// A circle.
-    pub(super) fn circle(
-        &mut self,
-        cx: f64,
-        cy: f64,
-        radius: f64,
-        fill: Colour,
-        stroke: Option<Colour>,
-    ) {
+    pub(super) fn circle(&mut self, cx: f64, cy: f64, radius: f64, fill: Colour, stroke: Option<Colour>) {
         let stroke = match stroke {
             Some(colour) => format!(r#" stroke="{}" stroke-width="1""#, colour.hex()),
             None => String::new(),
@@ -173,13 +151,7 @@ impl Svg {
 
 /// The text, or the longest start of it that fits `width` once an ellipsis
 /// is added.
-pub(super) fn fit(
-    text: &str,
-    width: f64,
-    measurer: &mut Measurer,
-    size: f64,
-    weight: u16,
-) -> String {
+pub(super) fn fit(text: &str, width: f64, measurer: &mut Measurer, size: f64, weight: u16) -> String {
     if measurer.width(text, size, weight) <= width {
         return text.to_owned();
     }
@@ -204,11 +176,7 @@ pub(super) fn fit(
 
 /// The text colour that stays readable on a fill of `colour`.
 pub(super) fn ink_on(colour: Colour) -> Colour {
-    let [red, green, blue] = [
-        f64::from(colour.r),
-        f64::from(colour.g),
-        f64::from(colour.b),
-    ];
+    let [red, green, blue] = [f64::from(colour.r), f64::from(colour.g), f64::from(colour.b)];
     let luminance = 0.299 * red + 0.587 * green + 0.114 * blue;
     if luminance >= 150.0 { INK } else { WHITE }
 }

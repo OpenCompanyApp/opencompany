@@ -16,9 +16,8 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::{
-    Adapter, Capabilities, ConversationKind, Delivered, Destination, Dialect, Error, FileLimits,
-    FileRef, Inbound, MessageRef, Outbound, RichText, SendOptions, StreamPhase, Streaming, Threads,
-    Upload, Webhook,
+    Adapter, Capabilities, ConversationKind, Delivered, Destination, Dialect, Error, FileLimits, FileRef, Inbound,
+    MessageRef, Outbound, RichText, SendOptions, StreamPhase, Streaming, Threads, Upload, Webhook,
 };
 
 use super::{inbound, render};
@@ -42,8 +41,7 @@ impl Config {
         Ok(Self {
             bot_token,
             webhook_secret,
-            api_base: Url::parse("https://api.telegram.org")
-                .map_err(|_| Error::Invalid("Telegram API origin"))?,
+            api_base: Url::parse("https://api.telegram.org").map_err(|_| Error::Invalid("Telegram API origin"))?,
             file_base: None,
             file_limits: FileLimits {
                 upload: Some(50 * 1024 * 1024),
@@ -97,9 +95,7 @@ impl Telegram {
         if bot_id.is_empty()
             || !bot_id.bytes().all(|c| c.is_ascii_digit())
             || secret.is_empty()
-            || !secret
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
+            || !secret.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
         {
             return Err(Error::Invalid("Telegram bot token"));
         }
@@ -121,10 +117,7 @@ impl Telegram {
             .timeout(Duration::from_secs(30))
             .build()
             .map_err(|_| Error::Transport)?;
-        let api = Bot::builder()
-            .api_url(api_url.as_str())
-            .client(client)
-            .build();
+        let api = Bot::builder().api_url(api_url.as_str()).client(client).build();
         Ok(Self {
             api,
             webhook_secret: config.webhook_secret,
@@ -205,8 +198,7 @@ impl Telegram {
                 })
             })
             .collect();
-        self.apply_setting("setMyCommands", json!({"commands": commands}))
-            .await
+        self.apply_setting("setMyCommands", json!({"commands": commands})).await
     }
 
     async fn apply_setting(&self, method: &'static str, payload: Value) -> Result<(), Error> {
@@ -252,11 +244,7 @@ impl Telegram {
                 };
                 validate_length(
                     &plain,
-                    if text_field == "caption" {
-                        CAPTION_MAX
-                    } else {
-                        TEXT_MAX
-                    },
+                    if text_field == "caption" { CAPTION_MAX } else { TEXT_MAX },
                     false,
                 )?;
                 call.payload[text_field] = Value::String(plain);
@@ -277,9 +265,7 @@ impl Telegram {
         .map_err(Failure::into_error)?;
 
         if let Some(mut target) = target {
-            let id = result["message_id"]
-                .as_i64()
-                .ok_or(Error::InvalidResponse)?;
+            let id = result["message_id"].as_i64().ok_or(Error::InvalidResponse)?;
             target.id = id.to_string();
             Ok(Delivered::Message(target))
         } else if result == Value::Bool(true) {
@@ -301,20 +287,13 @@ impl Telegram {
     }
 
     /// Attach only caller-provided bytes. This path never opens local filenames.
-    async fn send_multipart(
-        &self,
-        call: &BotApiCall,
-        name: &str,
-        data: &[u8],
-    ) -> Result<Value, Failure> {
+    async fn send_multipart(&self, call: &BotApiCall, name: &str, data: &[u8]) -> Result<Value, Failure> {
         let params = call.payload.as_object().ok_or(Error::InvalidResponse)?;
         let mut form = multipart::Form::new();
         for (key, value) in params {
             form = form.text(
                 key.clone(),
-                value
-                    .as_str()
-                    .map_or_else(|| value.to_string(), str::to_owned),
+                value.as_str().map_or_else(|| value.to_string(), str::to_owned),
             );
         }
         let file = multipart::Part::bytes(data.to_vec()).file_name(name.to_owned());
@@ -392,8 +371,7 @@ fn classify(error: ErrorResponse) -> Failure {
 
 fn decode(value: Value) -> Result<Value, Failure> {
     if value["ok"] == true {
-        let response: MethodResponse<Value> =
-            serde_json::from_value(value).map_err(|_| Error::InvalidResponse)?;
+        let response: MethodResponse<Value> = serde_json::from_value(value).map_err(|_| Error::InvalidResponse)?;
         Ok(response.result)
     } else {
         let error = serde_json::from_value(value).map_err(|_| Error::InvalidResponse)?;
@@ -409,13 +387,8 @@ fn http_result(
 ) -> Result<Value, Failure> {
     match (status, body) {
         (status, Ok(value)) if status.is_success() || value["ok"] == false => decode(value),
-        (reqwest::StatusCode::TOO_MANY_REQUESTS, _) => {
-            Err(Error::RateLimited { retry_after: retry }.into())
-        }
-        (status, _) if !status.is_success() => Err(Error::Rejected {
-            code: status.as_u16(),
-        }
-        .into()),
+        (reqwest::StatusCode::TOO_MANY_REQUESTS, _) => Err(Error::RateLimited { retry_after: retry }.into()),
+        (status, _) if !status.is_success() => Err(Error::Rejected { code: status.as_u16() }.into()),
         _ => Err(Error::InvalidResponse.into()),
     }
 }
@@ -462,14 +435,9 @@ impl<'a> Prepared<'a> {
 /// Validate and plan a request without taking credentials or performing I/O.
 fn prepare<'a>(operation: &Outbound<'a>) -> Result<Prepared<'a>, Error> {
     match operation {
-        Outbound::Send {
-            to,
-            content,
-            options,
-        } => {
+        Outbound::Send { to, content, options } => {
             let (html, plain, keyboard) = rendered(content)?;
-            let mut payload =
-                json!({ "chat_id": channel(to)?, "text": html, "parse_mode": ParseMode::Html });
+            let mut payload = json!({ "chat_id": channel(to)?, "text": html, "parse_mode": ParseMode::Html });
             apply_route(&mut payload, to, true)?;
             apply_options(&mut payload, *options, true)?;
             if let Some(keyboard) = keyboard {
@@ -484,8 +452,7 @@ fn prepare<'a>(operation: &Outbound<'a>) -> Result<Prepared<'a>, Error> {
             if let Some(keyboard) = keyboard {
                 payload["reply_markup"] = Value::String(keyboard.to_string());
             }
-            let mut prepared =
-                Prepared::new("editMessageText", payload).message(&message.destination, plain);
+            let mut prepared = Prepared::new("editMessageText", payload).message(&message.destination, plain);
             prepared.target = Some((*message).clone());
             Ok(prepared)
         }
@@ -506,12 +473,7 @@ fn prepare<'a>(operation: &Outbound<'a>) -> Result<Prepared<'a>, Error> {
             caption,
             options,
         } => prepare_upload(to, file, *caption, *options),
-        Outbound::Stream {
-            to,
-            id,
-            phase,
-            text,
-        } => {
+        Outbound::Stream { to, id, phase, text } => {
             if *phase != StreamPhase::Draft || to.kind != ConversationKind::Direct {
                 return Err(Error::Unsupported("Telegram drafts require a private chat"));
             }
@@ -525,10 +487,7 @@ fn prepare<'a>(operation: &Outbound<'a>) -> Result<Prepared<'a>, Error> {
             apply_route(&mut payload, to, false)?;
             Ok(Prepared::new("sendMessageDraft", payload))
         }
-        Outbound::Acknowledge {
-            interaction_id,
-            text,
-        } => {
+        Outbound::Acknowledge { interaction_id, text } => {
             if interaction_id.is_empty() {
                 return Err(Error::Invalid("Telegram callback id"));
             }
@@ -559,9 +518,7 @@ fn prepare_upload<'a>(
     }
     let bytes = match file {
         Upload::Bytes { name, data }
-            if !name.is_empty()
-                && !name.contains(['/', '\\'])
-                && !name.chars().any(char::is_control) =>
+            if !name.is_empty() && !name.contains(['/', '\\']) && !name.chars().any(char::is_control) =>
         {
             Some((*name, *data))
         }
@@ -626,9 +583,7 @@ fn apply_route(payload: &mut Value, to: &Destination, direct_messages: bool) -> 
     if let Some(thread) = to.thread.as_deref() {
         if let Some(topic) = thread.strip_prefix("direct:") {
             if !direct_messages {
-                return Err(Error::Unsupported(
-                    "Telegram direct-message topic for this method",
-                ));
+                return Err(Error::Unsupported("Telegram direct-message topic for this method"));
             }
             let topic: i64 = topic
                 .parse()
@@ -646,11 +601,7 @@ fn apply_route(payload: &mut Value, to: &Destination, direct_messages: bool) -> 
     Ok(())
 }
 
-fn apply_options(
-    payload: &mut Value,
-    options: SendOptions<'_>,
-    link_preview: bool,
-) -> Result<(), Error> {
+fn apply_options(payload: &mut Value, options: SendOptions<'_>, link_preview: bool) -> Result<(), Error> {
     if let Some(reply) = options.reply_to {
         payload["reply_parameters"] = json!(
             json!({
@@ -687,11 +638,7 @@ fn append_path(url: &mut Url, segment: &str) -> Result<(), Error> {
 }
 
 fn validate_file_id(id: &str) -> Result<(), Error> {
-    if id.is_empty()
-        || !id
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
-    {
+    if id.is_empty() || !id.bytes().all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c)) {
         return Err(Error::Invalid("Telegram file id"));
     }
     Ok(())
@@ -728,10 +675,7 @@ impl Adapter for Telegram {
     async fn deliver(&self, operation: Outbound<'_>) -> Result<Delivered, Error> {
         let prepared = prepare(&operation)?;
         if let Some((_, data)) = prepared.bytes
-            && self
-                .limits
-                .upload
-                .is_some_and(|max| data.len() as u64 > max)
+            && self.limits.upload.is_some_and(|max| data.len() as u64 > max)
         {
             return Err(Error::Invalid("Telegram upload limit"));
         }
@@ -739,10 +683,7 @@ impl Adapter for Telegram {
     }
 
     async fn download(&self, file: &FileRef, max_bytes: u64) -> Result<Vec<u8>, Error> {
-        let cap = self
-            .limits
-            .download
-            .map_or(max_bytes, |hosted| hosted.min(max_bytes));
+        let cap = self.limits.download.map_or(max_bytes, |hosted| hosted.min(max_bytes));
         validate_file_id(&file.file_id)?;
         if file.size.is_some_and(|size| size > cap) {
             return Err(Error::Invalid("Telegram download limit"));
@@ -768,13 +709,7 @@ impl Adapter for Telegram {
             }
             append_path(&mut url, segment)?;
         }
-        let mut response = self
-            .api
-            .client
-            .get(url)
-            .send()
-            .await
-            .map_err(|_| Error::Transport)?;
+        let mut response = self.api.client.get(url).send().await.map_err(|_| Error::Transport)?;
         if response.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
             return Err(Error::RateLimited {
                 retry_after: header_retry_after(&response),

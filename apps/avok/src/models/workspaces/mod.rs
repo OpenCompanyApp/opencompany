@@ -49,17 +49,11 @@ pub struct Participant {
 
 /// Resolve one ID through the human membership or the agent's workspace owner.
 pub async fn participant(scope: &WorkspaceScope, id: &str) -> laravel::Result<Option<Participant>> {
-    Ok(participants(scope, &[id.to_owned()])
-        .await?
-        .into_iter()
-        .next())
+    Ok(participants(scope, &[id.to_owned()]).await?.into_iter().next())
 }
 
 /// Resolve explicit IDs. An empty set returns no participants.
-pub async fn participants(
-    scope: &WorkspaceScope,
-    ids: &[String],
-) -> laravel::Result<Vec<Participant>> {
+pub async fn participants(scope: &WorkspaceScope, ids: &[String]) -> laravel::Result<Vec<Participant>> {
     if ids.is_empty() {
         return Ok(Vec::new());
     }

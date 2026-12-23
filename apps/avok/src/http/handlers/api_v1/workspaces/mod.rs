@@ -62,9 +62,7 @@ pub(crate) async fn store(
         return Err(laravel::abort(403));
     };
     principal.require_scope("workspace.create")?;
-    let account = global_tables::account(id)
-        .await?
-        .ok_or_else(|| laravel::abort(401))?;
+    let account = global_tables::account(id).await?.ok_or_else(|| laravel::abort(401))?;
     if account.verified.is_none() {
         return Err(problem(
             StatusCode::FORBIDDEN,
@@ -76,12 +74,9 @@ pub(crate) async fn store(
     let name = identity::name("name", &input.name, 255)?;
     let slug = input.slug.unwrap_or_else(|| slugify(name));
     if slug.len() > 255
-        || slug.split('-').any(|part| {
-            part.is_empty()
-                || !part
-                    .bytes()
-                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
-        })
+        || slug
+            .split('-')
+            .any(|part| part.is_empty() || !part.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
     {
         return Err(InvalidInput::new()
             .with("slug", "Use lowercase letters, digits and hyphens.")
@@ -143,15 +138,15 @@ pub(crate) async fn index(
         cursor: None,
         limit: None,
     };
-    for (name, value) in
-        url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
-    {
+    for (name, value) in url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes()) {
         match name.as_ref() {
             "cursor" => options.cursor = Some(value.into_owned()),
             "limit" => {
-                options.limit = Some(value.parse().map_err(|_| {
-                    InvalidInput::new().with("limit", "Enter an integer from 1 to 100.")
-                })?)
+                options.limit = Some(
+                    value
+                        .parse()
+                        .map_err(|_| InvalidInput::new().with("limit", "Enter an integer from 1 to 100."))?,
+                )
             }
             _ => {}
         }
@@ -163,14 +158,9 @@ pub(crate) async fn index(
         .map(parse_cursor)
         .transpose()?
         .map_or((None, false), |(id, back)| (Some(id), back));
-    let mut data = global_tables::list_workspaces(
-        principal.id(),
-        principal.token_workspace(),
-        anchor,
-        backward,
-        limit + 1,
-    )
-    .await?;
+    let mut data =
+        global_tables::list_workspaces(principal.id(), principal.token_workspace(), anchor, backward, limit + 1)
+            .await?;
     let more = data.len() > limit as usize;
     data.truncate(limit as usize);
     if backward {
@@ -183,14 +173,8 @@ pub(crate) async fn index(
     };
     let has_previous = if backward { more } else { anchor.is_some() };
     let meta = CursorMeta {
-        next_cursor: data
-            .last()
-            .filter(|_| has_more)
-            .map(|row| cursor(&row.id, false)),
-        prev_cursor: data
-            .first()
-            .filter(|_| has_previous)
-            .map(|row| cursor(&row.id, true)),
+        next_cursor: data.last().filter(|_| has_more).map(|row| cursor(&row.id, false)),
+        prev_cursor: data.first().filter(|_| has_previous).map(|row| cursor(&row.id, true)),
         has_more,
     };
     Ok(Json(CursorPage { data, meta }))

@@ -65,9 +65,7 @@ pub(crate) fn compare_with_int(value: &str, number: i64) -> Ordering {
     if is_numeric(value) {
         let left: f64 = value.parse().unwrap_or(f64::NAN);
         // The string passed `is_numeric`, so it does not parse to NaN.
-        return left
-            .partial_cmp(&(number as f64))
-            .unwrap_or(Ordering::Equal);
+        return left.partial_cmp(&(number as f64)).unwrap_or(Ordering::Equal);
     }
     value.as_bytes().cmp(number.to_string().as_bytes())
 }
@@ -157,10 +155,7 @@ fn cast_number(number: &str) -> Option<i64> {
 }
 
 fn digits_len(bytes: &[u8], from: usize) -> usize {
-    bytes[from..]
-        .iter()
-        .take_while(|byte| byte.is_ascii_digit())
-        .count()
+    bytes[from..].iter().take_while(|byte| byte.is_ascii_digit()).count()
 }
 
 #[cfg(test)]

@@ -8,9 +8,7 @@ use laravel::{
 };
 use serde_json::Value;
 
-use super::{
-    ListItem, ListItemCollaborator, ListItemComment, ListStatus, ListTemplate, RoutineChannel,
-};
+use super::{ListItem, ListItemCollaborator, ListItemComment, ListStatus, ListTemplate, RoutineChannel};
 use crate::models::{
     tables::repository::found,
     tables_lists_page::{Page, PageRequest, page_by},
@@ -18,11 +16,7 @@ use crate::models::{
 };
 
 /// Find an item with its exact trash state, or either state when unspecified.
-pub(crate) async fn item(
-    scope: &WorkspaceScope,
-    id: &str,
-    trashed: Option<bool>,
-) -> Result<ListItem> {
+pub(crate) async fn item(scope: &WorkspaceScope, id: &str, trashed: Option<bool>) -> Result<ListItem> {
     let mut query = scope.query::<ListItem>().filter(ListItem::id.eq(id));
     if let Some(trashed) = trashed {
         query = query.filter(trash_state(trashed));
@@ -66,10 +60,7 @@ pub(crate) async fn item_page(
 }
 
 /// Resolve the PHP Ruby project's root or nested folder listing.
-pub(crate) async fn ruby_projects(
-    scope: &WorkspaceScope,
-    parent: Option<&str>,
-) -> Result<Vec<ListItem>> {
+pub(crate) async fn ruby_projects(scope: &WorkspaceScope, parent: Option<&str>) -> Result<Vec<ListItem>> {
     let parent = match parent {
         Some(id) => ListItem::parent_id.eq(id),
         None => ListItem::parent_id.is_null(),
@@ -88,19 +79,13 @@ pub(crate) async fn ruby_projects(
 pub(crate) async fn project_item_count(scope: &WorkspaceScope, project: &str) -> Result<u64> {
     scope
         .query::<ListItem>()
-        .filter(
-            ListItem::parent_id.eq(project) & ListItem::is_folder.eq(false) & trash_state(false),
-        )
+        .filter(ListItem::parent_id.eq(project) & ListItem::is_folder.eq(false) & trash_state(false))
         .count()
         .await
 }
 
 /// Return live children or members of the selected trash batch under a parent.
-pub(crate) async fn children(
-    scope: &WorkspaceScope,
-    parent: &str,
-    batch: Option<&str>,
-) -> Result<Vec<ListItem>> {
+pub(crate) async fn children(scope: &WorkspaceScope, parent: &str, batch: Option<&str>) -> Result<Vec<ListItem>> {
     let mut query = scope
         .query::<ListItem>()
         .filter(ListItem::parent_id.eq(parent) & trash_state(batch.is_some()));
@@ -126,10 +111,7 @@ pub(crate) async fn next_position(
     folder: bool,
     status: &str,
 ) -> Result<i32> {
-    let parent = parent.map_or_else(
-        || ListItem::parent_id.is_null(),
-        |id| ListItem::parent_id.eq(id),
-    );
+    let parent = parent.map_or_else(|| ListItem::parent_id.is_null(), |id| ListItem::parent_id.eq(id));
     let mut query = scope
         .query::<ListItem>()
         .filter(parent & ListItem::is_folder.eq(folder) & trash_state(false));
@@ -259,11 +241,7 @@ pub(crate) async fn save_item(
         .set(ListItem::estimated_cost, fields.estimated_cost)?
         .set(ListItem::updated_on, Some(now))?;
     match target {
-        SaveItem::New {
-            creator,
-            folder,
-            id,
-        } => found(
+        SaveItem::New { creator, folder, id } => found(
             WorkspaceScope::create(
                 scope,
                 id.unwrap_or_else(|| Uuid::new_v4().to_string()),
@@ -324,11 +302,7 @@ fn collaborators(scope: &WorkspaceScope, item: &str) -> ScopedQuery<ListItemColl
 }
 
 /// Replace a validated collaborator set under the workspace lock.
-pub(crate) async fn replace_collaborators(
-    scope: &WorkspaceScope,
-    item: &str,
-    ids: &[String],
-) -> Result<()> {
+pub(crate) async fn replace_collaborators(scope: &WorkspaceScope, item: &str, ids: &[String]) -> Result<()> {
     for old in collaborators(scope, item).get().await? {
         WorkspaceScope::delete::<ListItemCollaborator>(scope, old.id).await?;
     }
@@ -359,10 +333,7 @@ pub(crate) async fn statuses(scope: &WorkspaceScope) -> Result<Vec<ListStatus>> 
         .await
 }
 
-pub(crate) async fn status_page(
-    scope: &WorkspaceScope,
-    page: PageRequest<i32, String>,
-) -> Result<Page<ListStatus>> {
+pub(crate) async fn status_page(scope: &WorkspaceScope, page: PageRequest<i32, String>) -> Result<Page<ListStatus>> {
     page_by(
         scope.query::<ListStatus>(),
         page,
@@ -424,12 +395,7 @@ fn status_changes(fields: StatusFields, now: DateTime) -> Result<ScopedChanges<L
         .set(ListStatus::updated_on, Some(now))
 }
 
-pub(crate) async fn set_status_position(
-    scope: &WorkspaceScope,
-    id: &str,
-    position: i32,
-    now: DateTime,
-) -> Result<()> {
+pub(crate) async fn set_status_position(scope: &WorkspaceScope, id: &str, position: i32, now: DateTime) -> Result<()> {
     found(
         (WorkspaceScope::update(
             scope,
@@ -493,11 +459,7 @@ pub(crate) async fn change_status_references(
     Ok(())
 }
 
-pub(crate) async fn comment(
-    scope: &WorkspaceScope,
-    item: &str,
-    id: &str,
-) -> Result<ListItemComment> {
+pub(crate) async fn comment(scope: &WorkspaceScope, item: &str, id: &str) -> Result<ListItemComment> {
     found(
         scope
             .query::<ListItemComment>()
@@ -603,15 +565,9 @@ pub(crate) async fn save_template(
         .set(ListTemplate::name, fields.name)?
         .set(ListTemplate::description, fields.description)?
         .set(ListTemplate::default_title, fields.default_title)?
-        .set(
-            ListTemplate::default_description,
-            fields.default_description,
-        )?
+        .set(ListTemplate::default_description, fields.default_description)?
         .set(ListTemplate::default_priority, fields.default_priority)?
-        .set(
-            ListTemplate::default_assignee_id,
-            fields.default_assignee_id,
-        )?
+        .set(ListTemplate::default_assignee_id, fields.default_assignee_id)?
         .set(ListTemplate::estimated_cost, fields.estimated_cost)?
         .set(ListTemplate::tags, fields.tags)?
         .set(ListTemplate::is_active, fields.is_active)?
@@ -638,11 +594,7 @@ pub(crate) async fn remove_template(scope: &WorkspaceScope, id: &str) -> Result<
     found((WorkspaceScope::delete::<ListTemplate>(scope, id.to_owned()).await? == 1).then_some(()))
 }
 
-pub(crate) async fn count_template_use(
-    scope: &WorkspaceScope,
-    template: &ListTemplate,
-    now: DateTime,
-) -> Result<()> {
+pub(crate) async fn count_template_use(scope: &WorkspaceScope, template: &ListTemplate, now: DateTime) -> Result<()> {
     let count = template
         .usage_count
         .checked_add(1)
@@ -659,9 +611,7 @@ pub(crate) async fn count_template_use(
 }
 
 /// Routine channel IDs excluded from the list assignment directory.
-pub(crate) async fn routine_channels(
-    scope: &WorkspaceScope,
-) -> Result<std::collections::BTreeSet<String>> {
+pub(crate) async fn routine_channels(scope: &WorkspaceScope) -> Result<std::collections::BTreeSet<String>> {
     Ok(scope
         .query::<RoutineChannel>()
         .get()
@@ -675,22 +625,8 @@ pub(crate) async fn routine_channels(
 pub(crate) async fn seed_list(scope: &WorkspaceScope, owner: &str, now: DateTime) -> Result<()> {
     let statuses = statuses(scope).await?;
     for (position, (name, slug, color, icon, done, default)) in [
-        (
-            "Backlog",
-            "backlog",
-            "neutral",
-            "ph:circle-dashed",
-            false,
-            true,
-        ),
-        (
-            "In Progress",
-            "in_progress",
-            "blue",
-            "ph:circle-half",
-            false,
-            false,
-        ),
+        ("Backlog", "backlog", "neutral", "ph:circle-dashed", false, true),
+        ("In Progress", "in_progress", "blue", "ph:circle-half", false, false),
         ("Done", "done", "green", "ph:check-circle", true, false),
     ]
     .into_iter()
@@ -729,9 +665,7 @@ pub(crate) async fn seed_list(scope: &WorkspaceScope, owner: &str, now: DateTime
     };
     let project = scope
         .query::<ListItem>()
-        .filter(
-            ListItem::title.eq("Office Move") & ListItem::is_folder.eq(true) & trash_state(false),
-        )
+        .filter(ListItem::title.eq("Office Move") & ListItem::is_folder.eq(true) & trash_state(false))
         .first()
         .await?;
     let project = match project {
@@ -752,11 +686,7 @@ pub(crate) async fn seed_list(scope: &WorkspaceScope, owner: &str, now: DateTime
     };
     if !scope
         .query::<ListItem>()
-        .filter(
-            ListItem::title.eq("Book movers")
-                & ListItem::parent_id.eq(project.id.as_str())
-                & trash_state(false),
-        )
+        .filter(ListItem::title.eq("Book movers") & ListItem::parent_id.eq(project.id.as_str()) & trash_state(false))
         .exists()
         .await?
     {

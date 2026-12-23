@@ -66,9 +66,7 @@ pub async fn resolve_attachment(
     let attachment = chat::attachment(scope, channel_id, attachment_id)
         .await?
         .ok_or_else(not_found)?;
-    let file = files::file(scope, &attachment.file_id)
-        .await?
-        .ok_or_else(not_found)?;
+    let file = files::file(scope, &attachment.file_id).await?.ok_or_else(not_found)?;
     if let Some(message_id) = &attachment.message_id {
         chat::message(scope, channel_id, message_id)
             .await?

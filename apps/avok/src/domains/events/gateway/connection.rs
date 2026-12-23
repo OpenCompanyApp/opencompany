@@ -8,9 +8,7 @@ use std::{
 };
 
 use laravel::{context::Context, str::Uuid};
-use opencompany_stream::{
-    ClientFrame, Cursor, Ephemeral, ErrorCode, Id, Protocol, ServerFrame, Topic, encode_server,
-};
+use opencompany_stream::{ClientFrame, Cursor, Ephemeral, ErrorCode, Id, Protocol, ServerFrame, Topic, encode_server};
 use tokio::{
     sync::{broadcast, mpsc, watch},
     time::{Instant, sleep_until, timeout},
@@ -154,10 +152,7 @@ impl Session {
                     Ok(false) => continue,
                     Ok(true) => match encode_dispatch(frame) {
                         Ok(text) => {
-                            return Some(Dispatch {
-                                text,
-                                terminal: None,
-                            });
+                            return Some(Dispatch { text, terminal: None });
                         }
                         Err(code) => return self.fail(code),
                     },
@@ -210,8 +205,7 @@ impl Session {
                 }
                 match update {
                     Ephemeral::PresenceSnapshot { members, .. } => {
-                        view.visible
-                            .extend(members.iter().map(|member| member.user_id.clone()));
+                        view.visible.extend(members.iter().map(|member| member.user_id.clone()));
                     }
                     Ephemeral::PresenceUpsert { member } => {
                         view.visible.insert(member.user_id.clone());
@@ -235,12 +229,10 @@ impl Session {
     fn fail(&mut self, code: ErrorCode) -> Option<Dispatch> {
         self.closed = true;
         self.output.close();
-        encode_server(&error_frame(code, None))
-            .ok()
-            .map(|text| Dispatch {
-                text,
-                terminal: Some(code),
-            })
+        encode_server(&error_frame(code, None)).ok().map(|text| Dispatch {
+            text,
+            terminal: Some(code),
+        })
     }
 }
 
@@ -588,16 +580,14 @@ impl Actor {
             .iter()
             .filter(|(_, lane)| {
                 lane.cursor.is_some_and(|cursor| {
-                    cursor.namespace() != through.namespace()
-                        || cursor.position() < batch.state.floor
+                    cursor.namespace() != through.namespace() || cursor.position() < batch.state.floor
                 })
             })
             .map(|(id, _)| id.clone())
             .collect();
         for id in invalid {
             self.lanes.remove(&id);
-            self.control_error(ErrorCode::CursorExpired, Some(id))
-                .await?;
+            self.control_error(ErrorCode::CursorExpired, Some(id)).await?;
         }
         if after.namespace() != through.namespace() || after.position() < batch.state.floor {
             return Ok(self.lanes.values().any(|lane| lane.cursor.is_some()));
@@ -609,9 +599,7 @@ impl Actor {
             if let Some(event) = row.event {
                 let cursor = Cursor::new(through.namespace(), row.position);
                 for (id, lane) in &self.lanes {
-                    if lane
-                        .cursor
-                        .is_some_and(|position| position.position() < row.position)
+                    if lane.cursor.is_some_and(|position| position.position() < row.position)
                         && event.matches(&lane.topic)
                     {
                         self.send(Outbound::Durable {
@@ -631,10 +619,7 @@ impl Actor {
         let end = Cursor::new(through.namespace(), end);
         let mut checkpoints = Vec::new();
         for (id, lane) in &mut self.lanes {
-            if lane
-                .cursor
-                .is_some_and(|cursor| cursor.position() < end.position())
-            {
+            if lane.cursor.is_some_and(|cursor| cursor.position() < end.position()) {
                 lane.cursor = Some(end);
                 checkpoints.push(ServerFrame::Checkpoint {
                     subscription_id: id.clone(),
@@ -717,11 +702,7 @@ impl Actor {
             return Ok(());
         }
         let out = self.out.clone();
-        for (id, lane) in self
-            .lanes
-            .iter_mut()
-            .filter(|(_, lane)| lane.topic.matches(&msg.topic))
-        {
+        for (id, lane) in self.lanes.iter_mut().filter(|(_, lane)| lane.topic.matches(&msg.topic)) {
             self.auth.revalidate().await.map_err(loss_code)?;
             if !self.auth.topic(&lane.topic).await.map_err(loss_code)? {
                 continue;
@@ -737,16 +718,12 @@ impl Actor {
                         view.visible.insert(member.user_id.clone());
                         msg.update.clone()
                     }
-                    Ephemeral::PresenceUpsert { member }
-                        if view.visible.remove(&member.user_id) =>
-                    {
+                    Ephemeral::PresenceUpsert { member } if view.visible.remove(&member.user_id) => {
                         Ephemeral::PresenceRemove {
                             user_id: member.user_id.clone(),
                         }
                     }
-                    Ephemeral::PresenceRemove { user_id } if view.visible.remove(user_id) => {
-                        msg.update.clone()
-                    }
+                    Ephemeral::PresenceRemove { user_id } if view.visible.remove(user_id) => msg.update.clone(),
                     _ => continue,
                 };
                 let removing = matches!(update, Ephemeral::PresenceRemove { .. });
@@ -763,20 +740,13 @@ impl Actor {
                 };
                 send(&out, outbound).await?;
             } else if let Some(origin) = msg.origin {
-                if lane.streams.len() == MAX_VOLATILE_KEYS
-                    && !lane.streams.contains_key(&origin.stream)
-                {
+                if lane.streams.len() == MAX_VOLATILE_KEYS && !lane.streams.contains_key(&origin.stream) {
                     lane.streams.clear();
                 }
-                if let std::collections::hash_map::Entry::Vacant(slot) =
-                    lane.streams.entry(origin.stream)
-                {
+                if let std::collections::hash_map::Entry::Vacant(slot) = lane.streams.entry(origin.stream) {
                     slot.insert(Sequence::new()?);
                 }
-                let sequence = lane
-                    .streams
-                    .get_mut(&origin.stream)
-                    .ok_or(ErrorCode::Unavailable)?;
+                let sequence = lane.streams.get_mut(&origin.stream).ok_or(ErrorCode::Unavailable)?;
                 if let Some(previous) = sequence.last_source {
                     if origin.number <= previous {
                         continue;
@@ -809,12 +779,7 @@ impl Actor {
                 }
                 if matches!(
                     msg.update,
-                    Ephemeral::StreamEnd
-                        | Ephemeral::StreamFailed
-                        | Ephemeral::Typing {
-                            is_typing: false,
-                            ..
-                        }
+                    Ephemeral::StreamEnd | Ephemeral::StreamFailed | Ephemeral::Typing { is_typing: false, .. }
                 ) {
                     lane.streams.remove(&origin.stream);
                 }
@@ -861,10 +826,7 @@ async fn send(out: &mpsc::Sender<Outbound>, frame: Outbound) -> Result<(), Error
 fn command_id(input: &Input) -> Option<Id> {
     match input {
         Input::Command(
-            ClientFrame::Subscribe {
-                subscription_id, ..
-            }
-            | ClientFrame::Unsubscribe { subscription_id },
+            ClientFrame::Subscribe { subscription_id, .. } | ClientFrame::Unsubscribe { subscription_id },
         ) => Some(subscription_id.clone()),
         _ => None,
     }
@@ -898,13 +860,9 @@ mod tests {
         let mut sequence = Sequence::new().unwrap();
         let prior = sequence.id.clone();
         sequence.last = u32::MAX - 1;
-        assert!(
-            matches!(sequence.frame(&lane, Ephemeral::StreamEnd).unwrap(),
-            ServerFrame::Ephemeral { stream_id, seq, .. } if stream_id == prior && seq.get() == u32::MAX)
-        );
-        assert!(
-            matches!(sequence.frame(&lane, Ephemeral::StreamEnd).unwrap(),
-            ServerFrame::Ephemeral { stream_id, seq, .. } if stream_id != prior && seq.get() == 1)
-        );
+        assert!(matches!(sequence.frame(&lane, Ephemeral::StreamEnd).unwrap(),
+            ServerFrame::Ephemeral { stream_id, seq, .. } if stream_id == prior && seq.get() == u32::MAX));
+        assert!(matches!(sequence.frame(&lane, Ephemeral::StreamEnd).unwrap(),
+            ServerFrame::Ephemeral { stream_id, seq, .. } if stream_id != prior && seq.get() == 1));
     }
 }

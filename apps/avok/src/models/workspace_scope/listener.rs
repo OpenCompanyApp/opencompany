@@ -6,8 +6,7 @@ use std::{fmt, path::PathBuf, pin::Pin, sync::Arc, time::Duration};
 use futures_util::{Stream, StreamExt, stream::poll_fn};
 use laravel::{Result, config::database::SslMode};
 use rustls::{
-    CertificateError, ClientConfig, DigitallySignedStruct, Error as TlsError, RootCertStore,
-    SignatureScheme,
+    CertificateError, ClientConfig, DigitallySignedStruct, Error as TlsError, RootCertStore, SignatureScheme,
     client::{
         WebPkiServerVerifier,
         danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
@@ -132,17 +131,14 @@ impl Tls {
         let provider = CryptoProvider::get_default()
             .cloned()
             .ok_or_else(|| laravel::Error::msg("No TLS crypto provider is installed."))?;
-        let builder = ClientConfig::builder_with_provider(Arc::clone(&provider))
-            .with_safe_default_protocol_versions()?;
+        let builder =
+            ClientConfig::builder_with_provider(Arc::clone(&provider)).with_safe_default_protocol_versions()?;
         let builder = if self.mode == SslMode::VerifyFull {
             builder.with_root_certificates(self.roots()?)
         } else {
             let chain = if self.mode == SslMode::VerifyCa {
                 let roots = Arc::new(self.roots()?);
-                Some(
-                    WebPkiServerVerifier::builder_with_provider(roots, Arc::clone(&provider))
-                        .build()?,
-                )
+                Some(WebPkiServerVerifier::builder_with_provider(roots, Arc::clone(&provider)).build()?)
             } else {
                 None
             };
@@ -227,8 +223,6 @@ impl ServerCertVerifier for PartialVerifier {
     }
 
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        self.provider
-            .signature_verification_algorithms
-            .supported_schemes()
+        self.provider.signature_verification_algorithms.supported_schemes()
     }
 }

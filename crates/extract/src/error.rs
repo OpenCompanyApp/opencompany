@@ -159,9 +159,7 @@ mod tests {
                 limit: 1000,
             },
             DocumentError::OutputTooLarge { limit: 10 },
-            DocumentError::ParserPanicked {
-                message: "boom".into(),
-            },
+            DocumentError::ParserPanicked { message: "boom".into() },
         ] {
             let json = serde_json::to_string(&error).unwrap();
             assert_eq!(serde_json::from_str::<DocumentError>(&json).unwrap(), error);
@@ -176,10 +174,6 @@ mod tests {
         let fixed = ExtractError::Document(DocumentError::Encrypted);
         assert!(!fixed.is_budget());
         assert!(ExtractError::Sandbox(SandboxError::CpuLimit).is_budget());
-        assert!(
-            !ExtractError::Sandbox(SandboxError::CpuLimit)
-                .to_string()
-                .is_empty()
-        );
+        assert!(!ExtractError::Sandbox(SandboxError::CpuLimit).to_string().is_empty());
     }
 }

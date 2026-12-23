@@ -43,12 +43,8 @@ pub(super) fn provider_reply(error: &AiError) -> &'static str {
              check it."
         }
         AiError::BudgetDenied => "This request is over the budget that is set for me.",
-        AiError::ContentFilter => {
-            "My AI provider refused this request because of its content policy."
-        }
-        AiError::ContextLength => {
-            "This conversation is too long for my AI model. Please continue in a new thread."
-        }
+        AiError::ContentFilter => "My AI provider refused this request because of its content policy.",
+        AiError::ContextLength => "This conversation is too long for my AI model. Please continue in a new thread.",
         AiError::RateLimited { .. }
         | AiError::Overloaded { .. }
         | AiError::Network

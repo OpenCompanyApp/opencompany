@@ -112,14 +112,9 @@ pub(crate) async fn list(
     if let Some(until) = filters.until {
         query = query.filter(AuditEntry::occurred_at.le(until));
     }
-    super::page(
-        query,
-        limit,
-        cursor,
-        AuditEntry::sequence.expr(),
-        true,
-        |row| (row.sequence, row.id.clone()),
-    )
+    super::page(query, limit, cursor, AuditEntry::sequence.expr(), true, |row| {
+        (row.sequence, row.id.clone())
+    })
     .await
 }
 
@@ -136,17 +131,11 @@ pub(crate) async fn verify(scope: &WorkspaceScope) -> Result<Value> {
     let mut previous = None;
     let mut after = None;
     loop {
-        let mut query = scope
-            .query::<AuditEntry>()
-            .filter(AuditEntry::sequence.le(head));
+        let mut query = scope.query::<AuditEntry>().filter(AuditEntry::sequence.le(head));
         if let Some(sequence) = after {
             query = query.filter(AuditEntry::sequence.gt(sequence));
         }
-        let batch = query
-            .order_by(AuditEntry::sequence.asc())
-            .limit(256)
-            .get()
-            .await?;
+        let batch = query.order_by(AuditEntry::sequence.asc()).limit(256).get().await?;
         if batch.is_empty() {
             return Ok(json!({"ok": true, "checked": checked, "broken_at": null}));
         }

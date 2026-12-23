@@ -5,10 +5,7 @@ use web::extraction::{HtmlPageExtractor, MarkdownPageExtractor};
 
 #[test]
 fn recorded_pages() {
-    let suite: Value = serde_json::from_str(include_str!(
-        "../../../tests/conformance/web/extraction.json"
-    ))
-    .unwrap();
+    let suite: Value = serde_json::from_str(include_str!("../../../tests/conformance/web/extraction.json")).unwrap();
     let mut failures = Vec::new();
     for case in suite["cases"].as_array().unwrap() {
         let input = case["input"].as_str().unwrap();
@@ -35,8 +32,7 @@ fn recorded_pages() {
         let mut expected = normalize_empty(case["output"].clone());
         if case["name"] == "tables" {
             // The HTML5 parser reparents a table inside a paragraph, following browser behavior.
-            let rendered =
-                "Comparisons  NameValue Alpha1 Beta2 Total3\nInline table in p\n\nDiv table";
+            let rendered = "Comparisons  NameValue Alpha1 Beta2 Total3\nInline table in p\n\nDiv table";
             expected["sections"]["full"] = json!(rendered);
             expected["full_content"] = json!(rendered);
         }

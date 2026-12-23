@@ -8,11 +8,7 @@ use super::{ChatAccess, not_found};
 
 /// Cancel a response after checking the caller can still post to its channel.
 /// Keep membership stable until the runtime's task transition commits.
-pub async fn cancel_response_task(
-    access: &ChatAccess<'_>,
-    channel_id: &str,
-    task_id: Uuid,
-) -> laravel::Result<()> {
+pub async fn cancel_response_task(access: &ChatAccess<'_>, channel_id: &str, task_id: Uuid) -> laravel::Result<()> {
     let scope = access.scope();
     // Completion can post while it holds the runtime's workspace lock. Take
     // the same lock before the channel lock so cancellation cannot deadlock it.

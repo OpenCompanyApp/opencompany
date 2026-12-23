@@ -15,10 +15,7 @@ fn classification_respects_trust_boundaries() {
     };
     assert_eq!(classify("mcp_drive__get", metadata, &[]), ExternalSend);
     assert_eq!(classify("mcp____get", metadata, &[]), ExternalSend);
-    assert_eq!(
-        classify("mcp_drive__get", metadata, &["mcp_drive__get".into()]),
-        Floor
-    );
+    assert_eq!(classify("mcp_drive__get", metadata, &["mcp_drive__get".into()]), Floor);
     assert_eq!(classify("create_document", metadata, &[]), Read);
 
     let defaults = ToolMetadata::default();
@@ -75,13 +72,8 @@ fn preset_quorums_preserve_reversibility_and_require_distinct_reviewers_for_high
         let action = serde_json::from_value(serde_json::Value::String(class.clone())).unwrap();
         let admin = vectors["admin_required"][class].as_array();
         for (preset, count) in presets.iter().zip(counts.as_array().unwrap()) {
-            let rule =
-                approval_requirement(action, serde_json::from_value(preset.clone()).unwrap());
-            assert_eq!(
-                Some(i64::from(rule.count)),
-                count.as_i64(),
-                "{class} {preset}"
-            );
+            let rule = approval_requirement(action, serde_json::from_value(preset.clone()).unwrap());
+            assert_eq!(Some(i64::from(rule.count)), count.as_i64(), "{class} {preset}");
             assert_eq!(
                 rule.requires_admin,
                 admin.is_some_and(|required| required.contains(preset))

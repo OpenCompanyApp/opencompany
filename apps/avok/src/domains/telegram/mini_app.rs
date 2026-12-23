@@ -29,10 +29,7 @@ pub(crate) struct Session {
 /// Verify the launch independently of cookies or a requested tenant. An
 /// installation can use the same bot for more than one tenant, but only each
 /// tenant's default connection is eligible for Mini App access.
-pub(crate) async fn sessions(
-    settings: &TelegramSettings,
-    init_data: &str,
-) -> laravel::Result<BTreeMap<Uuid, Session>> {
+pub(crate) async fn sessions(settings: &TelegramSettings, init_data: &str) -> laravel::Result<BTreeMap<Uuid, Session>> {
     if !settings.mini_app {
         return Err(problem(
             StatusCode::NOT_FOUND,
@@ -52,12 +49,8 @@ pub(crate) async fn sessions(
     }
     let mut verified = Vec::new();
     for (id, connection) in defaults {
-        if let Ok(fields) = verify_hmac(
-            init_data,
-            &connection.config.api_key,
-            now,
-            Duration::from_secs(86_400),
-        ) && let Some(external) = fields["user"]["id"].as_u64().filter(|id| *id != 0)
+        if let Ok(fields) = verify_hmac(init_data, &connection.config.api_key, now, Duration::from_secs(86_400))
+            && let Some(external) = fields["user"]["id"].as_u64().filter(|id| *id != 0)
         {
             verified.push((id, connection, fields, external.to_string()));
         }
@@ -69,9 +62,7 @@ pub(crate) async fn sessions(
             "Open the Mini App from Telegram to refresh your signed launch data.",
         ));
     };
-    let human = global_tables::telegram_identity(external)
-        .await?
-        .ok_or_else(unlinked)?;
+    let human = global_tables::telegram_identity(external).await?.ok_or_else(unlinked)?;
     let mut result = BTreeMap::new();
     for (id, connection, verified, external) in verified {
         if !connection.config.permits(&external) {
@@ -117,8 +108,7 @@ pub(crate) async fn documents(session: &Session, target: Option<&str>) -> larave
 
 /// Keep canonical slug hyphens in SPA bookmarks while escaping path delimiters.
 pub(super) fn workspace_url(base_path: &str, slug: &str, page: &str) -> String {
-    const SLUG_ENCODE_SET: &percent_encoding::AsciiSet =
-        &percent_encoding::NON_ALPHANUMERIC.remove(b'-');
+    const SLUG_ENCODE_SET: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC.remove(b'-');
     let slug = percent_encoding::utf8_percent_encode(slug, SLUG_ENCODE_SET);
     format!("{}/w/{slug}/{page}", base_path.trim_end_matches('/'))
 }

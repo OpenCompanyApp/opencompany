@@ -78,28 +78,23 @@ impl<'a> Descriptors<'a> {
                 });
             }
         }
-        let error = error.map_or_else(
-            || warning.to_owned(),
-            |message| format!("{message}\n{warning}"),
-        );
+        let error = error.map_or_else(|| warning.to_owned(), |message| format!("{message}\n{warning}"));
         let error = error.trim_matches('\n');
         let error = if error.is_empty() {
             String::new()
         } else {
             format!("{error}\n")
         };
-        for (destination, bytes, original_error_stream) in [
-            (self.stdout, output, false),
-            (self.stderr, error.as_bytes(), true),
-        ] {
+        for (destination, bytes, original_error_stream) in
+            [(self.stdout, output, false), (self.stderr, error.as_bytes(), true)]
+        {
             match destination {
                 Destination::Output => delivery.stdout.extend(bytes),
                 Destination::Error if original_error_stream => delivery.stderr.push_str(warning),
                 Destination::Error => delivery.stderr.push_str(&String::from_utf8_lossy(bytes)),
                 Destination::Null => {}
                 Destination::File(path, mode) => {
-                    if let Some(write) = delivery.writes.iter_mut().find(|write| write.path == path)
-                    {
+                    if let Some(write) = delivery.writes.iter_mut().find(|write| write.path == path) {
                         if !write.bound {
                             write.mode = mode;
                             write.bound = true;

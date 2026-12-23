@@ -38,18 +38,9 @@ use crate::{
 
 use super::{Page, body, key, nullable_text, one_of, parse_query, text, valid_text};
 
-const TYPES: &[&str] = &[
-    "ticket", "request", "analysis", "content", "research", "custom",
-];
+const TYPES: &[&str] = &["ticket", "request", "analysis", "content", "research", "custom"];
 const PRIORITIES: &[&str] = &["low", "normal", "high", "urgent"];
-const STATUSES: &[&str] = &[
-    "pending",
-    "active",
-    "paused",
-    "completed",
-    "failed",
-    "cancelled",
-];
+const STATUSES: &[&str] = &["pending", "active", "paused", "completed", "failed", "cancelled"];
 
 #[derive(Deserialize)]
 pub(crate) struct TaskPath {
@@ -137,15 +128,10 @@ pub(crate) async fn index(
 }
 
 /// Return root task counters with the same visibility as the collection.
-pub(crate) async fn counts(
-    workspace: AuthorizedWorkspace,
-    principal: Principal,
-) -> laravel::Result<Json<TaskCounts>> {
+pub(crate) async fn counts(workspace: AuthorizedWorkspace, principal: Principal) -> laravel::Result<Json<TaskCounts>> {
     let access = WorkAccess::new(&workspace, &principal);
     let readable = access.readable().await?;
-    Ok(Json(
-        repository::root_counts(access.scope(), &readable).await?,
-    ))
+    Ok(Json(repository::root_counts(access.scope(), &readable).await?))
 }
 
 /// Read a task, its visible relationships, and the runtime trace.
@@ -231,10 +217,7 @@ fn draft(fields: &Map<String, Value>, creating: bool) -> laravel::Result<TaskDra
     let due = nullable("due_at", 255)?
         .map(|value| {
             value
-                .map(|time| {
-                    time.parse()
-                        .map_err(|_| invalid("due_at", "Invalid timestamp."))
-                })
+                .map(|time| time.parse().map_err(|_| invalid("due_at", "Invalid timestamp.")))
                 .transpose()
         })
         .transpose()?;
@@ -307,9 +290,7 @@ pub(crate) async fn patch_task(
     let draft = draft(&body(input, EDITABLE)?, false)?;
     let access = WorkAccess::new(&workspace, &principal);
     let row = tasks::edit_task(&access, path.id()?, &draft).await?;
-    Ok(Json(
-        tasks::summary(&access, &access.readable().await?, &row).await?,
-    ))
+    Ok(Json(tasks::summary(&access, &access.readable().await?, &row).await?))
 }
 
 /// Remove a task that has no live lease or pending worker.
@@ -348,10 +329,7 @@ pub(crate) async fn transition(
     };
     for (field, accepted) in [("result", "complete"), ("reason", "fail")] {
         if fields.contains_key(field) && action != accepted {
-            return Err(invalid(
-                field,
-                "This field is not allowed for this transition.",
-            ));
+            return Err(invalid(field, "This field is not allowed for this transition."));
         }
     }
     let access = WorkAccess::new(&workspace, &principal);

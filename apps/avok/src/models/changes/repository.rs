@@ -37,11 +37,7 @@ pub(crate) async fn record(scope: &WorkspaceScope, change: Change<'_>) -> Result
     Ok(())
 }
 
-pub(crate) async fn pending(
-    scope: &WorkspaceScope,
-    run: Uuid,
-    kinds: &[&str],
-) -> Result<Vec<ChangeRecord>> {
+pub(crate) async fn pending(scope: &WorkspaceScope, run: Uuid, kinds: &[&str]) -> Result<Vec<ChangeRecord>> {
     scope
         .query::<ChangeRecord>()
         .filter(
@@ -67,12 +63,7 @@ pub(crate) async fn lock(scope: &WorkspaceScope, id: Uuid) -> Result<Option<Chan
     scope.lock(id).await
 }
 
-pub(crate) async fn stamp(
-    scope: &WorkspaceScope,
-    id: Uuid,
-    human: &str,
-    at: DateTime,
-) -> Result<()> {
+pub(crate) async fn stamp(scope: &WorkspaceScope, id: Uuid, human: &str, at: DateTime) -> Result<()> {
     WorkspaceScope::update(
         scope,
         id,

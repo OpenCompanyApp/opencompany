@@ -14,10 +14,7 @@ use crate::{
 
 use super::{
     Binding,
-    mounts::{
-        Mount, Reach, ReadChunk, content, domain_error, entry, not_found, not_readable, slug,
-        suffix,
-    },
+    mounts::{Mount, Reach, ReadChunk, content, domain_error, entry, not_found, not_readable, slug, suffix},
 };
 
 /// Channel trees and transcripts contain no executable or writable entries.
@@ -38,12 +35,7 @@ impl Mount for ChannelsMount {
         }
     }
 
-    async fn stat(
-        &self,
-        actor: &Binding<'_>,
-        path: &str,
-        relative: &str,
-    ) -> Result<Entry, ShellError> {
+    async fn stat(&self, actor: &Binding<'_>, path: &str, relative: &str) -> Result<Entry, ShellError> {
         if matches!(relative, "" | "by-id") {
             let mut item = entry(path, FileKind::Directory);
             item.alias = relative == "by-id";
@@ -75,10 +67,7 @@ impl Mount for ChannelsMount {
                 *counts.entry(slug(&channel.name)).or_default() += 1;
             }
             return Ok((relative.is_empty())
-                .then_some(Entry {
-                    alias: true,
-                    ..by_id
-                })
+                .then_some(Entry { alias: true, ..by_id })
                 .into_iter()
                 .chain(visible.iter().map(|channel| {
                     let token = slug(&channel.name);
@@ -89,8 +78,7 @@ impl Mount for ChannelsMount {
                     } else {
                         token
                     };
-                    let mut item =
-                        channel_entry(&format!("{path}/{name}"), channel, "", FileKind::Directory);
+                    let mut item = channel_entry(&format!("{path}/{name}"), channel, "", FileKind::Directory);
                     item.name = if relative == "by-id" {
                         channel.id.clone()
                     } else {
@@ -106,14 +94,7 @@ impl Mount for ChannelsMount {
             "" => ["messages", "threads"]
                 .into_iter()
                 .take(limit)
-                .map(|name| {
-                    channel_entry(
-                        &format!("{path}/{name}"),
-                        &channel,
-                        name,
-                        FileKind::Directory,
-                    )
-                })
+                .map(|name| channel_entry(&format!("{path}/{name}"), &channel, name, FileKind::Directory))
                 .collect(),
             "threads" => Vec::new(),
             "messages" => chat::transcript_days(&access, &channel.id, limit.min(366))
@@ -243,11 +224,7 @@ async fn visible(access: &ChatAccess<'_>, path: &str) -> Result<Vec<Channel>, Sh
         .map_err(|error| domain_error(path, error))
 }
 
-async fn resolve<'a>(
-    access: &ChatAccess<'_>,
-    path: &str,
-    relative: &'a str,
-) -> Result<(Channel, &'a str), ShellError> {
+async fn resolve<'a>(access: &ChatAccess<'_>, path: &str, relative: &'a str) -> Result<(Channel, &'a str), ShellError> {
     let (token, tail) = relative.split_once('/').unwrap_or((relative, ""));
     if token == "by-id" {
         let (id, rest) = tail.split_once('/').unwrap_or((tail, ""));
@@ -266,10 +243,7 @@ async fn resolve<'a>(
         })
         .collect();
     if matches.len() == 1 {
-        return matches
-            .pop()
-            .map(|row| (row, tail))
-            .ok_or_else(|| not_found(path));
+        return matches.pop().map(|row| (row, tail)).ok_or_else(|| not_found(path));
     }
     if matches.is_empty() {
         return Err(not_found(path));
@@ -298,8 +272,7 @@ fn channel_entry(path: &str, channel: &Channel, tail: &str, kind: FileKind) -> E
     } else {
         format!("{canonical}/{tail}")
     });
-    item.metadata
-        .insert("backend_type".into(), json!("channel"));
+    item.metadata.insert("backend_type".into(), json!("channel"));
     item.metadata.insert("backend_id".into(), json!(channel.id));
     if kind == FileKind::File {
         item.metadata.insert("paged_collection".into(), json!(true));

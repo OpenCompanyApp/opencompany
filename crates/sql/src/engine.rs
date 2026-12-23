@@ -42,11 +42,7 @@ const MAX_SQL_TOKENS: usize = 512;
 /// Tokio runtime with time enabled. Dropping this future or reaching its deadline
 /// cancels polling and releases the session. A synchronous decoder/operator call
 /// already in progress returns to the worker before cancellation can drop it.
-pub async fn execute(
-    sql: &str,
-    sources: Vec<Source>,
-    limits: Limits,
-) -> Result<QueryResult, Error> {
+pub async fn execute(sql: &str, sources: Vec<Source>, limits: Limits) -> Result<QueryResult, Error> {
     let (control, registration, probe_rows) = prepare(sql, limits)?;
     let deadline = control.deadline;
     let sql = sql.to_owned();
@@ -70,26 +66,17 @@ pub async fn execute(
 /// Execute on the current thread of a disposable sandbox child. The caller
 /// must enforce the wall-clock deadline outside this process, since a decoder
 /// or operator may run synchronously. Tokio time must be enabled.
-pub async fn execute_in_worker(
-    sql: &str,
-    sources: Vec<Source>,
-    limits: Limits,
-) -> Result<QueryResult, Error> {
+pub async fn execute_in_worker(sql: &str, sources: Vec<Source>, limits: Limits) -> Result<QueryResult, Error> {
     let (control, _, probe_rows) = prepare(sql, limits)?;
     run(sql, sources, limits, probe_rows, control).await
 }
 
 /// Validate ceilings before constructing the engine or consulting a source.
-fn prepare(
-    sql: &str,
-    limits: Limits,
-) -> Result<(Cancellation, futures::future::AbortRegistration, usize), Error> {
+fn prepare(sql: &str, limits: Limits) -> Result<(Cancellation, futures::future::AbortRegistration, usize), Error> {
     if sql.len() > MAX_SQL_BYTES {
         return Err(Error::QuerySize);
     }
-    let deadline = Instant::now()
-        .checked_add(limits.timeout)
-        .ok_or(Error::InvalidLimits)?;
+    let deadline = Instant::now().checked_add(limits.timeout).ok_or(Error::InvalidLimits)?;
     let probe_rows = limits.max_rows.checked_add(1).ok_or(Error::InvalidLimits)?;
     if limits.memory_bytes > isize::MAX as usize {
         return Err(Error::InvalidLimits);
@@ -178,11 +165,9 @@ impl Scratch {
                 max_bytes: self.max_bytes,
             });
         }
-        self.reservation
-            .try_grow(bytes)
-            .map_err(|_| Error::MemoryLimit {
-                max_bytes: self.max_bytes,
-            })
+        self.reservation.try_grow(bytes).map_err(|_| Error::MemoryLimit {
+            max_bytes: self.max_bytes,
+        })
     }
 }
 
@@ -201,8 +186,7 @@ async fn run(
     let mut budget = Budget {
         limits,
         input_bytes: 0,
-        resident: MemoryConsumer::new("authorized SQL inputs and results")
-            .register(&ctx.runtime_env().memory_pool),
+        resident: MemoryConsumer::new("authorized SQL inputs and results").register(&ctx.runtime_env().memory_pool),
     };
     let mut names = HashSet::new();
     for source in &sources {
@@ -211,8 +195,7 @@ async fn run(
     for source in sources {
         control.check()?;
         let (name, schema, batches) = source.load(&control, &mut budget).await?;
-        let table =
-            MemTable::try_new(schema, vec![batches]).map_err(|err| map_error(err, limits))?;
+        let table = MemTable::try_new(schema, vec![batches]).map_err(|err| map_error(err, limits))?;
         ctx.register_table(TableReference::bare(name), Arc::new(table))
             .map_err(|err| map_error(err, limits))?;
     }
@@ -236,10 +219,7 @@ async fn run(
         .and_then(|frame| frame.limit(0, Some(probe_rows)))
         .map_err(|err| map_error(err, limits))?;
     let schema = Arc::new(frame.schema().as_arrow().clone());
-    let mut stream = frame
-        .execute_stream()
-        .await
-        .map_err(|err| map_error(err, limits))?;
+    let mut stream = frame.execute_stream().await.map_err(|err| map_error(err, limits))?;
     let mut batches = Vec::new();
     let mut remaining = limits.max_rows;
     let mut truncated = false;
@@ -258,11 +238,7 @@ async fn run(
         }
     }
     control.check()?;
-    Ok(QueryResult::new(
-        schema,
-        batches,
-        truncated.then_some(limits.max_rows),
-    ))
+    Ok(QueryResult::new(schema, batches, truncated.then_some(limits.max_rows)))
 }
 
 /// Count Arrow payloads and a conservative per-row minimum for zero-width data.
@@ -287,9 +263,7 @@ fn map_error(error: DataFusionError, limits: Limits) -> Error {
 fn session(limits: Limits) -> Result<SessionContext, Error> {
     let runtime = RuntimeEnvBuilder::new()
         .with_memory_pool(Arc::new(GreedyMemoryPool::new(limits.memory_bytes)))
-        .with_disk_manager_builder(
-            DiskManagerBuilder::default().with_mode(DiskManagerMode::Disabled),
-        )
+        .with_disk_manager_builder(DiskManagerBuilder::default().with_mode(DiskManagerMode::Disabled))
         .with_object_store_registry(Arc::new(NoStores))
         .build_arc()
         .map_err(|err| map_error(err, limits))?;
@@ -334,9 +308,7 @@ impl ObjectStoreRegistry for NoStores {
     }
 
     fn get_store(&self, _: &Url) -> datafusion::error::Result<Arc<dyn ObjectStore>> {
-        Err(DataFusionError::Plan(
-            "SQL object stores are disabled".into(),
-        ))
+        Err(DataFusionError::Plan("SQL object stores are disabled".into()))
     }
 }
 
@@ -435,12 +407,10 @@ impl Visitor for ReadOnly {
 
     fn pre_visit_table_factor(&mut self, table: &TableFactor) -> ControlFlow<Self::Break> {
         match table {
-            TableFactor::Table {
-                args: None, name, ..
-            } if name.0.iter().all(|part| part.as_ident().is_some()) => ControlFlow::Continue(()),
-            TableFactor::Derived { .. } | TableFactor::NestedJoin { .. } => {
+            TableFactor::Table { args: None, name, .. } if name.0.iter().all(|part| part.as_ident().is_some()) => {
                 ControlFlow::Continue(())
             }
+            TableFactor::Derived { .. } | TableFactor::NestedJoin { .. } => ControlFlow::Continue(()),
             _ => ControlFlow::Break(()),
         }
     }

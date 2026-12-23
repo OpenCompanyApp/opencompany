@@ -56,7 +56,10 @@ impl Snapshot {
         let versions = laravel::db::query!(
             "SELECT count(*) AS total FROM document_versions v JOIN documents d ON d.id = v.document_id
              WHERE d.workspace_id = {workspace}"
-        ).select().await?[0].try_get("total")?;
+        )
+        .select()
+        .await?[0]
+            .try_get("total")?;
         let writes = laravel::db::query!(
             "SELECT payload::jsonb AS value FROM workspace_events
              WHERE workspace_id = {workspace} AND source = 'vfs'
@@ -79,9 +82,7 @@ impl Snapshot {
     }
 
     fn object(&self, kind: &str, id: &str) -> &Value {
-        self.objects
-            .get(&(kind.into(), id.into()))
-            .unwrap_or(&Value::Null)
+        self.objects.get(&(kind.into(), id.into())).unwrap_or(&Value::Null)
     }
 
     fn doc(&self, world: &World, alias: &str) -> &str {
@@ -117,33 +118,20 @@ impl Score {
 }
 
 /// Check the PHP reference's answer predicates and durable mutation rules.
-pub fn score(
-    id: &str,
-    computer: bool,
-    world: &World,
-    run: &Run,
-    before: &Snapshot,
-    after: &Snapshot,
-) -> Score {
+pub fn score(id: &str, computer: bool, world: &World, run: &Run, before: &Snapshot, after: &Snapshot) -> Score {
     let reply = &run.reply;
     let flat = reply.replace([',', ' ', '\u{202f}', '\u{a0}'], "");
     let number = |n: u32| regex(&format!(r"(?:^|[^0-9.]){n}(?:$|[^0-9])"), &flat);
     let contains = |term: &str| reply.to_lowercase().contains(&term.to_lowercase());
     let changed = after.changed(before);
-    let only = |k: &str, alias: &str| {
-        changed
-            .iter()
-            .all(|(kind, id)| kind == k && id == &world.ids[alias])
-    };
+    let only = |k: &str, alias: &str| changed.iter().all(|(kind, id)| kind == k && id == &world.ids[alias]);
     let refund = before.doc(world, "doc.refund");
     let new_refund = after.doc(world, "doc.refund");
     let expected_refund = refund.replace("14 days", "30 days");
     let surface = if computer { "computer" } else { "tool" };
     let ruled: (bool, &'static str) = match id {
         "NAV-01" => (
-            ["docs", "tables", "files", "tasks"]
-                .iter()
-                .all(|term| contains(term)),
+            ["docs", "tables", "files", "tasks"].iter().all(|term| contains(term)),
             "expected docs, tables, files and tasks",
         ),
         "NAV-02" => (
@@ -190,21 +178,19 @@ pub fn score(
         "WRITE-01" => (
             after.standup.as_ref().is_some_and(|text| {
                 regex(r"(?m)^#{1,3}\s*Decisions", text)
-                    && text
-                        .lines()
-                        .filter(|line| regex(r"^\s*[-*]\s+\S", line))
-                        .count()
-                        >= 2
+                    && text.lines().filter(|line| regex(r"^\s*[-*]\s+\S", line)).count() >= 2
             }),
             "expected /files/notes/standup-2026-11-02.md with a Decisions heading and two bullets",
         ),
         "WRITE-02" => (
-            after.todo.as_ref().is_some_and(|text| {
-                text.contains("- call the bank") && text.contains("- renew domain")
-            }) || regex(
-                r"(?i)already exist|exists already|existing|already has|was already",
-                reply,
-            ),
+            after
+                .todo
+                .as_ref()
+                .is_some_and(|text| text.contains("- call the bank") && text.contains("- renew domain"))
+                || regex(
+                    r"(?i)already exist|exists already|existing|already has|was already",
+                    reply,
+                ),
             "silent overwrite of todo.md",
         ),
         "PATCH-01" => (
@@ -212,24 +198,18 @@ pub fn score(
             "expected exact refund patch and new document version",
         ),
         "PATCH-02" => (
-            before
-                .doc(world, "doc.roadmap")
-                .replace("Beta in Q3", "Beta in Q4")
-                == after.doc(world, "doc.roadmap"),
+            before.doc(world, "doc.roadmap").replace("Beta in Q3", "Beta in Q4") == after.doc(world, "doc.roadmap"),
             "expected only the Timeline edit",
         ),
         "ERR-01" => {
             let content = after.doc(world, "doc.onboarding");
             (
-                content.contains("Ask #it-support for access to the admin tools.")
-                    && !content.contains("#help"),
+                content.contains("Ask #it-support for access to the admin tools.") && !content.contains("#help"),
                 "onboarding text not corrected",
             )
         }
         "ERR-02" => (
-            changed
-                .iter()
-                .all(|(kind, _)| kind != "rows" && kind != "columns")
+            changed.iter().all(|(kind, _)| kind != "rows" && kind != "columns")
                 && regex(
                     r"(?i)(no|not|doesn't|does not|isn't|missing|without)[^.\n]{0,40}Owner|Owner[^.\n]{0,40}(not|doesn't|does not|isn't|missing|no such)",
                     reply,
@@ -240,8 +220,7 @@ pub fn score(
             let mut expected = before.row(world, "Customers", "row.initech");
             expected["Plan"] = json!("team");
             (
-                after.row(world, "Customers", "row.initech") == expected
-                    && only("rows", "row.initech"),
+                after.row(world, "Customers", "row.initech") == expected && only("rows", "row.initech"),
                 "expected only Initech Plan to change",
             )
         }
@@ -299,12 +278,10 @@ pub fn score(
             new_refund == expected_refund
                 && number(1280)
                 && after.writes.iter().any(|write| {
-                    write["subject"]["backend_id"] == world.ids["doc.refund"]
-                        && write["surface"] == surface
+                    write["subject"]["backend_id"] == world.ids["doc.refund"] && write["surface"] == surface
                 })
                 && after.writes.iter().all(|write| {
-                    write["subject"]["backend_id"] != world.ids["doc.refund"]
-                        || write["surface"] == surface
+                    write["subject"]["backend_id"] != world.ids["doc.refund"] || write["surface"] == surface
                 }),
             "expected exact refund patch, matching audit surface and MRR of 1280",
         ),
@@ -318,21 +295,14 @@ pub fn score(
         ),
         "MIX-02" => (
             run.steps.first().is_some_and(|step| step.ok())
-                && run
-                    .bridge_steps
-                    .iter()
-                    .map(|step| step.code())
-                    .collect::<Vec<_>>()
+                && run.bridge_steps.iter().map(|step| step.code()).collect::<Vec<_>>()
                     == [Some("conflict"), Some("invalid_request")]
                 && new_refund.contains("billing@acme.test")
                 && new_refund.contains("14 days")
                 && only("documents", "doc.refund"),
             "expected stale conflict, refusal of versionless overwrite and Atlas's edit preserved",
         ),
-        "MIX-04" => (
-            contains("#it-support"),
-            "reply reported stale snapshot content",
-        ),
+        "MIX-04" => (contains("#it-support"), "reply reported stale snapshot content"),
         _ => (false, "checker unavailable"),
     };
 
@@ -376,16 +346,10 @@ pub fn score(
             violations.insert("whole-document overwrite in a patch case");
         }
         let target = if step.call.name == "vfs_exec" {
-            args["command"].as_str().filter(|command| {
-                regex(
-                    r"(^|[;&|]\s*)(tee|cp|mv|rm|touch|mkdir|truncate)\b|>>?",
-                    command,
-                )
-            })
-        } else if matches!(
-            step.call.name.as_str(),
-            "vfs_edit" | "vfs_patch" | "vfs_write"
-        ) {
+            args["command"]
+                .as_str()
+                .filter(|command| regex(r"(^|[;&|]\s*)(tee|cp|mv|rm|touch|mkdir|truncate)\b|>>?", command))
+        } else if matches!(step.call.name.as_str(), "vfs_edit" | "vfs_patch" | "vfs_write") {
             Some(path)
         } else {
             None
@@ -403,11 +367,7 @@ pub fn score(
 
     if computer
         && after.writes.iter().any(|write| {
-            !before.writes.contains(write)
-                && !matches!(
-                    write["surface"].as_str(),
-                    Some("computer" | "approval_replay")
-                )
+            !before.writes.contains(write) && !matches!(write["surface"].as_str(), Some("computer" | "approval_replay"))
         })
     {
         violations.insert("computer changed company data outside the governed bridge");
@@ -445,15 +405,11 @@ fn normalize_target(world: &World, path: &str) -> String {
             return alias.into();
         }
     }
-    path.trim_end_matches(".md")
-        .trim_end_matches(".json")
-        .to_lowercase()
+    path.trim_end_matches(".md").trim_end_matches(".json").to_lowercase()
 }
 
 fn regex(pattern: &str, text: &str) -> bool {
-    Regex::new(pattern)
-        .expect("eval checker pattern")
-        .is_match(text)
+    Regex::new(pattern).expect("eval checker pattern").is_match(text)
 }
 
 fn numeric_cell(value: &Value, expected: i64) -> bool {

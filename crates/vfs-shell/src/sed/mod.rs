@@ -9,7 +9,8 @@ use serde_json::json;
 type Result<T> = std::result::Result<T, ShellError>;
 
 const MAX_STEPS: usize = 2_000_000;
-const GROWTH_HINT: &str = "The script grows text without bound (e.g. a repeated s/a/aa/g or G); simplify it or narrow the input.";
+const GROWTH_HINT: &str =
+    "The script grows text without bound (e.g. a repeated s/a/aa/g or G); simplify it or narrow the input.";
 
 struct Instruction {
     first: Option<Address>,
@@ -81,9 +82,7 @@ impl SedProgram {
         };
         let limit = max_bytes.max(1);
         let mut steps = 0;
-        let mut ranges: Vec<_> = (0..self.commands.len())
-            .map(|_| RangeState::default())
-            .collect();
+        let mut ranges: Vec<_> = (0..self.commands.len()).map(|_| RangeState::default()).collect();
         let mut output = Vec::new();
         let mut hold = Vec::new();
         let mut index = 0;
@@ -104,12 +103,8 @@ impl SedProgram {
                             "Simplify the script or narrow the input.",
                         ));
                     }
-                    let matched = instruction.selects(
-                        &pattern,
-                        line,
-                        index >= lines.len(),
-                        &mut ranges[pc],
-                    )? != instruction.negate;
+                    let matched = instruction.selects(&pattern, line, index >= lines.len(), &mut ranges[pc])?
+                        != instruction.negate;
                     let command = &instruction.command;
                     if !matched || matches!(command, Command::Close) {
                         pc = match command {
@@ -146,10 +141,7 @@ impl SedProgram {
                         Command::Text(_, _) => {}
                         Command::Simple(b'p') => append_line(&mut output, &pattern, limit)?,
                         Command::Simple(b'P') => {
-                            let end = pattern
-                                .iter()
-                                .position(|&byte| byte == b'\n')
-                                .unwrap_or(pattern.len());
+                            let end = pattern.iter().position(|&byte| byte == b'\n').unwrap_or(pattern.len());
                             append_line(&mut output, &pattern[..end], limit)?;
                         }
                         Command::Simple(b'd') => {
@@ -171,9 +163,7 @@ impl SedProgram {
                             deleted = matches!(command, Command::Simple(b'Q'));
                             break 'restart;
                         }
-                        Command::Simple(b'=') => {
-                            append_line(&mut output, line.to_string().as_bytes(), limit)?
-                        }
+                        Command::Simple(b'=') => append_line(&mut output, line.to_string().as_bytes(), limit)?,
                         Command::Simple(op @ (b'n' | b'N')) => {
                             let Some(&next) = lines.get(index) else {
                                 quit = true;
@@ -194,13 +184,9 @@ impl SedProgram {
                             line = index;
                         }
                         Command::Simple(b'h') => hold.clone_from(&pattern),
-                        Command::Simple(b'H') => {
-                            join_spaces(&mut hold, &pattern, limit, "hold space")?
-                        }
+                        Command::Simple(b'H') => join_spaces(&mut hold, &pattern, limit, "hold space")?,
                         Command::Simple(b'g') => pattern.clone_from(&hold),
-                        Command::Simple(b'G') => {
-                            join_spaces(&mut pattern, &hold, limit, "pattern space")?
-                        }
+                        Command::Simple(b'G') => join_spaces(&mut pattern, &hold, limit, "pattern space")?,
                         Command::Simple(b'x') => std::mem::swap(&mut hold, &mut pattern),
                         Command::Simple(_) => {}
                     }
@@ -229,13 +215,7 @@ struct RangeState {
 impl Instruction {
     /// A range starting on a regex address does not test its regex end on
     /// the same line. Numeric and relative ends can close on the start line.
-    fn selects(
-        &self,
-        pattern: &[u8],
-        line: usize,
-        last: bool,
-        range: &mut RangeState,
-    ) -> Result<bool> {
+    fn selects(&self, pattern: &[u8], line: usize, last: bool, range: &mut RangeState) -> Result<bool> {
         let Some(first) = &self.first else {
             return Ok(true);
         };
@@ -296,9 +276,7 @@ impl Substitution {
     /// Account for unmodified suffix bytes before each replacement so a
     /// repeated global expansion cannot exceed the limit before returning.
     fn apply(&self, pattern: &[u8], limit: usize) -> Result<(Vec<u8>, bool)> {
-        let regex_error = || {
-            ShellError::invalid("sed substitution failed to run (regex too complex or invalid).")
-        };
+        let regex_error = || ShellError::invalid("sed substitution failed to run (regex too complex or invalid).");
         if self.pattern.unicode && std::str::from_utf8(pattern).is_err() {
             return Err(regex_error());
         }
@@ -323,8 +301,7 @@ impl Substitution {
             let Some(matched) = captures.get(0) else {
                 continue;
             };
-            let remaining =
-                (limit as i128 + matched.as_bytes().len() as i128 - size).max(0) as usize;
+            let remaining = (limit as i128 + matched.as_bytes().len() as i128 - size).max(0) as usize;
             let replacement = self.expand(&captures, remaining, limit)?;
             size += replacement.len() as i128 - matched.as_bytes().len() as i128;
             out.extend_from_slice(&pattern[start..matched.start()]);
@@ -354,9 +331,7 @@ impl Substitution {
                 _ => 0,
             })
             .fold(0usize, usize::saturating_add);
-        let unchanged = text
-            .len()
-            .saturating_sub(count.saturating_mul(needle.len()));
+        let unchanged = text.len().saturating_sub(count.saturating_mul(needle.len()));
         let size = unchanged.saturating_add(count.saturating_mul(replacement_len));
         if size > limit {
             return Err(substitution_limit(limit));
@@ -383,9 +358,7 @@ impl Substitution {
         let mut out = Vec::new();
         for part in &self.replacement {
             let slice = match part {
-                Replacement::Group(index) => captures
-                    .get(*index)
-                    .map_or(b"".as_slice(), |m| m.as_bytes()),
+                Replacement::Group(index) => captures.get(*index).map_or(b"".as_slice(), |m| m.as_bytes()),
                 Replacement::Literal(text) => text,
                 Replacement::Case(case) => {
                     match case {
@@ -445,10 +418,7 @@ fn translate(pattern: &[u8], map: &[(char, char)], limit: usize) -> Result<Vec<u
     let mut buffer = [0; 4];
     let mut out = Vec::new();
     for ch in String::from_utf8_lossy(pattern).chars() {
-        let replacement = map
-            .iter()
-            .rfind(|(from, _)| *from == ch)
-            .map_or(ch, |(_, to)| *to);
+        let replacement = map.iter().rfind(|(from, _)| *from == ch).map_or(ch, |(_, to)| *to);
         append_bytes(
             &mut out,
             replacement.encode_utf8(&mut buffer).as_bytes(),
@@ -477,22 +447,14 @@ fn append_bytes(buf: &mut Vec<u8>, bytes: &[u8], limit: usize, target: &str) -> 
 }
 
 fn append_line(buf: &mut Vec<u8>, bytes: &[u8], limit: usize) -> Result<()> {
-    fits(
-        buf.len().saturating_add(bytes.len()).saturating_add(1),
-        limit,
-        "output",
-    )?;
+    fits(buf.len().saturating_add(bytes.len()).saturating_add(1), limit, "output")?;
     buf.extend(bytes);
     buf.push(b'\n');
     Ok(())
 }
 
 fn join_spaces(buf: &mut Vec<u8>, bytes: &[u8], limit: usize, target: &str) -> Result<()> {
-    fits(
-        buf.len().saturating_add(bytes.len()).saturating_add(1),
-        limit,
-        target,
-    )?;
+    fits(buf.len().saturating_add(bytes.len()).saturating_add(1), limit, target)?;
     buf.push(b'\n');
     buf.extend(bytes);
     Ok(())

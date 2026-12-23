@@ -22,31 +22,13 @@ async fn vfs_receipts_stay_in_the_agent_workspace() -> laravel::Result<()> {
     let local = WorkspaceScope::new(local);
     let other = WorkspaceScope::new(other);
     let result = serde_json::json!({"status": "created"});
-    remember(
-        &local,
-        agent,
-        "test-replay",
-        "write",
-        "/docs/item",
-        result.clone(),
-    )
-    .await?;
-    assert_eq!(
-        replay(&local, agent, "test-replay").await?,
-        Some(result.clone())
-    );
+    remember(&local, agent, "test-replay", "write", "/docs/item", result.clone()).await?;
+    assert_eq!(replay(&local, agent, "test-replay").await?, Some(result.clone()));
     assert!(replay(&other, agent, "test-replay").await?.is_none());
     assert!(
-        remember(
-            &other,
-            agent,
-            "foreign-replay",
-            "write",
-            "/docs/item",
-            result
-        )
-        .await
-        .is_err()
+        remember(&other, agent, "foreign-replay", "write", "/docs/item", result)
+            .await
+            .is_err()
     );
     let task = Uuid::new_v4();
     let run = Uuid::new_v4();
@@ -70,10 +52,6 @@ async fn vfs_receipts_stay_in_the_agent_workspace() -> laravel::Result<()> {
     );
     assert!(session(&other, run, agent).await?.is_none());
     assert!(session(&local, run, "unrelated-agent").await?.is_none());
-    assert!(
-        save(&other, run, agent, "foreign update".into())
-            .await
-            .is_err()
-    );
+    assert!(save(&other, run, agent, "foreign update".into()).await.is_err());
     Ok(())
 }

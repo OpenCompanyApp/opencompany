@@ -17,9 +17,7 @@ pub(crate) async fn transcript_days(
     let mut results = Vec::new();
     let mut before = None;
     for _ in 0..limit {
-        let Some(timestamp) =
-            chat::latest_transcript_timestamp(access.scope(), channel, before).await?
-        else {
+        let Some(timestamp) = chat::latest_transcript_timestamp(access.scope(), channel, before).await? else {
             break;
         };
         let day = TimeZone::UTC.to_datetime(timestamp).date();
@@ -40,9 +38,7 @@ pub(crate) async fn transcript(
 ) -> laravel::Result<Vec<TranscriptRecord>> {
     access.readable_channel(channel).await?;
     let end = midnight(day.tomorrow()?)?;
-    let messages =
-        chat::transcript_messages(access.scope(), channel, midnight(day)?, end, after, limit)
-            .await?;
+    let messages = chat::transcript_messages(access.scope(), channel, midnight(day)?, end, after, limit).await?;
     let ids = messages
         .iter()
         .map(|message| message.author_id.clone())
@@ -56,9 +52,7 @@ pub(crate) async fn transcript(
         .into_iter()
         .map(|message| {
             let time = TimeZone::UTC.to_datetime(message.timestamp).time();
-            let name = names
-                .get(&message.author_id)
-                .map_or("Unknown", String::as_str);
+            let name = names.get(&message.author_id).map_or("Unknown", String::as_str);
             TranscriptRecord {
                 text: format!("[{time:.0}] {name}: {}", message.content),
                 timestamp: message.timestamp,

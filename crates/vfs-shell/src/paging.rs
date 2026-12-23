@@ -59,10 +59,7 @@ impl CursorPayload {
 
     /// Check the exact binding before returning any adapter state or counter.
     pub fn bind(&self, binding: &CursorBinding<'_>) -> Result<(&Value, u64), ShellError> {
-        if self.path != binding.path
-            || self.adapter != binding.adapter
-            || self.scope != binding.scope
-        {
+        if self.path != binding.path || self.adapter != binding.adapter || self.scope != binding.scope {
             return Err(invalid_cursor());
         }
         Ok((&self.state, self.seen))

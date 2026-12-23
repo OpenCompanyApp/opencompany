@@ -13,9 +13,10 @@ type Input<'a> = (String, Cow<'a, [u8]>);
 impl Run<'_> {
     /// Parse options and the awk program before resolving file operands.
     pub(super) fn awk(&mut self, args: &Options<'_>, stdin: &[u8]) -> Result<Segment> {
-        let source = args.operands.first().ok_or_else(|| {
-            ShellError::invalid("awk requires a program, e.g. awk '{print $1}' file.")
-        })?;
+        let source = args
+            .operands
+            .first()
+            .ok_or_else(|| ShellError::invalid("awk requires a program, e.g. awk '{print $1}' file."))?;
         let separator = match args.value("-F") {
             None => " ".into(),
             Some("t") => "\t".into(),
@@ -25,10 +26,7 @@ impl Run<'_> {
         for &arg in args.values.get("-v").into_iter().flatten() {
             let Some((name, value)) = arg.split_once('=').filter(|(name, _)| {
                 let bytes = name.as_bytes();
-                bytes
-                    .first()
-                    .is_some_and(|b| b.is_ascii_alphabetic() || *b == b'_')
-                    && ident_len(bytes) == bytes.len()
+                bytes.first().is_some_and(|b| b.is_ascii_alphabetic() || *b == b'_') && ident_len(bytes) == bytes.len()
             }) else {
                 return Err(ShellError::invalid(format!(
                     "awk -v expects NAME=VALUE, got \"{arg}\"."
@@ -67,11 +65,7 @@ impl Run<'_> {
         } else {
             self.transform_inputs(args, stdin)?
         };
-        let (stdout, status) = program.run(
-            &inputs,
-            flags,
-            Meter::new(&mut self.budget, self.limits.content_bytes),
-        )?;
+        let (stdout, status) = program.run(&inputs, flags, Meter::new(&mut self.budget, self.limits.content_bytes))?;
         Ok(Segment {
             stdout,
             status,
@@ -81,11 +75,7 @@ impl Run<'_> {
 
     /// Resolve file operands through the normal mount facade. Bound their
     /// aggregate size before retaining a second file in memory.
-    fn transform_inputs<'a>(
-        &mut self,
-        args: &Options<'_>,
-        stdin: &'a [u8],
-    ) -> Result<Vec<Input<'a>>> {
+    fn transform_inputs<'a>(&mut self, args: &Options<'_>, stdin: &'a [u8]) -> Result<Vec<Input<'a>>> {
         let mut paths = self.paths(args, 1)?;
         if paths.is_empty() {
             paths.push("-".to_owned());

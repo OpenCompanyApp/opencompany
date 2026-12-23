@@ -55,12 +55,10 @@ impl Device {
 
     /// Poll as soon as the interval allows.
     async fn poll(&self, app: &Application) -> TestResponse {
-        laravel::db::query!(
-            "UPDATE identity_device_grants SET next_poll_at = now() - INTERVAL '1 second'"
-        )
-        .update()
-        .await
-        .unwrap();
+        laravel::db::query!("UPDATE identity_device_grants SET next_poll_at = now() - INTERVAL '1 second'")
+            .update()
+            .await
+            .unwrap();
         self.poll_at_once(app).await
     }
 
@@ -82,13 +80,7 @@ async fn look_up(app: &Application, person: &str, code: &str) -> TestResponse {
 }
 
 /// Send `approve` or `deny` for a code from this person's browser.
-async fn answer(
-    app: &Application,
-    person: &str,
-    workspace: Uuid,
-    answer: &str,
-    code: &str,
-) -> TestResponse {
+async fn answer(app: &Application, person: &str, workspace: Uuid, answer: &str, code: &str) -> TestResponse {
     acting(app.post(answer_path(workspace, answer)), person)
         .json(json!({"user_code": code}))
         .await
@@ -116,18 +108,13 @@ async fn a_person_approves_a_device_for_one_workspace_and_revokes_it(app: Applic
     let workspace = Uuid::new_v4();
     let other = Uuid::new_v4();
     // A viewer may let a device read, although the answer is an unsafe request.
-    actor_in_workspace("ada", workspace, "viewer")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace, "viewer").await.unwrap();
     actor_in_workspace("ada", other, "member").await.unwrap();
     actor_in_workspace("eve", other, "admin").await.unwrap();
 
     let device = Device::start(&app, &["workspace.read", "me.read"]).await;
-    assert_response(&device.poll_at_once(&app).await, "post", TOKEN, 400)
-        .assert_json_path("code", "slow_down");
-    device
-        .assert_waits_with(&app, "authorization_pending")
-        .await;
+    assert_response(&device.poll_at_once(&app).await, "post", TOKEN, 400).assert_json_path("code", "slow_down");
+    device.assert_waits_with(&app, "authorization_pending").await;
 
     let guest = app.get("/api/v1/auth/csrf").await;
     let anonymous = app
@@ -175,8 +162,7 @@ async fn a_person_approves_a_device_for_one_workspace_and_revokes_it(app: Applic
     // The token list names the device, and the audit log names the token.
     let tokens = format!("/api/v1/workspaces/{workspace}/personal-access-tokens");
     let list = acting(app.get(&tokens), "ada").await;
-    list.assert_ok()
-        .assert_json_path("data.0.name", "oc on pi-kitchen");
+    list.assert_ok().assert_json_path("data.0.name", "oc on pi-kitchen");
     let id = list.json()["data"][0]["id"].as_str().unwrap().to_owned();
     let entry = laravel::db::query!(
         "SELECT action, actor_id, resource_id, details::text AS details
@@ -207,21 +193,18 @@ async fn a_person_approves_a_device_for_one_workspace_and_revokes_it(app: Applic
 #[laravel::test]
 async fn a_denied_device_stops_and_the_denial_is_audited(app: Application) {
     let workspace = Uuid::new_v4();
-    actor_in_workspace("ada", workspace, "viewer")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace, "viewer").await.unwrap();
     // Denying works for access the person could not have approved.
     let device = Device::start(&app, &["workspace.write"]).await;
     let denied = answer(&app, "ada", workspace, "deny", &device.user_code).await;
     assert_response(&denied, "post", DENY, 204);
     device.assert_waits_with(&app, "access_denied").await;
     device.assert_waits_with(&app, "expired_token").await;
-    let actions = laravel::db::query!(
-        "SELECT action FROM authorization_ledger_entries WHERE workspace_id = {workspace}"
-    )
-    .scalar::<String>()
-    .await
-    .unwrap();
+    let actions =
+        laravel::db::query!("SELECT action FROM authorization_ledger_entries WHERE workspace_id = {workspace}")
+            .scalar::<String>()
+            .await
+            .unwrap();
     assert_eq!(actions.as_deref(), Some("device_sign_in.deny"));
     assert!(!recorded().await.contains(&device.user_code));
 }
@@ -231,9 +214,7 @@ async fn a_denied_device_stops_and_the_denial_is_audited(app: Application) {
 async fn unknown_used_and_expired_codes_get_one_answer(app: Application) {
     let workspace = Uuid::new_v4();
     for person in ["ada", "ben", "eve"] {
-        actor_in_workspace(person, workspace, "member")
-            .await
-            .unwrap();
+        actor_in_workspace(person, workspace, "member").await.unwrap();
     }
     let used = Device::start(&app, &["workspace.read"]).await;
     answer(&app, "ada", workspace, "approve", &used.user_code)
@@ -244,12 +225,11 @@ async fn unknown_used_and_expired_codes_get_one_answer(app: Application) {
         use sha2::Digest;
         hex::encode(sha2::Sha256::digest(expired.user_code.replace('-', "")))
     };
-    let changed = laravel::db::query!(
-        "UPDATE identity_device_grants SET expires_at = now() WHERE user_code_hash = {hash}"
-    )
-    .update()
-    .await
-    .unwrap();
+    let changed =
+        laravel::db::query!("UPDATE identity_device_grants SET expires_at = now() WHERE user_code_hash = {hash}")
+            .update()
+            .await
+            .unwrap();
     assert_eq!(changed, 1);
 
     let missing = json!({"message": "Not found.", "code": "not_found"});
@@ -285,9 +265,7 @@ async fn only_a_signed_in_person_can_answer(app: Application) {
     .await
     .unwrap();
     let issued = acting(
-        app.post(format!(
-            "/api/v1/workspaces/{workspace}/personal-access-tokens"
-        )),
+        app.post(format!("/api/v1/workspaces/{workspace}/personal-access-tokens")),
         "ada",
     )
     .header("idempotency-key", "issue-cli")
@@ -333,9 +311,7 @@ async fn only_a_signed_in_person_can_answer(app: Application) {
         .json(&body)
         .await;
     assert_response(&mixed, "post", LOOKUP, 403);
-    device
-        .assert_waits_with(&app, "authorization_pending")
-        .await;
+    device.assert_waits_with(&app, "authorization_pending").await;
 }
 
 #[laravel::test]
@@ -347,20 +323,16 @@ async fn a_device_never_exceeds_the_role_of_its_approver(app: Application) {
     let device = Device::start(&app, &["workspace.read", "workspace.write"]).await;
     let exceeded = answer(&app, "ada", reading, "approve", &device.user_code).await;
     assert_response(&exceeded, "post", APPROVE, 403);
-    device
-        .assert_waits_with(&app, "authorization_pending")
-        .await;
+    device.assert_waits_with(&app, "authorization_pending").await;
 
     // The refusal left the code open for a workspace where the role is enough.
     answer(&app, "ada", writing, "approve", &device.user_code)
         .await
         .assert_status(204);
-    laravel::db::query!(
-        "UPDATE workspace_members SET role = 'viewer' WHERE workspace_id = {writing}"
-    )
-    .update()
-    .await
-    .unwrap();
+    laravel::db::query!("UPDATE workspace_members SET role = 'viewer' WHERE workspace_id = {writing}")
+        .update()
+        .await
+        .unwrap();
     device.assert_waits_with(&app, "access_denied").await;
     device.assert_waits_with(&app, "expired_token").await;
     assert_eq!(token_count().await, 0);
@@ -378,30 +350,25 @@ async fn token_count() -> i64 {
 #[laravel::test]
 async fn removing_a_member_refuses_the_devices_they_approved(app: Application) {
     let workspace = Uuid::new_v4();
-    actor_in_workspace("ada", workspace, "member")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace, "member").await.unwrap();
     actor_in_workspace("ben", workspace, "admin").await.unwrap();
     let device = Device::start(&app, &["workspace.read"]).await;
     answer(&app, "ada", workspace, "approve", &device.user_code)
         .await
         .assert_status(204);
-    let member = laravel::db::query!(
-        "SELECT id FROM workspace_members WHERE workspace_id = {workspace} AND user_id = 'ada'"
-    )
-    .scalar::<Uuid>()
-    .await
-    .unwrap()
-    .unwrap();
+    let member =
+        laravel::db::query!("SELECT id FROM workspace_members WHERE workspace_id = {workspace} AND user_id = 'ada'")
+            .scalar::<Uuid>()
+            .await
+            .unwrap()
+            .unwrap();
     acting(
         app.delete(format!("/api/v1/workspaces/{workspace}/members/{member}")),
         "ben",
     )
     .await
     .assert_status(204);
-    actor_in_workspace("ada", workspace, "member")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace, "member").await.unwrap();
     device.assert_waits_with(&app, "access_denied").await;
     assert_eq!(token_count().await, 0);
 }
@@ -409,9 +376,7 @@ async fn removing_a_member_refuses_the_devices_they_approved(app: Application) {
 #[laravel::test]
 async fn starting_and_guessing_are_limited(app: Application) {
     let workspace = Uuid::new_v4();
-    actor_in_workspace("ada", workspace, "member")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace, "member").await.unwrap();
     // Looking up and answering share one budget.
     for attempt in 0..10 {
         let guess = if attempt % 2 == 0 {

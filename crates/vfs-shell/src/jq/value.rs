@@ -155,10 +155,7 @@ impl Value {
     }
 
     pub(super) fn mismatch(&self, name: &str, expected: &str) -> ShellError {
-        ShellError::invalid(format!(
-            "jq: {name} requires {expected}, got {}.",
-            self.kind()
-        ))
+        ShellError::invalid(format!("jq: {name} requires {expected}, got {}.", self.kind()))
     }
 
     pub(super) fn array(&self, name: &str) -> Result<&[Self]> {
@@ -269,9 +266,7 @@ impl Value {
 
     pub(super) fn has(&self, key: &Self, name: &str) -> Result<bool> {
         if let Self::Array(a) = self {
-            return Ok(
-                matches!(key, Self::Num(Number::Int(i)) if *i >= 0 && (*i as usize) < a.members.len()),
-            );
+            return Ok(matches!(key, Self::Num(Number::Int(i)) if *i >= 0 && (*i as usize) < a.members.len()));
         }
         let key = key.scalar(false, usize::MAX)?;
         Ok(self.object(name)?.contains_key(key.as_str()))
@@ -308,10 +303,7 @@ impl Value {
 
     pub(super) fn new_object(members: Object, meter: &mut Meter<'_>) -> Result<Self> {
         assert_items(members.len() as u64, "object")?;
-        let container = container(
-            members.iter().map(|(key, value)| (key.len() + 3, value)),
-            meter,
-        )?;
+        let container = container(members.iter().map(|(key, value)| (key.len() + 3, value)), meter)?;
         Ok(Self::Object(Rc::new(Container {
             members,
             depth: container.0,
@@ -421,18 +413,12 @@ impl Value {
 }
 
 /// Compute limits without recursively traversing previously validated values.
-fn container<'a>(
-    members: impl Iterator<Item = (usize, &'a Value)>,
-    meter: &mut Meter<'_>,
-) -> Result<(usize, usize)> {
+fn container<'a>(members: impl Iterator<Item = (usize, &'a Value)>, meter: &mut Meter<'_>) -> Result<(usize, usize)> {
     let mut depth = 1;
     let mut size = 2_usize;
     for (key, value) in members {
         depth = depth.max(value.depth() + 1);
-        size = size
-            .saturating_add(key)
-            .saturating_add(value.size())
-            .saturating_add(1);
+        size = size.saturating_add(key).saturating_add(value.size()).saturating_add(1);
     }
     if depth > MAX_DEPTH {
         return Err(ShellError::invalid("jq value nested too deeply."));
@@ -448,10 +434,7 @@ fn container<'a>(
 
 /// Meter key sorting without using a comparator whose order could change on
 /// exhaustion. The cost uses the longest key's length as an upper bound.
-pub(super) fn sorted_keys<'a>(
-    object: &'a Object,
-    meter: &mut Meter<'_>,
-) -> Result<Vec<&'a Rc<str>>> {
+pub(super) fn sorted_keys<'a>(object: &'a Object, meter: &mut Meter<'_>) -> Result<Vec<&'a Rc<str>>> {
     let length = object.keys().map(|key| key.len()).max().unwrap_or_default();
     let n = object.len();
     meter.work(
@@ -464,10 +447,7 @@ pub(super) fn sorted_keys<'a>(
 }
 
 impl Serialize for Value {
-    fn serialize<S: serde::Serializer>(
-        &self,
-        serializer: S,
-    ) -> std::result::Result<S::Ok, S::Error> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
         match self {
             Self::Null => serializer.serialize_unit(),
             Self::Bool(b) => serializer.serialize_bool(*b),
@@ -484,9 +464,7 @@ impl Serialize for Value {
             }
             Self::Text(s) => serializer.serialize_str(s),
             Self::Array(a) => a.members.serialize(serializer),
-            Self::Object(o) => {
-                serializer.collect_map(o.members.iter().map(|(key, value)| (key.as_ref(), value)))
-            }
+            Self::Object(o) => serializer.collect_map(o.members.iter().map(|(key, value)| (key.as_ref(), value))),
         }
     }
 }
@@ -533,6 +511,5 @@ pub(super) fn encode(value: &Value, compact: bool, ceiling: usize) -> Result<Str
         ));
     }
     encoded.map_err(|_| ShellError::invalid("jq: value cannot be encoded as JSON."))?;
-    String::from_utf8(writer.bytes)
-        .map_err(|_| ShellError::invalid("jq: value cannot be encoded as JSON."))
+    String::from_utf8(writer.bytes).map_err(|_| ShellError::invalid("jq: value cannot be encoded as JSON."))
 }

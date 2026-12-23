@@ -1,36 +1,23 @@
 //! xargs dispatches only through the virtual registry. Input-derived words
 //! are always literal operands and cannot introduce options or globbing.
 
-use super::{
-    CommandContext, Result, Segment, fatal, preflight, registry, resolve, search::byte_lines,
-};
+use super::{CommandContext, Result, Segment, fatal, preflight, registry, resolve, search::byte_lines};
 use crate::{ShellError, SimpleCommand, printf::escapes, reference};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
 /// Validate the explicitly named command before executing any script branch.
-pub(super) fn inner<'a>(
-    words: &'a [String],
-    literal: &[bool],
-    glob: &[bool],
-) -> Result<(usize, crate::Options<'a>)> {
+pub(super) fn inner<'a>(words: &'a [String], literal: &[bool], glob: &[bool]) -> Result<(usize, crate::Options<'a>)> {
     let (_, spec) = reference()?
         .resolve("xargs")
         .ok_or_else(|| ShellError::invalid("xargs is not registered."))?;
-    let start =
-        crate::effect::inner_command(words, literal).ok_or_else(|| {
-            match registry::args("xargs", Some(spec), words, literal, glob) {
-                Err(error) => error,
-                Ok(_) => ShellError::invalid("Invalid xargs options."),
-            }
-        })?;
-    let args = registry::args(
-        "xargs",
-        Some(spec),
-        &words[..start],
-        &literal[..start],
-        &glob[..start],
-    )?;
+    let start = crate::effect::inner_command(words, literal).ok_or_else(|| {
+        match registry::args("xargs", Some(spec), words, literal, glob) {
+            Err(error) => error,
+            Ok(_) => ShellError::invalid("Invalid xargs options."),
+        }
+    })?;
+    let args = registry::args("xargs", Some(spec), &words[..start], &literal[..start], &glob[..start])?;
     if let Some(max) = args.value("-n")
         && (max.starts_with('0') || max.is_empty() || !max.bytes().all(|b| b.is_ascii_digit()))
     {
@@ -88,19 +75,14 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
     } else {
         let (canonical, spec) = resolve(reference()?, invocation)?;
         let command = registry::builtin(canonical).ok_or_else(|| {
-            ShellError::unsupported(format!(
-                "The Rust VFS shell does not implement {canonical} yet."
-            ))
+            ShellError::unsupported(format!("The Rust VFS shell does not implement {canonical} yet."))
         })?;
         (canonical, Some(spec), command)
     };
     if cx.mode() == crate::ExecutionMode::DryRun && spec.is_none() && !command.supports_dry_run() {
-        return Err(ShellError::unsupported(
-            "This command cannot run in dry-run mode.",
-        ));
+        return Err(ShellError::unsupported("This command cannot run in dry-run mode."));
     }
-    let input = std::str::from_utf8(cx.stdin)
-        .map_err(|_| ShellError::invalid("xargs requires UTF-8 input."))?;
+    let input = std::str::from_utf8(cx.stdin).map_err(|_| ShellError::invalid("xargs requires UTF-8 input."))?;
     let delimiter = args
         .value("-d")
         .map(|raw| {
@@ -112,14 +94,9 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
         input.split('\0').filter(|item| !item.is_empty()).collect()
     } else if let Some(delimiter) = delimiter.as_deref() {
         if delimiter.is_empty() {
-            return Err(ShellError::invalid(
-                "xargs -d requires a nonempty delimiter.",
-            ));
+            return Err(ShellError::invalid("xargs -d requires a nonempty delimiter."));
         }
-        input
-            .split(delimiter)
-            .filter(|item| !item.is_empty())
-            .collect()
+        input.split(delimiter).filter(|item| !item.is_empty()).collect()
     } else {
         byte_lines(input.as_bytes())
             .filter_map(|line| std::str::from_utf8(line).ok())
@@ -144,9 +121,7 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
         result.result = json!({"returned":0});
         return Ok(result);
     }
-    let placeholder = args
-        .value("-I")
-        .filter(|placeholder| !placeholder.is_empty());
+    let placeholder = args.value("-I").filter(|placeholder| !placeholder.is_empty());
     let width = if placeholder.is_some() {
         1
     } else {
@@ -156,11 +131,7 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
     };
     let chunks = items[..returned].chunks(width);
     let count = chunks.len();
-    let invocations = if count == 0 {
-        vec![&[][..]]
-    } else {
-        chunks.collect()
-    };
+    let invocations = if count == 0 { vec![&[][..]] } else { chunks.collect() };
     // Receipt identity includes the source stage, its enclosing batch item,
     // the chunk index and its exact literal words. The host scopes receipts
     // to the authenticated batch and releases them after durable apply.
@@ -187,9 +158,7 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
             for (i, word) in argv.iter_mut().enumerate() {
                 if word.contains(placeholder) {
                     let replacements = word.matches(placeholder).count();
-                    let expanded = word
-                        .len()
-                        .saturating_add(replacements.saturating_mul(item.len()));
+                    let expanded = word.len().saturating_add(replacements.saturating_mul(item.len()));
                     cx.run.check_pipe(expanded)?;
                     *word = word.replace(placeholder, item);
                     literal[i] = true;
@@ -257,10 +226,7 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
             }
         };
         if let Some(piece) = piece {
-            if !piece.stdout.is_empty()
-                && !result.stdout.is_empty()
-                && !result.stdout.ends_with(b"\n")
-            {
+            if !piece.stdout.is_empty() && !result.stdout.is_empty() && !result.stdout.ends_with(b"\n") {
                 result.stdout.push(b'\n');
             }
             cx.run

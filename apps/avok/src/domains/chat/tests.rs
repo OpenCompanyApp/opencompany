@@ -15,14 +15,8 @@ fn post_requires_text_or_distinct_staged_files() {
 #[test]
 fn mentions_resolve_names_without_matching_emails_or_name_prefixes() {
     let people = [
-        MentionCandidate {
-            id: "ada",
-            name: "Ada",
-        },
-        MentionCandidate {
-            id: "ben",
-            name: "Ben",
-        },
+        MentionCandidate { id: "ada", name: "Ada" },
+        MentionCandidate { id: "ben", name: "Ben" },
         MentionCandidate {
             id: "lin",
             name: "Lin Chen",

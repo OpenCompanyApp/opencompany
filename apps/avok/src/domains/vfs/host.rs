@@ -11,18 +11,15 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use tokio::sync::{mpsc, oneshot};
 use vfs_shell::{
-    ChangeDetail, Content, CursorBinding, CursorPayload, Entry, Execution, ExecutionMode,
-    ExecutionOptions, FileKind, Filesystem, IntendedChange, ItemOutcome, Limits, ListPage,
-    LiteralSearch, Mutation, MutationResult, PageLimits, ReadPage, Session, ShellError,
-    WriteAuthorization,
+    ChangeDetail, Content, CursorBinding, CursorPayload, Entry, Execution, ExecutionMode, ExecutionOptions, FileKind,
+    Filesystem, IntendedChange, ItemOutcome, Limits, ListPage, LiteralSearch, Mutation, MutationResult, PageLimits,
+    ReadPage, Session, ShellError, WriteAuthorization,
 };
 
 use super::{
     Binding,
     audit::Audit,
-    mounts::{
-        ListChunk, MountRegistry, ReadChunk, Write, entry, not_found, not_readable, not_writable,
-    },
+    mounts::{ListChunk, MountRegistry, ReadChunk, Write, entry, not_found, not_readable, not_writable},
 };
 
 type Reply<T> = oneshot::Sender<Result<T, ShellError>>;
@@ -47,12 +44,7 @@ pub(super) enum Request {
     ListPage(String, usize, usize, Option<String>, Reply<ListChunk>),
     Read(String, usize, Reply<Content>),
     Search(String, LiteralSearch, Reply<Vec<Entry>>),
-    Page(
-        String,
-        PageLimits,
-        Option<serde_json::Value>,
-        Reply<Option<ReadChunk>>,
-    ),
+    Page(String, PageLimits, Option<serde_json::Value>, Reply<Option<ReadChunk>>),
 }
 
 /// Sync Filesystem adapter. Closing either end wakes the other and makes
@@ -78,17 +70,9 @@ pub(super) fn call<T>(
     requests: &mpsc::Sender<Request>,
     request: impl FnOnce(Reply<T>) -> Request,
 ) -> Result<T, ShellError> {
-    let closed = || {
-        ShellError::new(
-            "internal_error",
-            "VFS execution was interrupted.",
-            json!([]),
-        )
-    };
+    let closed = || ShellError::new("internal_error", "VFS execution was interrupted.", json!([]));
     let (send, receive) = oneshot::channel();
-    requests
-        .blocking_send(request(send))
-        .map_err(|_| closed())?;
+    requests.blocking_send(request(send)).map_err(|_| closed())?;
     receive.blocking_recv().map_err(|_| closed())?
 }
 
@@ -121,21 +105,11 @@ impl Filesystem for Bridge {
         Ok(())
     }
 
-    fn list_bounded(
-        &mut self,
-        path: &str,
-        max_entries: usize,
-        max_scanned: usize,
-    ) -> Result<Vec<Entry>, ShellError> {
+    fn list_bounded(&mut self, path: &str, max_entries: usize, max_scanned: usize) -> Result<Vec<Entry>, ShellError> {
         self.call(|reply| Request::List(path.to_owned(), max_entries.min(max_scanned), reply))
     }
 
-    fn list_page(
-        &mut self,
-        path: &str,
-        limits: PageLimits,
-        cursor: Option<&str>,
-    ) -> Result<ListPage, ShellError> {
+    fn list_page(&mut self, path: &str, limits: PageLimits, cursor: Option<&str>) -> Result<ListPage, ShellError> {
         let scope = self.cursor_scope.clone();
         let binding = CursorBinding {
             path,
@@ -152,14 +126,11 @@ impl Filesystem for Bridge {
         } else {
             (None, 0)
         };
-        let page = self.call(|reply| {
-            Request::ListPage(path.into(), limits.entries, seen_before, state, reply)
-        })?;
+        let page = self.call(|reply| Request::ListPage(path.into(), limits.entries, seen_before, state, reply))?;
         let next_cursor = page
             .next
             .map(|state| {
-                let payload =
-                    CursorPayload::new(&binding, state, (seen_before + page.entries.len()) as u64)?;
+                let payload = CursorPayload::new(&binding, state, (seen_before + page.entries.len()) as u64)?;
                 self.seal_cursor(&payload)
             })
             .transpose()?;
@@ -174,12 +145,7 @@ impl Filesystem for Bridge {
         self.call(|reply| Request::Read(path.to_owned(), ceiling, reply))
     }
 
-    fn read_page(
-        &mut self,
-        path: &str,
-        limits: PageLimits,
-        cursor: Option<&str>,
-    ) -> Result<ReadPage, ShellError> {
+    fn read_page(&mut self, path: &str, limits: PageLimits, cursor: Option<&str>) -> Result<ReadPage, ShellError> {
         let scope = self.cursor_scope.clone();
         let binding = CursorBinding {
             path,
@@ -189,26 +155,17 @@ impl Filesystem for Bridge {
         let (state, seen_before) = if let Some(cursor) = cursor {
             let payload = self.open_cursor(cursor)?;
             let (state, seen) = payload.bind(&binding)?;
-            (
-                Some(state.clone()),
-                usize::try_from(seen).map_err(|_| bad_cursor())?,
-            )
+            (Some(state.clone()), usize::try_from(seen).map_err(|_| bad_cursor())?)
         } else {
             (None, 0)
         };
-        if let Some(page) =
-            self.call(|reply| Request::Page(path.to_owned(), limits, state, reply))?
-        {
+        if let Some(page) = self.call(|reply| Request::Page(path.to_owned(), limits, state, reply))? {
             let has_more = page.next.is_some();
             let cursor = page
                 .next
                 .or(page.poll)
                 .map(|next| {
-                    let payload = CursorPayload::new(
-                        &binding,
-                        next,
-                        seen_before.saturating_add(page.returned) as u64,
-                    )?;
+                    let payload = CursorPayload::new(&binding, next, seen_before.saturating_add(page.returned) as u64)?;
                     self.seal_cursor(&payload)
                 })
                 .transpose()?;
@@ -247,10 +204,7 @@ impl Filesystem for Bridge {
         if cursor.len() > 64 * 1024 {
             return Err(bad_cursor());
         }
-        let plain = self
-            .encrypter
-            .decrypt_string(cursor)
-            .map_err(|_| bad_cursor())?;
+        let plain = self.encrypter.decrypt_string(cursor).map_err(|_| bad_cursor())?;
         let value: serde_json::Value = serde_json::from_str(&plain).map_err(|_| bad_cursor())?;
         if value["scope_guard"].as_str() != Some(&self.cursor_scope) {
             return Err(bad_cursor());
@@ -260,9 +214,7 @@ impl Filesystem for Bridge {
 
     fn seal_cursor(&mut self, payload: &CursorPayload) -> Result<String, ShellError> {
         self.encrypter
-            .encrypt_string(
-                &json!({"scope_guard": self.cursor_scope, "cursor": payload}).to_string(),
-            )
+            .encrypt_string(&json!({"scope_guard": self.cursor_scope, "cursor": payload}).to_string())
             .map_err(|_| ShellError::invalid("Could not issue a VFS cursor."))
     }
 
@@ -278,12 +230,7 @@ impl Filesystem for Bridge {
         self.item_key = key.map(str::to_owned);
     }
 
-    fn overwrite(
-        &mut self,
-        path: &str,
-        bytes: &[u8],
-        version: Option<&str>,
-    ) -> Result<(), ShellError> {
+    fn overwrite(&mut self, path: &str, bytes: &[u8], version: Option<&str>) -> Result<(), ShellError> {
         self.write(
             path,
             Write::Overwrite {
@@ -304,12 +251,7 @@ impl Filesystem for Bridge {
         self.write(path, Write::Rendered { bytes, mime, base })
     }
 
-    fn patch_text(
-        &mut self,
-        path: &str,
-        patch: &str,
-        version: Option<&str>,
-    ) -> Result<(), ShellError> {
+    fn patch_text(&mut self, path: &str, patch: &str, version: Option<&str>) -> Result<(), ShellError> {
         self.write(
             path,
             Write::Patch {
@@ -327,10 +269,7 @@ impl Filesystem for Bridge {
             Mutation::Touch(path) => (path, Write::Touch),
             Mutation::Truncate(path) => (path, Write::Truncate),
             Mutation::Remove { path, recursive } => (path, Write::Remove { recursive }),
-            Mutation::Copy {
-                source,
-                destination,
-            } => (
+            Mutation::Copy { source, destination } => (
                 destination,
                 Write::Copy {
                     source: source.to_owned(),
@@ -357,9 +296,7 @@ impl Bridge {
         if !self.writable {
             return Err(not_writable(path));
         }
-        let applied = self.call(|reply| {
-            Request::Write(path.to_owned(), operation, self.item_key.clone(), reply)
-        })?;
+        let applied = self.call(|reply| Request::Write(path.to_owned(), operation, self.item_key.clone(), reply))?;
         self.previews.extend(applied.preview);
         Ok(applied.result)
     }
@@ -451,11 +388,7 @@ pub(super) async fn execute(
                 name: "render",
             };
             for command in [&sql, &render] {
-                registry.register(
-                    command.name,
-                    super::data_commands::help(command.name),
-                    command,
-                )?;
+                registry.register(command.name, super::data_commands::help(command.name), command)?;
             }
             vfs_shell::execute_with_options(
                 &mut bridge,
@@ -529,9 +462,7 @@ impl Run<'_, '_> {
         while let Some(request) = receiver.recv().await {
             Box::pin(self.request(request)).await?;
         }
-        let (session, result) = shell
-            .await
-            .map_err(|_| laravel::Error::msg("VFS shell task failed."))?;
+        let (session, result) = shell.await.map_err(|_| laravel::Error::msg("VFS shell task failed."))?;
         self.finish(session, result).await
     }
 
@@ -574,29 +505,15 @@ impl Run<'_, '_> {
                     }
                     Err(error) => Err(error),
                 };
-                audit.record(
-                    actor,
-                    "sql",
-                    "/tables",
-                    start,
-                    result.as_ref().map(|_| None),
-                )?;
+                audit.record(actor, "sql", "/tables", start, result.as_ref().map(|_| None))?;
                 let _ = reply.send(result);
             }
             Request::SqlSources(display, reply) => {
                 let result = match binding {
-                    Ok(()) => {
-                        bounded(deadline, super::data_commands::sql_sources(actor, display)).await
-                    }
+                    Ok(()) => bounded(deadline, super::data_commands::sql_sources(actor, display)).await,
                     Err(error) => Err(error),
                 };
-                audit.record(
-                    actor,
-                    "sql_sources",
-                    "/",
-                    start,
-                    result.as_ref().map(|_| None),
-                )?;
+                audit.record(actor, "sql_sources", "/", start, result.as_ref().map(|_| None))?;
                 let _ = reply.send(result);
             }
             Request::Render(format, bytes, reply) => {
@@ -607,12 +524,9 @@ impl Run<'_, '_> {
                                 .await
                                 .map_err(|error| super::mounts::domain_error("/files", error))?;
                             let mut settings = (*settings).clone();
-                            let remaining =
-                                deadline.saturating_duration_since(tokio::time::Instant::now());
-                            settings.process.wall_time_ms = settings
-                                .process
-                                .wall_time_ms
-                                .min(remaining.as_millis() as u64);
+                            let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+                            settings.process.wall_time_ms =
+                                settings.process.wall_time_ms.min(remaining.as_millis() as u64);
                             super::file_worker::render(settings, format, bytes).await
                         })
                         .await
@@ -621,14 +535,7 @@ impl Run<'_, '_> {
                     Err(error) => Err(error),
                 };
                 if let Err(error) = &result {
-                    audit.failure(
-                        actor,
-                        "render",
-                        "/files",
-                        start,
-                        Some("reversible_edit"),
-                        error,
-                    )?;
+                    audit.failure(actor, "render", "/files", start, Some("reversible_edit"), error)?;
                     write_failure.get_or_insert_with(|| error.clone());
                 }
                 let _ = reply.send(result);
@@ -642,9 +549,7 @@ impl Run<'_, '_> {
                         "Registered tools cannot be invoked in a preview.",
                     ))
                 } else if !can_park && !tools.read_only(&call.name) {
-                    let error = ShellError::unsupported(
-                        "This registered tool has no shell staging adapter.",
-                    );
+                    let error = ShellError::unsupported("This registered tool has no shell staging adapter.");
                     write_failure.get_or_insert_with(|| error.clone());
                     Err(error)
                 } else if action.is_some() && call.name.starts_with("vfs_") {
@@ -653,15 +558,8 @@ impl Run<'_, '_> {
                     ))
                 } else {
                     *tool_index += 1;
-                    match tokio::time::timeout_at(
-                        deadline,
-                        tools.invoke(*tool_index, &mut call, can_park),
-                    )
-                    .await
-                    {
-                        Ok(Ok(ToolInvocation::Result(result))) if !result.is_error => {
-                            Ok(result.output)
-                        }
+                    match tokio::time::timeout_at(deadline, tools.invoke(*tool_index, &mut call, can_park)).await {
+                        Ok(Ok(ToolInvocation::Result(result))) if !result.is_error => Ok(result.output),
                         Ok(Ok(ToolInvocation::Result(_))) => Err(ShellError::new(
                             "tool_failed",
                             "The registered tool rejected the call.",
@@ -675,9 +573,7 @@ impl Run<'_, '_> {
                         }
                         Ok(Err(error)) => return Err(error),
                         Err(_) => {
-                            return Err(laravel::Error::msg(
-                                "Registered tool exceeded the VFS deadline.",
-                            ));
+                            return Err(laravel::Error::msg("Registered tool exceeded the VFS deadline."));
                         }
                     }
                 };
@@ -790,9 +686,7 @@ impl Run<'_, '_> {
             }
             Request::Search(path, search, reply) => {
                 let result = match binding {
-                    Ok(()) => {
-                        bounded(deadline, registry.literal_candidates(actor, &path, search)).await
-                    }
+                    Ok(()) => bounded(deadline, registry.literal_candidates(actor, &path, search)).await,
                     Err(error) => Err(error),
                 };
                 audit.record(actor, "search", &path, start, result.as_ref().map(|_| None))?;
@@ -845,11 +739,7 @@ impl Run<'_, '_> {
                         error.context = json!({});
                     }
                     let items = super::change_set::items(&self.mutations);
-                    let receipts = crate::models::runtime::change_set_receipts(
-                        &items,
-                        "aborted",
-                        Some(error.code),
-                    );
+                    let receipts = crate::models::runtime::change_set_receipts(&items, "aborted", Some(error.code));
                     error.context["change_set"] = json!({
                         "id": self.change_set_id, "receipts": receipts,
                     });
@@ -909,11 +799,7 @@ async fn bounded<T>(
         .map_err(|_| ShellError::invalid("VFS execution exceeded its time budget."))?
 }
 
-pub(super) async fn stat(
-    actor: &Binding<'_>,
-    registry: &MountRegistry,
-    path: &str,
-) -> Result<Entry, ShellError> {
+pub(super) async fn stat(actor: &Binding<'_>, registry: &MountRegistry, path: &str) -> Result<Entry, ShellError> {
     if path == "/" {
         return Ok(entry(path, FileKind::Directory));
     }
@@ -952,18 +838,13 @@ pub(super) async fn list_page(
 ) -> Result<ListChunk, ShellError> {
     if path != "/" {
         let (mount, relative) = registry.resolve(path)?;
-        if let Some(page) = mount
-            .list_page(actor, path, relative, limit, cursor)
-            .await?
-        {
+        if let Some(page) = mount.list_page(actor, path, relative, limit, cursor).await? {
             return Ok(page);
         }
     }
     let through = seen.saturating_add(limit);
     if through > 10_000 {
-        return Err(ShellError::invalid(
-            "Narrow the path to continue this listing.",
-        ));
+        return Err(ShellError::invalid("Narrow the path to continue this listing."));
     }
     let entries = list(actor, registry, path, through + 1).await?;
     let next = (entries.len() > through).then(|| json!({}));
@@ -1102,11 +983,7 @@ pub(super) async fn prepare_write(
     let start = Instant::now();
     let (mount, relative) = registry.resolve(path).map_err(shell_abort)?;
     let before = mount.stat(actor, path, relative).await.ok();
-    let old = if mode == ExecutionMode::DryRun
-        && before
-            .as_ref()
-            .is_some_and(|entry| entry.kind == FileKind::File)
-    {
+    let old = if mode == ExecutionMode::DryRun && before.as_ref().is_some_and(|entry| entry.kind == FileKind::File) {
         mount
             .read(actor, path, relative, 4096)
             .await
@@ -1122,11 +999,7 @@ pub(super) async fn prepare_write(
         .map_err(shell_abort)?;
     let preview = if mode == ExecutionMode::DryRun && changed.status != "unchanged" {
         let after = if changed.entry.kind == FileKind::File && changed.status != "trashed" {
-            let after_path = changed
-                .entry
-                .canonical_path
-                .as_deref()
-                .unwrap_or(&changed.entry.path);
+            let after_path = changed.entry.canonical_path.as_deref().unwrap_or(&changed.entry.path);
             match registry.resolve(after_path) {
                 Ok((mount, relative)) => mount
                     .read(actor, after_path, relative, 4096)
@@ -1144,10 +1017,7 @@ pub(super) async fn prepare_write(
                 let old = old.as_deref().unwrap_or_default();
                 let after = after.as_deref().unwrap_or_default();
                 match vfs_shell::LineDiff::new(old, after, Default::default()) {
-                    Ok(diff) => {
-                        String::from_utf8_lossy(&diff.unified(path, &changed.entry.path, 3))
-                            .into_owned()
-                    }
+                    Ok(diff) => String::from_utf8_lossy(&diff.unified(path, &changed.entry.path, 3)).into_owned(),
                     Err(_) => format!("{} {}", changed.status, changed.entry.path),
                 }
             }
@@ -1216,10 +1086,7 @@ struct BinCommand {
 }
 
 impl vfs_shell::Command for BinCommand {
-    fn run(
-        &self,
-        context: &mut vfs_shell::CommandContext<'_, '_>,
-    ) -> Result<vfs_shell::CommandOutput, ShellError> {
+    fn run(&self, context: &mut vfs_shell::CommandContext<'_, '_>) -> Result<vfs_shell::CommandOutput, ShellError> {
         context.checkpoint()?;
         let arguments = bin_arguments(&self.definition, context.argv(), context.stdin())?;
         let (reply, receive) = oneshot::channel();
@@ -1242,8 +1109,8 @@ impl vfs_shell::Command for BinCommand {
             ))
             .map_err(|_| interrupted())?;
         let output = receive.blocking_recv().map_err(|_| interrupted())??;
-        let mut stdout = serde_json::to_vec(&output)
-            .map_err(|_| ShellError::invalid("Could not encode tool output."))?;
+        let mut stdout =
+            serde_json::to_vec(&output).map_err(|_| ShellError::invalid("Could not encode tool output."))?;
         stdout.push(b'\n');
         Ok(vfs_shell::CommandOutput {
             stdout,
@@ -1254,14 +1121,9 @@ impl vfs_shell::Command for BinCommand {
 
 /// Preserve strings exactly, and use the registered schema to decide which
 /// flag values are JSON scalars. The tool guard validates the completed object.
-fn bin_arguments(
-    definition: &ToolDefinition,
-    argv: &[String],
-    stdin: &[u8],
-) -> Result<serde_json::Value, ShellError> {
+fn bin_arguments(definition: &ToolDefinition, argv: &[String], stdin: &[u8]) -> Result<serde_json::Value, ShellError> {
     if argv == ["--json", "-"] {
-        return serde_json::from_slice(stdin)
-            .map_err(|_| ShellError::invalid("Expected JSON arguments on stdin."));
+        return serde_json::from_slice(stdin).map_err(|_| ShellError::invalid("Expected JSON arguments on stdin."));
     }
     let mut values = serde_json::Map::new();
     let (pairs, remainder) = argv.as_chunks::<2>();
@@ -1277,9 +1139,7 @@ fn bin_arguments(
                 .map_err(|_| ShellError::invalid("Expected a JSON scalar for this option."))?,
             Some("string") => json!(pair[1]),
             _ => {
-                return Err(ShellError::invalid(
-                    "Pass structured options using --json -.",
-                ));
+                return Err(ShellError::invalid("Pass structured options using --json -."));
             }
         };
         if values.insert(field.into(), value).is_some() {
@@ -1315,16 +1175,8 @@ mod tests {
 
     #[test]
     fn only_a_single_effect_free_prefix_can_pause() {
-        assert_eq!(
-            standalone_command("/bin/tool --json -").as_deref(),
-            Some("tool")
-        );
-        for compound in [
-            "tool | cat",
-            "cd /docs && tool",
-            "tool > /docs/out",
-            "tool; pwd",
-        ] {
+        assert_eq!(standalone_command("/bin/tool --json -").as_deref(), Some("tool"));
+        for compound in ["tool | cat", "cd /docs && tool", "tool > /docs/out", "tool; pwd"] {
             assert!(standalone_command(compound).is_none());
         }
         assert_ne!(standalone_command("xargs tool").as_deref(), Some("tool"));

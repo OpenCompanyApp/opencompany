@@ -55,15 +55,8 @@ impl ChangeSet {
         review_required: bool,
         approved: Option<RuntimeApproval>,
     ) -> Result<Publication> {
-        self.publish_prepared(
-            actor,
-            events,
-            outer_tool,
-            review_required,
-            approved,
-            &mut Vec::new(),
-        )
-        .await
+        self.publish_prepared(actor, events, outer_tool, review_required, approved, &mut Vec::new())
+            .await
     }
 
     /// Recheck live authority and observed bases before committing. A caller
@@ -99,11 +92,7 @@ impl ChangeSet {
                     && (row.status != "approved"
                         || row.requester_id != actor.agent
                         || row.channel_id != current.channel_id
-                        || !crate::domains::runtime::approvals::valid_human_decision(
-                            actor.scope(),
-                            row,
-                        )
-                        .await?)
+                        || !crate::domains::runtime::approvals::valid_human_decision(actor.scope(), row).await?)
                 {
                     return Err(laravel::Error::new(
                         403,
@@ -174,9 +163,7 @@ impl ChangeSet {
                 if let Some(mut row) = approved {
                     runtime::complete_change_set(actor.scope(), &mut row, receipts.clone()).await?;
                 }
-                Ok(Publication::Applied(
-                    json!({"id": self.id, "receipts": receipts}),
-                ))
+                Ok(Publication::Applied(json!({"id": self.id, "receipts": receipts})))
             })
             .await;
         match result {
@@ -206,10 +193,7 @@ impl ChangeSet {
                 .editor_facts("/")
                 .await
                 .map_err(|error| laravel::Error::new(403, error))?;
-            Ok(
-                policy::preset_gate(policy::ActionClass::Delete, facts.workspace.preset)
-                    == Effect::ApprovalRequired,
-            )
+            Ok(policy::preset_gate(policy::ActionClass::Delete, facts.workspace.preset) == Effect::ApprovalRequired)
         } else {
             Ok(false)
         }

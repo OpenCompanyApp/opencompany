@@ -91,11 +91,7 @@ pub(crate) struct RosterEntry {
 }
 
 /// Resolve display identity only for a member already loaded in this workspace.
-pub(crate) async fn roster_entry(
-    scope: &WorkspaceScope,
-    row: Member,
-    owner: Option<&str>,
-) -> Result<RosterEntry> {
+pub(crate) async fn roster_entry(scope: &WorkspaceScope, row: Member, owner: Option<&str>) -> Result<RosterEntry> {
     if scope.id() != row.workspace_id {
         return Err(laravel::abort(404));
     }
@@ -118,11 +114,7 @@ pub(crate) async fn roster_entry(
 }
 
 /// List memberships by stable ID. A cursor can traverse in either direction.
-pub(crate) async fn members(
-    scope: &WorkspaceScope,
-    limit: u32,
-    cursor: Option<&str>,
-) -> Result<Page<Member>> {
+pub(crate) async fn members(scope: &WorkspaceScope, limit: u32, cursor: Option<&str>) -> Result<Page<Member>> {
     super::page(
         scope.query::<Member>(),
         limit,
@@ -144,15 +136,9 @@ pub(crate) async fn set_role(scope: &WorkspaceScope, id: Uuid, role: &str) -> Re
 }
 
 /// List pending rows, including expired ones which can still be revoked.
-pub(crate) async fn invitations(
-    scope: &WorkspaceScope,
-    limit: u32,
-    cursor: Option<&str>,
-) -> Result<Page<Invitation>> {
+pub(crate) async fn invitations(scope: &WorkspaceScope, limit: u32, cursor: Option<&str>) -> Result<Page<Invitation>> {
     super::page(
-        scope
-            .query::<Invitation>()
-            .filter(Invitation::accepted_at.is_null()),
+        scope.query::<Invitation>().filter(Invitation::accepted_at.is_null()),
         limit,
         cursor,
         Invitation::id.expr(),
@@ -184,10 +170,7 @@ pub(crate) async fn issue(
 }
 
 /// Resolve duplicates without exposing any other workspace’s memberships.
-pub(crate) async fn invitation_conflict(
-    scope: &WorkspaceScope,
-    email: &str,
-) -> Result<Option<&'static str>> {
+pub(crate) async fn invitation_conflict(scope: &WorkspaceScope, email: &str) -> Result<Option<&'static str>> {
     use laravel::time::ToSpan;
 
     if let Some(account) = global_tables::account_by_email(email).await?
@@ -199,9 +182,7 @@ pub(crate) async fn invitation_conflict(
     {
         return Ok(Some("User is already a member."));
     }
-    let cutoff = laravel::now()
-        .timestamp()
-        .checked_sub(INVITATION_TTL_HOURS.hours())?;
+    let cutoff = laravel::now().timestamp().checked_sub(INVITATION_TTL_HOURS.hours())?;
     if scope
         .query::<Invitation>()
         .filter(Invitation::accepted_at.is_null())
@@ -250,8 +231,7 @@ pub(crate) struct ProfilePatch {
 
 /// Update metadata in the workspace transaction without modifying grants.
 pub(crate) async fn update_profile(scope: &WorkspaceScope, patch: ProfilePatch) -> Result<()> {
-    let mut changes =
-        ScopedChanges::default().set(Profile::updated_at, Some(laravel::now().timestamp()))?;
+    let mut changes = ScopedChanges::default().set(Profile::updated_at, Some(laravel::now().timestamp()))?;
     for (column, field) in [
         (Profile::name, patch.name),
         (Profile::slug, patch.slug),

@@ -3,11 +3,7 @@
 use super::*;
 
 /// Build Messages content and place cache markers on reusable prefixes.
-pub(super) fn request(
-    provider: &ProviderInfo,
-    turn: &ChatRequest,
-    stream: bool,
-) -> Result<Value, AiError> {
+pub(super) fn request(provider: &ProviderInfo, turn: &ChatRequest, stream: bool) -> Result<Value, AiError> {
     let model = provider.model(&turn.model);
     let cache = if model.supports_prompt_cache {
         provider.cache_options.cache_control.as_ref()
@@ -66,9 +62,7 @@ pub(super) fn request(
 
     if let Some(control) = cache {
         if prefix > consumed {
-            return Err(AiError::InvalidRequest(
-                "cache prefix exceeds available messages",
-            ));
+            return Err(AiError::InvalidRequest("cache prefix exceeds available messages"));
         }
         // Count before coalescing so a stable tool result remains cacheable when
         // volatile text shares its wire message. Thinking blocks cannot be tagged.
@@ -105,9 +99,7 @@ pub(super) fn request(
             Thinking::Enabled {
                 budget_tokens: Some(budget),
             } => json!({"type":"enabled","budget_tokens":budget}),
-            Thinking::Enabled {
-                budget_tokens: None,
-            } => json!({"type":"adaptive"}),
+            Thinking::Enabled { budget_tokens: None } => json!({"type":"adaptive"}),
             Thinking::Disabled => json!({"type":"disabled"}),
         };
     }
@@ -118,9 +110,9 @@ fn breakpoint(blocks: &mut [Value], prefix: usize, control: &Value) -> Result<()
     let Some(index) = prefix.checked_sub(1) else {
         return Ok(());
     };
-    let block = blocks.get_mut(index).ok_or(AiError::InvalidRequest(
-        "cache prefix exceeds available blocks",
-    ))?;
+    let block = blocks
+        .get_mut(index)
+        .ok_or(AiError::InvalidRequest("cache prefix exceeds available blocks"))?;
     block["cache_control"] = control.clone();
     Ok(())
 }
@@ -129,9 +121,7 @@ fn input_part(part: &InputPart) -> Value {
     let (kind, mime_type, source) = match part {
         InputPart::Text { text } => return json!({"type":"text","text":text}),
         InputPart::Image { mime_type, source } => ("image", mime_type, source),
-        InputPart::File {
-            mime_type, source, ..
-        } => ("document", mime_type, source),
+        InputPart::File { mime_type, source, .. } => ("document", mime_type, source),
     };
     let source = match source {
         MediaSource::Base64(data) => json!({"type":"base64","media_type":mime_type,"data":data}),
@@ -193,21 +183,16 @@ impl Decoder {
                     "thinking_delta" => self.reasoning(index, &delta["thinking"]),
                     "signature_delta" => {
                         let block = self.reasoning.entry(index).or_default();
-                        let replay = block.replay.get_or_insert_with(|| {
-                            ReasoningReplay::AnthropicSignature(String::new())
-                        });
+                        let replay = block
+                            .replay
+                            .get_or_insert_with(|| ReasoningReplay::AnthropicSignature(String::new()));
                         if let ReasoningReplay::AnthropicSignature(signature) = replay {
                             signature.push_str(string(&delta["signature"]));
                         }
                     }
                     // Only client tool_use blocks produce calls. Server tools
                     // (web search) stream their own input fragments the same way.
-                    "input_json_delta"
-                        if self
-                            .anthropic_blocks
-                            .get(&index)
-                            .is_none_or(|kind| kind == "tool_use") =>
-                    {
+                    "input_json_delta" if self.anthropic_blocks.get(&index).is_none_or(|kind| kind == "tool_use") => {
                         self.call_delta(index, "", "", string(&delta["partial_json"]))
                     }
                     _ => (),
@@ -231,12 +216,7 @@ impl Decoder {
         Ok(())
     }
 
-    fn anthropic_block(
-        &mut self,
-        index: usize,
-        block: &Value,
-        streamed: bool,
-    ) -> Result<(), AiError> {
+    fn anthropic_block(&mut self, index: usize, block: &Value, streamed: bool) -> Result<(), AiError> {
         match string(&block["type"]) {
             "text" => self.text(index, &block["text"]),
             "thinking" => {
@@ -253,8 +233,7 @@ impl Decoder {
                 let data = block["data"]
                     .as_str()
                     .ok_or(AiError::Protocol("missing redacted thinking data"))?;
-                self.reasoning.entry(index).or_default().replay =
-                    Some(ReasoningReplay::AnthropicRedacted(data.into()));
+                self.reasoning.entry(index).or_default().replay = Some(ReasoningReplay::AnthropicRedacted(data.into()));
                 if !streamed {
                     self.end_reasoning(index);
                 }
@@ -283,9 +262,7 @@ impl Decoder {
             .input
             .saturating_sub(usage.cache_read)
             .saturating_sub(usage.cache_write);
-        usage.cache_read = value["cache_read_input_tokens"]
-            .as_u64()
-            .unwrap_or(usage.cache_read);
+        usage.cache_read = value["cache_read_input_tokens"].as_u64().unwrap_or(usage.cache_read);
         usage.cache_write = value["cache_creation_input_tokens"]
             .as_u64()
             .unwrap_or(usage.cache_write);

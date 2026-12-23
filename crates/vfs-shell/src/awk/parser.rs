@@ -8,18 +8,16 @@ use crate::{
 };
 
 const KEYWORDS: &[&str] = &[
-    "BEGIN", "END", "if", "else", "while", "for", "do", "break", "continue", "next", "nextfile",
-    "exit", "print", "printf", "delete", "in", "getline", "function", "func", "return",
+    "BEGIN", "END", "if", "else", "while", "for", "do", "break", "continue", "next", "nextfile", "exit", "print",
+    "printf", "delete", "in", "getline", "function", "func", "return",
 ];
 const BUILTINS: &[&str] = &[
-    "length", "substr", "index", "split", "sub", "gsub", "match", "sprintf", "tolower", "toupper",
-    "int", "sqrt", "exp", "log", "sin", "cos", "atan2", "rand", "srand", "system", "close",
-    "fflush",
+    "length", "substr", "index", "split", "sub", "gsub", "match", "sprintf", "tolower", "toupper", "int", "sqrt",
+    "exp", "log", "sin", "cos", "atan2", "rand", "srand", "system", "close", "fflush",
 ];
 const SYMBOLS: &[&str] = &[
-    "&&", "||", "==", "!=", "<=", ">=", "!~", "++", "--", "+=", "-=", "*=", "/=", "%=", "^=", "**",
-    ">>", "{", "}", "(", ")", "[", "]", ";", ",", "+", "-", "*", "/", "%", "^", "!", "<", ">", "|",
-    "?", ":", "~", "=", "$",
+    "&&", "||", "==", "!=", "<=", ">=", "!~", "++", "--", "+=", "-=", "*=", "/=", "%=", "^=", "**", ">>", "{", "}",
+    "(", ")", "[", "]", ";", ",", "+", "-", "*", "/", "%", "^", "!", "<", ">", "|", "?", ":", "~", "=", "$",
 ];
 
 #[derive(Clone)]
@@ -155,9 +153,7 @@ fn lex(source: &str) -> Result<Vec<Token>> {
                 Token::Symbol("nl")
             }
             b'"' => Token::Text(quoted(bytes, &mut i, false)?),
-            b'/' if tokens.last().is_none_or(Token::allows_regex) => {
-                Token::Regex(quoted(bytes, &mut i, true)?)
-            }
+            b'/' if tokens.last().is_none_or(Token::allows_regex) => Token::Regex(quoted(bytes, &mut i, true)?),
             b'0'..=b'9' | b'.' if c != b'.' || bytes.get(i + 1).is_some_and(u8::is_ascii_digit) => {
                 let hex = if rest.starts_with("0x") || rest.starts_with("0X") {
                     rest.as_bytes()[2..]
@@ -419,9 +415,7 @@ impl Parser {
             "while" => Some(self.parenthesized()?),
             _ => {
                 self.expect("(")?;
-                if self.at("name")
-                    && matches!(self.tokens.get(self.i + 1), Some(Token::Keyword("in")))
-                {
+                if self.at("name") && matches!(self.tokens.get(self.i + 1), Some(Token::Keyword("in"))) {
                     let variable = self.name()?;
                     self.i += 1;
                     let array = self.name()?;
@@ -575,11 +569,7 @@ impl Parser {
                     "&&" => 4,
                     "in" => 5,
                     "~" | "!~" => 6,
-                    "<" | "<=" | "==" | "!=" | ">=" | ">"
-                        if !(op == ">" && p.print) && !compared =>
-                    {
-                        7
-                    }
+                    "<" | "<=" | "==" | "!=" | ">=" | ">" if !(op == ">" && p.print) && !compared => 7,
                     "+" | "-" => 9,
                     "*" | "/" | "%" => 10,
                     "^" => 12,
@@ -635,10 +625,7 @@ impl Parser {
     }
 
     fn lvalue(&self, id: Id) -> bool {
-        matches!(
-            self.nodes[id],
-            Expr::Var(_) | Expr::Index(..) | Expr::Field(_)
-        )
+        matches!(self.nodes[id], Expr::Var(_) | Expr::Index(..) | Expr::Field(_))
     }
 
     fn inc(&mut self) -> Result<Id> {
@@ -721,9 +708,7 @@ impl Parser {
                 Expr::Call(name, args)
             }
             Token::Keyword("getline") => {
-                return Err(ShellError::unsupported(
-                    "awk getline is not supported in VFS awk.",
-                ));
+                return Err(ShellError::unsupported("awk getline is not supported in VFS awk."));
             }
             _ => return Err(syntax(format!("unexpected {}", token.describe()))),
         };

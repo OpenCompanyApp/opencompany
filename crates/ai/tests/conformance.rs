@@ -42,15 +42,9 @@ async fn wire_formats_match_transcripts_and_terminal_json() {
             headers: "x-request-id: http-fixture-id\r\n".into(),
             ..Reply::ok("application/json", fixture(&format!("{dir}/response.json")))
         });
-        let response = support::client(provider, &endpoint)
-            .generate(&turn)
-            .await
-            .unwrap();
+        let response = support::client(provider, &endpoint).generate(&turn).await.unwrap();
         request.join().unwrap();
-        assert_eq!(
-            response.metadata.request_id.as_deref(),
-            Some("http-fixture-id")
-        );
+        assert_eq!(response.metadata.request_id.as_deref(), Some("http-fixture-id"));
         let mut expected = expected["response"].clone();
         expected["metadata"]["request_id"] = json!("http-fixture-id");
         assert_eq!(json!(response), expected, "{dir} JSON");
@@ -71,8 +65,7 @@ async fn recorded_glm_streams_keep_real_tool_calls_and_reasoning() {
             response.push(event);
         }
         let response = response.complete().unwrap();
-        let expected: Value =
-            serde_json::from_str(&fixture(&format!("chat/{label}.json"))).unwrap();
+        let expected: Value = serde_json::from_str(&fixture(&format!("chat/{label}.json"))).unwrap();
         assert_eq!(json!(response), expected);
     }
 }
@@ -85,8 +78,7 @@ async fn signed_blocks_are_replayed_across_tool_turns_and_cache_stops_before_vol
         ("codex", "responses"),
         ("openrouter", "chat"),
     ] {
-        let expected: Value =
-            serde_json::from_str(&fixture(&format!("{dir}/expected.json"))).unwrap();
+        let expected: Value = serde_json::from_str(&fixture(&format!("{dir}/expected.json"))).unwrap();
         let response: ChatResponse = serde_json::from_value(expected["response"].clone()).unwrap();
         let call = response
             .content
@@ -96,10 +88,8 @@ async fn signed_blocks_are_replayed_across_tool_turns_and_cache_stops_before_vol
                 _ => None,
             })
             .unwrap();
-        let (endpoint, request) = support::server(Reply::ok(
-            "application/json",
-            fixture(&format!("{dir}/response.json")),
-        ));
+        let (endpoint, request) =
+            support::server(Reply::ok("application/json", fixture(&format!("{dir}/response.json"))));
         let mut turn = ChatRequest::new(
             "custom-model",
             vec![
@@ -131,10 +121,7 @@ async fn signed_blocks_are_replayed_across_tool_turns_and_cache_stops_before_vol
         });
         turn.options.cache.system_prefix = Some(1);
         turn.options.cache.conversation_prefix = 3;
-        support::client(provider, &endpoint)
-            .generate(&turn)
-            .await
-            .unwrap();
+        support::client(provider, &endpoint).generate(&turn).await.unwrap();
         let request = request.join().unwrap();
         let body = support::body(&request);
         match dir {
@@ -143,49 +130,28 @@ async fn signed_blocks_are_replayed_across_tool_turns_and_cache_stops_before_vol
                 assert_eq!(body["system"][0]["cache_control"], cache);
                 assert!(body["system"][1]["cache_control"].is_null());
                 assert_eq!(body["tools"][0]["cache_control"], cache);
-                assert_eq!(
-                    body["messages"][1]["content"][0]["signature"],
-                    "signed-fixture"
-                );
+                assert_eq!(body["messages"][1]["content"][0]["signature"], "signed-fixture");
                 assert_eq!(body["messages"][1]["content"][1]["data"], "opaque-redacted");
                 assert_eq!(body["messages"][2]["content"][0]["cache_control"], cache);
                 assert!(body["messages"][2]["content"][1]["cache_control"].is_null());
                 assert!(request.contains("x-api-key: local-test"));
             }
             "gemini" => {
-                assert_eq!(
-                    body["contents"][1]["parts"][0]["thoughtSignature"],
-                    "gem-thought"
-                );
-                assert_eq!(
-                    body["contents"][1]["parts"][1]["thoughtSignature"],
-                    "gem-text"
-                );
-                assert_eq!(
-                    body["contents"][1]["parts"][2]["thoughtSignature"],
-                    "gem-call"
-                );
-                assert_eq!(
-                    body["contents"][2]["parts"][0]["functionResponse"]["id"],
-                    "gem_fixture"
-                );
+                assert_eq!(body["contents"][1]["parts"][0]["thoughtSignature"], "gem-thought");
+                assert_eq!(body["contents"][1]["parts"][1]["thoughtSignature"], "gem-text");
+                assert_eq!(body["contents"][1]["parts"][2]["thoughtSignature"], "gem-call");
+                assert_eq!(body["contents"][2]["parts"][0]["functionResponse"]["id"], "gem_fixture");
                 assert!(request.contains("x-goog-api-key: local-test"));
             }
             "responses" => {
-                assert_eq!(
-                    body["instructions"],
-                    "Stable instructions\n\nVolatile instructions"
-                );
+                assert_eq!(body["instructions"], "Stable instructions\n\nVolatile instructions");
                 assert_eq!(body["input"][1]["encrypted_content"], "opaque-fixture");
                 assert_eq!(body["input"][4]["call_id"], "fc_fixture");
                 assert_eq!(body["store"], false);
                 assert_eq!(body["stream"], true);
                 assert!(request.contains("chatgpt-account-id: fixture-account"));
             }
-            "chat" => assert_eq!(
-                body["messages"][3]["reasoning_details"][0]["format"],
-                "example-v1"
-            ),
+            "chat" => assert_eq!(body["messages"][3]["reasoning_details"][0]["format"], "example-v1"),
             _ => unreachable!(),
         }
     }
@@ -232,21 +198,10 @@ async fn embeddings_and_rerank_preserve_input_indexes() {
         r#"{"results":[{"index":1,"relevance_score":0.95}]}"#.into(),
     ));
     let results = support::client("cohere", &endpoint)
-        .rerank(
-            "reranker",
-            "search",
-            &["first".into(), "second".into()],
-            Some(1),
-        )
+        .rerank("reranker", "search", &["first".into(), "second".into()], Some(1))
         .await
         .unwrap();
-    assert_eq!(
-        results,
-        vec![RankedDocument {
-            index: 1,
-            score: 0.95
-        }]
-    );
+    assert_eq!(results, vec![RankedDocument { index: 1, score: 0.95 }]);
     let request = request.join().unwrap();
     assert!(request.starts_with("POST /rerank "));
     assert_eq!(support::body(&request)["top_n"], 1);
@@ -264,10 +219,7 @@ async fn classify_errors_and_reject_truncated_or_malformed_tool_turns() {
         body: r#"{"error":{"message":"secret from provider","type":"rate_limit_error"}}"#.into(),
     });
     let turn = ChatRequest::new("test-model", vec![Message::user("fixture")]);
-    let error = support::client("openai", &endpoint)
-        .generate(&turn)
-        .await
-        .unwrap_err();
+    let error = support::client("openai", &endpoint).generate(&turn).await.unwrap_err();
     request.join().unwrap();
     assert!(matches!(error, AiError::RateLimited { .. }));
     assert!(error.is_retryable());
@@ -289,10 +241,7 @@ async fn classify_errors_and_reject_truncated_or_malformed_tool_turns() {
         ),
     ] {
         let (endpoint, request) = support::server(Reply::ok("text/event-stream", body.into()));
-        let mut stream = support::client("anthropic", &endpoint)
-            .stream(&turn)
-            .await
-            .unwrap();
+        let mut stream = support::client("anthropic", &endpoint).stream(&turn).await.unwrap();
         let error = loop {
             match stream.next().await.expect("stream must end in an error") {
                 Ok(event) => assert!(!matches!(event, Event::Stop { .. })),
@@ -376,10 +325,7 @@ async fn chat_reassembles_interleaved_calls_across_sse_lines() {
     );
     let (endpoint, request) = support::server(Reply::ok("text/event-stream", wire.into()));
     let turn = ChatRequest::new("test-model", vec![Message::user("fixture")]);
-    let response = support::client("openai", &endpoint)
-        .generate(&turn)
-        .await
-        .unwrap();
+    let response = support::client("openai", &endpoint).generate(&turn).await.unwrap();
     request.join().unwrap();
     let calls: Vec<_> = response
         .content
@@ -391,10 +337,7 @@ async fn chat_reassembles_interleaved_calls_across_sse_lines() {
         .collect();
     assert_eq!(calls.len(), 2);
     assert_eq!(calls[0].id, "one");
-    assert_eq!(
-        calls[0].arguments["id"].as_u64(),
-        Some(9_007_199_254_740_993)
-    );
+    assert_eq!(calls[0].arguments["id"].as_u64(), Some(9_007_199_254_740_993));
     assert_eq!(calls[1].arguments["ok"], true);
 }
 

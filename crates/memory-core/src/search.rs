@@ -37,12 +37,7 @@ pub struct ScoredHit {
 /// Fuses the two hit lists of one search into the results to return.
 ///
 /// `limit` is the number of results requested. Returns at most `limit` hits.
-pub fn fuse(
-    vector: Vec<ScoredHit>,
-    fts: Vec<ScoredHit>,
-    limit: usize,
-    config: &SearchConfig,
-) -> Vec<ScoredHit> {
+pub fn fuse(vector: Vec<ScoredHit>, fts: Vec<ScoredHit>, limit: usize, config: &SearchConfig) -> Vec<ScoredHit> {
     if fts.is_empty() {
         return vector;
     }
@@ -94,18 +89,11 @@ pub fn merge_with_rrf(
         if !seen.insert(hit.id.as_str()) {
             continue;
         }
-        let vector_rank = vector_ranks
-            .get(hit.id.as_str())
-            .copied()
-            .unwrap_or(penalty_rank);
-        let fts_rank = fts_ranks
-            .get(hit.id.as_str())
-            .copied()
-            .unwrap_or(penalty_rank);
+        let vector_rank = vector_ranks.get(hit.id.as_str()).copied().unwrap_or(penalty_rank);
+        let fts_rank = fts_ranks.get(hit.id.as_str()).copied().unwrap_or(penalty_rank);
         scored.push(ScoredHit {
             id: hit.id.clone(),
-            similarity: (config.hybrid_weights.semantic
-                / (RRF_K as f64 + vector_rank as f64 + 1.0))
+            similarity: (config.hybrid_weights.semantic / (RRF_K as f64 + vector_rank as f64 + 1.0))
                 + (config.hybrid_weights.keyword / (RRF_K as f64 + fts_rank as f64 + 1.0)),
         });
     }

@@ -44,9 +44,7 @@ pub(crate) async fn issue_personal(
             )
         };
         let now = TimeZone::UTC.to_datetime(Timestamp::now());
-        if !scope.claim_replay(&key).await?
-            || api_replays::receipt(scope, &key, now).await?.is_some()
-        {
+        if !scope.claim_replay(&key).await? || api_replays::receipt(scope, &key, now).await?.is_some() {
             return Err(conflict());
         }
 

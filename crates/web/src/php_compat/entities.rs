@@ -99,9 +99,7 @@ fn decode_at(bytes: &[u8], ampersand: usize) -> Option<(Replacement<'_>, usize)>
     key[1 + name_length] = b';';
     let key = &key[..name_length + 2];
 
-    let index = NAMED
-        .binary_search_by(|(name, _)| name.as_bytes().cmp(key))
-        .ok()?;
+    let index = NAMED.binary_search_by(|(name, _)| name.as_bytes().cmp(key)).ok()?;
     let (_, replacement) = NAMED[index];
 
     Some((Replacement::Named(replacement), ampersand + name_length + 2))
@@ -141,9 +139,7 @@ fn code_point_allowed(code: u32) -> bool {
     (0x20..=0x7E).contains(&code)
         || ((0x09..=0x0D).contains(&code) && code != 0x0B)
         || (0xA0..=0xD7FF).contains(&code)
-        || ((0xE000..=0x10FFFF).contains(&code)
-            && (code & 0xFFFF) < 0xFFFE
-            && !(0xFDD0..=0xFDEF).contains(&code))
+        || ((0xE000..=0x10FFFF).contains(&code) && (code & 0xFFFF) < 0xFFFE && !(0xFDD0..=0xFDEF).contains(&code))
 }
 
 #[cfg(test)]

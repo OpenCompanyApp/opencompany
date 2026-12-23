@@ -21,9 +21,7 @@ pub(crate) fn detect(bytes: &[u8], caps: ArchiveCaps) -> Result<DocumentKind, Do
         Magic::Pdf => Ok(DocumentKind::Pdf),
         Magic::Zip => zip_kind(bytes, caps),
         Magic::Ole2 => ole2_kind(bytes),
-        Magic::Png | Magic::Jpeg | Magic::Gif | Magic::Webp | Magic::Bmp | Magic::Tiff => {
-            Ok(DocumentKind::Image)
-        }
+        Magic::Png | Magic::Jpeg | Magic::Gif | Magic::Webp | Magic::Bmp | Magic::Tiff => Ok(DocumentKind::Image),
         Magic::Text => Ok(DocumentKind::Csv),
         Magic::Unknown => Err(DocumentError::Unsupported {
             reason: "not a recognised document format".into(),
@@ -48,15 +46,9 @@ fn zip_kind(bytes: &[u8], caps: ArchiveCaps) -> Result<DocumentKind, DocumentErr
             ("wordprocessingml.document.main+xml", DocumentKind::Docx),
             ("presentationml.slide.main+xml", DocumentKind::Pptx),
             ("spreadsheetml.sheet.main+xml", DocumentKind::Xlsx),
-            (
-                "spreadsheetml.sheet.macroEnabled.main+xml",
-                DocumentKind::Xlsx,
-            ),
+            ("spreadsheetml.sheet.macroEnabled.main+xml", DocumentKind::Xlsx),
             ("spreadsheetml.sheet.template.main+xml", DocumentKind::Xlsx),
-            (
-                "ms-excel.sheet.binary.macroEnabled.main+xml",
-                DocumentKind::Xlsb,
-            ),
+            ("ms-excel.sheet.binary.macroEnabled.main+xml", DocumentKind::Xlsb),
         ] {
             if types.contains(marker) {
                 return Ok(kind);
@@ -99,10 +91,7 @@ fn ole2_kind(bytes: &[u8]) -> Result<DocumentKind, DocumentError> {
 
 /// Whether the UTF-16LE encoding of `text` occurs anywhere in `bytes`.
 fn contains_utf16(bytes: &[u8], text: &str) -> bool {
-    let pattern: Vec<u8> = text
-        .encode_utf16()
-        .flat_map(|unit| unit.to_le_bytes())
-        .collect();
+    let pattern: Vec<u8> = text.encode_utf16().flat_map(|unit| unit.to_le_bytes()).collect();
     bytes.len() >= pattern.len() && bytes.windows(pattern.len()).any(|window| window == pattern)
 }
 
@@ -116,14 +105,8 @@ mod tests {
             detect(b"\x00\x01\x02\x03", ArchiveCaps::default()),
             Err(DocumentError::Unsupported { .. })
         ));
-        assert_eq!(
-            detect(b"%PDF-1.4", ArchiveCaps::default()).unwrap(),
-            DocumentKind::Pdf
-        );
-        assert_eq!(
-            detect(b"a,b\n", ArchiveCaps::default()).unwrap(),
-            DocumentKind::Csv
-        );
+        assert_eq!(detect(b"%PDF-1.4", ArchiveCaps::default()).unwrap(), DocumentKind::Pdf);
+        assert_eq!(detect(b"a,b\n", ArchiveCaps::default()).unwrap(), DocumentKind::Csv);
         assert_eq!(
             detect(b"RIFF\0\0\0\0WEBP", ArchiveCaps::default()).unwrap(),
             DocumentKind::Image
@@ -152,20 +135,11 @@ mod tests {
         ];
         for ((name, body), expected) in cases {
             let bytes = crate::tests_support::deflated(&[(name, body)]);
-            assert_eq!(
-                detect(&bytes, ArchiveCaps::default()).unwrap(),
-                expected,
-                "{name}"
-            );
+            assert_eq!(detect(&bytes, ArchiveCaps::default()).unwrap(), expected, "{name}");
         }
-        let ods = crate::tests_support::stored(&[
-            ("mimetype", ODS_MIME),
-            ("content.xml", b"<office:document-content/>"),
-        ]);
-        assert_eq!(
-            detect(&ods, ArchiveCaps::default()).unwrap(),
-            DocumentKind::Ods
-        );
+        let ods =
+            crate::tests_support::stored(&[("mimetype", ODS_MIME), ("content.xml", b"<office:document-content/>")]);
+        assert_eq!(detect(&ods, ArchiveCaps::default()).unwrap(), DocumentKind::Ods);
         let plain = crate::tests_support::deflated(&[("readme.txt", b"hello")]);
         assert!(matches!(
             detect(&plain, ArchiveCaps::default()),

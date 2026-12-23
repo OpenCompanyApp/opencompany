@@ -25,9 +25,9 @@ use crate::budget::ScriptBudget;
 use crate::printf::escapes;
 use crate::redirect::Descriptors;
 use crate::{
-    CommandSpec, Connector, DisplayBudget, Filesystem, RedirectMode, Reference, STATUS_PLACEHOLDER,
-    Session, ShellError, SimpleCommand as Command, Stream, WriteAuthorization, normalize_path,
-    parse_options, parse_script, reference,
+    CommandSpec, Connector, DisplayBudget, Filesystem, RedirectMode, Reference, STATUS_PLACEHOLDER, Session,
+    ShellError, SimpleCommand as Command, Stream, WriteAuthorization, normalize_path, parse_options, parse_script,
+    reference,
 };
 use crate::{ExecutionMode, ExecutionOptions, IntendedChange, ItemReceipt};
 use serde::Serialize;
@@ -131,14 +131,7 @@ pub fn execute_with_cursor(
     limits: Limits,
     cursor: Option<&str>,
 ) -> Result<Execution> {
-    execute_registered(
-        filesystem,
-        source,
-        session,
-        limits,
-        cursor,
-        &CommandRegistry::default(),
-    )
+    execute_registered(filesystem, source, session, limits, cursor, &CommandRegistry::default())
 }
 
 /// Execute using commands supplied by the app as well as the built-in registry.
@@ -185,11 +178,7 @@ pub fn execute_with_options(
     let script = parse_script(source)?;
     let registry = reference()?;
     // Invariant: validate every branch before any file operation.
-    for stage in script
-        .pipelines
-        .iter()
-        .flat_map(|pipeline| &pipeline.stages)
-    {
+    for stage in script.pipelines.iter().flat_map(|pipeline| &pipeline.stages) {
         budget.check_time()?;
         preflight(stage.simple(), registry, commands, options.mode)?;
     }
@@ -300,9 +289,7 @@ fn preflight(
     if let Some(registered) = commands.app_command(&command.words[0]) {
         let wants_help = discovery::wanted(&command.words[1..], &command.literal[1..]);
         if mode == ExecutionMode::DryRun && !wants_help && !registered.supports_dry_run() {
-            return Err(ShellError::unsupported(
-                "This command cannot run in dry-run mode.",
-            ));
+            return Err(ShellError::unsupported("This command cannot run in dry-run mode."));
         }
         return registered.preflight(&command.words[1..]);
     }
@@ -374,16 +361,8 @@ fn preflight(
         find::validate(words)?;
     }
     if name == "rg" {
-        if let Some(normalized) =
-            search::normalize_rg(words, &command.literal[1..], &command.glob[1..], spec)?
-        {
-            parse_options(
-                name,
-                spec,
-                &normalized.words,
-                &normalized.literal,
-                &normalized.glob,
-            )?;
+        if let Some(normalized) = search::normalize_rg(words, &command.literal[1..], &command.glob[1..], spec)? {
+            parse_options(name, spec, &normalized.words, &normalized.literal, &normalized.glob)?;
         } else {
             parse_options(name, spec, words, &command.literal[1..], &command.glob[1..])?;
         }
@@ -527,19 +506,18 @@ impl Run<'_> {
             let input = match redirects.iter().rfind(|r| r.stream == Stream::Stdin) {
                 Some(r) if r.path == "/dev/null" => Ok(Vec::new()),
                 Some(r) => self.read(&r.path).map(|file| file.bytes),
-                None => Ok(command.stdin.as_ref().map_or_else(
-                    || std::mem::take(&mut pipeline.stdout),
-                    |text| text.as_bytes().to_vec(),
-                )),
+                None => Ok(command
+                    .stdin
+                    .as_ref()
+                    .map_or_else(|| std::mem::take(&mut pipeline.stdout), |text| text.as_bytes().to_vec())),
             };
             let invocation = registry::bin_name(&words[0]);
-            let (name, spec, command_impl) =
-                if let Some(registered) = commands.app_command(invocation) {
-                    (invocation, None, Some(registered))
-                } else {
-                    let (name, spec) = resolve(registry, invocation)?;
-                    (name, Some(spec), registry::builtin(name))
-                };
+            let (name, spec, command_impl) = if let Some(registered) = commands.app_command(invocation) {
+                (invocation, None, Some(registered))
+            } else {
+                let (name, spec) = resolve(registry, invocation)?;
+                (name, Some(spec), registry::builtin(name))
+            };
             self.glob_was_cut = false;
             let result = input.and_then(|stdin| {
                 if spec.is_some() && discovery::wanted(&words[1..], &command.literal[1..]) {
@@ -555,15 +533,10 @@ impl Run<'_> {
                         ..Segment::default()
                     });
                 }
-                let command_impl = command_impl
-                    .ok_or_else(|| ShellError::unsupported(format!("Cannot execute {name}.")))?;
-                if self.mode == ExecutionMode::DryRun
-                    && spec.is_none()
-                    && !command_impl.supports_dry_run()
-                {
-                    return Err(ShellError::unsupported(
-                        "This command cannot run in dry-run mode.",
-                    ));
+                let command_impl =
+                    command_impl.ok_or_else(|| ShellError::unsupported(format!("Cannot execute {name}.")))?;
+                if self.mode == ExecutionMode::DryRun && spec.is_none() && !command_impl.supports_dry_run() {
+                    return Err(ShellError::unsupported("This command cannot run in dry-run mode."));
                 }
                 command_impl.run(&mut CommandContext {
                     run: self,
@@ -575,9 +548,7 @@ impl Run<'_> {
                     literal: &command.literal[1..],
                     glob: &command.glob[1..],
                     stdin: &stdin,
-                    has_stdin: i > 0
-                        || command.stdin.is_some()
-                        || redirects.iter().any(|r| r.stream == Stream::Stdin),
+                    has_stdin: i > 0 || command.stdin.is_some() || redirects.iter().any(|r| r.stream == Stream::Stdin),
                     displaying,
                     stage: (group_index, i),
                     redirects: Some(&mut redirects),
@@ -678,11 +649,7 @@ impl Run<'_> {
         }
         if !errors.is_empty() {
             segment.status = 1;
-            segment.stderr = errors
-                .into_iter()
-                .map(|e| e.message)
-                .collect::<Vec<_>>()
-                .join("\n");
+            segment.stderr = errors.into_iter().map(|e| e.message).collect::<Vec<_>>().join("\n");
         }
         segment.result = json!({ "truncated": segment.truncated });
         Ok(segment)
@@ -699,25 +666,22 @@ impl Run<'_> {
 
     fn cat_page(&mut self, path: &str, cursor: Option<&str>) -> Result<(Vec<u8>, bool)> {
         let limits = self.page_limits();
-        let mut page = self
-            .filesystem
-            .read_page(path, limits, cursor)
-            .map_err(|error| {
-                if error.code == "not_readable" {
-                    let mut context = error.context.as_object().cloned().unwrap_or_default();
-                    context.entry("path").or_insert_with(|| json!(path));
-                    context
-                        .entry("hint")
-                        .or_insert_with(|| json!(format!("Use ls {path} to list it.")));
-                    ShellError::new(
-                        "not_readable",
-                        format!("{path}: Is a directory (or not readable as text)."),
-                        Value::Object(context),
-                    )
-                } else {
-                    error
-                }
-            })?;
+        let mut page = self.filesystem.read_page(path, limits, cursor).map_err(|error| {
+            if error.code == "not_readable" {
+                let mut context = error.context.as_object().cloned().unwrap_or_default();
+                context.entry("path").or_insert_with(|| json!(path));
+                context
+                    .entry("hint")
+                    .or_insert_with(|| json!(format!("Use ls {path} to list it.")));
+                ShellError::new(
+                    "not_readable",
+                    format!("{path}: Is a directory (or not readable as text)."),
+                    Value::Object(context),
+                )
+            } else {
+                error
+            }
+        })?;
         if let Some(token) = page.next_cursor {
             let shown = page.seen_before.saturating_add(page.returned);
             if !page.bytes.is_empty() && !page.bytes.ends_with(b"\n") {
@@ -734,8 +698,7 @@ impl Run<'_> {
         if self.next_cursor.is_none() {
             self.next_cursor = page.poll_cursor;
         }
-        let clipped =
-            page.clipped && limit_display_read(&mut page.bytes, limits.bytes, page.total_bytes);
+        let clipped = page.clipped && limit_display_read(&mut page.bytes, limits.bytes, page.total_bytes);
         Ok((page.bytes, clipped))
     }
 
@@ -805,9 +768,10 @@ impl Run<'_> {
         let (scripts, offset) = if let Some(scripts) = args.values.get("-e") {
             (scripts.as_slice(), 0)
         } else {
-            let script = args.operands.first().ok_or_else(|| {
-                ShellError::invalid("sed requires a script, e.g. sed 's/old/new/g' file.")
-            })?;
+            let script = args
+                .operands
+                .first()
+                .ok_or_else(|| ShellError::invalid("sed requires a script, e.g. sed 's/old/new/g' file."))?;
             (std::slice::from_ref(script), 1)
         };
         let mut paths = self.paths(args, offset)?;
@@ -843,11 +807,7 @@ impl Run<'_> {
                 std::borrow::Cow::Owned(self.read(&path)?.bytes)
             };
             if args.has("-s") {
-                output.extend(program.run(
-                    &body,
-                    quiet,
-                    ceiling.saturating_sub(output.len()).max(1),
-                )?);
+                output.extend(program.run(&body, quiet, ceiling.saturating_sub(output.len()).max(1))?);
             } else {
                 if !output.is_empty() && !output.ends_with(b"\n") {
                     output.push(b'\n');
@@ -865,13 +825,7 @@ impl Run<'_> {
         })
     }
 
-    fn sed_in_place(
-        &mut self,
-        program: &crate::SedProgram,
-        path: &str,
-        quiet: bool,
-        ceiling: usize,
-    ) -> Result<bool> {
+    fn sed_in_place(&mut self, program: &crate::SedProgram, path: &str, quiet: bool, ceiling: usize) -> Result<bool> {
         let plain_file = self.filesystem.is_plain_file_path(path);
         if plain_file {
             self.authorize(path)?;
@@ -880,9 +834,7 @@ impl Run<'_> {
             if !matches!(root, "docs" | "agents") {
                 return Err(ShellError::new(
                     "unsupported",
-                    format!(
-                        "sed -i cannot edit /{root} paths: they are structured records, not text files."
-                    ),
+                    format!("sed -i cannot edit /{root} paths: they are structured records, not text files."),
                     json!({
                         "path": path,
                         "suggestion": "Use vfs_edit/vfs_patch with a structured patch for records (tasks, lists, table rows), or sed without -i to preview.",
@@ -896,8 +848,7 @@ impl Run<'_> {
             return Ok(false);
         }
         if plain_file {
-            self.filesystem
-                .overwrite(path, &new, old.version.as_deref())?;
+            self.filesystem.overwrite(path, &new, old.version.as_deref())?;
         } else {
             if old.bytes.is_empty() {
                 return Err(ShellError::new(
@@ -914,8 +865,7 @@ impl Run<'_> {
             }
             let encoded = serde_json::to_string(&Patch { search, replace })
                 .map_err(|error| ShellError::invalid(error.to_string()))?;
-            self.filesystem
-                .patch_text(path, &encoded, old.version.as_deref())?;
+            self.filesystem.patch_text(path, &encoded, old.version.as_deref())?;
         }
         Ok(true)
     }
@@ -965,11 +915,9 @@ impl Run<'_> {
                         return Ok(());
                     }
                     current.bytes.extend_from_slice(bytes);
-                    return self.filesystem.overwrite(
-                        path,
-                        &current.bytes,
-                        current.version.as_deref(),
-                    );
+                    return self
+                        .filesystem
+                        .overwrite(path, &current.bytes, current.version.as_deref());
                 }
                 Err(error) if error.code == "not_found" => {}
                 Err(error) => return Err(error),
@@ -990,9 +938,7 @@ impl Run<'_> {
                 }),
             ));
         }
-        let subject = self
-            .source
-            .trim_matches([' ', '\t', '\n', '\r', '\0', '\x0b']);
+        let subject = self.source.trim_matches([' ', '\t', '\n', '\r', '\0', '\x0b']);
         self.filesystem.authorize_write(WriteAuthorization {
             mode: self.mode,
             item_key: self.item_key.as_deref(),
@@ -1017,11 +963,7 @@ impl Run<'_> {
         Ok(None)
     }
 
-    fn with_output(
-        self,
-        mut error: ShellError,
-        changes: Result<Option<Vec<IntendedChange>>>,
-    ) -> ShellError {
+    fn with_output(self, mut error: ShellError, changes: Result<Option<Vec<IntendedChange>>>) -> ShellError {
         let (bytes, _) = self.display.finish();
         let stdout = String::from_utf8(bytes).unwrap_or_default();
         let mut data = error.context.as_object().cloned().unwrap_or_default();
@@ -1090,11 +1032,7 @@ fn echo(args: &[String], literal: &[bool]) -> Vec<u8> {
         first = index + 1;
     }
     let raw = args[first..].join(" ").into_bytes();
-    let (mut output, stopped) = if expand {
-        escapes(&raw, true)
-    } else {
-        (raw, false)
-    };
+    let (mut output, stopped) = if expand { escapes(&raw, true) } else { (raw, false) };
     if newline && !stopped {
         output.push(b'\n');
     }
@@ -1114,7 +1052,9 @@ fn limit_display_read(bytes: &mut Vec<u8>, limit: usize, total_bytes: Option<usi
     if !bytes.ends_with(b"\n") {
         bytes.push(b'\n');
     }
-    bytes.extend(format!("[truncated at {shown} bytes of {total} — use vfs_read with offset or head/tail/sed -n]\n").bytes());
+    bytes.extend(
+        format!("[truncated at {shown} bytes of {total} — use vfs_read with offset or head/tail/sed -n]\n").bytes(),
+    );
     true
 }
 
@@ -1136,8 +1076,7 @@ fn number_lines(bytes: &[u8]) -> Vec<u8> {
 fn display_text(bytes: Vec<u8>) -> Result<String> {
     let length = bytes.len();
     let text = String::from_utf8(bytes).ok().filter(|text| {
-        !text.trim_matches('\0').contains('\0')
-            || !text.bytes().any(|byte| matches!(byte, 1..=8 | 14..=31))
+        !text.trim_matches('\0').contains('\0') || !text.bytes().any(|byte| matches!(byte, 1..=8 | 14..=31))
     });
     text.ok_or_else(|| ShellError::new(
         "invalid_request",
@@ -1177,9 +1116,7 @@ fn sed_backup_suffix(word: &str) -> Option<&str> {
         return Some(suffix);
     }
     let word = word.strip_prefix('-')?;
-    let suffix = word
-        .trim_start_matches(['n', 'E', 'r', 's'])
-        .strip_prefix('i')?;
+    let suffix = word.trim_start_matches(['n', 'E', 'r', 's']).strip_prefix('i')?;
     (!suffix.is_empty() && !suffix.bytes().all(|byte| b"nErs".contains(&byte))).then_some(suffix)
 }
 
@@ -1201,10 +1138,7 @@ fn text_patch<'a>(old: &'a [u8], new: &'a [u8]) -> Result<(&'a str, &'a str)> {
         let anchor = &old[start..end];
         let tail = old.len() - end;
         if !anchor.is_empty() && unique_bytes(old, anchor) {
-            return Ok((
-                patch_text(anchor)?,
-                patch_text(&new[start..new.len() - tail])?,
-            ));
+            return Ok((patch_text(anchor)?, patch_text(&new[start..new.len() - tail])?));
         }
         if start == 0 && end == old.len() {
             return Ok((patch_text(old)?, patch_text(new)?));
@@ -1229,15 +1163,11 @@ fn line_end(bytes: &[u8], start: usize) -> usize {
 }
 
 fn patch_text(bytes: &[u8]) -> Result<&str> {
-    std::str::from_utf8(bytes)
-        .map_err(|_| ShellError::invalid("sed -i patch must contain UTF-8 text."))
+    std::str::from_utf8(bytes).map_err(|_| ShellError::invalid("sed -i patch must contain UTF-8 text."))
 }
 
 fn unique_bytes(haystack: &[u8], needle: &[u8]) -> bool {
-    let Some(first) = haystack
-        .windows(needle.len())
-        .position(|slice| slice == needle)
-    else {
+    let Some(first) = haystack.windows(needle.len()).position(|slice| slice == needle) else {
         return false;
     };
     !haystack[first + needle.len()..]

@@ -14,10 +14,7 @@ pub(crate) fn occurrences<const N: usize>(
     let mut invalid = InvalidInput::new();
     let rule = RecurrenceRule::parse(expression);
     if rule.is_err() || !(1..=255).contains(&expression.chars().count()) {
-        invalid.add(
-            "cron_expression",
-            "Enter a valid five-field cron expression.",
-        );
+        invalid.add("cron_expression", "Enter a valid five-field cron expression.");
     }
     let zone = TimeZone::get(timezone);
     if zone.is_err() || !(1..=255).contains(&timezone.chars().count()) {
@@ -33,10 +30,7 @@ pub(crate) fn occurrences<const N: usize>(
     let mut dates = [clock; N];
     for date in &mut dates {
         local = rule.next_run(&local).map_err(|_| {
-            InvalidInput::new().with(
-                "cron_expression",
-                "The cron expression has no upcoming occurrence.",
-            )
+            InvalidInput::new().with("cron_expression", "The cron expression has no upcoming occurrence.")
         })?;
         *date = local.timestamp();
     }

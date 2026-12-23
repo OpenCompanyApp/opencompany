@@ -61,11 +61,7 @@ async fn catalogs_and_aliases_follow_the_same_encrypted_workspace_records(app: A
     // Includes PHP's named-account sequence and checks all three provider
     // catalogs share the same tenancy, validation and redaction behavior.
     let owner = Owner::create(&app).await;
-    for (kind, provider) in [
-        ("ai", "openai"),
-        ("web", "web.tavily"),
-        ("chat", "telegram"),
-    ] {
+    for (kind, provider) in [("ai", "openai"), ("web", "web.tavily"), ("chat", "telegram")] {
         let tail = format!("/{kind}-providers");
         let list = format!("/workspaces/{{workspace}}{tail}");
         let single = format!("{list}/{{provider}}");
@@ -106,18 +102,14 @@ async fn catalogs_and_aliases_follow_the_same_encrypted_workspace_records(app: A
         conforms(&named_read, "get", &single, 200);
         assert!(!named_read.text().contains("test-provider-key"));
 
-        let switched = owner
-            .auth(app.put(format!("{new_account}/sample/default")))
-            .await;
+        let switched = owner.auth(app.put(format!("{new_account}/sample/default"))).await;
         conforms(&switched, "put", &format!("{alias}/default"), 204);
         let invalid = owner
             .auth(app.patch(&url))
             .json(json!({"config":{"unlisted":"bad"}}))
             .await;
         conforms(&invalid, "patch", &single, 422);
-        let removed = owner
-            .auth(app.delete(format!("{new_account}/sample")))
-            .await;
+        let removed = owner.auth(app.delete(format!("{new_account}/sample"))).await;
         conforms(&removed, "delete", &alias, 204);
     }
     let settings = owner.path("/web-providers/web.tavily");
@@ -167,10 +159,7 @@ async fn catalogs_and_aliases_follow_the_same_encrypted_workspace_records(app: A
         "/workspaces/{workspace}/ai-providers/{provider}/refresh-models",
         422,
     )
-    .assert_json_path(
-        "errors.provider.0",
-        "Could not discover models for this provider.",
-    );
+    .assert_json_path("errors.provider.0", "Could not discover models for this provider.");
 }
 
 #[laravel::test]
@@ -204,9 +193,7 @@ async fn mcp_mutations_preserve_credentials_and_hide_private_url_parts(app: Appl
     conforms(&patch, "patch", &target, 200).assert_json_path("auth_last_four", "1234");
     let list = owner.auth(app.get(&base)).await;
     conforms(&list, "get", MCP, 200);
-    let check = owner
-        .auth(app.post(format!("{row}/check-connection")))
-        .await;
+    let check = owner.auth(app.post(format!("{row}/check-connection"))).await;
     conforms(&check, "post", &format!("{target}/check-connection"), 422);
     let check = owner
         .auth(app.post(format!("{base}/check-connection")))
@@ -217,12 +204,7 @@ async fn mcp_mutations_preserve_credentials_and_hide_private_url_parts(app: Appl
         .auth(app.post(format!("{row}/discover-tools")))
         .header("idempotency-key", "mcp-discovery")
         .await;
-    conforms(
-        &rediscover,
-        "post",
-        &format!("{target}/discover-tools"),
-        422,
-    );
+    conforms(&rediscover, "post", &format!("{target}/discover-tools"), 422);
     let deleted = owner.auth(app.delete(&row)).await;
     conforms(&deleted, "delete", &target, 204);
 }
@@ -250,19 +232,13 @@ async fn mcp_checks_and_refreshes_tools_through_the_shared_client(app: Applicati
         post(move |headers: HeaderMap, Json(body): Json<Value>| {
             let fixture_state = Arc::clone(&fixture_state);
             async move {
-                if headers
-                    .get("authorization")
-                    .and_then(|value| value.to_str().ok())
-                    != Some("Bearer fixture-secret")
-                {
+                if headers.get("authorization").and_then(|value| value.to_str().ok()) != Some("Bearer fixture-secret") {
                     return IntoResponse::into_response(StatusCode::UNAUTHORIZED);
                 }
                 let result = match body["method"].as_str() {
                     Some("server/discover") => {
-                        return IntoResponse::into_response(Json(
-                            json!({"jsonrpc":"2.0", "id":body["id"],
-                        "error":{"code":-32601,"message":"Method not found"}}),
-                        ));
+                        return IntoResponse::into_response(Json(json!({"jsonrpc":"2.0", "id":body["id"],
+                        "error":{"code":-32601,"message":"Method not found"}})));
                     }
                     Some("initialize") => {
                         json!({"protocolVersion":"2025-03-26", "capabilities":{"tools":{}},
@@ -282,9 +258,7 @@ async fn mcp_checks_and_refreshes_tools_through_the_shared_client(app: Applicati
                     }
                     _ => return IntoResponse::into_response(StatusCode::BAD_REQUEST),
                 };
-                IntoResponse::into_response(Json(
-                    json!({"jsonrpc":"2.0", "id":body["id"], "result":result}),
-                ))
+                IntoResponse::into_response(Json(json!({"jsonrpc":"2.0", "id":body["id"], "result":result})))
             }
         }),
     );
@@ -309,45 +283,23 @@ async fn mcp_checks_and_refreshes_tools_through_the_shared_client(app: Applicati
         .auth(app.put(format!("{row}/tool-approvals")))
         .json(approval.clone())
         .await;
-    conforms(
-        &approved,
-        "put",
-        &format!("{MCP}/{{server}}/tool-approvals"),
-        200,
-    )
-    .assert_json_path("tools.0.approved", true);
-    let checked = owner
-        .auth(app.post(format!("{row}/check-connection")))
-        .await;
-    conforms(
-        &checked,
-        "post",
-        &format!("{MCP}/{{server}}/check-connection"),
-        204,
-    );
+    conforms(&approved, "put", &format!("{MCP}/{{server}}/tool-approvals"), 200)
+        .assert_json_path("tools.0.approved", true);
+    let checked = owner.auth(app.post(format!("{row}/check-connection"))).await;
+    conforms(&checked, "post", &format!("{MCP}/{{server}}/check-connection"), 204);
     updated.store(true, Ordering::Relaxed);
     let refreshed = owner
         .auth(app.post(format!("{row}/discover-tools")))
         .header("idempotency-key", "live-mcp-discovery")
         .await;
-    conforms(
-        &refreshed,
-        "post",
-        &format!("{MCP}/{{server}}/discover-tools"),
-        200,
-    )
-    .assert_json_path("tools.0.name", "fixture_tool")
-    .assert_json_path("tools.0.approved", false);
+    conforms(&refreshed, "post", &format!("{MCP}/{{server}}/discover-tools"), 200)
+        .assert_json_path("tools.0.name", "fixture_tool")
+        .assert_json_path("tools.0.approved", false);
     let stale = owner
         .auth(app.put(format!("{row}/tool-approvals")))
         .json(approval)
         .await;
-    conforms(
-        &stale,
-        "put",
-        &format!("{MCP}/{{server}}/tool-approvals"),
-        409,
-    );
+    conforms(&stale, "put", &format!("{MCP}/{{server}}/tool-approvals"), 409);
     fixture.abort();
 }
 
@@ -408,16 +360,11 @@ async fn mcp_oauth_callback_consumes_a_vault_grant_from_the_original_session(app
     let created = owner
         .auth(app.post(owner.path("/mcp-servers")))
         .header("idempotency-key", "oauth-mcp-create")
-        .json(
-            json!({"name":"OAuth fixture","url":url,"auth_type":"oauth","timeout":5,
-            "auth_config":{"client_id":"fixture-client"}}),
-        )
+        .json(json!({"name":"OAuth fixture","url":url,"auth_type":"oauth","timeout":5,
+            "auth_config":{"client_id":"fixture-client"}}))
         .await;
     conforms(&created, "post", MCP, 201).assert_json_path("auth_configured", false);
-    let row = owner.path(&format!(
-        "/mcp-servers/{}",
-        created.json()["id"].as_str().unwrap()
-    ));
+    let row = owner.path(&format!("/mcp-servers/{}", created.json()["id"].as_str().unwrap()));
     let start = || owner.auth(app.post(format!("{row}/oauth/authorizations")));
     let authorization = start().await;
     conforms(
@@ -429,11 +376,7 @@ async fn mcp_oauth_callback_consumes_a_vault_grant_from_the_original_session(app
     let callback = |response: &TestResponse| {
         let body = response.json();
         let url = url::Url::parse(body["authorization_url"].as_str().unwrap()).unwrap();
-        let state = url
-            .query_pairs()
-            .find(|(name, _)| name == "state")
-            .unwrap()
-            .1;
+        let state = url.query_pairs().find(|(name, _)| name == "state").unwrap().1;
         assert!(url.query_pairs().any(|(name, _)| name == "code_challenge"));
         let query = url::form_urlencoded::Serializer::new(String::new())
             .append_pair("state", &state)
@@ -456,12 +399,7 @@ async fn mcp_oauth_callback_consumes_a_vault_grant_from_the_original_session(app
     assert_eq!(exchanges.load(Ordering::Relaxed), 0);
     let completed = owner.auth(app.get(&first)).await;
     conforms(&completed, "get", "/mcp/oauth/callback", 204);
-    conforms(
-        &owner.auth(app.get(&first)).await,
-        "get",
-        "/mcp/oauth/callback",
-        404,
-    );
+    conforms(&owner.auth(app.get(&first)).await, "get", "/mcp/oauth/callback", 404);
     owner
         .auth(app.get(&row))
         .await
@@ -471,12 +409,11 @@ async fn mcp_oauth_callback_consumes_a_vault_grant_from_the_original_session(app
         .await
         .assert_status(204);
     assert_eq!(exchanges.load(Ordering::Relaxed), 1);
-    let ciphertext =
-        laravel::db::query!("SELECT ciphertext FROM vault_secrets WHERE name = 'mcp_oauth_token'")
-            .scalar::<String>()
-            .await
-            .unwrap()
-            .unwrap();
+    let ciphertext = laravel::db::query!("SELECT ciphertext FROM vault_secrets WHERE name = 'mcp_oauth_token'")
+        .scalar::<String>()
+        .await
+        .unwrap()
+        .unwrap();
     assert!(!ciphertext.contains("fixture-access-value"));
     assert!(
         Encrypter::from_config(&laravel::config().app)
@@ -490,12 +427,7 @@ async fn mcp_oauth_callback_consumes_a_vault_grant_from_the_original_session(app
         .update()
         .await
         .unwrap();
-    conforms(
-        &owner.auth(app.get(&expired)).await,
-        "get",
-        "/mcp/oauth/callback",
-        404,
-    );
+    conforms(&owner.auth(app.get(&expired)).await, "get", "/mcp/oauth/callback", 404);
     assert_eq!(exchanges.load(Ordering::Relaxed), 1);
     fixture.abort();
 }
@@ -516,20 +448,14 @@ fn integration_app(per_key: u32, auth_failures: u32) -> Application {
         ("CACHE_STORE".into(), "memory".into()),
         ("QUEUE_CONNECTION".into(), "sync".into()),
         ("BCRYPT_ROUNDS".into(), "4".into()),
-        (
-            "PLATFORM_OPERATOR_EMAILS".into(),
-            "integrations@example.test".into(),
-        ),
+        ("PLATFORM_OPERATOR_EMAILS".into(), "integrations@example.test".into()),
         ("AI_ALLOWED_PRIVATE_HOSTS".into(), "127.0.0.1".into()),
         ("MCP_ALLOWED_PRIVATE_HOSTS".into(), "127.0.0.1".into()),
         (
             "VAULT_KEY".into(),
             Encrypter::generate_key(laravel::crypt::Cipher::Aes256Cbc),
         ),
-        (
-            "RATE_LIMIT_AI_GATEWAY_PER_MINUTE".into(),
-            per_key.to_string(),
-        ),
+        ("RATE_LIMIT_AI_GATEWAY_PER_MINUTE".into(), per_key.to_string()),
         (
             "RATE_LIMIT_AI_GATEWAY_AUTH_FAILURES_PER_MINUTE".into(),
             auth_failures.to_string(),
@@ -547,16 +473,11 @@ async fn codex_uses_an_installation_operator_and_opaque_attempts(app: Applicatio
     let owner = Owner::create(&app).await;
     let base = owner.path("/installation/codex");
     let connection = owner.auth(app.get(format!("{base}/connection"))).await;
-    conforms(&connection, "get", &format!("{CODEX}/connection"), 200)
-        .assert_json_path("authenticated", false);
-    let check = owner
-        .auth(app.post(format!("{base}/check-connection")))
-        .await;
+    conforms(&connection, "get", &format!("{CODEX}/connection"), 200).assert_json_path("authenticated", false);
+    let check = owner.auth(app.post(format!("{base}/check-connection"))).await;
     conforms(&check, "post", &format!("{CODEX}/check-connection"), 422);
     // A missing key is rejected before contacting the installation's OAuth issuer.
-    let start = owner
-        .auth(app.post(format!("{base}/device-attempts")))
-        .await;
+    let start = owner.auth(app.post(format!("{base}/device-attempts"))).await;
     conforms(&start, "post", &format!("{CODEX}/device-attempts"), 422).assert_json_path(
         "errors.idempotency_key.0",
         "A valid Idempotency-Key header is required.",
@@ -565,12 +486,7 @@ async fn codex_uses_an_installation_operator_and_opaque_attempts(app: Applicatio
     let poll = owner
         .auth(app.post(format!("{base}/device-attempts/{missing}/poll")))
         .await;
-    conforms(
-        &poll,
-        "post",
-        &format!("{CODEX}/device-attempts/{{attempt}}/poll"),
-        404,
-    );
+    conforms(&poll, "post", &format!("{CODEX}/device-attempts/{{attempt}}/poll"), 404);
     let logout = owner.auth(app.delete(format!("{base}/connection"))).await;
     conforms(&logout, "delete", &format!("{CODEX}/connection"), 204);
 }
@@ -603,25 +519,20 @@ async fn gateway_keys_replay_audit_scope_and_revoke(app: Application) {
     let key_id = issued.json()["id"].as_str().unwrap().to_owned();
 
     let workspace_id = Uuid::parse_str(&owner.id).unwrap();
-    let receipt: String = laravel::db::query!(
-        "SELECT body::text AS body FROM api_request_replays WHERE workspace_id = {workspace_id}"
-    )
-    .select_one()
-    .await
-    .unwrap()
-    .unwrap()
-    .try_get("body")
-    .unwrap();
+    let receipt: String =
+        laravel::db::query!("SELECT body::text AS body FROM api_request_replays WHERE workspace_id = {workspace_id}")
+            .select_one()
+            .await
+            .unwrap()
+            .unwrap()
+            .try_get("body")
+            .unwrap();
     let encrypted: String = serde_json::from_str(&receipt).unwrap();
     assert!(!encrypted.contains(issued.json()["key"].as_str().unwrap()));
 
     let list_keys = owner.auth(app.get(&keys)).await;
     conforms(&list_keys, "get", &format!("{GATEWAY}/keys"), 200);
-    assert!(
-        !list_keys
-            .text()
-            .contains(issued.json()["key"].as_str().unwrap())
-    );
+    assert!(!list_keys.text().contains(issued.json()["key"].as_str().unwrap()));
     let models = app
         .get("/api/ai-gateway/v1/models")
         .header("authorization", &bearer)
@@ -648,15 +559,17 @@ async fn gateway_keys_replay_audit_scope_and_revoke(app: Application) {
     denied
         .assert_status(401)
         .assert_json_path("error.code", "invalid_api_key");
-    let history = owner
-        .auth(app.get(format!("{keys}?include_revoked=true")))
-        .await;
+    let history = owner.auth(app.get(format!("{keys}?include_revoked=true"))).await;
     conforms(&history, "get", &format!("{GATEWAY}/keys"), 200);
     assert!(history.json()["data"][0]["revoked_at"].is_string());
 
     let workspace = Uuid::parse_str(&owner.id).unwrap();
-    let events = laravel::db::query!("SELECT type FROM workspace_events WHERE workspace_id = {workspace} AND source = 'ai-gateway' ORDER BY position")
-        .select().await.unwrap();
+    let events = laravel::db::query!(
+        "SELECT type FROM workspace_events WHERE workspace_id = {workspace} AND source = 'ai-gateway' ORDER BY position"
+    )
+    .select()
+    .await
+    .unwrap();
     let names = events
         .iter()
         .map(|event| event.try_get::<String>("type").unwrap())
@@ -667,9 +580,7 @@ async fn gateway_keys_replay_audit_scope_and_revoke(app: Application) {
 #[laravel::test]
 async fn workspace_role_alone_cannot_administer_installation_codex(app: Application) {
     let owner = Owner::create(&app).await;
-    let response = owner
-        .auth(app.get(owner.path("/installation/codex/connection")))
-        .await;
+    let response = owner.auth(app.get(owner.path("/installation/codex/connection"))).await;
     conforms(&response, "get", &format!("{CODEX}/connection"), 403)
         .assert_json_path("code", "platform_operator_required");
 }
@@ -699,26 +610,12 @@ async fn memory_catalogs_and_local_model_status_follow_the_bundle(app: Applicati
         "/ollama/status",
     ] {
         let response = owner.auth(app.get(owner.path(tail))).await;
-        conforms(
-            &response,
-            "get",
-            &format!("/workspaces/{{workspace}}{tail}"),
-            200,
-        );
+        conforms(&response, "get", &format!("/workspaces/{{workspace}}{tail}"), 200);
     }
-    let body =
-        json!({"memory_compaction_enabled": false, "model_context_windows": {"example": 512}});
-    let response = owner
-        .auth(app.patch(owner.path("/memory/settings")))
-        .json(body)
-        .await;
-    conforms(
-        &response,
-        "patch",
-        "/workspaces/{workspace}/memory/settings",
-        200,
-    )
-    .assert_json_path("memory_compaction_enabled", false);
+    let body = json!({"memory_compaction_enabled": false, "model_context_windows": {"example": 512}});
+    let response = owner.auth(app.patch(owner.path("/memory/settings"))).json(body).await;
+    conforms(&response, "patch", "/workspaces/{workspace}/memory/settings", 200)
+        .assert_json_path("memory_compaction_enabled", false);
 
     let workspace_id = Uuid::parse_str(&owner.id).unwrap();
     let foreign = Uuid::new_v4();
@@ -737,13 +634,8 @@ async fn memory_catalogs_and_local_model_status_follow_the_bundle(app: Applicati
         .auth(app.patch(owner.path("/memory/settings")))
         .json(json!({"memory_embedding_model":"other:model"}))
         .await;
-    conforms(
-        &response,
-        "patch",
-        "/workspaces/{workspace}/memory/settings",
-        200,
-    )
-    .assert_json_path("memory_embedding_model", "other:model");
+    conforms(&response, "patch", "/workspaces/{workspace}/memory/settings", 200)
+        .assert_json_path("memory_embedding_model", "other:model");
     let vectors = laravel::db::query!("SELECT id FROM embedding_cache ORDER BY id")
         .select()
         .await
@@ -757,12 +649,7 @@ async fn memory_catalogs_and_local_model_status_follow_the_bundle(app: Applicati
         .auth(app.post(owner.path("/ollama/pull-model")))
         .json(json!({"model":""}))
         .await;
-    conforms(
-        &response,
-        "post",
-        "/workspaces/{workspace}/ollama/pull-model",
-        422,
-    );
+    conforms(&response, "post", "/workspaces/{workspace}/ollama/pull-model", 422);
 }
 
 #[laravel::test]
@@ -774,8 +661,15 @@ async fn telegram_log_summaries_exclude_provider_payloads(app: Application) {
         .await
         .assert_status(200);
     let workspace = Uuid::parse_str(&owner.id).unwrap();
-    let setting: String = laravel::db::query!("SELECT id FROM integration_settings WHERE workspace_id = {workspace} AND integration_id = 'telegram'")
-        .select_one().await.unwrap().unwrap().try_get("id").unwrap();
+    let setting: String = laravel::db::query!(
+        "SELECT id FROM integration_settings WHERE workspace_id = {workspace} AND integration_id = 'telegram'"
+    )
+    .select_one()
+    .await
+    .unwrap()
+    .unwrap()
+    .try_get("id")
+    .unwrap();
     let receipt_id = Uuid::new_v4();
     let delivery_id = Uuid::parse_str("00000000-0000-4000-8000-000000000001").unwrap();
     let older_id = Uuid::parse_str("00000000-0000-4000-8000-000000000002").unwrap();
@@ -800,37 +694,18 @@ async fn telegram_log_summaries_exclude_provider_payloads(app: Application) {
     .await
     .unwrap();
 
-    let diagnostics = owner
-        .auth(app.get(owner.path("/telegram/diagnostics")))
-        .await;
-    conforms(
-        &diagnostics,
-        "get",
-        "/workspaces/{workspace}/telegram/diagnostics",
-        200,
-    )
-    .assert_json_path("failed_receipts_24h", 1)
-    .assert_json_path("failed_deliveries_24h", 1);
+    let diagnostics = owner.auth(app.get(owner.path("/telegram/diagnostics"))).await;
+    conforms(&diagnostics, "get", "/workspaces/{workspace}/telegram/diagnostics", 200)
+        .assert_json_path("failed_receipts_24h", 1)
+        .assert_json_path("failed_deliveries_24h", 1);
     let receipts = owner.auth(app.get(owner.path("/telegram/receipts"))).await;
-    conforms(
-        &receipts,
-        "get",
-        "/workspaces/{workspace}/telegram/receipts",
-        200,
-    );
+    conforms(&receipts, "get", "/workspaces/{workspace}/telegram/receipts", 200);
     assert!(!receipts.text().contains("private-inbound"));
-    let deliveries = owner
-        .auth(app.get(owner.path("/telegram/deliveries?limit=2")))
-        .await;
-    conforms(
-        &deliveries,
-        "get",
-        "/workspaces/{workspace}/telegram/deliveries",
-        200,
-    )
-    .assert_json_path("data.0.method", "sendMessage")
-    .assert_json_path("data.0.id", delivery_id.to_string())
-    .assert_json_path("data.1.id", tied_id.to_string());
+    let deliveries = owner.auth(app.get(owner.path("/telegram/deliveries?limit=2"))).await;
+    conforms(&deliveries, "get", "/workspaces/{workspace}/telegram/deliveries", 200)
+        .assert_json_path("data.0.method", "sendMessage")
+        .assert_json_path("data.0.id", delivery_id.to_string())
+        .assert_json_path("data.1.id", tied_id.to_string());
     assert!(!deliveries.text().contains("private-outbound"));
     let first_page = deliveries.json();
     let cursor = first_page["meta"]["next_cursor"].as_str().unwrap();
@@ -841,25 +716,13 @@ async fn telegram_log_summaries_exclude_provider_payloads(app: Application) {
     let next_page = owner
         .auth(app.get(owner.path(&format!("/telegram/deliveries?{query}"))))
         .await;
-    conforms(
-        &next_page,
-        "get",
-        "/workspaces/{workspace}/telegram/deliveries",
-        200,
-    )
-    .assert_json_path("data.0.id", older_id.to_string())
-    .assert_json_path("meta.next_cursor", Value::Null);
+    conforms(&next_page, "get", "/workspaces/{workspace}/telegram/deliveries", 200)
+        .assert_json_path("data.0.id", older_id.to_string())
+        .assert_json_path("meta.next_cursor", Value::Null);
     assert_eq!(next_page.json()["data"].as_array().unwrap().len(), 1);
     assert!(!next_page.text().contains("private-outbound"));
-    let health = owner
-        .auth(app.post(owner.path("/telegram/check-health")))
-        .await;
-    conforms(
-        &health,
-        "post",
-        "/workspaces/{workspace}/telegram/check-health",
-        404,
-    );
+    let health = owner.auth(app.post(owner.path("/telegram/check-health"))).await;
+    conforms(&health, "post", "/workspaces/{workspace}/telegram/check-health", 404);
 }
 
 #[laravel::test(app = operator_app)]
@@ -918,9 +781,7 @@ async fn gateway_streams_catalog_resolved_calls_and_records_usage(app: Applicati
         200,
     )
     .assert_json_path("models.fixture-model", "fixture-model");
-    let probe = owner
-        .auth(app.post(format!("{provider}/check-connection")))
-        .await;
+    let probe = owner.auth(app.post(format!("{provider}/check-connection"))).await;
     conforms(
         &probe,
         "post",
@@ -939,12 +800,14 @@ async fn gateway_streams_catalog_resolved_calls_and_records_usage(app: Applicati
         .json(json!({"name":"Streaming client"}))
         .await;
     let auth = format!("Bearer {}", issued.json()["key"].as_str().unwrap());
-    let chat =
-        |stream| {
-            app.post("/api/ai-gateway/v1/chat/completions").header("authorization", &auth)
-        .json(json!({"model":"openai:fixture-model","messages":[{"role":"user","content":"Hi"}],
-            "stream":stream,"stream_options":{"include_usage":true}}))
-        };
+    let chat = |stream| {
+        app.post("/api/ai-gateway/v1/chat/completions")
+            .header("authorization", &auth)
+            .json(
+                json!({"model":"openai:fixture-model","messages":[{"role":"user","content":"Hi"}],
+            "stream":stream,"stream_options":{"include_usage":true}}),
+            )
+    };
     chat(false)
         .await
         .assert_status(200)

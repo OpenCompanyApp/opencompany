@@ -77,9 +77,7 @@ fn serve(listener: &TcpListener, reply: &Reply, send: &std::sync::mpsc::Sender<S
         }
     };
     socket.set_nonblocking(false).unwrap();
-    socket
-        .set_read_timeout(Some(Duration::from_secs(5)))
-        .unwrap();
+    socket.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
     let mut reader = BufReader::new(&mut socket);
     let mut request = String::new();
     let mut length = 0;
@@ -136,10 +134,7 @@ pub fn client(provider: &str, endpoint: &str) -> ChatClient {
         AuthMode::None => Credentials::None,
     };
     let provider = Provider::new(info, auth, Some(endpoint)).unwrap();
-    ChatClient::new(
-        reqwest::Client::builder().no_proxy().build().unwrap(),
-        provider,
-    )
+    ChatClient::new(reqwest::Client::builder().no_proxy().build().unwrap(), provider)
 }
 
 /// Collect a stream until it ends, failing on any error event.
@@ -173,9 +168,5 @@ pub fn body(request: &str) -> serde_json::Value {
 
 /// The request line, without the HTTP version, for example `POST /chat/completions`.
 pub fn path(request: &str) -> &str {
-    request
-        .lines()
-        .next()
-        .unwrap_or_default()
-        .trim_end_matches(" HTTP/1.1")
+    request.lines().next().unwrap_or_default().trim_end_matches(" HTTP/1.1")
 }

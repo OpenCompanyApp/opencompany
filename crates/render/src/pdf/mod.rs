@@ -67,11 +67,7 @@ pub struct PdfInput {
     pub source: String,
     /// JSON data for the template, written to [`DATA_PATH`]. A present
     /// `null` still creates the file.
-    #[serde(
-        default,
-        deserialize_with = "present_json",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, deserialize_with = "present_json", skip_serializing_if = "Option::is_none")]
     pub data: Option<serde_json::Value>,
     /// Extra files the document can read, by virtual path.
     pub files: Vec<InputFile>,
@@ -86,9 +82,7 @@ pub struct PdfInput {
 }
 
 /// Keep an explicit JSON null distinct from the absence of the data field.
-fn present_json<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<serde_json::Value>, D::Error> {
+fn present_json<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<serde_json::Value>, D::Error> {
     serde_json::Value::deserialize(deserializer).map(Some)
 }
 
@@ -279,9 +273,8 @@ pub fn compile(input: &PdfInput, limits: &Limits) -> Result<Pdf, PdfError> {
     };
     let mut files = world::Files::new(input.source.clone(), &input.files)?;
     if let Some(data) = &input.data {
-        let json = serde_json::to_vec(data).map_err(|err| {
-            InputError::internal(format!("the data input cannot be serialised: {err}"))
-        })?;
+        let json = serde_json::to_vec(data)
+            .map_err(|err| InputError::internal(format!("the data input cannot be serialised: {err}")))?;
         files.insert_data(json);
     }
     let input_bytes = files.total_bytes().saturating_add(
@@ -302,8 +295,7 @@ pub fn compile(input: &PdfInput, limits: &Limits) -> Result<Pdf, PdfError> {
         let compiled = typst::compile::<PagedDocument>(&world);
         Ok::<_, InputError>((world, compiled))
     }));
-    let (world, warned) =
-        compiled.map_err(|payload| PdfError::Internal(panic_message(payload)))??;
+    let (world, warned) = compiled.map_err(|payload| PdfError::Internal(panic_message(payload)))??;
     let document = warned.output.map_err(|errors| PdfError::Compile {
         count: errors.len(),
         diagnostics: diagnostics(&world, &errors),

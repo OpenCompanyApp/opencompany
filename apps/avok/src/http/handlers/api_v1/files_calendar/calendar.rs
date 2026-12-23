@@ -49,13 +49,8 @@ pub(crate) struct EventQuery {
 }
 
 /// Wire projection for an RSVP includes only public workspace identity.
-async fn attendee_resource(
-    scope: &WorkspaceScope,
-    row: &CalendarAttendee,
-) -> laravel::Result<Value> {
-    let participant = workspaces::participant(scope, &row.user_id)
-        .await?
-        .map(person);
+async fn attendee_resource(scope: &WorkspaceScope, row: &CalendarAttendee) -> laravel::Result<Value> {
+    let participant = workspaces::participant(scope, &row.user_id).await?.map(person);
     Ok(json!({"id": row.id, "user_id": row.user_id, "status": row.status, "user": participant}))
 }
 
@@ -147,17 +142,10 @@ pub(crate) async fn list_events(
 }
 
 /// Return one stored series record.
-pub(crate) async fn get_event(
-    workspace: AuthorizedWorkspace,
-    path: Path,
-) -> laravel::Result<Json<Value>> {
+pub(crate) async fn get_event(workspace: AuthorizedWorkspace, path: Path) -> laravel::Result<Json<Value>> {
     let scope = workspace.scope();
     Ok(Json(
-        event_response(
-            scope,
-            service::event(scope, path_id(&path, "event")?).await?,
-        )
-        .await?,
+        event_response(scope, service::event(scope, path_id(&path, "event")?).await?).await?,
     ))
 }
 
@@ -201,10 +189,7 @@ pub(crate) async fn update_event(
 }
 
 /// Delete a stored event. The foreign key also removes its RSVPs.
-pub(crate) async fn delete_event(
-    workspace: AuthorizedWorkspace,
-    path: Path,
-) -> laravel::Result<NoContent> {
+pub(crate) async fn delete_event(workspace: AuthorizedWorkspace, path: Path) -> laravel::Result<NoContent> {
     rows::remove::<CalendarEvent>(workspace.scope(), path_id(&path, "event")?).await?;
     Ok(NoContent)
 }
@@ -218,20 +203,12 @@ pub(crate) async fn list_attendees(
     let query = read_query(query)?;
     let scope = workspace.scope();
     let event = service::event(scope, path_id(&path, "event")?).await?;
-    let page = pagination::page(
-        rows::attendees(scope, event.id).await?,
-        &query,
-        |row| row.id,
-        |_| true,
-    )?;
+    let page = pagination::page(rows::attendees(scope, event.id).await?, &query, |row| row.id, |_| true)?;
     let mut data = Vec::new();
     for row in page.data {
         data.push(attendee_resource(scope, &row).await?);
     }
-    Ok(Json(CursorPage {
-        data,
-        meta: page.meta,
-    }))
+    Ok(Json(CursorPage { data, meta: page.meta }))
 }
 
 /// Add a participant or return the existing RSVP when already invited.
@@ -245,27 +222,17 @@ pub(crate) async fn add_attendee(
     let user = service::required_string(&input, "user_id", 255)?;
     let (row, created) = service::invite(scope, event.id, user).await?;
     Ok((
-        if created {
-            StatusCode::CREATED
-        } else {
-            StatusCode::OK
-        },
+        if created { StatusCode::CREATED } else { StatusCode::OK },
         Json(attendee_resource(scope, &row).await?),
     ))
 }
 
-async fn resolve_attendee(
-    scope: &WorkspaceScope,
-    path: &Path,
-) -> laravel::Result<CalendarAttendee> {
+async fn resolve_attendee(scope: &WorkspaceScope, path: &Path) -> laravel::Result<CalendarAttendee> {
     service::attendee(scope, path_id(path, "event")?, path_id(path, "attendee")?).await
 }
 
 /// Show an RSVP through the route's named event.
-pub(crate) async fn get_attendee(
-    workspace: AuthorizedWorkspace,
-    path: Path,
-) -> laravel::Result<Json<Value>> {
+pub(crate) async fn get_attendee(workspace: AuthorizedWorkspace, path: Path) -> laravel::Result<Json<Value>> {
     let scope = workspace.scope();
     Ok(Json(
         attendee_resource(scope, &resolve_attendee(scope, &path).await?).await?,
@@ -290,10 +257,7 @@ pub(crate) async fn update_attendee(
 }
 
 /// Remove only an RSVP belonging to the event in the path.
-pub(crate) async fn delete_attendee(
-    workspace: AuthorizedWorkspace,
-    path: Path,
-) -> laravel::Result<NoContent> {
+pub(crate) async fn delete_attendee(workspace: AuthorizedWorkspace, path: Path) -> laravel::Result<NoContent> {
     let scope = workspace.scope();
     let attendee = resolve_attendee(scope, &path).await?;
     rows::remove::<CalendarAttendee>(scope, attendee.id).await?;
@@ -320,10 +284,7 @@ pub(crate) async fn list_feeds(
         |_| true,
     )?;
     let data: Vec<_> = page.data.iter().map(feed_resource).collect();
-    Ok(private(json!(CursorPage {
-        data,
-        meta: page.meta
-    })))
+    Ok(private(json!(CursorPage { data, meta: page.meta })))
 }
 
 /// Issue a personal feed token and retain an encrypted replay receipt.
@@ -409,10 +370,7 @@ pub(crate) async fn export(
     Ok((
         [
             (header::CONTENT_TYPE, "text/calendar; charset=utf-8"),
-            (
-                header::CONTENT_DISPOSITION,
-                "attachment; filename=\"calendar.ics\"",
-            ),
+            (header::CONTENT_DISPOSITION, "attachment; filename=\"calendar.ics\""),
         ],
         body,
     ))
@@ -461,9 +419,12 @@ pub(crate) async fn import_file(
     }
     let bytes = file.bytes().await?;
     let payload = json!({"sha256": digest(&bytes), "name": file.client_name(), "media_type": file.content_type()});
-    Ok(Json(replay(&headers, &path, &workspace, &actor, StatusCode::OK, &payload, async {
-        Ok(json!({"imported_count": service::import(workspace.scope(), actor.id(), &bytes).await?}))
-    }).await?))
+    Ok(Json(
+        replay(&headers, &path, &workspace, &actor, StatusCode::OK, &payload, async {
+            Ok(json!({"imported_count": service::import(workspace.scope(), actor.id(), &bytes).await?}))
+        })
+        .await?,
+    ))
 }
 
 /// Import only from the public, size-limited network client.
@@ -475,8 +436,11 @@ pub(crate) async fn import_url(
     Json(input): Body,
 ) -> laravel::Result<Json<Value>> {
     let url = service::required_string(&input, "url", 2048)?;
-    Ok(Json(replay(&headers, &path, &workspace, &actor, StatusCode::OK, &input, async {
-        let bytes = service::fetch(url).await?;
-        Ok(json!({"imported_count": service::import(workspace.scope(), actor.id(), &bytes).await?}))
-    }).await?))
+    Ok(Json(
+        replay(&headers, &path, &workspace, &actor, StatusCode::OK, &input, async {
+            let bytes = service::fetch(url).await?;
+            Ok(json!({"imported_count": service::import(workspace.scope(), actor.id(), &bytes).await?}))
+        })
+        .await?,
+    ))
 }

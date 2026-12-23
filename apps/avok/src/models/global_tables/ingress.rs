@@ -25,13 +25,10 @@ pub(crate) async fn mcp_callback_target(
 }
 
 /// Resolve a public calendar capability without exposing any other subscriptions.
-pub(in crate::models) async fn calendar_feed_subject(
-    token: &str,
-) -> laravel::Result<Option<(Uuid, Uuid)>> {
-    let Some(row) =
-        db::query!("SELECT workspace_id, id FROM public.calendar_feeds WHERE token = {token}")
-            .select_one()
-            .await?
+pub(in crate::models) async fn calendar_feed_subject(token: &str) -> laravel::Result<Option<(Uuid, Uuid)>> {
+    let Some(row) = db::query!("SELECT workspace_id, id FROM public.calendar_feeds WHERE token = {token}")
+        .select_one()
+        .await?
     else {
         return Ok(None);
     };
@@ -51,15 +48,16 @@ pub(in crate::models) async fn file_storage_bytes(scope: &WorkspaceScope) -> lar
                        JOIN public.workspace_files f ON f.id = v.workspace_file_id AND f.workspace_id = v.workspace_id
                       WHERE v.workspace_id = {workspace} AND v.encoding = 'storage'
                         AND v.content IS DISTINCT FROM f.storage_path), 0))::bigint AS used"
-    ).select_one().await?.ok_or_else(|| laravel::Error::msg("Missing file storage byte total."))?;
+    )
+    .select_one()
+    .await?
+    .ok_or_else(|| laravel::Error::msg("Missing file storage byte total."))?;
     row.try_get("used")
 }
 
 /// Read a receipt of the former PHP application by a digest of its fully scoped request.
 /// Avok's native replay transaction serializes retries before this lookup.
-pub(crate) async fn legacy_work_receipt(
-    scope_hash: &str,
-) -> laravel::Result<Option<(i16, String, String)>> {
+pub(crate) async fn legacy_work_receipt(scope_hash: &str) -> laravel::Result<Option<(i16, String, String)>> {
     let receipt = db::query!(
         "SELECT status, payload_hash, body FROM public.work_request_replays
          WHERE scope_hash = {scope_hash} AND NOT encrypted_body AND expires_at > CURRENT_TIMESTAMP"
@@ -80,8 +78,7 @@ pub(crate) async fn legacy_work_receipt(
 /// Resolve credential candidates at ingress before any workspace is known.
 /// The caller verifies the exact provider proof and discards ambiguous matches
 /// before constructing a scope. This projection never leaves the server.
-pub(crate) async fn telegram_connections() -> laravel::Result<Vec<crate::models::telegram::Setting>>
-{
+pub(crate) async fn telegram_connections() -> laravel::Result<Vec<crate::models::telegram::Setting>> {
     db::query!(
         "SELECT id, workspace_id, integration_id, config, enabled, is_default, account_alias
         FROM public.integration_settings WHERE integration_id = 'telegram' AND enabled
@@ -121,9 +118,7 @@ pub(crate) async fn link_telegram_identity(
 
 /// Project workspace display metadata after membership and the Telegram proof
 /// have both been validated. This query cannot enumerate tenants.
-pub(crate) async fn telegram_workspace_label(
-    scope: &WorkspaceScope,
-) -> laravel::Result<(String, String)> {
+pub(crate) async fn telegram_workspace_label(scope: &WorkspaceScope) -> laravel::Result<(String, String)> {
     let id = scope.id();
     let row = db::query!("SELECT name, slug FROM public.workspaces WHERE id = {id}")
         .select_one()
@@ -133,20 +128,14 @@ pub(crate) async fn telegram_workspace_label(
 }
 
 /// Resolve a linked person's display label after launch authentication.
-pub(crate) async fn telegram_display_name(
-    external_id: &str,
-    actor: &str,
-) -> laravel::Result<Option<String>> {
+pub(crate) async fn telegram_display_name(external_id: &str, actor: &str) -> laravel::Result<Option<String>> {
     let row = db::query!(
         "SELECT display_name FROM public.user_external_identities
         WHERE provider = 'telegram' AND external_id = {external_id} AND user_id = {actor}"
     )
     .select_one()
     .await?;
-    Ok(row
-        .map(|row| row.try_get("display_name"))
-        .transpose()?
-        .flatten())
+    Ok(row.map(|row| row.try_get("display_name")).transpose()?.flatten())
 }
 
 /// Resolve already linked Telegram IDs of the authenticated human for a
@@ -158,7 +147,5 @@ pub(crate) async fn telegram_external_ids(actor: &str) -> laravel::Result<Vec<St
     )
     .select()
     .await?;
-    rows.into_iter()
-        .map(|row| row.try_get("external_id"))
-        .collect()
+    rows.into_iter().map(|row| row.try_get("external_id")).collect()
 }

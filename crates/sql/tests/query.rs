@@ -5,8 +5,7 @@ use opencompany_sql::arrow::{
     datatypes::{DataType, Field, Schema},
 };
 use opencompany_sql::{
-    Error, FileFormat, Format, Limits, Source, Truncation, execute, quote_identifier,
-    table_name_for_path,
+    Error, FileFormat, Format, Limits, Source, Truncation, execute, quote_identifier, table_name_for_path,
 };
 use std::{sync::Arc, time::Duration};
 
@@ -24,10 +23,7 @@ async fn joins_and_groups_large_tables() {
     let schema = rows.schema();
     let groups = RecordBatch::try_from_iter([
         ("id", Arc::new(Int64Array::from(vec![0, 1])) as _),
-        (
-            "label",
-            Arc::new(StringArray::from(vec!["odd name", "even name"])) as _,
-        ),
+        ("label", Arc::new(StringArray::from(vec!["odd name", "even name"])) as _),
     ])
     .unwrap();
     let groups_schema = groups.schema();
@@ -47,10 +43,7 @@ async fn joins_and_groups_large_tables() {
     .await
     .unwrap();
     let output = result.render(Format::Csv, 1000).unwrap();
-    assert_eq!(
-        output.text,
-        "label,total\neven name,75000\nodd name,75000\n"
-    );
+    assert_eq!(output.text, "label,total\neven name,75000\nodd name,75000\n");
     assert_eq!(output.truncation, None);
 }
 
@@ -78,10 +71,7 @@ async fn rejects_writes_and_direct_path_access() {
         "SELECT * FROM 'http://example.test/a.csv'",
         "SELECT * FROM information_schema.tables",
     ] {
-        assert!(
-            execute(sql, vec![], Limits::default()).await.is_err(),
-            "{sql}"
-        );
+        assert!(execute(sql, vec![], Limits::default()).await.is_err(), "{sql}");
     }
     let output = execute(
         "SELECT 'http://example.test/a.csv' AS literal",
@@ -179,14 +169,16 @@ async fn timeout_cancels_a_pending_source() {
 async fn preserves_null_date_and_decimal_output() {
     let result = execute(
         "SELECT DATE '2026-12-02' AS day, CAST('123.450' AS DECIMAL(12,3)) AS amount, NULL AS absent, true AS ok",
-        vec![], Limits::default(),
-    ).await.unwrap();
+        vec![],
+        Limits::default(),
+    )
+    .await
+    .unwrap();
     assert_eq!(
         result.render(Format::Csv, 100).unwrap().text,
         "day,amount,absent,ok\n2026-12-02,123.450,,true\n"
     );
-    let result: serde_json::Value =
-        serde_json::from_str(&result.render(Format::Json, 200).unwrap().text).unwrap();
+    let result: serde_json::Value = serde_json::from_str(&result.render(Format::Json, 200).unwrap().text).unwrap();
     assert_eq!(
         result,
         serde_json::json!({"columns": ["day","amount","absent","ok"], "rows": [["2026-12-02","123.450",null,true]]})
@@ -195,9 +187,7 @@ async fn preserves_null_date_and_decimal_output() {
 
 #[tokio::test]
 async fn quoted_identifiers_preserve_labels() {
-    let batch =
-        RecordBatch::try_from_iter([("\"sales total", Arc::new(Int64Array::from(vec![4])) as _)])
-            .unwrap();
+    let batch = RecordBatch::try_from_iter([("\"sales total", Arc::new(Int64Array::from(vec![4])) as _)]).unwrap();
     let result = execute(
         &format!(
             "select {} as n from {}",
@@ -231,16 +221,8 @@ async fn respects_the_pool_inside_an_aggregate() {
         ..Limits::default()
     };
     let sources = vec![Source::rows("sample", batch.schema(), vec![batch])];
-    let result = execute(
-        "SELECT COUNT(DISTINCT id) AS count FROM sample",
-        sources,
-        limits,
-    )
-    .await;
-    assert!(
-        matches!(result, Err(Error::MemoryLimit { .. })),
-        "{result:?}"
-    );
+    let result = execute("SELECT COUNT(DISTINCT id) AS count FROM sample", sources, limits).await;
+    assert!(matches!(result, Err(Error::MemoryLimit { .. })), "{result:?}");
 }
 
 #[tokio::test]
@@ -248,10 +230,7 @@ async fn escapes_control_characters_and_keeps_single_null_csv_rows() {
     let output = execute("SELECT NULL AS empty", vec![], Limits::default())
         .await
         .unwrap();
-    assert_eq!(
-        output.render(Format::Csv, 100).unwrap().text,
-        "empty\n\"\"\n"
-    );
+    assert_eq!(output.render(Format::Csv, 100).unwrap().text, "empty\n\"\"\n");
     assert!(matches!(
         output.render(Format::Json, 1),
         Err(Error::OutputLimit { max_bytes: 1 })
@@ -259,8 +238,5 @@ async fn escapes_control_characters_and_keeps_single_null_csv_rows() {
     let output = execute("SELECT 'A\nB|C' AS text", vec![], Limits::default())
         .await
         .unwrap();
-    assert_eq!(
-        output.render(Format::Display, 100).unwrap().text,
-        "text\nA\\nB\\|C\n"
-    );
+    assert_eq!(output.render(Format::Display, 100).unwrap().text, "text\nA\\nB\\|C\n");
 }

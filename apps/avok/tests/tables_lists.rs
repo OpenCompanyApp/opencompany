@@ -64,14 +64,7 @@ impl Browser {
             .header("idempotency-key", format!("case-{key}"))
     }
 
-    async fn call(
-        &self,
-        method: &str,
-        path: &str,
-        template: &str,
-        status: u16,
-        body: Value,
-    ) -> Value {
+    async fn call(&self, method: &str, path: &str, template: &str, status: u16, body: Value) -> Value {
         let response = self.request(method, path).json(body).await;
         conforms(
             &response,
@@ -79,11 +72,7 @@ impl Browser {
             &format!("/workspaces/{{workspace}}{template}"),
             status,
         );
-        if status == 204 {
-            Value::Null
-        } else {
-            response.json()
-        }
+        if status == 204 { Value::Null } else { response.json() }
     }
 
     /// Edit a row that was read at `version`.
@@ -119,7 +108,10 @@ async fn agent_run(api: &Browser, agent: &str) -> Uuid {
     let task = Uuid::new_v4();
     laravel::db::query!(
         "INSERT INTO users (id,name,type,workspace_id) VALUES ({agent},'Inventory Agent','agent',{tenant})"
-    ).statement().await.unwrap();
+    )
+    .statement()
+    .await
+    .unwrap();
     laravel::db::query!(
         "INSERT INTO tasks (id,workspace_id,title,description,requester_id) VALUES ({task},{tenant},'Inventory edit','',{human})"
     ).statement().await.unwrap();
@@ -184,16 +176,9 @@ async fn table_schema_rows_history_and_trash(app: Application) {
     .await;
     let column_path = format!("{columns}/{extra}");
     let column_template = "/tables/{table}/columns/{column}";
-    api.call("get", &column_path, column_template, 200, json!(null))
+    api.call("get", &column_path, column_template, 200, json!(null)).await;
+    api.call("patch", &column_path, column_template, 200, json!({"required":true}))
         .await;
-    api.call(
-        "patch",
-        &column_path,
-        column_template,
-        200,
-        json!({"required":true}),
-    )
-    .await;
     api.call("delete", &column_path, column_template, 204, json!(null))
         .await;
 
@@ -212,18 +197,11 @@ async fn table_schema_rows_history_and_trash(app: Application) {
     let view_path = format!("{views}/{view}");
     let view_template = "/tables/{table}/views/{view}";
     assert_eq!(
-        api.call("get", &view_path, view_template, 200, json!(null))
-            .await["config"]["title_column_id"],
+        api.call("get", &view_path, view_template, 200, json!(null)).await["config"]["title_column_id"],
         column
     );
-    api.call(
-        "patch",
-        &view_path,
-        view_template,
-        200,
-        json!({"name":"Assets"}),
-    )
-    .await;
+    api.call("patch", &view_path, view_template, 200, json!({"name":"Assets"}))
+        .await;
 
     let rows = format!("{base}/rows");
     let collection = "/tables/{table}/rows";
@@ -260,28 +238,17 @@ async fn table_schema_rows_history_and_trash(app: Application) {
         async move { api.call("get", &path, collection, 200, json!(null)).await }
     };
     let first = api
-        .call(
-            "get",
-            &format!("{rows}?limit=1"),
-            collection,
-            200,
-            json!(null),
-        )
+        .call("get", &format!("{rows}?limit=1"), collection, 200, json!(null))
         .await;
     let next = text(&first["meta"], "next_cursor");
     let second = list_page(format!("limit=1&cursor={next}")).await;
     let previous = text(&second["meta"], "prev_cursor");
     assert_eq!(list_page(format!("limit=1&cursor={previous}")).await, first);
-    assert_eq!(
-        list_page("search=CHARGE".into()).await["data"][0]["id"],
-        batch
-    );
+    assert_eq!(list_page("search=CHARGE".into()).await["data"][0]["id"], batch);
 
     let row_path = format!("{rows}/{row}");
     let row_template = "/tables/{table}/rows/{row}";
-    let read = api
-        .call("get", &row_path, row_template, 200, json!(null))
-        .await;
+    let read = api.call("get", &row_path, row_template, 200, json!(null)).await;
     api.edit_row(
         &read,
         &text(&read, "version"),
@@ -297,10 +264,7 @@ async fn table_schema_rows_history_and_trash(app: Application) {
         json!({"row_ids":[batch, Uuid::new_v4()]}),
     )
     .await;
-    assert_eq!(
-        list_page("search=CHARGE".into()).await["data"][0]["id"],
-        batch
-    );
+    assert_eq!(list_page("search=CHARGE".into()).await["data"][0]["id"], batch);
     api.call(
         "post",
         &format!("{rows}/bulk-trash"),
@@ -309,8 +273,7 @@ async fn table_schema_rows_history_and_trash(app: Application) {
         json!({"row_ids":[batch]}),
     )
     .await;
-    api.call("delete", &row_path, row_template, 204, json!(null))
-        .await;
+    api.call("delete", &row_path, row_template, 204, json!(null)).await;
     api.call(
         "post",
         &format!("{row_path}/restore"),
@@ -320,12 +283,10 @@ async fn table_schema_rows_history_and_trash(app: Application) {
     )
     .await;
     let row_id = Uuid::parse_str(&row).unwrap();
-    let versions = laravel::db::query!(
-        "SELECT count(*)::bigint FROM data_table_row_versions WHERE row_id = {row_id}"
-    )
-    .scalar::<i64>()
-    .await
-    .unwrap();
+    let versions = laravel::db::query!("SELECT count(*)::bigint FROM data_table_row_versions WHERE row_id = {row_id}")
+        .scalar::<i64>()
+        .await
+        .unwrap();
     assert_eq!(versions, Some(4));
 
     let copy = text(
@@ -360,8 +321,7 @@ async fn table_schema_rows_history_and_trash(app: Application) {
     .await;
 
     api.call("delete", &base, root, 204, json!(null)).await;
-    api.call("get", &row_path, row_template, 404, json!(null))
-        .await;
+    api.call("get", &row_path, row_template, 404, json!(null)).await;
     assert_eq!(
         api.simple("get", "/tables/trash", 200, json!(null)).await["data"][0]["id"],
         id
@@ -374,12 +334,8 @@ async fn table_schema_rows_history_and_trash(app: Application) {
         json!(null),
     )
     .await;
-    assert_eq!(
-        list_page("state=trashed".into()).await["data"][0]["id"],
-        batch
-    );
-    api.call("delete", &view_path, view_template, 204, json!(null))
-        .await;
+    assert_eq!(list_page("state=trashed".into()).await["data"][0]["id"], batch);
+    api.call("delete", &view_path, view_template, 204, json!(null)).await;
     api.call("delete", &base, root, 204, json!(null)).await;
     api.call(
         "delete",
@@ -393,8 +349,13 @@ async fn table_schema_rows_history_and_trash(app: Application) {
     let workspace_id = Uuid::parse_str(&api.tenant).unwrap();
     let event_types = laravel::db::query!(
         "SELECT type FROM workspace_events WHERE workspace_id = {workspace_id} AND route IS NOT NULL"
-    ).select().await.unwrap().into_iter()
-        .map(|row| row.try_get::<String>("type").unwrap()).collect::<Vec<_>>();
+    )
+    .select()
+    .await
+    .unwrap()
+    .into_iter()
+    .map(|row| row.try_get::<String>("type").unwrap())
+    .collect::<Vec<_>>();
     for kind in [
         "table.row.created",
         "table.row.updated",
@@ -402,10 +363,7 @@ async fn table_schema_rows_history_and_trash(app: Application) {
         "table.delete",
         "table.purge",
     ] {
-        assert!(
-            event_types.iter().any(|event| event == kind),
-            "missing {kind}"
-        );
+        assert!(event_types.iter().any(|event| event == kind), "missing {kind}");
     }
 }
 
@@ -414,16 +372,10 @@ async fn list_projects_statuses_comments_and_templates(app: Application) {
     // Trashing a project preserves independent child trash and status
     // replacement takes effect on both live and trashed items.
     let api = Browser::owner(app).await;
-    let status_fields =
-        |name, done| json!({"name":name, "color":"neutral", "icon":"ph:circle", "is_done":done});
+    let status_fields = |name, done| json!({"name":name, "color":"neutral", "icon":"ph:circle", "is_done":done});
     let backlog = text(
-        &api.simple(
-            "post",
-            "/list-statuses",
-            201,
-            status_fields("Backlog", false),
-        )
-        .await,
+        &api.simple("post", "/list-statuses", 201, status_fields("Backlog", false))
+            .await,
         "id",
     );
     let done = api
@@ -459,17 +411,11 @@ async fn list_projects_statuses_comments_and_templates(app: Application) {
     api.simple("get", "/list-statuses", 200, json!(null)).await;
 
     let project = text(
-        &api.simple(
-            "post",
-            "/list-items",
-            201,
-            json!({"title":"Launch","is_folder":true}),
-        )
-        .await,
+        &api.simple("post", "/list-items", 201, json!({"title":"Launch","is_folder":true}))
+            .await,
         "id",
     );
-    api.simple("post", "/list-items", 422, json!({"title":"Orphan"}))
-        .await;
+    api.simple("post", "/list-items", 422, json!({"title":"Orphan"})).await;
     api.call(
         "patch",
         &format!("/list-items/{project}"),
@@ -543,8 +489,7 @@ async fn list_projects_statuses_comments_and_templates(app: Application) {
     let comment_path = format!("{comments}/{comment}");
     let comment_schema = "/list-items/{item}/comments/{comment}";
     assert_eq!(
-        api.call("get", &comment_path, comment_schema, 200, json!(null))
-            .await["author_id"],
+        api.call("get", &comment_path, comment_schema, 200, json!(null)).await["author_id"],
         api.actor
     );
     api.call("delete", &comment_path, comment_schema, 204, json!(null))
@@ -582,37 +527,18 @@ async fn list_projects_statuses_comments_and_templates(app: Application) {
         "high"
     );
     assert_eq!(
-        api.call(
-            "get",
-            &template_path,
-            "/list-templates/{template}",
-            200,
-            json!(null)
-        )
-        .await["usage_count"],
+        api.call("get", &template_path, "/list-templates/{template}", 200, json!(null))
+            .await["usage_count"],
         1
     );
-    api.call(
-        "delete",
-        &template_path,
-        "/list-templates/{template}",
-        204,
-        json!(null),
-    )
-    .await;
+    api.call("delete", &template_path, "/list-templates/{template}", 204, json!(null))
+        .await;
 
     let project_path = format!("/list-items/{project}");
-    api.call("delete", &project_path, template, 204, json!(null))
-        .await;
+    api.call("delete", &project_path, template, 204, json!(null)).await;
     assert_eq!(
-        api.call(
-            "get",
-            "/list-items?state=trashed",
-            "/list-items",
-            200,
-            json!(null)
-        )
-        .await["data"]
+        api.call("get", "/list-items?state=trashed", "/list-items", 200, json!(null))
+            .await["data"]
             .as_array()
             .unwrap()
             .len(),
@@ -754,11 +680,7 @@ async fn attribution_and_references_stay_inside_the_workspace(app: Application) 
     .await;
     for (collection, count) in [("/list-items", 1), ("/list-templates", 1)] {
         let page = api.simple("get", collection, 200, json!(null)).await;
-        assert_eq!(
-            page["data"].as_array().unwrap().len(),
-            count,
-            "{collection}"
-        );
+        assert_eq!(page["data"].as_array().unwrap().len(), count, "{collection}");
     }
 }
 
@@ -773,10 +695,7 @@ async fn import_export_and_retry(app: Application) {
     let one = request().json(&input).await;
     let two = request().json(&input).await;
     assert_eq!(one.json(), two.json());
-    request()
-        .json(json!({"name":"Different"}))
-        .await
-        .assert_status(409);
+    request().json(json!({"name":"Different"})).await.assert_status(409);
     let id = text(&one.json(), "id");
     let base = format!("/tables/{id}");
     let upload = |format: &str, bytes: &str| {
@@ -788,13 +707,8 @@ async fn import_export_and_retry(app: Application) {
             .body(payload)
     };
     let imported = upload("csv", "Asset\nMonitor\n").await;
-    conforms(
-        &imported,
-        "post",
-        "/workspaces/{workspace}/tables/{table}/import",
-        200,
-    )
-    .assert_json_path("imported_count", 1);
+    conforms(&imported, "post", "/workspaces/{workspace}/tables/{table}/import", 200)
+        .assert_json_path("imported_count", 1);
     let columns = api
         .call(
             "get",
@@ -807,25 +721,16 @@ async fn import_export_and_retry(app: Application) {
     let column = text(&columns["data"][0], "id");
     let invalid = format!(r#"[{{"{column}":"Charger"}},null]"#);
     upload("json", &invalid).await.assert_status(422);
-    let download = api
-        .request("get", &format!("{base}/export?format=csv"))
-        .await;
+    let download = api.request("get", &format!("{base}/export?format=csv")).await;
     download.assert_status(200);
     for header in ["content-disposition", "cache-control", "referrer-policy"] {
         assert!(download.header(header).is_some());
     }
     assert_eq!(download.text(), "Asset\nMonitor\n");
 
-    let download = api
-        .request("get", &format!("{base}/export?format=json"))
-        .await;
-    conforms(
-        &download,
-        "get",
-        "/workspaces/{workspace}/tables/{table}/export",
-        200,
-    )
-    .assert_json_path("rows.0.data", json!({column.clone(): "Monitor"}));
+    let download = api.request("get", &format!("{base}/export?format=json")).await;
+    conforms(&download, "get", "/workspaces/{workspace}/tables/{table}/export", 200)
+        .assert_json_path("rows.0.data", json!({column.clone(): "Monitor"}));
 
     let response = api
         .call(
@@ -845,18 +750,13 @@ async fn import_export_and_retry(app: Application) {
         200,
     );
     assert_eq!(signed.json()["rows"].as_array().unwrap().len(), 1);
-    api.app
-        .get(format!("{url}&tampered=1"))
-        .await
-        .assert_status(403);
+    api.app.get(format!("{url}&tampered=1")).await.assert_status(403);
     let tenant = Uuid::parse_str(&api.tenant).unwrap();
     let owner = &api.actor;
-    laravel::db::query!(
-        "DELETE FROM workspace_members WHERE workspace_id = {tenant} AND user_id = {owner}"
-    )
-    .statement()
-    .await
-    .unwrap();
+    laravel::db::query!("DELETE FROM workspace_members WHERE workspace_id = {tenant} AND user_id = {owner}")
+        .statement()
+        .await
+        .unwrap();
     api.app.get(&url).await.assert_status(404);
 }
 
@@ -874,10 +774,7 @@ fn area_paths() -> Vec<(&'static str, String)> {
             if path.ends_with("/export/signed") {
                 return None;
             }
-            let mut path = path
-                .strip_prefix("/workspaces/{workspace}")
-                .unwrap()
-                .to_owned();
+            let mut path = path.strip_prefix("/workspaces/{workspace}").unwrap().to_owned();
             for (placeholder, key) in &placeholders {
                 path = path.replace(placeholder, &key.to_string());
             }
@@ -919,8 +816,7 @@ async fn all_routes_guard_workspace_before_child_resolution(app: Application) {
 async fn viewer_cannot_mutate_area_resources_but_can_issue_export_urls(app: Application) {
     let api = Browser::owner(app).await;
     let table = text(
-        &api.simple("post", "/tables", 201, json!({"name":"Inventory"}))
-            .await,
+        &api.simple("post", "/tables", 201, json!({"name":"Inventory"})).await,
         "id",
     );
     let tenant = Uuid::parse_str(&api.tenant).unwrap();
@@ -931,7 +827,10 @@ async fn viewer_cannot_mutate_area_resources_but_can_issue_export_urls(app: Appl
         .unwrap();
     laravel::db::query!(
         "UPDATE workspace_members SET role = 'viewer' WHERE workspace_id = {tenant} AND user_id = {owner}"
-    ).statement().await.unwrap();
+    )
+    .statement()
+    .await
+    .unwrap();
     for (method, path) in area_paths() {
         if method != "get" && !path.ends_with("/export/download-url") {
             api.request(method, &path)
@@ -994,9 +893,7 @@ async fn run_revert_preserves_human_row_edits(app: Application) {
         "id",
     );
     let log = EventLog::default();
-    let facts = runtime_facts(&scope, agent, Some(&api.actor))
-        .await
-        .unwrap();
+    let facts = runtime_facts(&scope, agent, Some(&api.actor)).await.unwrap();
     let editor = Editor::agent(
         scope,
         agent,
@@ -1058,29 +955,15 @@ async fn run_revert_preserves_human_row_edits(app: Application) {
     .unwrap();
     assert_eq!(denied.status(), laravel::http::StatusCode::FORBIDDEN);
 
-    let human = AuthorizedWorkspace::read_for_human(&api.actor, tenant)
-        .await
-        .unwrap();
+    let human = AuthorizedWorkspace::read_for_human(&api.actor, tenant).await.unwrap();
     let human_editor = Editor::human(&human, &api.actor, &log);
     let outcome = revert::revert_run(&human_editor, run).await.unwrap();
     assert_eq!(outcome.reverted, 1);
     assert_eq!(outcome.conflicts[0].subject_id, edited.id.to_string());
+    assert_eq!(revert::revert_run(&human_editor, run).await.unwrap().reverted, 0);
     assert_eq!(
-        revert::revert_run(&human_editor, run)
-            .await
-            .unwrap()
-            .reverted,
-        0
-    );
-    assert_eq!(
-        api.call(
-            "get",
-            &patch,
-            "/tables/{table}/rows/{row}",
-            200,
-            json!(null)
-        )
-        .await["data"][&column],
+        api.call("get", &patch, "/tables/{table}/rows/{row}", 200, json!(null))
+            .await["data"][&column],
         "Human updated"
     );
     api.call(
@@ -1106,12 +989,7 @@ async fn validation_precedes_parent_resolution(app: Application) {
             json!({"positions":[{"id":"invalid","position":0}]}),
             "positions.0.id",
         ),
-        (
-            "post",
-            "/tables/{table}/rows",
-            json!({"data":"invalid"}),
-            "data",
-        ),
+        ("post", "/tables/{table}/rows", json!({"data":"invalid"}), "data"),
         (
             "post",
             "/tables/{table}/rows/bulk-create",
@@ -1130,12 +1008,7 @@ async fn validation_precedes_parent_resolution(app: Application) {
             json!({"config":{"group_by_column_id":"invalid"}}),
             "config.group_by_column_id",
         ),
-        (
-            "post",
-            "/tables/{table}/import",
-            json!({"format":"csv"}),
-            "file",
-        ),
+        ("post", "/tables/{table}/import", json!({"format":"csv"}), "file"),
         (
             "post",
             "/tables/{table}/export/download-url",
@@ -1188,13 +1061,7 @@ async fn validation_precedes_parent_resolution(app: Application) {
     ] {
         let path = template.replace("{table}", &key).replace("{item}", &key);
         let result = api
-            .call(
-                "get",
-                &format!("{path}?limit=101"),
-                template,
-                422,
-                Value::Null,
-            )
+            .call("get", &format!("{path}?limit=101"), template, 422, Value::Null)
             .await;
         assert!(result["errors"]["limit"].is_array());
     }
@@ -1228,17 +1095,11 @@ async fn retention_honors_the_preset_and_cutoff(app: Application) {
         .call("delete", &path, "/tables/{table}/purge", 202, Value::Null)
         .await;
     assert_eq!(duplicate["approval"]["id"], approval_id);
-    api.app
-        .command("tables:purge-expired")
-        .await
-        .assert_successful();
+    api.app.command("tables:purge-expired").await.assert_successful();
     let trash = api.simple("get", "/tables/trash", 200, Value::Null).await;
     let entries = trash["data"].as_array().unwrap();
     assert_eq!(entries.len(), 2);
-    let expired = entries
-        .iter()
-        .find(|row| row["id"] == old.to_string())
-        .unwrap();
+    let expired = entries.iter().find(|row| row["id"] == old.to_string()).unwrap();
     assert_eq!(expired["expired_awaiting_purge_approval"], true);
     assert_eq!(expired["purge_approval_id"], approval_id);
 
@@ -1246,10 +1107,7 @@ async fn retention_honors_the_preset_and_cutoff(app: Application) {
         .statement()
         .await
         .unwrap();
-    api.app
-        .command("tables:purge-expired")
-        .await
-        .assert_successful();
+    api.app.command("tables:purge-expired").await.assert_successful();
     let response = api.simple("get", "/tables/trash", 200, Value::Null).await;
     assert_eq!(response["data"].as_array().unwrap().len(), 1);
     assert_eq!(response["data"][0]["id"], recent.to_string());
@@ -1258,9 +1116,7 @@ async fn retention_honors_the_preset_and_cutoff(app: Application) {
 /// A Work decision may purge only its original trash visit. Restoring and
 /// trashing the same table invalidates the first card.
 #[laravel::test]
-async fn approved_table_purge_checks_the_trash_visit_and_removes_only_that_target(
-    app: Application,
-) {
+async fn approved_table_purge_checks_the_trash_visit_and_removes_only_that_target(app: Application) {
     let api = Browser::owner(app).await;
     let workspace = Uuid::parse_str(&api.tenant).unwrap();
     let item = Uuid::new_v4();

@@ -15,9 +15,7 @@ use crate::{
 use super::{
     Binding,
     audit::Audit,
-    file_worker::{
-        self, Answer, Column, ColumnKind, InputKind, OutputFormat, Query, Relation, Rows,
-    },
+    file_worker::{self, Answer, Column, ColumnKind, InputKind, OutputFormat, Query, Relation, Rows},
     files,
     host::{self, Request},
     mounts::{domain_error, not_writable},
@@ -122,22 +120,12 @@ impl Commands<'_> {
         let usage = || ShellError::invalid(help("render").usage);
         let (format, source, target, redirected) = match argv.as_slice() {
             [format] => (format, "-", cx.take_stdout_file().ok_or_else(usage)?, true),
-            [format, source] => (
-                format,
-                source.as_str(),
-                cx.take_stdout_file().ok_or_else(usage)?,
-                true,
-            ),
+            [format, source] => (format, source.as_str(), cx.take_stdout_file().ok_or_else(usage)?, true),
             [format, flag, target] if flag == "--out" => (format, "-", target.clone(), false),
-            [format, source, flag, target] if flag == "--out" => {
-                (format, source.as_str(), target.clone(), false)
-            }
+            [format, source, flag, target] if flag == "--out" => (format, source.as_str(), target.clone(), false),
             _ => return Err(usage()),
         };
-        if !matches!(
-            format.as_str(),
-            "pdf" | "pdf-json" | "xlsx" | "docx" | "chart"
-        ) {
+        if !matches!(format.as_str(), "pdf" | "pdf-json" | "xlsx" | "docx" | "chart") {
             return Err(usage());
         }
         let cwd = cx.session().cwd.clone();
@@ -159,9 +147,7 @@ impl Commands<'_> {
             let source = vfs_shell::normalize_path(source, &cwd);
             cx.filesystem().read_content(&source, ceiling)?.bytes
         };
-        let output = host::call(self.requests, |reply| {
-            Request::Render(format.clone(), bytes, reply)
-        })?;
+        let output = host::call(self.requests, |reply| Request::Render(format.clone(), bytes, reply))?;
         let expected = format!(".{}", output.extension);
         if !target.to_ascii_lowercase().ends_with(&expected) {
             return Err(ShellError::invalid(format!(
@@ -170,12 +156,9 @@ impl Commands<'_> {
         }
         // Render output enters the same staging, preview and audit requests as
         // other writes, carrying an explicit type and binary-safe contents.
-        let result = cx.filesystem().write_rendered(
-            &target,
-            output.bytes.into_vec(),
-            output.media_type,
-            base,
-        )?;
+        let result = cx
+            .filesystem()
+            .write_rendered(&target, output.bytes.into_vec(), output.media_type, base)?;
         Ok(CommandOutput {
             stdout: if redirected {
                 Vec::new()
@@ -207,21 +190,14 @@ pub(super) async fn execute_sql(
         .map_err(|error| domain_error("/tables", error))?;
     let deadline = shell_deadline.min(tokio::time::Instant::now() + settings.sql.timeout);
     tokio::time::timeout_at(deadline, async {
-        let names =
-            opencompany_sql::referenced_tables(&statement).map_err(|error| match error {
-                opencompany_sql::Error::QuerySize => {
-                    limit("SQL statement exceeds the parser limit.")
-                }
-                _ => {
-                    ShellError::invalid("Expected one read-only SQL query over permitted sources.")
-                }
-            })?;
+        let names = opencompany_sql::referenced_tables(&statement).map_err(|error| match error {
+            opencompany_sql::Error::QuerySize => limit("SQL statement exceeds the parser limit."),
+            _ => ShellError::invalid("Expected one read-only SQL query over permitted sources."),
+        })?;
         let view = tables::workspace(actor, "/tables").await?;
         let destination = if let Some(path) = into {
             actor.require_domain_tool("add_table_row", path).await?;
-            let relative = path
-                .strip_prefix("/tables/")
-                .ok_or_else(|| not_writable(path))?;
+            let relative = path.strip_prefix("/tables/").ok_or_else(|| not_writable(path))?;
             let (table, rest) = tables::resolve(&view, path, relative).await?;
             if !rest.is_empty() {
                 return Err(not_writable(path));
@@ -234,9 +210,7 @@ pub(super) async fn execute_sql(
                     opencompany_authz::policy::ActionClass::ReversibleEdit,
                 )
                 .map_err(|error| domain_error(path, error))?;
-            let columns = views::columns(&view, &table)
-                .await
-                .map_err(|e| domain_error(path, e))?;
+            let columns = views::columns(&view, &table).await.map_err(|e| domain_error(path, e))?;
             Some((table_path(&table), columns))
         } else {
             None
@@ -254,8 +228,7 @@ pub(super) async fn execute_sql(
                 if names.contains(&name) {
                     sources.check_count(settings.sources)?;
                     let start = Instant::now();
-                    let result =
-                        append_table(actor, &view, &table, &path, name, &mut sources).await;
+                    let result = append_table(actor, &view, &table, &path, name, &mut sources).await;
                     audit_read(audit, actor, &path, start, &result)?;
                     result?;
                 }
@@ -294,8 +267,7 @@ pub(super) async fn execute_sql(
             rows: settings.sql.max_rows,
         };
         let mut answer = file_worker::run_sql((*settings).clone(), request, sources.bytes).await?;
-        let staged = if let (Some((path, columns)), Some(rows)) = (destination, answer.into.take())
-        {
+        let staged = if let (Some((path, columns)), Some(rows)) = (destination, answer.into.take()) {
             let rows = destination_rows(&path, &columns, rows)?;
             Some((path, rows))
         } else {
@@ -315,22 +287,13 @@ fn audit_read<T>(
     result: &Result<T, ShellError>,
 ) -> Result<(), ShellError> {
     audit
-        .record(
-            actor,
-            "sql_source",
-            path,
-            start,
-            result.as_ref().map(|_| None),
-        )
+        .record(actor, "sql_source", path, start, result.as_ref().map(|_| None))
         .map_err(|error| domain_error(path, error))
 }
 
 /// SQL relation names are computed from the same canonical paths as the
 /// catalog, so they remain stable when discovery order or row data changes.
-pub(super) async fn sql_sources(
-    actor: &Binding<'_>,
-    display: usize,
-) -> Result<CommandOutput, ShellError> {
+pub(super) async fn sql_sources(actor: &Binding<'_>, display: usize) -> Result<CommandOutput, ShellError> {
     let view = tables::workspace(actor, "/tables").await?;
     let mut manifest = table_catalog(&view)
         .await?
@@ -358,9 +321,7 @@ pub(super) async fn sql_sources(
     Ok(vfs_shell::sql_segment(stdout, truncated))
 }
 
-async fn table_catalog(
-    view: &crate::domains::workspace_view::WorkspaceView,
-) -> Result<Vec<DataTable>, ShellError> {
+async fn table_catalog(view: &crate::domains::workspace_view::WorkspaceView) -> Result<Vec<DataTable>, ShellError> {
     let tables = views::tables(view, (CATALOG_SCAN + 1) as u32)
         .await
         .map_err(|e| domain_error("/tables", e))?;
@@ -429,19 +390,11 @@ async fn append_table(
     name: String,
     packed: &mut Packed,
 ) -> Result<(), ShellError> {
-    let columns = views::columns(view, table)
-        .await
-        .map_err(|e| domain_error(path, e))?;
+    let columns = views::columns(view, table).await.map_err(|e| domain_error(path, e))?;
     let col = columns
         .iter()
         .map(|column| {
-            let name = if columns
-                .iter()
-                .filter(|other| other.name == column.name)
-                .take(2)
-                .count()
-                > 1
-            {
+            let name = if columns.iter().filter(|other| other.name == column.name).take(2).count() > 1 {
                 column.id.to_string()
             } else {
                 column.name.clone()
@@ -455,9 +408,7 @@ async fn append_table(
         })
         .collect::<Vec<_>>();
     if col.is_empty() {
-        return Err(ShellError::invalid(
-            "SQL needs a Table with at least one column.",
-        ));
+        return Err(ShellError::invalid("SQL needs a Table with at least one column."));
     }
     let begin = packed.bytes.len();
     let mut append = |row: DataTableRow| -> Result<(), ShellError> {
@@ -482,8 +433,7 @@ async fn append_table(
                 (column.name.clone(), normalized)
             })
             .collect::<Map<_, _>>();
-        let mut line = serde_json::to_vec(&data)
-            .map_err(|_| ShellError::invalid("Could not encode a Table row."))?;
+        let mut line = serde_json::to_vec(&data).map_err(|_| ShellError::invalid("Could not encode a Table row."))?;
         line.push(b'\n');
         packed.append(&line)
     };

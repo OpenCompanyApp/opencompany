@@ -15,8 +15,8 @@ use crate::{
 use super::{
     Binding,
     mounts::{
-        ListChunk, Mount, Reach, content, domain_error, entry, generated_entry, not_found,
-        not_readable, pretty_json, slug_or_empty, suffix,
+        ListChunk, Mount, Reach, content, domain_error, entry, generated_entry, not_found, not_readable, pretty_json,
+        slug_or_empty, suffix,
     },
 };
 
@@ -43,12 +43,10 @@ async fn resolve(view: &WorkspaceView, path: &str, relative: &str) -> Result<Rou
     if relative.contains('/') {
         return Err(not_found(path));
     }
-    let token = relative
-        .split_once(".json")
-        .map_or(relative, |(token, _)| token);
-    let alias = token.rsplit_once("--").filter(|(_, prefix)| {
-        prefix.len() == 8 && prefix.bytes().all(|byte| byte.is_ascii_hexdigit())
-    });
+    let token = relative.split_once(".json").map_or(relative, |(token, _)| token);
+    let alias = token
+        .rsplit_once("--")
+        .filter(|(_, prefix)| prefix.len() == 8 && prefix.bytes().all(|byte| byte.is_ascii_hexdigit()));
     if alias.is_none() {
         match routines::definition(view.scope(), token, false).await {
             Ok(row) => return Ok(row),
@@ -66,11 +64,7 @@ async fn resolve(view: &WorkspaceView, path: &str, relative: &str) -> Result<Rou
             .await
             .map_err(|error| domain_error(path, error))?;
         cursor = page.next_cursor();
-        for row in page
-            .into_items()
-            .into_iter()
-            .filter(|row| slug(&row.name) == label)
-        {
+        for row in page.into_items().into_iter().filter(|row| slug(&row.name) == label) {
             if alias.is_some() {
                 return Ok(row);
             }
@@ -151,13 +145,7 @@ impl Mount for RoutinesMount {
         Ok(routine_entry(path, &resolve(&view, path, relative).await?))
     }
 
-    async fn list(
-        &self,
-        actor: &Binding<'_>,
-        path: &str,
-        relative: &str,
-        limit: usize,
-    ) -> Result<Vec<Entry>> {
+    async fn list(&self, actor: &Binding<'_>, path: &str, relative: &str, limit: usize) -> Result<Vec<Entry>> {
         Ok(self
             .list_page(actor, path, relative, limit, None)
             .await?
@@ -189,13 +177,7 @@ impl Mount for RoutinesMount {
         }))
     }
 
-    async fn read(
-        &self,
-        actor: &Binding<'_>,
-        path: &str,
-        relative: &str,
-        ceiling: usize,
-    ) -> Result<Content> {
+    async fn read(&self, actor: &Binding<'_>, path: &str, relative: &str, ceiling: usize) -> Result<Content> {
         if relative.is_empty() {
             let entries = self.list(actor, path, relative, 100).await?;
             return super::mounts::listing_content(path, entries, ceiling);
@@ -208,12 +190,8 @@ impl Mount for RoutinesMount {
             Ok(true) => Some(
                 "Routine instructions, code and results need human approval for this agent: call the get_routine tool, which asks for approval, instead of reading this file.",
             ),
-            Err(error)
-                if error.code == "permission_denied" && error.context["tool"] == "get_routine" =>
-            {
-                Some(
-                    "Routine instructions, code and results require the get_routine tool permission.",
-                )
+            Err(error) if error.code == "permission_denied" && error.context["tool"] == "get_routine" => {
+                Some("Routine instructions, code and results require the get_routine tool permission.")
             }
             Err(error) => return Err(error),
         };

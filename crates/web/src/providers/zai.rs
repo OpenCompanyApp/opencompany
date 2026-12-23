@@ -13,10 +13,7 @@ use crate::{
 
 impl Provider<'_> {
     /// Prefer remote MCP results, with chat fallback for short queries and summaries.
-    pub(super) async fn zai_search(
-        &self,
-        r: &WebSearchRequest,
-    ) -> Result<WebSearchResponse, WebError> {
+    pub(super) async fn zai_search(&self, r: &WebSearchRequest) -> Result<WebSearchResponse, WebError> {
         let workspace = r.workspace_id.as_deref();
         let key = self
             .required_key(workspace)
@@ -65,11 +62,7 @@ impl Provider<'_> {
 
         let mut answer = None;
         let mut transport = "remote_mcp";
-        if results.is_empty()
-            || r.include_answer
-            || word_count(&r.query) <= 1
-            || r.query.chars().count() < 16
-        {
+        if results.is_empty() || r.include_answer || word_count(&r.query) <= 1 || r.query.chars().count() < 16 {
             let (chat, chat_answer) = self.chat_search(r, &key).await?;
             if !chat.is_empty() {
                 results = chat;
@@ -152,8 +145,7 @@ impl Provider<'_> {
                 response.status
             )));
         }
-        let session = non_empty(response.header("mcp-session-id").to_owned())
-            .unwrap_or_else(|| session.to_owned());
+        let session = non_empty(response.header("mcp-session-id").to_owned()).unwrap_or_else(|| session.to_owned());
         if !expect_payload {
             return Ok((session, Value::Null));
         }
@@ -177,8 +169,7 @@ impl Provider<'_> {
         } else {
             decode_json(&response.body)
         };
-        let decoded =
-            decoded.ok_or_else(|| WebError::provider("Remote MCP response was not valid JSON."))?;
+        let decoded = decoded.ok_or_else(|| WebError::provider("Remote MCP response was not valid JSON."))?;
         if decoded.get("error").is_some_and(|value| !value.is_null()) {
             return Err(WebError::provider("Remote MCP returned a JSON-RPC error."));
         }
@@ -254,10 +245,8 @@ impl Provider<'_> {
         let results = split_lines(content)
             .filter_map(|line| {
                 let mut parts = trim(line).split(" | ").map(trim);
-                let (title, url, source, date) =
-                    (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
-                (valid_url(url) && !blocked(url, r))
-                    .then(|| chat_result(url, title, source, date, ""))
+                let (title, url, source, date) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+                (valid_url(url) && !blocked(url, r)).then(|| chat_result(url, title, source, date, ""))
             })
             .collect();
         Ok((results, None))
@@ -266,8 +255,7 @@ impl Provider<'_> {
 
 /// Match configured blocked domains when parsing provider-side fallbacks.
 fn blocked(url: &str, r: &WebSearchRequest) -> bool {
-    parse_url_host(url)
-        .is_some_and(|host| matches_any(&host.to_ascii_lowercase(), &r.blocked_domains))
+    parse_url_host(url).is_some_and(|host| matches_any(&host.to_ascii_lowercase(), &r.blocked_domains))
 }
 
 /// Fill the shared shape from the chat tool's text fields.

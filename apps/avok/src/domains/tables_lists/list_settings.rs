@@ -27,13 +27,7 @@ pub(crate) async fn create_status(editor: &Editor<'_>, fields: StatusFields) -> 
                 &base[..base.len().min(40)]
             };
             let slug = (0..=statuses.len())
-                .map(|n| {
-                    if n == 0 {
-                        base.to_owned()
-                    } else {
-                        format!("{base}_{n}")
-                    }
-                })
+                .map(|n| if n == 0 { base.to_owned() } else { format!("{base}_{n}") })
                 .find(|slug| !statuses.iter().any(|status| status.slug == *slug))
                 .ok_or_else(|| laravel::Error::msg("List status slug allocation failed."))?;
             let position = statuses
@@ -68,10 +62,7 @@ pub(crate) async fn update_status(
             let statuses = repository::statuses(scope).await?;
             let fields = edit(&status);
             let at = now();
-            if fields.is_done
-                && !status.is_done
-                && !statuses.iter().any(|row| row.id != id && !row.is_done)
-            {
+            if fields.is_done && !status.is_done && !statuses.iter().any(|row| row.id != id && !row.is_done) {
                 return Err(invalid("is_done", "Keep at least one open status."));
             }
             if fields.is_default {
@@ -80,32 +71,18 @@ pub(crate) async fn update_status(
                 }
             }
             if fields.is_done != status.is_done {
-                repository::change_status_references(
-                    scope,
-                    &status.slug,
-                    &status.slug,
-                    fields.is_done,
-                    at,
-                )
-                .await?;
+                repository::change_status_references(scope, &status.slug, &status.slug, fields.is_done, at).await?;
             }
             let status = repository::update_status(scope, id, fields, at).await?;
             editor
-                .emit(
-                    "list.status.updated",
-                    format!("list-statuses/{id}"),
-                    "internal",
-                )
+                .emit("list.status.updated", format!("list-statuses/{id}"), "internal")
                 .await?;
             Ok(status)
         })
         .await
 }
 
-pub(crate) async fn order_statuses(
-    editor: &Editor<'_>,
-    positions: Vec<(String, i32)>,
-) -> Result<()> {
+pub(crate) async fn order_statuses(editor: &Editor<'_>, positions: Vec<(String, i32)>) -> Result<()> {
     let scope = editor.scope();
     scope
         .serialize(async || {
@@ -114,22 +91,14 @@ pub(crate) async fn order_statuses(
                 repository::set_status_position(scope, &id, position, now()).await?;
             }
             editor
-                .emit(
-                    "list.statuses.reordered",
-                    "list-statuses".into(),
-                    "internal",
-                )
+                .emit("list.statuses.reordered", "list-statuses".into(), "internal")
                 .await
         })
         .await
 }
 
 /// Move all references, including those in trash, before removing a status.
-pub(crate) async fn delete_status(
-    editor: &Editor<'_>,
-    id: &str,
-    replacement: Option<&str>,
-) -> Result<()> {
+pub(crate) async fn delete_status(editor: &Editor<'_>, id: &str, replacement: Option<&str>) -> Result<()> {
     let scope = editor.scope();
     scope
         .serialize(async || {
@@ -147,15 +116,10 @@ pub(crate) async fn delete_status(
                 return Err(invalid("replacement_status", "Choose a different status."));
             }
             let done = items::is_done(&statuses, replacement)?;
-            repository::change_status_references(scope, &status.slug, replacement, done, now())
-                .await?;
+            repository::change_status_references(scope, &status.slug, replacement, done, now()).await?;
             repository::remove_status(scope, id).await?;
             editor
-                .emit(
-                    "list.status.deleted",
-                    format!("list-statuses/{id}"),
-                    "internal",
-                )
+                .emit("list.status.deleted", format!("list-statuses/{id}"), "internal")
                 .await
         })
         .await
@@ -174,16 +138,11 @@ pub(crate) async fn add_comment(
             repository::item(scope, item, Some(false)).await?;
             editor.authorize(item.to_owned(), ActionClass::ReversibleEdit)?;
             if let Some(parent) = &reply
-                && repository::comment(scope, item, parent)
-                    .await?
-                    .parent_id
-                    .is_some()
+                && repository::comment(scope, item, parent).await?.parent_id.is_some()
             {
                 return Err(laravel::abort(404));
             }
-            let comment =
-                repository::insert_comment(scope, item, editor.actor, content, reply, now())
-                    .await?;
+            let comment = repository::insert_comment(scope, item, editor.actor, content, reply, now()).await?;
             editor
                 .emit(
                     "list.comment.created",
@@ -228,15 +187,12 @@ pub(crate) async fn save_template(
                 None => None,
             };
             editor.authorize(
-                id.map(str::to_owned)
-                    .unwrap_or_else(|| scope.id().to_string()),
+                id.map(str::to_owned).unwrap_or_else(|| scope.id().to_string()),
                 ActionClass::Structural,
             )?;
             let fields = edit(old);
-            items::check_references(editor, fields.default_assignee_id.as_deref(), None, &[])
-                .await?;
-            let template =
-                repository::save_template(scope, id, editor.actor, fields, now()).await?;
+            items::check_references(editor, fields.default_assignee_id.as_deref(), None, &[]).await?;
+            let template = repository::save_template(scope, id, editor.actor, fields, now()).await?;
             editor
                 .emit(
                     if id.is_some() {
@@ -260,11 +216,7 @@ pub(crate) async fn delete_template(editor: &Editor<'_>, id: &str) -> Result<()>
             editor.authorize(id.to_owned(), ActionClass::Structural)?;
             repository::remove_template(scope, id).await?;
             editor
-                .emit(
-                    "list.template.deleted",
-                    format!("list-templates/{id}"),
-                    "internal",
-                )
+                .emit("list.template.deleted", format!("list-templates/{id}"), "internal")
                 .await
         })
         .await
@@ -280,9 +232,7 @@ pub(crate) async fn instantiate(
     scope
         .serialize(async || {
             let template = repository::template(scope, id).await?;
-            let item =
-                items::create_locked(editor, input(&template), template.estimated_cost.clone())
-                    .await?;
+            let item = items::create_locked(editor, input(&template), template.estimated_cost.clone()).await?;
             repository::count_template_use(scope, &template, now()).await?;
             Ok(item)
         })

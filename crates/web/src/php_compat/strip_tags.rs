@@ -25,12 +25,7 @@ pub fn strip_tags(html: &str) -> String {
             buf.get($index).copied().unwrap_or(0)
         };
     }
-    let is_space = |index: usize| {
-        matches!(
-            byte_at!(index),
-            b' ' | b'\t' | b'\n' | b'\r' | b'\x0B' | b'\x0C'
-        )
-    };
+    let is_space = |index: usize| matches!(byte_at!(index), b' ' | b'\t' | b'\n' | b'\r' | b'\x0B' | b'\x0C');
 
     while p < end {
         let c = byte_at!(p);
@@ -143,9 +138,7 @@ pub fn strip_tags(html: &str) -> String {
                     p += 1;
                     continue;
                 }
-                b'"' | b'\''
-                    if p != 0 && byte_at!(p - 1) != b'\\' && (in_quote == 0 || c == in_quote) =>
-                {
+                b'"' | b'\'' if p != 0 && byte_at!(p - 1) != b'\\' && (in_quote == 0 || c == in_quote) => {
                     in_quote = if in_quote != 0 { 0 } else { c };
                 }
                 b'-' if p >= 2 && byte_at!(p - 1) == b'-' && byte_at!(p - 2) == b'!' => {
@@ -170,12 +163,7 @@ pub fn strip_tags(html: &str) -> String {
             },
             _ => {
                 // state_4: inside a comment, until `-->`.
-                if c == b'>'
-                    && in_quote == 0
-                    && p >= 2
-                    && byte_at!(p - 1) == b'-'
-                    && byte_at!(p - 2) == b'-'
-                {
+                if c == b'>' && in_quote == 0 && p >= 2 && byte_at!(p - 1) == b'-' && byte_at!(p - 2) == b'-' {
                     in_quote = 0;
                     state = 0;
                     p += 1;

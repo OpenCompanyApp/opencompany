@@ -146,11 +146,7 @@ pub(crate) fn snake_keys(value: &Value) -> Cells {
         .collect()
 }
 
-pub(crate) async fn validate_cells(
-    scope: &WorkspaceScope,
-    table: Uuid,
-    data: &Cells,
-) -> Result<()> {
+pub(crate) async fn validate_cells(scope: &WorkspaceScope, table: Uuid, data: &Cells) -> Result<()> {
     for key in data.keys() {
         let id = Uuid::parse_str(key).map_err(|_| laravel::abort(404))?;
         let column = repository::column(scope, table, id).await?;
@@ -175,35 +171,18 @@ pub async fn create_row(editor: &Editor<'_>, table: Uuid, data: Cells) -> Result
 }
 
 /// Publish a staged row with its original virtual identity.
-pub(crate) async fn create_row_at(
-    editor: &Editor<'_>,
-    table: Uuid,
-    id: Uuid,
-    data: Cells,
-) -> Result<DataTableRow> {
+pub(crate) async fn create_row_at(editor: &Editor<'_>, table: Uuid, id: Uuid, data: Cells) -> Result<DataTableRow> {
     let scope = editor.scope();
     repository::lock_table(scope, table).await?;
     editor.authorize(table.to_string(), ActionClass::ReversibleEdit)?;
     validate_cells(scope, table, &data).await?;
-    let row = repository::insert_row_at(
-        scope,
-        table,
-        id,
-        Value::Object(data),
-        Some(editor.actor),
-        now(),
-    )
-    .await?;
+    let row = repository::insert_row_at(scope, table, id, Value::Object(data), Some(editor.actor), now()).await?;
     version_and_event(editor, None, &row, "created").await?;
     Ok(row)
 }
 
 /// Atomically create rows for HTTP bulk create or an already decoded import.
-pub async fn create_rows(
-    editor: &Editor<'_>,
-    table: Uuid,
-    rows: Vec<Cells>,
-) -> Result<Vec<DataTableRow>> {
+pub async fn create_rows(editor: &Editor<'_>, table: Uuid, rows: Vec<Cells>) -> Result<Vec<DataTableRow>> {
     let scope = editor.scope();
     WorkspaceScope::transaction(|| {
         Box::pin(async {
@@ -219,20 +198,9 @@ pub async fn create_rows(
     .await
 }
 
-pub(super) async fn insert_locked(
-    editor: &Editor<'_>,
-    table: Uuid,
-    data: Cells,
-) -> Result<DataTableRow> {
+pub(super) async fn insert_locked(editor: &Editor<'_>, table: Uuid, data: Cells) -> Result<DataTableRow> {
     validate_cells(editor.scope(), table, &data).await?;
-    let row = repository::insert_row(
-        editor.scope(),
-        table,
-        Value::Object(data),
-        Some(editor.actor),
-        now(),
-    )
-    .await?;
+    let row = repository::insert_row(editor.scope(), table, Value::Object(data), Some(editor.actor), now()).await?;
     version_and_event(editor, None, &row, "created").await?;
     Ok(row)
 }
@@ -260,8 +228,7 @@ pub async fn update_row(
             };
             next.extend(data);
             if let RowBase::Version(version) = base {
-                let stale =
-                    stale_columns(scope, &row, &next, version, editor.run.is_some()).await?;
+                let stale = stale_columns(scope, &row, &next, version, editor.run.is_some()).await?;
                 if !stale.is_empty() {
                     return Err(laravel::Error::new(
                         StatusCode::PRECONDITION_FAILED,
@@ -310,12 +277,7 @@ pub async fn trash_rows(editor: &Editor<'_>, table: Uuid, ids: &[Uuid]) -> Resul
     .await
 }
 
-async fn change_trash(
-    editor: &Editor<'_>,
-    table: Uuid,
-    id: Uuid,
-    trashed: bool,
-) -> Result<DataTableRow> {
+async fn change_trash(editor: &Editor<'_>, table: Uuid, id: Uuid, trashed: bool) -> Result<DataTableRow> {
     WorkspaceScope::transaction(|| {
         Box::pin(async {
             repository::lock_table(editor.scope(), table).await?;
@@ -325,12 +287,7 @@ async fn change_trash(
     .await
 }
 
-async fn change_trash_locked(
-    editor: &Editor<'_>,
-    table: Uuid,
-    id: Uuid,
-    trashed: bool,
-) -> Result<DataTableRow> {
+async fn change_trash_locked(editor: &Editor<'_>, table: Uuid, id: Uuid, trashed: bool) -> Result<DataTableRow> {
     let scope = editor.scope();
     let row = repository::row(scope, table, id, !trashed).await?;
     editor.authorize(
@@ -389,11 +346,7 @@ pub(super) async fn version_and_event(
         _ => "table.row.restored",
     };
     editor
-        .emit(
-            event,
-            format!("tables/{}/rows/{}", row.table_id, row.id),
-            "internal",
-        )
+        .emit(event, format!("tables/{}/rows/{}", row.table_id, row.id), "internal")
         .await
 }
 
@@ -412,22 +365,14 @@ pub(crate) async fn import_rows(
             editor.authorize(table.to_string(), ActionClass::ReversibleEdit)?;
             let columns = repository::columns(scope, table).await?;
             let rows = super::transfer::import_cells(format, bytes, &columns)?;
-            let ids: std::collections::BTreeSet<_> =
-                columns.iter().map(|column| column.id.to_string()).collect();
+            let ids: std::collections::BTreeSet<_> = columns.iter().map(|column| column.id.to_string()).collect();
             let mut count = 0;
             for data in rows {
                 let data = data?;
                 if !data.keys().all(|id| ids.contains(id)) {
                     return Err(laravel::abort(404));
                 }
-                let row = repository::insert_row(
-                    scope,
-                    table,
-                    Value::Object(data),
-                    Some(editor.actor),
-                    now(),
-                )
-                .await?;
+                let row = repository::insert_row(scope, table, Value::Object(data), Some(editor.actor), now()).await?;
                 version_and_event(editor, None, &row, "created").await?;
                 count += 1;
             }

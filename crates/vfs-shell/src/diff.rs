@@ -57,10 +57,7 @@ impl<'a> Lines<'a> {
         } else {
             (vec_lines(text), false)
         };
-        Self {
-            text,
-            final_newline,
-        }
+        Self { text, final_newline }
     }
 
     fn with_prefix(&self, out: &mut Vec<u8>, prefix: &[u8], index: usize) {
@@ -116,10 +113,7 @@ impl<'a> LineDiff<'a> {
                 position(&deleted, &self.edits[..range.start], Edit::left),
                 deleted.len(),
             );
-            let right = normal_range(
-                position(&added, &self.edits[..range.start], Edit::right),
-                added.len(),
-            );
+            let right = normal_range(position(&added, &self.edits[..range.start], Edit::right), added.len());
             let kind = if deleted.is_empty() {
                 'a'
             } else if added.is_empty() {
@@ -153,14 +147,8 @@ impl<'a> LineDiff<'a> {
             let hunk = &self.edits[range.clone()];
             let left: Vec<_> = hunk.iter().filter_map(|edit| edit.left()).collect();
             let right: Vec<_> = hunk.iter().filter_map(|edit| edit.right()).collect();
-            let left = unified_range(
-                position(&left, &self.edits[..range.start], Edit::left),
-                left.len(),
-            );
-            let right = unified_range(
-                position(&right, &self.edits[..range.start], Edit::right),
-                right.len(),
-            );
+            let left = unified_range(position(&left, &self.edits[..range.start], Edit::left), left.len());
+            let right = unified_range(position(&right, &self.edits[..range.start], Edit::right), right.len());
             output.extend(format!("@@ -{left} +{right} @@\n").bytes());
             for &edit in hunk {
                 match edit {
@@ -197,11 +185,7 @@ impl<'a> LineDiff<'a> {
     }
 
     fn push_hunk(&self, ranges: &mut Vec<Range<usize>>, first: usize, last: usize, context: usize) {
-        let range = first.saturating_sub(context)
-            ..last
-                .saturating_add(context)
-                .saturating_add(1)
-                .min(self.edits.len());
+        let range = first.saturating_sub(context)..last.saturating_add(context).saturating_add(1).min(self.edits.len());
         if self.options.ignore_blank_lines
             && self.edits[range.clone()].iter().all(|edit| match *edit {
                 Edit::Equal(_, _) => true,
@@ -275,9 +259,10 @@ fn keys(lines: &Lines<'_>, options: DiffOptions, tag_eof: bool) -> Vec<Vec<u8>> 
                         in_space = false;
                     }
                 }
-                while key.last().is_some_and(|byte| {
-                    matches!(byte, b' ' | b'\t' | b'\n' | b'\r' | b'\0' | b'\x0b')
-                }) {
+                while key
+                    .last()
+                    .is_some_and(|byte| matches!(byte, b' ' | b'\t' | b'\n' | b'\r' | b'\0' | b'\x0b'))
+                {
                     key.pop();
                 }
             } else {
@@ -293,14 +278,8 @@ fn keys(lines: &Lines<'_>, options: DiffOptions, tag_eof: bool) -> Vec<Vec<u8>> 
 
 /// Ignore common prefix/suffix and lines present only on one side before
 /// running Myers. Reinsert unmatched gaps in deletion-then-insertion order.
-fn edit_script(
-    left: &Lines<'_>,
-    right: &Lines<'_>,
-    options: DiffOptions,
-) -> Result<Vec<Edit>, ShellError> {
-    let tag_eof = left.final_newline != right.final_newline
-        && !left.text.is_empty()
-        && !right.text.is_empty();
+fn edit_script(left: &Lines<'_>, right: &Lines<'_>, options: DiffOptions) -> Result<Vec<Edit>, ShellError> {
+    let tag_eof = left.final_newline != right.final_newline && !left.text.is_empty() && !right.text.is_empty();
     let a = keys(left, options, tag_eof);
     let b = keys(right, options, tag_eof);
     let prefix = a.iter().zip(&b).take_while(|(a, b)| a == b).count();
@@ -346,10 +325,7 @@ fn edit_script(
 
 /// Compute only matched pairs. Frontier cells use u32 to keep the same memory
 /// cap as the PHP packed trace. Each new frontier is checked before allocation.
-fn myers(
-    a: &[(usize, &Vec<u8>)],
-    b: &[(usize, &Vec<u8>)],
-) -> Result<Vec<(usize, usize)>, ShellError> {
+fn myers(a: &[(usize, &Vec<u8>)], b: &[(usize, &Vec<u8>)]) -> Result<Vec<(usize, usize)>, ShellError> {
     if a.is_empty() || b.is_empty() {
         return Ok(Vec::new());
     }
@@ -426,11 +402,7 @@ fn backtrack(trace: &[Vec<u32>], mut x: i64, mut y: i64) -> Vec<(usize, usize)> 
         let d = step as i64;
         let k = x - y;
         let (left, right) = (traced(frontier, d, k - 1), traced(frontier, d, k + 1));
-        let prev_k = if move_down(k, d, left, right) {
-            k + 1
-        } else {
-            k - 1
-        };
+        let prev_k = if move_down(k, d, left, right) { k + 1 } else { k - 1 };
         let prev_x = traced(frontier, d, prev_k).unwrap_or(0);
         let prev_y = prev_x - prev_k;
         while x > prev_x && y > prev_y {

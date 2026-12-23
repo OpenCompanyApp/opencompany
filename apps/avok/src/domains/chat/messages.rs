@@ -22,8 +22,7 @@ use crate::{
 };
 
 use super::{
-    ChatAccess, MentionCandidate, MessageDraft, access::require_id, invalid,
-    mentioned_participants, not_found,
+    ChatAccess, MentionCandidate, MessageDraft, access::require_id, invalid, mentioned_participants, not_found,
 };
 
 /// Authenticated human or trusted runtime posting subject. Runtime callers pass
@@ -57,28 +56,17 @@ pub async fn post_message(
     draft: MessageDraft<'_>,
 ) -> laravel::Result<Message> {
     let (access, kind, run_id, on_behalf_of) = match actor {
-        MessageActor::Human {
-            workspace,
-            principal,
-        } => (
+        MessageActor::Human { workspace, principal } => (
             ChatAccess::human(workspace, principal.id()),
             ActorType::Human,
             None,
             None,
         ),
-        MessageActor::VerifiedHuman {
-            workspace,
-            actor_id,
-        } => {
+        MessageActor::VerifiedHuman { workspace, actor_id } => {
             if !workspace.facts().actors.contains_key(actor_id) {
                 return Err(not_found());
             }
-            (
-                ChatAccess::human(workspace, actor_id),
-                ActorType::Human,
-                None,
-                None,
-            )
+            (ChatAccess::human(workspace, actor_id), ActorType::Human, None, None)
         }
         MessageActor::Agent {
             workspace,
@@ -109,9 +97,7 @@ pub async fn post_message(
                         && run.on_behalf_of_user_id.as_deref() == on_behalf_of
                 })
                 .ok_or_else(not_found)?;
-            if let Some(message) =
-                chat::message_for_run(scope, channel_id, access.actor_id(), run_id).await?
-            {
+            if let Some(message) = chat::message_for_run(scope, channel_id, access.actor_id(), run_id).await? {
                 return Ok(message);
             }
             Some(Causality::from_event(
@@ -153,10 +139,7 @@ pub async fn post_message(
             &access,
             &message,
             kind,
-            MessageChange::Posted {
-                mentions,
-                causality,
-            },
+            MessageChange::Posted { mentions, causality },
         )
         .await?;
         Ok(message)
@@ -187,10 +170,7 @@ async fn resolve_mentions(
         .collect();
     let matches = mentioned_participants(content, sender.actor_id(), &candidates);
     let mut recipients = Vec::new();
-    for person in people
-        .iter()
-        .filter(|person| matches.contains(&person.id.as_str()))
-    {
+    for person in people.iter().filter(|person| matches.contains(&person.id.as_str())) {
         let readable = if person.kind == "agent" {
             ChatAccess::for_agent(scope, &person.id, None)
                 .await
@@ -199,17 +179,12 @@ async fn resolve_mentions(
             AuthorizedWorkspace::read_for_human(&person.id, scope.id())
                 .await
                 .and_then(|workspace| {
-                    ChatAccess::human(&workspace, &person.id)
-                        .require_read(channel_id, channel.clone())
+                    ChatAccess::human(&workspace, &person.id).require_read(channel_id, channel.clone())
                 })
         };
         match readable {
             Ok(()) => recipients.push(person.id.clone()),
-            Err(error)
-                if matches!(
-                    error.status(),
-                    StatusCode::NOT_FOUND | StatusCode::FORBIDDEN
-                ) => {}
+            Err(error) if matches!(error.status(), StatusCode::NOT_FOUND | StatusCode::FORBIDDEN) => {}
             Err(error) => return Err(error),
         }
     }
@@ -219,11 +194,7 @@ async fn resolve_mentions(
 
 /// Return a message from a readable channel. A visible channel never exposes
 /// messages from other channels through their stable IDs.
-pub async fn get_message(
-    access: &ChatAccess<'_>,
-    channel_id: &str,
-    id: &str,
-) -> laravel::Result<Message> {
+pub async fn get_message(access: &ChatAccess<'_>, channel_id: &str, id: &str) -> laravel::Result<Message> {
     access.readable_channel(channel_id).await?;
     get_live(access.scope(), channel_id, id).await
 }
@@ -270,10 +241,7 @@ pub async fn search_messages(
     cursor: Option<&str>,
 ) -> laravel::Result<laravel::pagination::CursorPaginator<Message>> {
     if text.trim().is_empty() || text.contains('\0') || text.chars().count() > 255 {
-        return Err(invalid(
-            "q",
-            "Enter a search term of at most 255 characters.",
-        ));
+        return Err(invalid("q", "Enter a search term of at most 255 characters."));
     }
     let readable = access
         .readable_channels(None, None)
@@ -321,14 +289,7 @@ pub async fn edit_message(
         }
         chat::edit_message(scope, id, content, Timestamp::now()).await?;
         let message = get_live(scope, channel_id, id).await?;
-        append_change(
-            events,
-            access,
-            &message,
-            ActorType::Human,
-            MessageChange::Edited,
-        )
-        .await?;
+        append_change(events, access, &message, ActorType::Human, MessageChange::Edited).await?;
         Ok(message)
     })
     .await
@@ -351,14 +312,7 @@ pub async fn delete_message(
             Context::None,
         )?;
         chat::trash_message(scope, id, access.actor_id(), Timestamp::now()).await?;
-        append_change(
-            events,
-            access,
-            &message,
-            ActorType::Human,
-            MessageChange::Deleted,
-        )
-        .await
+        append_change(events, access, &message, ActorType::Human, MessageChange::Deleted).await
     })
     .await
 }
@@ -379,8 +333,7 @@ pub async fn add_reaction(
         let (_, facts) = access.lock_readable(channel_id).await?;
         access.require_post(channel_id, facts)?;
         let message = get_live(scope, channel_id, id).await?;
-        if let Some(reaction) = chat::reaction_by_emoji(scope, id, access.actor_id(), emoji).await?
-        {
+        if let Some(reaction) = chat::reaction_by_emoji(scope, id, access.actor_id(), emoji).await? {
             return Ok(reaction);
         }
         let reaction = chat::insert_reaction(scope, id, access.actor_id(), emoji)
@@ -412,15 +365,10 @@ pub async fn remove_reaction(
     chat::transaction(|| async {
         let (_, facts) = access.lock_readable(channel_id).await?;
         let message = get_live(scope, channel_id, id).await?;
-        let reaction = chat::reaction(scope, id, reaction_id)
-            .await?
-            .ok_or_else(not_found)?;
+        let reaction = chat::reaction(scope, id, reaction_id).await?.ok_or_else(not_found)?;
         access.authorize(
             "message.reaction.remove",
-            Some((
-                reaction_id,
-                ResourceKind::Reaction(owned(&reaction.user_id, facts)),
-            )),
+            Some((reaction_id, ResourceKind::Reaction(owned(&reaction.user_id, facts)))),
             Context::None,
         )?;
         chat::drop_reaction(scope, reaction_id).await?;
@@ -452,21 +400,9 @@ pub async fn pin_message(
         if message.is_pinned == pinned {
             return Ok(message);
         }
-        chat::set_pin(
-            scope,
-            id,
-            pinned.then(|| (access.actor_id(), Timestamp::now())),
-        )
-        .await?;
+        chat::set_pin(scope, id, pinned.then(|| (access.actor_id(), Timestamp::now()))).await?;
         let message = get_live(scope, channel_id, id).await?;
-        append_change(
-            events,
-            access,
-            &message,
-            ActorType::Human,
-            MessageChange::Pin(pinned),
-        )
-        .await?;
+        append_change(events, access, &message, ActorType::Human, MessageChange::Pin(pinned)).await?;
         Ok(message)
     })
     .await
@@ -474,9 +410,7 @@ pub async fn pin_message(
 
 async fn get_live(scope: &WorkspaceScope, channel_id: &str, id: &str) -> laravel::Result<Message> {
     require_id(id)?;
-    chat::message(scope, channel_id, id)
-        .await?
-        .ok_or_else(not_found)
+    chat::message(scope, channel_id, id).await?.ok_or_else(not_found)
 }
 
 fn owned(owner: &str, channel: ChannelFacts) -> OwnedChannelItem {
@@ -508,16 +442,11 @@ async fn append_change(
     change: MessageChange<'_>,
 ) -> laravel::Result<()> {
     let (causality, recipients) = match &change {
-        MessageChange::Posted {
-            causality,
-            mentions,
-        } => (*causality, participants(access.scope(), mentions).await?),
+        MessageChange::Posted { causality, mentions } => (*causality, participants(access.scope(), mentions).await?),
         _ => (None, Vec::new()),
     };
     let (event_type, mut payload) = match change {
-        MessageChange::Posted { mentions, .. } => {
-            ("message.posted", json!({"mention_ids": mentions}))
-        }
+        MessageChange::Posted { mentions, .. } => ("message.posted", json!({"mention_ids": mentions})),
         MessageChange::Deleted => ("message.deleted", json!({})),
         MessageChange::Edited => ("message.updated", json!({"change": "edited"})),
         MessageChange::ReactionAdded(id) => (
@@ -528,10 +457,7 @@ async fn append_change(
             "message.updated",
             json!({"change": "reaction_removed", "reaction_id": id}),
         ),
-        MessageChange::Pin(pinned) => (
-            "message.updated",
-            json!({"change": "pin", "pinned": pinned}),
-        ),
+        MessageChange::Pin(pinned) => ("message.updated", json!({"change": "pin", "pinned": pinned})),
     };
     let channel_id = stream_name::<opencompany_stream::Id>(&message.channel_id)?;
     payload["channel_id"] = json!(message.channel_id);
@@ -550,10 +476,7 @@ async fn append_change(
     );
     event.route = Some(EventRoute::Message { channel_id });
     event.subject = Some(message.id.clone());
-    if let Some(mentions) = payload
-        .as_object_mut()
-        .and_then(|object| object.remove("mention_ids"))
-    {
+    if let Some(mentions) = payload.as_object_mut().and_then(|object| object.remove("mention_ids")) {
         event.payload = Some(json!({"mention_ids": mentions}));
     }
     event.public_payload = Some(payload);

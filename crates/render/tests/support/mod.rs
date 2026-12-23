@@ -17,8 +17,7 @@ use roxmltree::Document;
 /// The namespace of the body text in a `.docx` file.
 pub const WORD_NS: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 /// The namespace of a drawing's extent in a `.docx` file.
-pub const DRAWING_NS: &str =
-    "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+pub const DRAWING_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
 /// English metric units per pixel at 96 dots per inch.
 pub const EMU_PER_PX: u64 = 9525;
 
@@ -160,10 +159,7 @@ pub fn pdf_fonts(bytes: &[u8]) -> Vec<String> {
         if is_font {
             let name = String::from_utf8_lossy(&name).into_owned();
             // Subset fonts are prefixed with six letters and a plus sign.
-            fonts.push(
-                name.split_once('+')
-                    .map_or(name.clone(), |(_, rest)| rest.to_owned()),
-            );
+            fonts.push(name.split_once('+').map_or(name.clone(), |(_, rest)| rest.to_owned()));
         }
     }
     fonts.sort();
@@ -236,9 +232,7 @@ pub fn docx_blocks(bytes: &[u8]) -> Vec<Block> {
 }
 
 fn paragraph(node: roxmltree::Node<'_, '_>) -> Block {
-    let property = node
-        .children()
-        .find(|child| child.has_tag_name((WORD_NS, "pPr")));
+    let property = node.children().find(|child| child.has_tag_name((WORD_NS, "pPr")));
     let style = property
         .and_then(|property| {
             property
@@ -247,11 +241,8 @@ fn paragraph(node: roxmltree::Node<'_, '_>) -> Block {
         })
         .and_then(|style| style.attribute((WORD_NS, "val")))
         .map(str::to_owned);
-    let numbering = property.and_then(|property| {
-        property
-            .children()
-            .find(|child| child.has_tag_name((WORD_NS, "numPr")))
-    });
+    let numbering =
+        property.and_then(|property| property.children().find(|child| child.has_tag_name((WORD_NS, "numPr"))));
     let attribute = |parent: Option<roxmltree::Node<'_, '_>>, name: &str| {
         parent?
             .children()
@@ -268,8 +259,7 @@ fn paragraph(node: roxmltree::Node<'_, '_>) -> Block {
         )
     });
     let page_break = node.descendants().any(|descendant| {
-        descendant.has_tag_name((WORD_NS, "br"))
-            && descendant.attribute((WORD_NS, "type")) == Some("page")
+        descendant.has_tag_name((WORD_NS, "br")) && descendant.attribute((WORD_NS, "type")) == Some("page")
     });
     let picture = node
         .descendants()
@@ -368,18 +358,14 @@ pub fn docx_core(bytes: &[u8]) -> BTreeMap<String, String> {
 /// Dates and times come back as ISO 8601 text, formulas as their stored
 /// result, empty cells as `null`.
 pub fn xlsx_sheets(bytes: &[u8]) -> serde_json::Value {
-    let mut workbook =
-        calamine::open_workbook_auto_from_rs(Cursor::new(bytes)).expect("an xlsx file");
+    let mut workbook = calamine::open_workbook_auto_from_rs(Cursor::new(bytes)).expect("an xlsx file");
     let mut sheets = Vec::new();
     for index in 0..workbook.sheet_names().len() {
         let range = workbook
             .worksheet_range_at(index)
             .expect("a sheet")
             .expect("the sheet's cells");
-        let rows: Vec<Vec<serde_json::Value>> = range
-            .rows()
-            .map(|row| row.iter().map(cell_value).collect())
-            .collect();
+        let rows: Vec<Vec<serde_json::Value>> = range.rows().map(|row| row.iter().map(cell_value).collect()).collect();
         sheets.push(serde_json::json!({ "name": workbook.sheet_names()[index], "rows": rows }));
     }
     serde_json::Value::Array(sheets)

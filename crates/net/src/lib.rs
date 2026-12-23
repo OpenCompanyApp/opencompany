@@ -147,9 +147,7 @@ pub use addr::{AddressClass, classify, is_global};
 pub use client::{CappedBody, CappedResponse, Fetched, RequestBuilder, SafeClient, policy_denial};
 pub use error::{ConfigError, DeniedAddress, Error, Reason, TransportError, TransportKind};
 pub use policy::{Allowlist, AllowlistEntry, MAX_URL_LEN, NetPolicy, PortPolicy, RedirectPolicy};
-pub use resolve::{
-    HickoryLookup, Lookup, LookupFuture, ResolveFailure, SafeResolver, StaticLookup,
-};
+pub use resolve::{HickoryLookup, Lookup, LookupFuture, ResolveFailure, SafeResolver, StaticLookup};
 
 // Re-exported so callers do not need a direct `reqwest` dependency for the types the client
 // hands out. The workspace pins one `reqwest` (0.13); this is that one.

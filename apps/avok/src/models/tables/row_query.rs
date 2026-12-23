@@ -136,17 +136,11 @@ impl RowFilter {
             }
             CellTest::Number(comparison, value) => {
                 let cell = cells::number(column);
-                (
-                    comparison.apply(cell.clone(), value.into_expr()),
-                    Some(cell),
-                )
+                (comparison.apply(cell.clone(), value.into_expr()), Some(cell))
             }
             CellTest::Date(comparison, value) => {
                 let cell = cells::date(column);
-                (
-                    comparison.apply(cell.clone(), value.into_expr()),
-                    Some(cell),
-                )
+                (comparison.apply(cell.clone(), value.into_expr()), Some(cell))
             }
             CellTest::Checked => (cells::checked(column).into(), None),
             CellTest::OneOf(options) => {
@@ -165,11 +159,7 @@ impl RowFilter {
 }
 
 /// Test each option of a list cell and join the results.
-fn has_options(
-    column: Uuid,
-    options: &[String],
-    join: fn(Condition, Condition) -> Condition,
-) -> Result<Condition> {
+fn has_options(column: Uuid, options: &[String], join: fn(Condition, Condition) -> Condition) -> Result<Condition> {
     let tests = options
         .iter()
         .map(|option| cells::has_option(column, option))
@@ -256,11 +246,8 @@ impl RowQuery {
         cursor: Option<RowCursor>,
         limit: u32,
     ) -> Result<Page<DataTableRow>> {
-        let fingerprint =
-            URL_SAFE_NO_PAD.encode(&Sha256::digest(serde_json::to_vec(&(table, self))?)[..12]);
-        let position = cursor
-            .map(|cursor| self.position(cursor, &fingerprint))
-            .transpose()?;
+        let fingerprint = URL_SAFE_NO_PAD.encode(&Sha256::digest(serde_json::to_vec(&(table, self))?)[..12]);
+        let position = cursor.map(|cursor| self.position(cursor, &fingerprint)).transpose()?;
         let mut keys: Vec<_> = self.sorts.iter().map(RowSort::key).collect();
         keys.extend([
             OrderKey::new(DataTableRow::created_on.expr(), true),
@@ -287,9 +274,8 @@ impl RowQuery {
     fn position(&self, cursor: RowCursor, fingerprint: &str) -> Result<Position> {
         // A client can edit its cursor, so check what SQL would fail to cast.
         let readable = |(sort, text): (&RowSort, &Option<String>)| {
-            text.as_ref().is_none_or(|text| {
-                !text.contains('\0') && (!matches!(sort.kind, SortKind::Number) || is_number(text))
-            })
+            text.as_ref()
+                .is_none_or(|text| !text.contains('\0') && (!matches!(sort.kind, SortKind::Number) || is_number(text)))
         };
         if cursor.query != fingerprint
             || cursor.cells.len() != self.sorts.len()
@@ -309,10 +295,7 @@ impl RowQuery {
             .zip(&cursor.cells)
             .map(|(sort, text)| text.as_deref().map(|text| sort.value(text)))
             .collect();
-        values.extend([
-            cursor.created_at.map(IntoExpr::into_expr),
-            Some(cursor.id.into_expr()),
-        ]);
+        values.extend([cursor.created_at.map(IntoExpr::into_expr), Some(cursor.id.into_expr())]);
         Ok(Position {
             values,
             backward: cursor.backward,

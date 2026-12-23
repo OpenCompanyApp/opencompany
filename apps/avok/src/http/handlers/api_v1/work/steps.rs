@@ -152,11 +152,7 @@ pub(crate) async fn complete(
     write(&access, path, None, None, true).await
 }
 
-async fn resolve(
-    access: &WorkAccess<'_>,
-    task: Uuid,
-    step: Uuid,
-) -> laravel::Result<(RunTask, ToolStep)> {
+async fn resolve(access: &WorkAccess<'_>, task: Uuid, step: Uuid) -> laravel::Result<(RunTask, ToolStep)> {
     let task = tasks::visible(access, task).await?;
     let row = repository::step(access.scope(), task.id, step)
         .await?

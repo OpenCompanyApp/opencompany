@@ -85,11 +85,7 @@ pub fn round(value: f64) -> f64 {
     if !value.is_finite() || value == 0.0 || value == value.trunc() {
         return value;
     }
-    let integral = if value >= 0.0 {
-        value.floor()
-    } else {
-        value.ceil()
-    };
+    let integral = if value >= 0.0 { value.floor() } else { value.ceil() };
     if integral.abs() >= 1e16 {
         return value;
     }
@@ -262,11 +258,7 @@ fn encode_value(value: &Value, style: JsonStyle, out: &mut String) {
                 // PHP decodes `{}` to an empty array, which encodes as `[]`.
                 out.push_str("[]");
             } else {
-                encode_entries(
-                    map.iter().map(|(key, value)| (key.as_str(), value)),
-                    style,
-                    out,
-                );
+                encode_entries(map.iter().map(|(key, value)| (key.as_str(), value)), style, out);
             }
         }
     }
@@ -278,10 +270,7 @@ pub fn format_number(number: &Number) -> String {
     if let Some(integer) = number.as_i64() {
         return integer.to_string();
     }
-    number
-        .as_f64()
-        .map(format_float)
-        .unwrap_or_else(|| number.to_string())
+    number.as_f64().map(format_float).unwrap_or_else(|| number.to_string())
 }
 
 /// Formats a finite float the way PHP's `json_encode()` and `(string)` casts
@@ -380,15 +369,10 @@ fn push_unicode_escape(out: &mut String, unit: u16) {
 /// stable insertion sort PHP uses for arrays of up to sixteen keys instead of
 /// a sort that requires a total order.
 pub fn ksort(map: &Map<String, Value>) -> Vec<(&str, &Value)> {
-    let mut entries: Vec<(&str, &Value)> = map
-        .iter()
-        .map(|(key, value)| (key.as_str(), value))
-        .collect();
+    let mut entries: Vec<(&str, &Value)> = map.iter().map(|(key, value)| (key.as_str(), value)).collect();
     for index in 1..entries.len() {
         let mut current = index;
-        while current > 0
-            && compare_keys(entries[current - 1].0, entries[current].0) == Ordering::Greater
-        {
+        while current > 0 && compare_keys(entries[current - 1].0, entries[current].0) == Ordering::Greater {
             entries.swap(current - 1, current);
             current -= 1;
         }
@@ -447,9 +431,7 @@ fn smart_strcmp(left: &str, right: &str) -> Ordering {
                 value: b,
                 overflow: second,
             }),
-        ) if a == b && (first != 0 && first == second || a.is_infinite()) => {
-            left.as_bytes().cmp(right.as_bytes())
-        }
+        ) if a == b && (first != 0 && first == second || a.is_infinite()) => left.as_bytes().cmp(right.as_bytes()),
         (Some(a), Some(b)) => a.compare(b),
         _ => left.as_bytes().cmp(right.as_bytes()),
     }
@@ -460,11 +442,7 @@ fn partial_cmp(a: f64, b: f64) -> Ordering {
 }
 
 fn sign_order(sign: i8) -> Ordering {
-    if sign > 0 {
-        Ordering::Greater
-    } else {
-        Ordering::Less
-    }
+    if sign > 0 { Ordering::Greater } else { Ordering::Less }
 }
 
 /// The PHP value of a numeric string, as `_is_numeric_string_ex()` classifies it.
@@ -501,10 +479,7 @@ const LONG_MIN_MAGNITUDE: u128 = 9_223_372_036_854_775_808;
 fn numeric_string(text: &str) -> Option<Numeric> {
     let bytes = text.as_bytes();
     let mut position = 0;
-    while bytes
-        .get(position)
-        .is_some_and(|byte| SPACE_BYTES.contains(byte))
-    {
+    while bytes.get(position).is_some_and(|byte| SPACE_BYTES.contains(byte)) {
         position += 1;
     }
     let negative = match bytes.get(position) {
@@ -554,10 +529,7 @@ fn numeric_string(text: &str) -> Option<Numeric> {
     if integer_digits == 0 && fraction_digits == 0 {
         return None;
     }
-    while bytes
-        .get(position)
-        .is_some_and(|byte| SPACE_BYTES.contains(byte))
-    {
+    while bytes.get(position).is_some_and(|byte| SPACE_BYTES.contains(byte)) {
         position += 1;
     }
     if position != bytes.len() {
@@ -581,13 +553,7 @@ fn numeric_string(text: &str) -> Option<Numeric> {
     };
     if has_point || has_exponent {
         as_float(0)
-    } else if magnitude
-        <= if negative {
-            LONG_MIN_MAGNITUDE
-        } else {
-            LONG_MAX
-        }
-    {
+    } else if magnitude <= if negative { LONG_MIN_MAGNITUDE } else { LONG_MAX } {
         as_long()
     } else {
         as_float(if negative { -1 } else { 1 })
@@ -658,9 +624,6 @@ mod tests {
         );
         let list = serde_json::json!({"0": "a", "1": "b"});
         assert_eq!(json_encode(&list, JsonStyle::Unescaped), r#"["a","b"]"#);
-        assert_eq!(
-            json_encode(&serde_json::json!({}), JsonStyle::Unescaped),
-            "[]"
-        );
+        assert_eq!(json_encode(&serde_json::json!({}), JsonStyle::Unescaped), "[]");
     }
 }

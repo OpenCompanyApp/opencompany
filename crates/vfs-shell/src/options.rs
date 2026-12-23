@@ -54,9 +54,7 @@ pub fn parse_options<'a>(
         if options_done || is_literal || word == "-" || !word.starts_with('-') {
             options.operands.push(word);
             options.operand_literal.push(is_literal);
-            options
-                .operand_glob
-                .push(glob.get(index).copied().unwrap_or(false));
+            options.operand_glob.push(glob.get(index).copied().unwrap_or(false));
             continue;
         }
         if word == "--" {
@@ -70,17 +68,13 @@ pub fn parse_options<'a>(
         } else {
             (word.as_str(), None)
         };
-        let alias = spec
-            .long_aliases
-            .get(key)
-            .and_then(serde_json::Value::as_str);
+        let alias = spec.long_aliases.get(key).and_then(serde_json::Value::as_str);
         let canonical = alias.unwrap_or(key);
         if alias.is_some() && inline.is_none() && contains(&spec.short_flags, canonical) {
             options.flags.insert(canonical);
             continue;
         }
-        if contains(&spec.value_options, canonical) && (alias.is_some() || !short_value(canonical))
-        {
+        if contains(&spec.value_options, canonical) && (alias.is_some() || !short_value(canonical)) {
             let value = inline
                 .or_else(|| pending.next().map(|(_, arg)| arg.as_str()))
                 .ok_or_else(|| missing_value(name, canonical))?;
@@ -134,9 +128,8 @@ fn numeric_shorthand(word: &str) -> Option<&str> {
     let value = word.strip_prefix('-')?;
     let digits = value.bytes().take_while(u8::is_ascii_digit).count();
     let suffix = &value[digits..];
-    (digits > 0
-        && (suffix.is_empty() || suffix.len() == 1 && suffix.as_bytes()[0].is_ascii_alphabetic()))
-    .then_some(value)
+    (digits > 0 && (suffix.is_empty() || suffix.len() == 1 && suffix.as_bytes()[0].is_ascii_alphabetic()))
+        .then_some(value)
 }
 
 fn short_value(spelling: &str) -> bool {

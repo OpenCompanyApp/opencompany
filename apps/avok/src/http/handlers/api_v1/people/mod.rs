@@ -38,9 +38,7 @@ pub(crate) async fn list(
 ) -> laravel::Result<Json<CursorPage<Person>>> {
     let (limit, cursor) = query.validate()?;
     let rows = directory::page(workspace.scope(), cursor.as_ref(), limit + 1).await?;
-    Ok(Json(page(rows, cursor.as_ref(), limit, |row| {
-        (&row.name, &row.id)
-    })?))
+    Ok(Json(page(rows, cursor.as_ref(), limit, |row| (&row.name, &row.id))?))
 }
 
 /// Resolve the requested person only through their tenant membership.
@@ -65,8 +63,7 @@ pub(crate) async fn presence(
     gateway: Inject<Gateway>,
     body: Result<axum::Json<PresenceInput>, axum::extract::rejection::JsonRejection>,
 ) -> laravel::Result<NoContent> {
-    let axum::Json(body) =
-        body.map_err(|_| crate::domains::chat::invalid("presence", "Supply a presence status."))?;
+    let axum::Json(body) = body.map_err(|_| crate::domains::chat::invalid("presence", "Supply a presence status."))?;
     people::heartbeat(&gateway, &workspace, &principal, &body.presence).await?;
     Ok(NoContent)
 }

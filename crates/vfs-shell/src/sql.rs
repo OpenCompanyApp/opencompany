@@ -28,9 +28,7 @@ pub struct SqlArgs<'a> {
 impl<'a> SqlArgs<'a> {
     /// Validate argument shape without consulting storage or a query engine.
     pub fn parse(mut argv: &'a [String]) -> Result<Self, ShellError> {
-        let error = || {
-            ShellError::invalid("Usage: sql [--format table|csv|json] [--into TABLE] \"SELECT …\".")
-        };
+        let error = || ShellError::invalid("Usage: sql [--format table|csv|json] [--into TABLE] \"SELECT …\".");
         let mut format = None;
         let mut into = None;
         while let Some((flag, rest)) = argv.split_first() {
@@ -66,11 +64,7 @@ impl<'a> SqlArgs<'a> {
             "json" => SqlOutputFormat::Json,
             _ => return Err(error()),
         };
-        Ok(Self {
-            query,
-            format,
-            into,
-        })
+        Ok(Self { query, format, into })
     }
 }
 

@@ -6,9 +6,7 @@ use laravel::{
     time::Timestamp,
 };
 
-use crate::models::workspace_scope::{
-    Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope,
-};
+use crate::models::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
 
 /// The global store's token row. Only the OAuth service decrypts its ciphertexts.
 #[derive(laravel::db::FromRow)]
@@ -65,11 +63,7 @@ pub(crate) async fn start_attempt(
 }
 
 /// Lock and resolve an active attempt under the owner and issuer checks.
-pub(crate) async fn active(
-    scope: &WorkspaceScope,
-    id: Uuid,
-    issuer: &str,
-) -> laravel::Result<DeviceAttempt> {
+pub(crate) async fn active(scope: &WorkspaceScope, id: Uuid, issuer: &str) -> laravel::Result<DeviceAttempt> {
     scope
         .lock::<DeviceAttempt>(id)
         .await?
@@ -78,11 +72,7 @@ pub(crate) async fn active(
 }
 
 /// Save the earliest time for the next provider poll.
-pub(crate) async fn defer(
-    scope: &WorkspaceScope,
-    id: Uuid,
-    next: Timestamp,
-) -> laravel::Result<()> {
+pub(crate) async fn defer(scope: &WorkspaceScope, id: Uuid, next: Timestamp) -> laravel::Result<()> {
     WorkspaceScope::update::<DeviceAttempt>(
         scope,
         id,

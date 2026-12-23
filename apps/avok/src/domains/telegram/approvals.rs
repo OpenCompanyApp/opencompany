@@ -5,9 +5,7 @@ use laravel::{
     str::Uuid,
     time::{Span, Timestamp},
 };
-use opencompany_channels::{
-    Actor, Button, ButtonAction, Card, CardKind, ConversationKind, Destination, RichText,
-};
+use opencompany_channels::{Actor, Button, ButtonAction, Card, CardKind, ConversationKind, Destination, RichText};
 use serde_json::json;
 
 use super::{
@@ -27,11 +25,7 @@ use crate::{
 
 /// Route parked approvals only to the private chat bound to the represented
 /// human. Group destinations cannot display or act on an approval.
-pub(crate) async fn notify(
-    scope: &WorkspaceScope,
-    run: &AgentRun,
-    approvals: &[Uuid],
-) -> laravel::Result<()> {
+pub(crate) async fn notify(scope: &WorkspaceScope, run: &AgentRun, approvals: &[Uuid]) -> laravel::Result<()> {
     let (Some(trigger), Some(channel), Some(human)) = (
         run.trigger_message_id.as_deref(),
         run.channel_id.as_deref(),
@@ -67,40 +61,66 @@ pub(crate) async fn notify(
     for id in approvals {
         let id_text = id.to_string();
         let key = format!("approval:{id}:{}", lane.id);
-        scope.serialize(async || {
-            if telegram::has_delivery(scope, &lane.integration_setting_id, &key).await? {
-                return Ok(());
-            }
-            let Some(row) = runtime::find_approval(scope, &id_text).await?
-                .filter(|row| row.is_open() && row.run_id() == Some(run.id)
-                    && row.channel_id.as_deref() == Some(channel))
-            else { return Ok(()) };
-            let expires = Timestamp::now() + Span::new().minutes(15);
-            let mut buttons = Vec::new();
-            if work::can_resolve(&workspace, human, &row).await? {
-                let mut actions = Vec::new();
-                for (label, decision) in [("Approve", "approved"), ("Reject", "rejected")] {
-                    let token = telegram::issue_approval(scope, &lane.integration_setting_id, *id,
-                        json!({"human": human, "external": external, "lane": lane.id, "decision": decision}),
-                        expires).await?;
-                    actions.push(Button { label: label.to_owned(), action: ButtonAction::Callback(format!("oa:{token}")) });
+        scope
+            .serialize(async || {
+                if telegram::has_delivery(scope, &lane.integration_setting_id, &key).await? {
+                    return Ok(());
                 }
-                buttons.push(actions);
-            }
-            let (_, slug) = global_tables::telegram_workspace_label(scope).await?;
-            let fallback_url = approval_url(&slug, &id_text);
-            deliver::record_approval(scope, &lane, &id_text, Card {
-                kind: CardKind::Approval {
-                    reason: "An agent stopped before a governed action.".to_owned(),
-                    source: "OpenCompany Work".to_owned(),
-                    expires_in: (!buttons.is_empty()).then(|| "15 minutes".into()),
-                },
-                title: work::redact(&row.title).chars().take(240).collect(),
-                fields: vec![],
-                body: RichText::text(work::redact(&row.description).chars().take(800).collect::<String>()),
-                buttons, fallback_url,
-            }, ReplyBinding { lane: lane.id, channel: channel.to_owned(), agent: run.agent_id.clone(), human: human.to_owned(), external: external.clone() }, expires).await
-        }).await?;
+                let Some(row) = runtime::find_approval(scope, &id_text).await?.filter(|row| {
+                    row.is_open() && row.run_id() == Some(run.id) && row.channel_id.as_deref() == Some(channel)
+                }) else {
+                    return Ok(());
+                };
+                let expires = Timestamp::now() + Span::new().minutes(15);
+                let mut buttons = Vec::new();
+                if work::can_resolve(&workspace, human, &row).await? {
+                    let mut actions = Vec::new();
+                    for (label, decision) in [("Approve", "approved"), ("Reject", "rejected")] {
+                        let token = telegram::issue_approval(
+                            scope,
+                            &lane.integration_setting_id,
+                            *id,
+                            json!({"human": human, "external": external, "lane": lane.id, "decision": decision}),
+                            expires,
+                        )
+                        .await?;
+                        actions.push(Button {
+                            label: label.to_owned(),
+                            action: ButtonAction::Callback(format!("oa:{token}")),
+                        });
+                    }
+                    buttons.push(actions);
+                }
+                let (_, slug) = global_tables::telegram_workspace_label(scope).await?;
+                let fallback_url = approval_url(&slug, &id_text);
+                deliver::record_approval(
+                    scope,
+                    &lane,
+                    &id_text,
+                    Card {
+                        kind: CardKind::Approval {
+                            reason: "An agent stopped before a governed action.".to_owned(),
+                            source: "OpenCompany Work".to_owned(),
+                            expires_in: (!buttons.is_empty()).then(|| "15 minutes".into()),
+                        },
+                        title: work::redact(&row.title).chars().take(240).collect(),
+                        fields: vec![],
+                        body: RichText::text(work::redact(&row.description).chars().take(800).collect::<String>()),
+                        buttons,
+                        fallback_url,
+                    },
+                    ReplyBinding {
+                        lane: lane.id,
+                        channel: channel.to_owned(),
+                        agent: run.agent_id.clone(),
+                        human: human.to_owned(),
+                        external: external.clone(),
+                    },
+                    expires,
+                )
+                .await
+            })
+            .await?;
     }
     Ok(())
 }
@@ -119,9 +139,7 @@ pub(super) async fn answer(
     let message = match response {
         Ok(true) => "Decision recorded.",
         Ok(false) => "This action is unavailable.",
-        Err(error) if matches!(error.status().as_u16(), 403 | 404 | 409 | 422) => {
-            "This action is unavailable."
-        }
+        Err(error) if matches!(error.status().as_u16(), 403 | 404 | 409 | 422) => "This action is unavailable.",
         Err(error) => return Err(error),
     };
     deliver::record_callback(scope, &connection.id, to, callback, message).await
@@ -157,14 +175,8 @@ async fn resolve(
         return Ok(false);
     };
     if payload["external"].as_str() != Some(&actor.id)
-        || payload["lane"]
-            .as_str()
-            .and_then(|id| Uuid::parse_str(id).ok())
-            != Some(lane.id)
-        || global_tables::telegram_identity(&actor.id)
-            .await?
-            .as_deref()
-            != Some(human)
+        || payload["lane"].as_str().and_then(|id| Uuid::parse_str(id).ok()) != Some(lane.id)
+        || global_tables::telegram_identity(&actor.id).await?.as_deref() != Some(human)
     {
         return Ok(false);
     }

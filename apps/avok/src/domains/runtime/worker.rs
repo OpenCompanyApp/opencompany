@@ -32,25 +32,15 @@ use super::{
 /// authorize channel and identity reads before providing the prompt frame.
 #[async_trait]
 pub trait RuntimeHost: ToolPolicy + ApprovalHook + DeltaSink {
-    async fn prepare(&self, scope: &WorkspaceScope, run: &AgentRun)
-    -> laravel::Result<PreparedRun>;
+    async fn prepare(&self, scope: &WorkspaceScope, run: &AgentRun) -> laravel::Result<PreparedRun>;
 
     /// Look for a committed response before opening a provider connection.
     /// The messenger adapter must scope this lookup by channel and run ID.
-    async fn delivered(
-        &self,
-        scope: &WorkspaceScope,
-        run: &AgentRun,
-    ) -> laravel::Result<Option<String>>;
+    async fn delivered(&self, scope: &WorkspaceScope, run: &AgentRun) -> laravel::Result<Option<String>>;
 
     /// Write or detect one correlated local chat response. Called within the
     /// completion transaction. Assigned tasks may complete without a message.
-    async fn deliver(
-        &self,
-        scope: &WorkspaceScope,
-        run: &AgentRun,
-        text: &str,
-    ) -> laravel::Result<()>;
+    async fn deliver(&self, scope: &WorkspaceScope, run: &AgentRun, text: &str) -> laravel::Result<()>;
 }
 
 /// Every physical job uses one contained workspace snapshot and one provider.
@@ -68,10 +58,7 @@ pub struct RuntimeWorker {
 }
 
 /// Build the assigned-task user block from its scoped, durable description.
-pub async fn assigned_task_message(
-    scope: &WorkspaceScope,
-    run: &AgentRun,
-) -> laravel::Result<Message> {
+pub async fn assigned_task_message(scope: &WorkspaceScope, run: &AgentRun) -> laravel::Result<Message> {
     runtime::task_prompt(scope, run).await.map(Message::user)
 }
 
@@ -84,10 +71,7 @@ pub struct ProcessAgentRun {
 
 impl ProcessAgentRun {
     /// Enqueue a response for a message already stored and authorized by chat.
-    pub async fn queue_chat(
-        scope: &WorkspaceScope,
-        trigger: &ChatTrigger<'_>,
-    ) -> laravel::Result<Uuid> {
+    pub async fn queue_chat(scope: &WorkspaceScope, trigger: &ChatTrigger<'_>) -> laravel::Result<Uuid> {
         let run = Self::plan_chat(scope, trigger).await?;
         Self::publish(scope, run).await?;
         Ok(run)
@@ -95,22 +79,14 @@ impl ProcessAgentRun {
 
     /// Create a response task and dispatch key in the caller's transaction.
     /// The caller can publish the queue delivery after the message commits.
-    pub(crate) async fn plan_chat(
-        scope: &WorkspaceScope,
-        trigger: &ChatTrigger<'_>,
-    ) -> laravel::Result<Uuid> {
+    pub(crate) async fn plan_chat(scope: &WorkspaceScope, trigger: &ChatTrigger<'_>) -> laravel::Result<Uuid> {
         let task = runtime::ensure_chat_task(scope, trigger).await?;
         runtime::ensure_run(scope, task, RunKind::Chat, Uuid::new_v4()).await
     }
 
     /// Resolve a task to its unique run, then dispatch a physical delivery.
     /// Calling again after an interrupted enqueue preserves logical identity.
-    pub async fn queue(
-        scope: &WorkspaceScope,
-        task: Uuid,
-        kind: RunKind,
-        dispatch_key: Uuid,
-    ) -> laravel::Result<Uuid> {
+    pub async fn queue(scope: &WorkspaceScope, task: Uuid, kind: RunKind, dispatch_key: Uuid) -> laravel::Result<Uuid> {
         let run = runtime::ensure_run(scope, task, kind, dispatch_key).await?;
         Self::publish(scope, run).await?;
         Ok(run)
@@ -186,10 +162,7 @@ impl ProcessAgentRun {
             return Ok(());
         };
         if run.kind == "routine_script" {
-            return Box::pin(crate::domains::routines::execution::run_script(
-                &scope, &run, lease,
-            ))
-            .await;
+            return Box::pin(crate::domains::routines::execution::run_script(&scope, &run, lease)).await;
         }
         let routine = run.kind == "routine_agent";
         if routine {
@@ -218,11 +191,10 @@ impl ProcessAgentRun {
             }
         };
         let gateway = laravel::resolve::<Gateway>().await?;
-        let (draft, preview) =
-            match crate::domains::telegram::drafts::DraftPreview::open(&scope, &run).await {
-                Ok(Some((draft, preview))) => (Some(draft), Some(preview)),
-                _ => (None, None),
-            };
+        let (draft, preview) = match crate::domains::telegram::drafts::DraftPreview::open(&scope, &run).await {
+            Ok(Some((draft, preview))) => (Some(draft), Some(preview)),
+            _ => (None, None),
+        };
         let reply = ReplyStream::new(&gateway, &scope, &run, host, draft.as_ref());
         let runner = TurnLoop {
             provider: prepared.provider.as_ref(),
@@ -265,13 +237,8 @@ impl ProcessAgentRun {
                         } else {
                             RunState::Failed
                         };
-                        if runtime::settle(
-                            &scope,
-                            lease,
-                            state,
-                            Some("Agent response delivery could not commit."),
-                        )
-                        .await?
+                        if runtime::settle(&scope, lease, state, Some("Agent response delivery could not commit."))
+                            .await?
                             && state == RunState::Retrying
                         {
                             attempt.release(15.seconds());
@@ -280,14 +247,9 @@ impl ProcessAgentRun {
                 }
             }
             Ok(TurnOutcome::Parked(approvals)) => {
-                if runtime::settle(&scope, lease, RunState::Waiting, Some("approval_required"))
-                    .await?
-                {
+                if runtime::settle(&scope, lease, RunState::Waiting, Some("approval_required")).await? {
                     // Work owns the committed requests even if the notification fails.
-                    let _ = Box::pin(crate::domains::telegram::approvals::notify(
-                        &scope, &run, &approvals,
-                    ))
-                    .await;
+                    let _ = Box::pin(crate::domains::telegram::approvals::notify(&scope, &run, &approvals)).await;
                 }
                 reply.close(true);
             }
@@ -301,11 +263,7 @@ impl ProcessAgentRun {
                     tracing::warn!(run.id = %run.id, %error, "Agent run will retry its AI provider");
                     if runtime::settle(&scope, lease, RunState::Retrying, Some(&record)).await? {
                         let delay = error.retry_after().unwrap_or(Duration::from_secs(15));
-                        attempt.release(
-                            i64::try_from(delay.as_secs().clamp(1, 900))
-                                .unwrap_or(900)
-                                .seconds(),
-                        );
+                        attempt.release(i64::try_from(delay.as_secs().clamp(1, 900)).unwrap_or(900).seconds());
                     }
                 } else {
                     tracing::error!(run.id = %run.id, %error, "Agent run failed at its AI provider");

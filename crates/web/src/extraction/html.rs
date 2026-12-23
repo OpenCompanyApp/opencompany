@@ -21,9 +21,7 @@
 use ego_tree::NodeRef;
 use scraper::{ElementRef, Html, Node};
 
-use crate::php_compat::{
-    collapse_blank_lines, collapse_whitespace, entities::html_entity_decode, trim,
-};
+use crate::php_compat::{collapse_blank_lines, collapse_whitespace, entities::html_entity_decode, trim};
 use crate::value_objects::{ExtractedPage, JsonMap};
 
 use super::markdown::MarkdownPageExtractor;
@@ -44,8 +42,7 @@ impl Default for HtmlPageExtractor {
 
 /// Elements the PHP query removed before anything else was read.
 const NOISE_ELEMENTS: [&str; 12] = [
-    "script", "style", "noscript", "svg", "canvas", "iframe", "nav", "footer", "aside", "form",
-    "button", "template",
+    "script", "style", "noscript", "svg", "canvas", "iframe", "nav", "footer", "aside", "form", "button", "template",
 ];
 
 /// The content-root queries of the PHP extractor, in priority order.
@@ -81,17 +78,13 @@ impl HtmlPageExtractor {
         let title = first_element(root, |element| element.value().name() == "title")
             .map(|element| trim(&collapse_whitespace(&text_content(*element))).to_owned());
         let metadata = metadata(root, url, title.as_deref());
-        let content_root =
-            content_root(root).unwrap_or_else(|| document_element(root).unwrap_or(root));
+        let content_root = content_root(root).unwrap_or_else(|| document_element(root).unwrap_or(root));
 
         let rendered = node_to_markdown(content_root, 0);
         let markdown = collapse_blank_lines(trim(&rendered));
 
-        self.markdown.extract(
-            &markdown,
-            title.as_deref().filter(|title| !title.is_empty()),
-            &metadata,
-        )
+        self.markdown
+            .extract(&markdown, title.as_deref().filter(|title| !title.is_empty()), &metadata)
     }
 }
 
@@ -100,10 +93,7 @@ fn elements(root: NodeRef<'_, Node>) -> Vec<ElementRef<'_>> {
     root.descendants().filter_map(ElementRef::wrap).collect()
 }
 
-fn first_element<'a>(
-    root: NodeRef<'a, Node>,
-    matches: impl Fn(ElementRef<'a>) -> bool,
-) -> Option<ElementRef<'a>> {
+fn first_element<'a>(root: NodeRef<'a, Node>, matches: impl Fn(ElementRef<'a>) -> bool) -> Option<ElementRef<'a>> {
     root.descendants()
         .filter_map(ElementRef::wrap)
         .find(|element| matches(*element))
@@ -194,17 +184,13 @@ fn content_root(root: NodeRef<'_, Node>) -> Option<NodeRef<'_, Node>> {
 /// The document element (`<html>`), the PHP fallback when even `<body>` is
 /// missing.
 fn document_element(root: NodeRef<'_, Node>) -> Option<NodeRef<'_, Node>> {
-    root.children()
-        .find_map(ElementRef::wrap)
-        .map(|element| *element)
+    root.children().find_map(ElementRef::wrap).map(|element| *element)
 }
 
 /// Class tokens as XPath `normalize-space(@class)` split them: runs of XML
 /// whitespace separate tokens.
 fn class_tokens(class: &str) -> impl Iterator<Item = &str> {
-    class
-        .split([' ', '\t', '\r', '\n'])
-        .filter(|token| !token.is_empty())
+    class.split([' ', '\t', '\r', '\n']).filter(|token| !token.is_empty())
 }
 
 /// DOM `textContent`: every text node below `node`, in document order.

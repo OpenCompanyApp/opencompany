@@ -16,14 +16,13 @@ use std::time::{Duration, Instant};
 use common::{LOOPBACK, TestServer};
 use futures_util::StreamExt;
 use net::{
-    AddressClass, ConfigError, DeniedAddress, Error, Method, NetPolicy, PortPolicy, Reason,
-    RedirectPolicy, SafeClient, StaticLookup, TransportKind, policy_denial,
+    AddressClass, ConfigError, DeniedAddress, Error, Method, NetPolicy, PortPolicy, Reason, RedirectPolicy, SafeClient,
+    StaticLookup, TransportKind, policy_denial,
 };
 use reqwest::StatusCode;
 
 /// The address every cloud metadata service answers on.
-const METADATA: std::net::IpAddr =
-    std::net::IpAddr::V4(std::net::Ipv4Addr::new(169, 254, 169, 254));
+const METADATA: std::net::IpAddr = std::net::IpAddr::V4(std::net::Ipv4Addr::new(169, 254, 169, 254));
 
 /// A client that may connect to the test server's port and nothing else.
 fn strict_client(server: &TestServer, lookup: StaticLookup) -> SafeClient {
@@ -150,9 +149,7 @@ async fn the_port_allowlist_and_the_address_allowlist_are_both_required() {
     // A network that does not cover the address is no help either.
     let mut policy = NetPolicy::new();
     policy.ports([server.port]);
-    policy
-        .allow_private_hosts(["10.0.0.0/8"])
-        .expect("valid entry");
+    policy.allow_private_hosts(["10.0.0.0/8"]).expect("valid entry");
     let client = SafeClient::with_lookup(policy, Arc::new(StaticLookup::empty())).expect("client");
     let error = client.get(server.url("/ok")).expect_err("refused");
     assert_eq!(
@@ -187,22 +184,13 @@ async fn metadata_and_link_local_are_refused_even_with_a_total_allowlist() {
 
     // ... and none of these is.
     for (url, class) in [
-        (
-            "http://169.254.169.254/latest/meta-data/",
-            AddressClass::Forbidden,
-        ),
+        ("http://169.254.169.254/latest/meta-data/", AddressClass::Forbidden),
         (
             "http://[::ffff:169.254.169.254]/latest/meta-data/",
             AddressClass::Forbidden,
         ),
-        (
-            "http://100.100.100.200/latest/meta-data/",
-            AddressClass::Forbidden,
-        ),
-        (
-            "http://[fd00:ec2::254]/latest/meta-data/",
-            AddressClass::Forbidden,
-        ),
+        ("http://100.100.100.200/latest/meta-data/", AddressClass::Forbidden),
+        ("http://[fd00:ec2::254]/latest/meta-data/", AddressClass::Forbidden),
         ("http://[fe80::1]/", AddressClass::Forbidden),
         ("http://0.0.0.0/", AddressClass::Forbidden),
         ("http://192.0.2.1/", AddressClass::Forbidden),
@@ -251,8 +239,7 @@ async fn a_public_looking_name_that_resolves_to_loopback_is_refused_at_connect_t
     let server = TestServer::start().await;
     // The URL rules pass: `rebind.example` is an ordinary host name. The refusal can only
     // come from the resolver, at connect time.
-    let lookup =
-        StaticLookup::empty().with_host("Rebind.Example.", [std::net::IpAddr::V4(LOOPBACK)]);
+    let lookup = StaticLookup::empty().with_host("Rebind.Example.", [std::net::IpAddr::V4(LOOPBACK)]);
     let client = strict_client(&server, lookup);
 
     let error = client
@@ -281,11 +268,8 @@ async fn an_allowlisted_host_name_reaches_the_private_address_it_resolves_to() {
     let server = TestServer::start().await;
     let mut policy = NetPolicy::new();
     policy.ports([server.port]);
-    policy
-        .allow_private_hosts(["rebind.example"])
-        .expect("valid entry");
-    let lookup =
-        StaticLookup::empty().with_host("rebind.example", [std::net::IpAddr::V4(LOOPBACK)]);
+    policy.allow_private_hosts(["rebind.example"]).expect("valid entry");
+    let lookup = StaticLookup::empty().with_host("rebind.example", [std::net::IpAddr::V4(LOOPBACK)]);
     let client = SafeClient::with_lookup(policy, Arc::new(lookup)).expect("client");
 
     let response = client
@@ -305,8 +289,7 @@ async fn a_forbidden_answer_is_dropped_even_for_an_allowlisted_host() {
     let server = TestServer::start().await;
     // The same name answers with loopback and with the metadata address: only loopback is
     // dialled; the metadata address is dropped from the answer.
-    let lookup = StaticLookup::empty()
-        .with_host("mixed.example", [std::net::IpAddr::V4(LOOPBACK), METADATA]);
+    let lookup = StaticLookup::empty().with_host("mixed.example", [std::net::IpAddr::V4(LOOPBACK), METADATA]);
     let mut policy = NetPolicy::new();
     policy.ports([server.port]);
     policy
@@ -328,12 +311,8 @@ async fn a_forbidden_answer_is_dropped_even_for_an_allowlisted_host() {
     let lookup = StaticLookup::empty().with_host(
         "meta.example",
         [
-            std::net::IpAddr::V6(std::net::Ipv6Addr::new(
-                0, 0, 0, 0, 0, 0xffff, 0xa9fe, 0xa9fe,
-            )),
-            std::net::IpAddr::V6(std::net::Ipv6Addr::new(
-                0, 0, 0, 0, 0, 0xffff, 0x7f00, 0x0001,
-            )),
+            std::net::IpAddr::V6(std::net::Ipv6Addr::new(0, 0, 0, 0, 0, 0xffff, 0xa9fe, 0xa9fe)),
+            std::net::IpAddr::V6(std::net::Ipv6Addr::new(0, 0, 0, 0, 0, 0xffff, 0x7f00, 0x0001)),
         ],
     );
     let mut policy = NetPolicy::new();
@@ -370,10 +349,7 @@ async fn a_name_without_a_usable_answer_is_a_dns_failure_not_a_policy_refusal() 
             .await
             .expect_err("the name has no address to dial");
         assert!(!error.is_blocked(), "{host}: {error:?}");
-        assert!(
-            is_transport(&error, TransportKind::Dns),
-            "{host}: {error:?}"
-        );
+        assert!(is_transport(&error, TransportKind::Dns), "{host}: {error:?}");
         assert!(error.to_string().contains(host), "{error}");
     }
     assert_eq!(server.request_count(), 0);
@@ -411,18 +387,14 @@ async fn redirects_are_not_followed_by_default() {
 #[tokio::test]
 async fn revalidated_redirects_are_followed_to_allowed_targets() {
     let server = TestServer::start().await;
-    let lookup =
-        StaticLookup::empty().with_host("rebind.example", [std::net::IpAddr::V4(LOOPBACK)]);
+    let lookup = StaticLookup::empty().with_host("rebind.example", [std::net::IpAddr::V4(LOOPBACK)]);
     let client = redirecting_client(&server, lookup, 3);
 
     // A relative Location, an absolute one to the same literal host, and one to a host name
     // that resolves to loopback: each is checked and followed.
     let cases = [
         ("/redirect?to=/ok".to_owned(), server.url("/ok")),
-        (
-            format!("/redirect?to={}", server.url("/ok")),
-            server.url("/ok"),
-        ),
+        (format!("/redirect?to={}", server.url("/ok")), server.url("/ok")),
         (
             format!("/redirect?to={}", server.url_for("rebind.example", "/ok")),
             server.url_for("rebind.example", "/ok"),
@@ -452,11 +424,7 @@ async fn revalidated_redirects_are_followed_to_allowed_targets() {
         .await
         .expect("the chain is followed");
     assert_eq!(response.status(), StatusCode::OK);
-    assert_eq!(
-        server.request_count(),
-        10,
-        "three cases of two, then a chain of four"
-    );
+    assert_eq!(server.request_count(), 10, "three cases of two, then a chain of four");
 }
 
 #[tokio::test]
@@ -478,10 +446,7 @@ async fn every_redirect_hop_is_checked_against_the_same_rules() {
             },
         ),
         // Credentials in the target.
-        (
-            format!("http://user:secret@127.0.0.1:{port}/ok"),
-            Reason::Credentials,
-        ),
+        (format!("http://user:secret@127.0.0.1:{port}/ok"), Reason::Credentials),
         // A local host name that is not allowlisted, although its address is.
         (
             format!("http://localhost:{port}/ok"),
@@ -498,10 +463,7 @@ async fn every_redirect_hop_is_checked_against_the_same_rules() {
             .await
         {
             Err(error) => error,
-            Ok(response) => panic!(
-                "{target}: the redirect was followed to {}",
-                response.status()
-            ),
+            Ok(response) => panic!("{target}: the redirect was followed to {}", response.status()),
         };
         assert_eq!(refusal(error), expected, "{target}");
         assert_eq!(
@@ -534,10 +496,7 @@ async fn every_redirect_hop_is_checked_against_the_same_rules() {
             ),
             Ok(response) => {
                 assert_eq!(response.status(), StatusCode::FOUND, "{target}");
-                assert_eq!(
-                    response.url().as_str(),
-                    server.url(&format!("/redirect?to={target}"))
-                );
+                assert_eq!(response.url().as_str(), server.url(&format!("/redirect?to={target}")));
             }
         }
         assert_eq!(
@@ -568,9 +527,7 @@ async fn a_redirect_target_is_resolved_through_the_filter() {
         .with_host("second.example", [std::net::IpAddr::V4(LOOPBACK)]);
     let mut policy = NetPolicy::new();
     policy.ports([server.port]);
-    policy
-        .allow_private_hosts(["first.example"])
-        .expect("valid entry");
+    policy.allow_private_hosts(["first.example"]).expect("valid entry");
     policy.redirects(RedirectPolicy::revalidate(3));
     let client = SafeClient::with_lookup(policy, Arc::new(lookup.clone())).expect("client");
 
@@ -602,12 +559,7 @@ async fn a_redirect_target_is_resolved_through_the_filter() {
         .expect("valid entries");
     policy.redirects(RedirectPolicy::revalidate(3));
     let client = SafeClient::with_lookup(policy, Arc::new(lookup)).expect("client");
-    let response = client
-        .get(first_hop)
-        .expect("allowed")
-        .send()
-        .await
-        .expect("followed");
+    let response = client.get(first_hop).expect("allowed").send().await.expect("followed");
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(server.request_count(), 3);
 }
@@ -645,11 +597,7 @@ async fn redirect_chains_are_bounded() {
         .await
         .expect_err("the chain never ends on its own");
     assert_eq!(error, Error::TooManyRedirects { limit: 2 });
-    assert_eq!(
-        server.request_count(),
-        3,
-        "the initial request and two redirects"
-    );
+    assert_eq!(server.request_count(), 3, "the initial request and two redirects");
 
     // A hop limit of zero behaves like not following redirects at all.
     let client = redirecting_client(&server, StaticLookup::empty(), 0);
@@ -683,12 +631,7 @@ async fn the_response_cap_is_enforced_while_the_body_streams() {
     assert_eq!(fetched.url.to_string(), server.url("/chunked/5000"));
 
     for path in ["/chunked/5001", "/chunked/200000"] {
-        let error = match client
-            .get(server.url(path))
-            .expect("allowed")
-            .fetch_bytes(5000)
-            .await
-        {
+        let error = match client.get(server.url(path)).expect("allowed").fetch_bytes(5000).await {
             Err(error) => error,
             Ok(fetched) => panic!("{path}: {} bytes were read", fetched.bytes.len()),
         };
@@ -749,10 +692,7 @@ async fn a_declared_length_above_the_cap_is_refused_without_reading() {
         .await
         .expect_err("refused");
     assert_eq!(error, Error::TooLarge { limit: 1024 });
-    assert!(
-        started.elapsed() < Duration::from_secs(10),
-        "the header alone decides"
-    );
+    assert!(started.elapsed() < Duration::from_secs(10), "the header alone decides");
 }
 
 #[tokio::test]
@@ -786,10 +726,7 @@ async fn the_capped_stream_yields_the_prefix_then_fails() {
         }
     };
     assert_eq!(outcome, Some(Error::TooLarge { limit: 2000 }));
-    assert!(
-        received > 0 && received <= 2000,
-        "received {received} bytes"
-    );
+    assert!(received > 0 && received <= 2000, "received {received} bytes");
     // The stream is finished after the failure.
     assert!(stream.next().await.is_none());
 }
@@ -853,13 +790,8 @@ async fn errors_never_contain_a_path_a_query_or_a_credential() {
     let client = strict_client(&server, StaticLookup::empty());
 
     // A policy refusal of a URL whose path and query hold secrets.
-    let refused_address = client
-        .get(server.url("/secretpath/p?token=abc"))
-        .expect_err("refused");
-    assert_eq!(
-        address_refusal(refused_address.clone()).class,
-        AddressClass::Private
-    );
+    let refused_address = client.get(server.url("/secretpath/p?token=abc")).expect_err("refused");
+    assert_eq!(address_refusal(refused_address.clone()).class, AddressClass::Private);
     // Credentials in a URL.
     let refused_credentials = client
         .get("http://user:secret@8.8.8.8/secretpath/p?token=abc")
@@ -885,17 +817,9 @@ async fn errors_never_contain_a_path_a_query_or_a_credential() {
         .send()
         .await
         .expect_err("nothing listens there");
-    assert!(
-        is_transport(&transport, TransportKind::Connect),
-        "{transport:?}"
-    );
+    assert!(is_transport(&transport, TransportKind::Connect), "{transport:?}");
 
-    for error in [
-        &refused_address,
-        &refused_credentials,
-        &unparsable,
-        &transport,
-    ] {
+    for error in [&refused_address, &refused_credentials, &unparsable, &transport] {
         let mut text = format!("{error} {error:?}");
         let mut cause = error.source();
         while let Some(current) = cause {
@@ -904,10 +828,7 @@ async fn errors_never_contain_a_path_a_query_or_a_credential() {
             cause = current.source();
         }
         for secret in ["secret", "token", "abc", "secretpath", "user"] {
-            assert!(
-                !text.contains(secret),
-                "{text:?} must not contain {secret:?}"
-            );
+            assert!(!text.contains(secret), "{text:?} must not contain {secret:?}");
         }
     }
 }
@@ -940,8 +861,7 @@ async fn execute_checks_the_url_whatever_built_the_request() {
 #[tokio::test]
 async fn the_raw_client_filters_dns_answers_but_cannot_see_ip_literals() {
     let server = TestServer::start().await;
-    let lookup =
-        StaticLookup::empty().with_host("rebind.example", [std::net::IpAddr::V4(LOOPBACK)]);
+    let lookup = StaticLookup::empty().with_host("rebind.example", [std::net::IpAddr::V4(LOOPBACK)]);
     let client = strict_client(&server, lookup);
     let raw = client.reqwest_client();
 
@@ -1012,11 +932,7 @@ async fn requests_carry_their_method_headers_and_body() {
     );
 
     // The other helpers all go through the same check.
-    let head = client
-        .head(server.url("/ok"))
-        .expect("allowed")
-        .send()
-        .await;
+    let head = client.head(server.url("/ok")).expect("allowed").send().await;
     assert_eq!(head.expect("sent").status(), StatusCode::OK);
     for method in ["PUT", "PATCH", "DELETE"] {
         let request = client
@@ -1035,11 +951,7 @@ async fn requests_carry_their_method_headers_and_body() {
                 "http://169.254.169.254/",
             )
             .expect_err("refused");
-        assert_eq!(
-            address_refusal(refused).class,
-            AddressClass::Forbidden,
-            "{method}"
-        );
+        assert_eq!(address_refusal(refused).class, AddressClass::Forbidden, "{method}");
     }
     assert_eq!(server.request_count(), 5);
 }
@@ -1059,8 +971,7 @@ async fn a_zero_timeout_is_refused_when_the_client_is_built() {
 
     let policy = NetPolicy::new();
     assert_eq!(policy.port_policy(), &PortPolicy::http_and_https());
-    let client = SafeClient::with_lookup(policy.clone(), Arc::new(StaticLookup::empty()))
-        .expect("client builds");
+    let client = SafeClient::with_lookup(policy.clone(), Arc::new(StaticLookup::empty())).expect("client builds");
     assert_eq!(client.policy(), &policy);
     let clone = client.clone();
     assert!(clone.get("http://8.8.8.8/").is_ok());

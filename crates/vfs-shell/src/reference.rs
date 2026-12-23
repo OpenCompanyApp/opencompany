@@ -127,8 +127,7 @@ pub fn reference() -> Result<&'static Reference, ShellError> {
     static REFERENCE: OnceLock<Result<Reference, ShellError>> = OnceLock::new();
     REFERENCE
         .get_or_init(|| {
-            let mut reference: Reference =
-                serde_json::from_str(SOURCE).map_err(invalid_reference)?;
+            let mut reference: Reference = serde_json::from_str(SOURCE).map_err(invalid_reference)?;
             let raw: Value = serde_json::from_str(SOURCE).map_err(invalid_reference)?;
             reference.catalog = raw["commands"].as_object().cloned().unwrap_or_default();
             Ok(reference)

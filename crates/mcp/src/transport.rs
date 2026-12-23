@@ -21,9 +21,7 @@
 
 use http::{HeaderName, HeaderValue};
 use rmcp::transport::auth::{AuthClient, AuthorizationManager};
-use rmcp::transport::streamable_http_client::{
-    StreamableHttpClientTransport, StreamableHttpClientTransportConfig,
-};
+use rmcp::transport::streamable_http_client::{StreamableHttpClientTransport, StreamableHttpClientTransportConfig};
 
 use crate::client::{Authentication, Limits, Server};
 use crate::error::Error;
@@ -41,14 +39,12 @@ pub(crate) fn plain(
         Authentication::Bearer(token) => config = config.auth_header(token.expose()),
         Authentication::Header { name, value } => {
             // Both were validated when the authentication was built.
-            let header_name =
-                HeaderName::from_bytes(name.as_bytes()).map_err(|_| Error::ReservedHeader {
-                    name: name.to_ascii_lowercase(),
-                })?;
-            let mut header_value =
-                HeaderValue::from_str(value.expose()).map_err(|_| Error::ReservedHeader {
-                    name: name.to_ascii_lowercase(),
-                })?;
+            let header_name = HeaderName::from_bytes(name.as_bytes()).map_err(|_| Error::ReservedHeader {
+                name: name.to_ascii_lowercase(),
+            })?;
+            let mut header_value = HeaderValue::from_str(value.expose()).map_err(|_| Error::ReservedHeader {
+                name: name.to_ascii_lowercase(),
+            })?;
             header_value.set_sensitive(true);
             let mut headers = server.headers().clone();
             headers.insert(header_name, header_value);

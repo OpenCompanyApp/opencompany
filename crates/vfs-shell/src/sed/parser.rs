@@ -77,33 +77,25 @@ impl Parser<'_> {
                     }
                     Command::Simple(byte)
                 }
-                b'p' | b'P' | b'd' | b'D' | b'=' | b'n' | b'N' | b'h' | b'H' | b'g' | b'G'
-                | b'x' => Command::Simple(byte),
+                b'p' | b'P' | b'd' | b'D' | b'=' | b'n' | b'N' | b'h' | b'H' | b'g' | b'G' | b'x' => {
+                    Command::Simple(byte)
+                }
                 b'b' | b't' | b'T' | b':' => {
                     return Err(ShellError::suggestion(
-                        format!(
-                            "sed branching ({}) is not supported in VFS sed.",
-                            char::from(byte)
-                        ),
+                        format!("sed branching ({}) is not supported in VFS sed.", char::from(byte)),
                         "Use addresses and ranges, several sed -e scripts, or Code Mode (code_exec) for control flow.",
                     ));
                 }
                 b'r' | b'R' | b'w' | b'W' => {
                     return Err(ShellError::suggestion(
-                        format!(
-                            "sed file command ({}) is not supported in VFS sed.",
-                            char::from(byte)
-                        ),
+                        format!("sed file command ({}) is not supported in VFS sed.", char::from(byte)),
                         "Read with cat and write with a shell redirect or sed -i instead.",
                     ));
                 }
                 b'e' | b'l' | b'z' | b'F' => {
                     return Err(ShellError::new(
                         "unsupported",
-                        format!(
-                            "sed command {} is not supported in VFS sed.",
-                            char::from(byte)
-                        ),
+                        format!("sed command {} is not supported in VFS sed.", char::from(byte)),
                         json!({ "supported_commands": ["s", "y", "p", "P", "d", "D", "q", "Q", "=", "a", "i", "c", "n", "N", "h", "H", "g", "G", "x", "{", "}"] }),
                     ));
                 }
@@ -117,10 +109,7 @@ impl Parser<'_> {
             });
             self.skip(b" \t");
             if byte != b'{' && self.peek().is_some_and(|byte| !b";\n}#".contains(&byte)) {
-                return Err(self.error(format!(
-                    "extra characters after command {}",
-                    char::from(byte)
-                )));
+                return Err(self.error(format!("extra characters after command {}", char::from(byte))));
             }
         }
         if !blocks.is_empty() {
@@ -152,9 +141,7 @@ impl Parser<'_> {
                 if self.peek() == Some(b'\\') {
                     self.at += 1;
                 }
-                let delimiter = self
-                    .next()
-                    .ok_or_else(|| self.error("unterminated address regex"))?;
+                let delimiter = self.next().ok_or_else(|| self.error("unterminated address regex"))?;
                 let body = self.delimited(delimiter, "address regex", false)?;
                 let mut flags = String::new();
                 while let Some(flag @ (b'I' | b'M')) = self.peek() {
@@ -168,9 +155,7 @@ impl Parser<'_> {
     }
 
     fn substitution(&mut self) -> Result<Substitution> {
-        let delimiter = self
-            .peek()
-            .ok_or_else(|| self.error("unterminated s command"))?;
+        let delimiter = self.peek().ok_or_else(|| self.error("unterminated s command"))?;
         if matches!(delimiter, b'\n' | b'\\') {
             return Err(self.error("invalid s delimiter"));
         }
@@ -195,9 +180,7 @@ impl Parser<'_> {
                     ));
                 }
                 _ => {
-                    return Err(
-                        self.error(format!("unknown option to s: \"{}\"", char::from(flag)))
-                    );
+                    return Err(self.error(format!("unknown option to s: \"{}\"", char::from(flag))));
                 }
             }
             self.at += 1;
@@ -212,9 +195,7 @@ impl Parser<'_> {
     }
 
     fn translate(&mut self) -> Result<Vec<(char, char)>> {
-        let delimiter = self
-            .next()
-            .ok_or_else(|| self.error("unterminated y command"))?;
+        let delimiter = self.next().ok_or_else(|| self.error("unterminated y command"))?;
         let from = unescape_text(&self.delimited(delimiter, "y source", false)?);
         let to = unescape_text(&self.delimited(delimiter, "y target", false)?);
         if from.chars().count() != to.chars().count() {
@@ -288,9 +269,7 @@ impl Parser<'_> {
         let pcre = String::from_utf8_lossy(&bytes);
         let bounded = format!("(*LIMIT_MATCH=1000000)(*LIMIT_DEPTH=100000){pcre}");
         let mut builder = RegexBuilder::new();
-        builder
-            .caseless(flags.contains('i'))
-            .multi_line(flags.contains('m'));
+        builder.caseless(flags.contains('i')).multi_line(flags.contains('m'));
         let result = builder
             .utf(true)
             .ucp(true)
@@ -303,18 +282,22 @@ impl Parser<'_> {
                     .build(&bounded)
                     .map(|regex| (regex, false))
             });
-        let (regex, unicode) = result.map_err(|_| ShellError::hint(
-            format!("Invalid sed regular expression: {}", String::from_utf8_lossy(body)),
-            if self.extended { "Check the extended regex syntax." }
-            else { r"Basic regex: use \( \) for groups and \+ \? for repetition, or pass -E for extended syntax." },
-        ))?;
+        let (regex, unicode) = result.map_err(|_| {
+            ShellError::hint(
+                format!("Invalid sed regular expression: {}", String::from_utf8_lossy(body)),
+                if self.extended {
+                    "Check the extended regex syntax."
+                } else {
+                    r"Basic regex: use \( \) for groups and \+ \? for repetition, or pass -E for extended syntax."
+                },
+            )
+        })?;
         let label = format!("~{pcre}~{}{flags}", if unicode { "u" } else { "" });
-        let literal =
-            if flags.is_empty() && !body.iter().any(|byte| b".[]*+?^$(){}|\\".contains(byte)) {
-                std::str::from_utf8(body).ok().map(str::to_owned)
-            } else {
-                None
-            };
+        let literal = if flags.is_empty() && !body.iter().any(|byte| b".[]*+?^$(){}|\\".contains(byte)) {
+            std::str::from_utf8(body).ok().map(str::to_owned)
+        } else {
+            None
+        };
         Ok(Pattern {
             regex,
             label,
@@ -331,8 +314,7 @@ impl Parser<'_> {
             at += 1;
             match byte {
                 b'[' => {
-                    let end = bracket_end(body, at)
-                        .ok_or_else(|| self.error("unterminated [ in regex"))?;
+                    let end = bracket_end(body, at).ok_or_else(|| self.error("unterminated [ in regex"))?;
                     for &byte in &body[at - 1..=end] {
                         if matches!(byte, b'~' | b'\\') {
                             out.push(b'\\');
@@ -342,20 +324,14 @@ impl Parser<'_> {
                     at = end + 1;
                 }
                 b'\\' => {
-                    let next = *body
-                        .get(at)
-                        .ok_or_else(|| self.error("trailing backslash in regex"))?;
+                    let next = *body.get(at).ok_or_else(|| self.error("trailing backslash in regex"))?;
                     at += 1;
                     match next {
-                        b'(' | b')' | b'{' | b'}' | b'+' | b'?' | b'|' if !self.extended => {
-                            out.push(next)
-                        }
+                        b'(' | b')' | b'{' | b'}' | b'+' | b'?' | b'|' if !self.extended => out.push(next),
                         b'<' | b'>' => out.extend(b"\\b"),
                         b'`' => out.extend(b"\\A"),
                         b'\'' => out.extend(b"\\z"),
-                        next if b"(){}+?|.*[]^$\\/~&ntwWsSbB".contains(&next)
-                            || next.is_ascii_digit() =>
-                        {
+                        next if b"(){}+?|.*[]^$\\/~&ntwWsSbB".contains(&next) || next.is_ascii_digit() => {
                             out.extend([b'\\', next])
                         }
                         next => {
@@ -366,9 +342,7 @@ impl Parser<'_> {
                         }
                     }
                 }
-                b'(' | b')' | b'{' | b'}' | b'+' | b'?' | b'|' if !self.extended => {
-                    out.extend([b'\\', byte])
-                }
+                b'(' | b')' | b'{' | b'}' | b'+' | b'?' | b'|' if !self.extended => out.extend([b'\\', byte]),
                 b'*' if start => out.extend(b"\\*"),
                 b'~' => out.extend(b"\\~"),
                 _ => out.push(byte),
@@ -398,9 +372,7 @@ impl Parser<'_> {
         let start = self.at;
         let mut number = 0_usize;
         while let Some(byte @ b'0'..=b'9') = self.peek() {
-            number = number
-                .saturating_mul(10)
-                .saturating_add(usize::from(byte - b'0'));
+            number = number.saturating_mul(10).saturating_add(usize::from(byte - b'0'));
             self.at += 1;
         }
         if start == self.at {
@@ -430,9 +402,7 @@ fn bracket_end(pattern: &[u8], mut at: usize) -> Option<usize> {
         }
         if byte == b'['
             && let Some(delimiter @ (b':' | b'.' | b'=')) = pattern.get(at + 1).copied()
-            && let Some(end) = pattern[at + 2..]
-                .windows(2)
-                .position(|pair| pair == [delimiter, b']'])
+            && let Some(end) = pattern[at + 2..].windows(2).position(|pair| pair == [delimiter, b']'])
         {
             at += end + 4;
         } else {

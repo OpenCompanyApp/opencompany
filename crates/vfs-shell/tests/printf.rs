@@ -24,11 +24,7 @@ fn formats_php_vectors() {
             continue;
         }
         match result {
-            Ok(raw) => assert_eq!(
-                raw,
-                case["stdout"].as_str().expect("stdout").as_bytes(),
-                "{name}"
-            ),
+            Ok(raw) => assert_eq!(raw, case["stdout"].as_str().expect("stdout").as_bytes(), "{name}"),
             Err(error) => assert_eq!(
                 serde_json::to_value(error).expect("serializable error"),
                 case["error"],

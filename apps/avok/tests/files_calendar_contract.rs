@@ -57,9 +57,7 @@ fn href(value: &str) -> String {
 
 async fn tenant() -> Uuid {
     let tenant = Uuid::new_v4();
-    identity::actor_in_workspace(OWNER, tenant, "admin")
-        .await
-        .unwrap();
+    identity::actor_in_workspace(OWNER, tenant, "admin").await.unwrap();
     tenant
 }
 
@@ -99,16 +97,13 @@ async fn calendar_window_replays_create_and_conceals_foreign_events(app: Applica
     assert_eq!(next["data"].as_array().unwrap().len(), 1);
     assert_ne!(body["data"][0]["start_at"], next["data"][0]["start_at"]);
     // A parseable civil date with year zero is not a valid occurrence cursor.
-    let year_zero = URL_SAFE_NO_PAD
-        .encode(json!({"key": ["0000-12-01T09:00:00", event_id], "backward": false}).to_string());
+    let year_zero =
+        URL_SAFE_NO_PAD.encode(json!({"key": ["0000-12-01T09:00:00", event_id], "backward": false}).to_string());
     let invalid = acting(app.get(format!("{window}&cursor={year_zero}"))).await;
     contract(&invalid, "get", &format!("{CALENDAR}/events"), 422);
 
     let shown = acting(app.get(&this_event)).await;
-    assert_eq!(
-        contract(&shown, "get", &event_path, 200)["is_occurrence"],
-        false
-    );
+    assert_eq!(contract(&shown, "get", &event_path, 200)["is_occurrence"], false);
     let bad_end = acting(app.patch(&this_event))
         .json(json!({"end_at": "2026-11-30T00:00:00Z"}))
         .await;
@@ -116,13 +111,8 @@ async fn calendar_window_replays_create_and_conceals_foreign_events(app: Applica
         contract(&bad_end, "patch", &event_path, 422)["code"],
         "validation_failed"
     );
-    let edited = acting(app.patch(&this_event))
-        .json(json!({"title": "Planning"}))
-        .await;
-    assert_eq!(
-        contract(&edited, "patch", &event_path, 200)["title"],
-        "Planning"
-    );
+    let edited = acting(app.patch(&this_event)).json(json!({"title": "Planning"})).await;
+    assert_eq!(contract(&edited, "patch", &event_path, 200)["title"], "Planning");
     let foreign_event = format!("/api/v1/workspaces/{foreign}/calendar/events/{event_id}");
     let concealed = acting(app.get(&foreign_event)).await;
     contract(&concealed, "get", &event_path, 404);
@@ -130,12 +120,8 @@ async fn calendar_window_replays_create_and_conceals_foreign_events(app: Applica
     let attendees = format!("{this_event}/attendees");
     let collection = format!("{event_path}/attendees");
     // People from another workspace cannot be invited, and the session names the creator.
-    identity::actor_in_workspace(MEMBER, foreign, "member")
-        .await
-        .unwrap();
-    let refused = acting(app.post(&attendees))
-        .json(json!({"user_id": MEMBER}))
-        .await;
+    identity::actor_in_workspace(MEMBER, foreign, "member").await.unwrap();
+    let refused = acting(app.post(&attendees)).json(json!({"user_id": MEMBER})).await;
     contract(&refused, "post", &collection, 404);
     let mut forged = draft.clone();
     forged["attendee_ids"] = json!([MEMBER]);
@@ -152,9 +138,7 @@ async fn calendar_window_replays_create_and_conceals_foreign_events(app: Applica
         .await;
     let created = contract(&created, "post", &format!("{CALENDAR}/events"), 201);
     assert_eq!(created["creator_id"], OWNER);
-    let response = acting(app.post(&attendees))
-        .json(json!({"user_id": OWNER}))
-        .await;
+    let response = acting(app.post(&attendees)).json(json!({"user_id": OWNER})).await;
     let attendee = contract(&response, "post", &collection, 201);
     assert_eq!(attendee["status"], "pending");
     let attendee_url = format!("{attendees}/{}", id(&attendee));
@@ -167,17 +151,9 @@ async fn calendar_window_replays_create_and_conceals_foreign_events(app: Applica
     let edited = acting(app.patch(&attendee_url))
         .json(json!({"status": "accepted"}))
         .await;
-    assert_eq!(
-        contract(&edited, "patch", &attendee_path, 200)["status"],
-        "accepted"
-    );
-    let retried = acting(app.post(&attendees))
-        .json(json!({"user_id": OWNER}))
-        .await;
-    assert_eq!(
-        contract(&retried, "post", &collection, 200)["status"],
-        "accepted"
-    );
+    assert_eq!(contract(&edited, "patch", &attendee_path, 200)["status"], "accepted");
+    let retried = acting(app.post(&attendees)).json(json!({"user_id": OWNER})).await;
+    assert_eq!(contract(&retried, "post", &collection, 200)["status"], "accepted");
     let shown = acting(app.get(&attendee_url)).await;
     contract(&shown, "get", &attendee_path, 200);
     let removed = acting(app.delete(&attendee_url)).await;
@@ -189,9 +165,7 @@ async fn calendar_window_replays_create_and_conceals_foreign_events(app: Applica
 #[laravel::test]
 async fn calendar_feeds_are_personal_revocable_and_transfer_is_bounded(app: Application) {
     let workspace = tenant().await;
-    identity::actor_in_workspace(MEMBER, workspace, "member")
-        .await
-        .unwrap();
+    identity::actor_in_workspace(MEMBER, workspace, "member").await.unwrap();
     let base = format!("/api/v1/workspaces/{workspace}/calendar");
     let response = acting(app.post(format!("{base}/feeds")))
         .header("Idempotency-Key", "feed")
@@ -204,21 +178,13 @@ async fn calendar_feeds_are_personal_revocable_and_transfer_is_bounded(app: Appl
     let route = format!("{base}/feeds/{}", id(&feed));
     let route_template = format!("{collection}/{{feed}}");
     let listed = acting(app.get(format!("{base}/feeds"))).await;
-    assert_eq!(
-        contract(&listed, "get", &collection, 200)["data"][0]["id"],
-        feed["id"]
-    );
+    assert_eq!(contract(&listed, "get", &collection, 200)["data"][0]["id"], feed["id"]);
     let read = as_actor(app.get(&route), MEMBER).await;
     contract(&read, "get", &route_template, 404);
     let read = acting(app.get(&route)).await;
     contract(&read, "get", &route_template, 200);
-    let edited = acting(app.patch(&route))
-        .json(json!({"name": "Renamed"}))
-        .await;
-    assert_eq!(
-        contract(&edited, "patch", &route_template, 200)["name"],
-        "Renamed"
-    );
+    let edited = acting(app.patch(&route)).json(json!({"name": "Renamed"})).await;
+    assert_eq!(contract(&edited, "patch", &route_template, 200)["name"], "Renamed");
     assert!(app.get(&url).await.text().contains("X-WR-CALNAME:Renamed"));
     let revoked = acting(app.delete(&route)).await;
     contract(&revoked, "delete", &route_template, 204);
@@ -239,10 +205,7 @@ async fn calendar_feeds_are_personal_revocable_and_transfer_is_bounded(app: Appl
         .header("Idempotency-Key", "private-ics")
         .json(json!({"url": "http://127.0.0.1/calendar.ics"}))
         .await;
-    assert!(
-        contract(&denied, "post", &format!("{CALENDAR}/import-url"), 422)["errors"]["url"]
-            .is_array()
-    );
+    assert!(contract(&denied, "post", &format!("{CALENDAR}/import-url"), 422)["errors"]["url"].is_array());
     let export = acting(app.get(format!("{base}/export"))).await;
     contract(&export, "get", &format!("{CALENDAR}/export"), 200);
     assert_eq!(export.text().matches("SUMMARY:Imported event").count(), 1);
@@ -266,11 +229,7 @@ async fn files_lifecycle_uses_private_versions_and_preserves_independent_trash(a
     let folder = contract(&folder, "post", &format!("{PREFIX}/folders"), 201);
     let parent = id(&folder);
     // A fresh key sees the existing slot. Each key replays its own status.
-    for (key, status) in [
-        ("folder", 201),
-        ("ensure-folder", 200),
-        ("ensure-folder", 200),
-    ] {
+    for (key, status) in [("folder", 201), ("ensure-folder", 200), ("ensure-folder", 200)] {
         let response = acting(app.post(format!("{base}/folders")))
             .header("Idempotency-Key", key)
             .json(json!({"name": "Project files"}))
@@ -309,19 +268,14 @@ async fn files_lifecycle_uses_private_versions_and_preserves_independent_trash(a
         .header("Idempotency-Key", "copy")
         .json(json!({"folder_id": null}))
         .await;
-    assert_ne!(
-        contract(&copied, "post", &format!("{FILE}/copy"), 201)["id"],
-        file_id
-    );
+    assert_ne!(contract(&copied, "post", &format!("{FILE}/copy"), 201)["id"], file_id);
     let download = acting(app.get(format!("{file}/download"))).await;
     contract(&download, "get", &format!("{FILE}/download"), 200);
     assert_eq!(download.text(), "Hello");
     // A viewer may issue a read grant. An owner's session cannot redeem it once
     // the viewer's membership is revoked.
     let viewer = "files-grant-viewer";
-    identity::actor_in_workspace(viewer, workspace, "viewer")
-        .await
-        .unwrap();
+    identity::actor_in_workspace(viewer, workspace, "viewer").await.unwrap();
     let signed = as_actor(app.post(format!("{file}/download-url")), viewer).await;
     assert_eq!(signed.header("cache-control"), Some("private, no-store"));
     let signed = contract(&signed, "post", &format!("{FILE}/download-url"), 200);
@@ -332,12 +286,10 @@ async fn files_lifecycle_uses_private_versions_and_preserves_independent_trash(a
     assert_eq!(redeemed.text(), "Hello");
     let tampered = app.get(format!("{link}0")).await;
     contract(&tampered, "get", redeem_path, 403);
-    laravel::db::query!(
-        "DELETE FROM workspace_members WHERE workspace_id = {workspace} AND user_id = {viewer}"
-    )
-    .statement()
-    .await
-    .unwrap();
+    laravel::db::query!("DELETE FROM workspace_members WHERE workspace_id = {workspace} AND user_id = {viewer}")
+        .statement()
+        .await
+        .unwrap();
     let revoked = acting(app.get(&link)).await;
     contract(&revoked, "get", redeem_path, 404);
 
@@ -346,10 +298,7 @@ async fn files_lifecycle_uses_private_versions_and_preserves_independent_trash(a
     let independent = acting(app.post(&files))
         .header("Idempotency-Key", "independent")
         .form([("folder_id", parent)])
-        .attach(
-            "file",
-            Attachment::from_data(b"Keep me".to_vec(), "independent.txt"),
-        )
+        .attach("file", Attachment::from_data(b"Keep me".to_vec(), "independent.txt"))
         .await;
     let independent = contract(&independent, "post", &format!("{PREFIX}/files"), 201);
     let independent_url = format!("{files}/{}", id(&independent));
@@ -391,9 +340,7 @@ async fn files_lifecycle_uses_private_versions_and_preserves_independent_trash(a
 }
 
 #[laravel::test]
-async fn disk_configuration_remains_private_and_a_team_cannot_purge_without_approval(
-    app: Application,
-) {
+async fn disk_configuration_remains_private_and_a_team_cannot_purge_without_approval(app: Application) {
     let workspace = tenant().await;
     let base = format!("/api/v1/workspaces/{workspace}");
     let route = format!("{base}/storage-disks");
@@ -401,18 +348,17 @@ async fn disk_configuration_remains_private_and_a_team_cannot_purge_without_appr
     let resource = format!("{collection}/{{disk}}");
     let mut identifiers = Vec::new();
     for name in ["Main", "Other"] {
-        let result = acting(app.post(&route)).header("Idempotency-Key", name)
-            .json(json!({"name": name, "driver": "local", "config": {"password": "write-only-value"}})).await;
+        let result = acting(app.post(&route))
+            .header("Idempotency-Key", name)
+            .json(json!({"name": name, "driver": "local", "config": {"password": "write-only-value"}}))
+            .await;
         let body = contract(&result, "post", &collection, 201);
         assert!(body.get("config").is_none());
         assert_eq!(body["is_default"], name == "Main");
         identifiers.push(id(&body).to_owned());
     }
     let listed = acting(app.get(format!("{route}?limit=1"))).await;
-    assert_eq!(
-        contract(&listed, "get", &collection, 200)["meta"]["has_more"],
-        true
-    );
+    assert_eq!(contract(&listed, "get", &collection, 200)["meta"]["has_more"], true);
     let first = format!("{route}/{}", identifiers[0]);
     let second = format!("{route}/{}", identifiers[1]);
     let shown = acting(app.get(&first)).await;
@@ -421,23 +367,14 @@ async fn disk_configuration_remains_private_and_a_team_cannot_purge_without_appr
     contract(&tested, "post", &format!("{resource}/test-connection"), 204);
     let changed = acting(app.post(format!("{second}/make-default"))).await;
     contract(&changed, "post", &format!("{resource}/make-default"), 204);
-    let invalid = acting(app.patch(&second))
-        .json(json!({"enabled": false}))
-        .await;
+    let invalid = acting(app.patch(&second)).json(json!({"enabled": false})).await;
     contract(&invalid, "patch", &resource, 409);
-    let disabled = acting(app.patch(&first))
-        .json(json!({"enabled": false}))
-        .await;
-    assert_eq!(
-        contract(&disabled, "patch", &resource, 200)["enabled"],
-        false
-    );
+    let disabled = acting(app.patch(&first)).json(json!({"enabled": false})).await;
+    assert_eq!(contract(&disabled, "patch", &resource, 200)["enabled"], false);
     let removed = acting(app.delete(&first)).await;
     contract(&removed, "delete", &resource, 204);
 
-    identity::actor_in_workspace(MEMBER, workspace, "member")
-        .await
-        .unwrap();
+    identity::actor_in_workspace(MEMBER, workspace, "member").await.unwrap();
     let denied = as_actor(app.post(&route), MEMBER)
         .header("Idempotency-Key", "denied")
         .json(json!({"name": "Denied", "driver": "local"}))
@@ -470,9 +407,7 @@ async fn disk_configuration_remains_private_and_a_team_cannot_purge_without_appr
 
 #[laravel::test]
 async fn replacement_preserves_old_bytes_and_checks_quota_and_signed_version(app: Application) {
-    use app::{
-        config::files::FileSettings, domains::files, models::workspace_scope::WorkspaceScope,
-    };
+    use app::{config::files::FileSettings, domains::files, models::workspace_scope::WorkspaceScope};
 
     let _local = app
         .resolve::<laravel::storage::StorageManager>()
@@ -484,10 +419,7 @@ async fn replacement_preserves_old_bytes_and_checks_quota_and_signed_version(app
     let base = format!("/api/v1/workspaces/{workspace}/files");
     let uploaded = acting(app.post(&base))
         .header("Idempotency-Key", "revision")
-        .attach(
-            "file",
-            Attachment::from_data(b"first".to_vec(), "revision.txt"),
-        )
+        .attach("file", Attachment::from_data(b"first".to_vec(), "revision.txt"))
         .await;
     let uploaded = contract(&uploaded, "post", &format!("{PREFIX}/files"), 201);
     // The multipart client's type is advisory. Files still detect ordinary
@@ -513,40 +445,24 @@ async fn replacement_preserves_old_bytes_and_checks_quota_and_signed_version(app
     let versions = files::versions(&scope, id).await.unwrap();
     assert_eq!(versions.len(), 2);
     assert_eq!(
-        files::version_contents(&scope, &settings, id, 1)
-            .await
-            .unwrap(),
+        files::version_contents(&scope, &settings, id, 1).await.unwrap(),
         b"first"
     );
     assert_eq!(
-        files::version_contents(&scope, &settings, id, 2)
-            .await
-            .unwrap(),
+        files::version_contents(&scope, &settings, id, 2).await.unwrap(),
         b"second"
     );
     let stale = app.get(&url).await;
-    contract(
-        &stale,
-        "get",
-        "/file-downloads/{tenant}/{file}/{version}",
-        404,
-    );
+    contract(&stale, "get", "/file-downloads/{tenant}/{file}/{version}", 404);
     assert!(
         files::replace_contents(&scope, &settings, id, OWNER, &hash, b"third")
             .await
             .is_err()
     );
     assert!(
-        files::replace_contents(
-            &scope,
-            &settings,
-            id,
-            OWNER,
-            &files::content_hash(b"second"),
-            b"third"
-        )
-        .await
-        .is_err()
+        files::replace_contents(&scope, &settings, id, OWNER, &files::content_hash(b"second"), b"third")
+            .await
+            .is_err()
     );
 }
 
@@ -564,10 +480,7 @@ async fn failed_files_purge_is_retryable_and_cannot_restore_a_claimed_batch(app:
     let base = format!("/api/v1/workspaces/{workspace}/files");
     let uploaded = acting(app.post(&base))
         .header("Idempotency-Key", "purge")
-        .attach(
-            "file",
-            Attachment::from_data(b"Retry".to_vec(), "retry.txt"),
-        )
+        .attach("file", Attachment::from_data(b"Retry".to_vec(), "retry.txt"))
         .await;
     let uploaded = contract(&uploaded, "post", &format!("{PREFIX}/files"), 201);
     let id = id(&uploaded);
@@ -636,9 +549,7 @@ async fn placement_only_files_are_concealed_from_the_general_files_surface(app: 
 }
 
 #[laravel::test]
-async fn legacy_static_attachments_are_private_while_public_avatars_still_resolve(
-    app: Application,
-) {
+async fn legacy_static_attachments_are_private_while_public_avatars_still_resolve(app: Application) {
     let _legacy = app
         .resolve::<laravel::storage::StorageManager>()
         .await
@@ -647,12 +558,8 @@ async fn legacy_static_attachments_are_private_while_public_avatars_still_resolv
     let disk = laravel::storage::disk("public").unwrap();
     let attachment = format!("{}/message-attachments/legacy.txt", Uuid::new_v4());
     disk.put(&attachment, "Private").await.unwrap();
-    disk.put("avatars/legacy-avatar.svg", "<svg/>")
-        .await
-        .unwrap();
-    app.get(format!("/storage/{attachment}"))
-        .await
-        .assert_status(404);
+    disk.put("avatars/legacy-avatar.svg", "<svg/>").await.unwrap();
+    app.get(format!("/storage/{attachment}")).await.assert_status(404);
     let avatar = app.get("/storage/avatars/legacy-avatar.svg").await;
     avatar.assert_status(200);
     assert_eq!(avatar.text(), "<svg/>");
@@ -678,10 +585,7 @@ async fn approved_file_purge_retries_the_original_storage_claim(app: Application
     let base = format!("/api/v1/workspaces/{workspace}/files");
     let uploaded = acting(app.post(&base))
         .header("Idempotency-Key", "upload-review")
-        .attach(
-            "file",
-            Attachment::from_data(b"Retry".to_vec(), "retry-approved.txt"),
-        )
+        .attach("file", Attachment::from_data(b"Retry".to_vec(), "retry-approved.txt"))
         .await;
     let uploaded = contract(&uploaded, "post", &format!("{PREFIX}/files"), 201);
     let item = id(&uploaded);
@@ -702,22 +606,12 @@ async fn approved_file_purge_retries_the_original_storage_claim(app: Application
     let proposed = contract(&proposed, "delete", &format!("{FILE}/purge"), 202);
     let path = "/workspaces/{workspace}/approvals/{approval}/decide";
     let respond = || {
-        as_actor(
-            app.post(proposed["decision_url"].as_str().unwrap()),
-            reviewer,
-        )
-        .json(json!({"decision":"approved"}))
+        as_actor(app.post(proposed["decision_url"].as_str().unwrap()), reviewer).json(json!({"decision":"approved"}))
     };
     contract(&respond().await, "post", path, 500);
-    let card = as_actor(
-        app.get(proposed["approval_url"].as_str().unwrap()),
-        reviewer,
-    )
-    .await;
+    let card = as_actor(app.get(proposed["approval_url"].as_str().unwrap()), reviewer).await;
     assert_eq!(card.json()["purge"]["can_retry"], true);
-    acting(app.post(format!("{file}/restore")))
-        .await
-        .assert_status(409);
+    acting(app.post(format!("{file}/restore"))).await.assert_status(409);
 
     disk.delete_directory(&key).await.unwrap();
     disk.put(&key, "Retry").await.unwrap();

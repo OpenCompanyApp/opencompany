@@ -10,8 +10,8 @@ use crate::{
 };
 
 use super::{
-    Area, PurgeTarget, WorkAccess, approvals, conflict, current_writer, pending, pending_response,
-    replay_response, repository, requires_approval,
+    Area, PurgeTarget, WorkAccess, approvals, conflict, current_writer, pending, pending_response, replay_response,
+    repository, requires_approval,
 };
 
 /// Use a Work approval in Team and Company. Personal removes the definition
@@ -61,21 +61,15 @@ pub(crate) async fn request_routine(
 }
 
 /// Validate the linked trash visit under lock before removing the definition.
-pub(super) async fn apply_approved(
-    scope: &WorkspaceScope,
-    target: &PurgeTarget,
-    row: &RuntimeApproval,
-) -> Result<()> {
+pub(super) async fn apply_approved(scope: &WorkspaceScope, target: &PurgeTarget, row: &RuntimeApproval) -> Result<()> {
     let stale = || conflict("This approval no longer applies to the current trash entry.");
-    let root = routines::purge_root(scope, &target.item_id)
-        .await
-        .map_err(|error| {
-            if error.status() == StatusCode::NOT_FOUND {
-                stale()
-            } else {
-                error
-            }
-        })?;
+    let root = routines::purge_root(scope, &target.item_id).await.map_err(|error| {
+        if error.status() == StatusCode::NOT_FOUND {
+            stale()
+        } else {
+            error
+        }
+    })?;
     if root.purge_approval_id.as_deref() != Some(&row.id) {
         return Err(stale());
     }

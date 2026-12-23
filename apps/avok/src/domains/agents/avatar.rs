@@ -10,18 +10,12 @@ pub(crate) const PREFIX: &str = "/agent-avatars";
 
 /// Give a new agent a stable, cacheable asset URL without a filesystem write.
 pub(crate) fn url(seed: &str) -> String {
-    format!(
-        "{PREFIX}/{}.svg",
-        hex::encode(Sha256::digest(seed.as_bytes()))
-    )
+    format!("{PREFIX}/{}.svg", hex::encode(Sha256::digest(seed.as_bytes())))
 }
 
 /// Render only fixed geometry from exactly 32 digest bytes.
 pub(crate) fn svg(asset: &str) -> Option<String> {
-    let digest: [u8; 32] = hex::decode(asset.strip_suffix(".svg")?)
-        .ok()?
-        .try_into()
-        .ok()?;
+    let digest: [u8; 32] = hex::decode(asset.strip_suffix(".svg")?).ok()?.try_into().ok()?;
     let hue = u32::from(digest[0]) * 360 / 256;
     let mut svg = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" rx="22" fill="hsl({hue},35%,14%)"/><g fill="hsl({hue},75%,66%)">"#

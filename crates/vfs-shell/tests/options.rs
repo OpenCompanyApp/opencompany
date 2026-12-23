@@ -6,13 +6,9 @@ use vfs_shell::{parse, parse_options, reference};
 #[test]
 fn uses_reference_to_parse_options_and_literal_masks() {
     // A quoted word and everything after -- must survive as operands.
-    let groups = parse(r#"grep --ignore-case -n -m2 --regexp=hello "-v" -- '*.txt' -H"#)
-        .expect("valid shell syntax");
+    let groups = parse(r#"grep --ignore-case -n -m2 --regexp=hello "-v" -- '*.txt' -H"#).expect("valid shell syntax");
     let command = &groups[0].pipeline[0];
-    let (canonical, spec) = reference()
-        .expect("valid reference")
-        .resolve("grep")
-        .expect("grep");
+    let (canonical, spec) = reference().expect("valid reference").resolve("grep").expect("grep");
     let parsed = parse_options(
         canonical,
         spec,
@@ -31,17 +27,10 @@ fn uses_reference_to_parse_options_and_literal_masks() {
 
 #[test]
 fn errors_cite_canonical_command_and_supported_options() {
-    let (canonical, spec) = reference()
-        .expect("valid reference")
-        .resolve("ll")
-        .expect("ls alias");
-    let error =
-        parse_options(canonical, spec, &["-lz".to_owned()], &[], &[]).expect_err("unknown flag");
+    let (canonical, spec) = reference().expect("valid reference").resolve("ll").expect("ls alias");
+    let error = parse_options(canonical, spec, &["-lz".to_owned()], &[], &[]).expect_err("unknown flag");
     assert_eq!(error.code, "unsupported");
     assert_eq!(error.context["flag"], "-z");
     assert_eq!(error.context["command"], "ls");
-    assert_eq!(
-        error.context["supported_flags"],
-        json!(spec.supported_flags())
-    );
+    assert_eq!(error.context["supported_flags"], json!(spec.supported_flags()));
 }

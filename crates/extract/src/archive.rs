@@ -100,11 +100,7 @@ impl<'a> Archive<'a> {
     }
 
     /// Reads one entry with a tighter per-entry cap, for small control parts.
-    pub(crate) fn read_capped(
-        &mut self,
-        name: &str,
-        cap: u64,
-    ) -> Result<Option<Vec<u8>>, DocumentError> {
+    pub(crate) fn read_capped(&mut self, name: &str, cap: u64) -> Result<Option<Vec<u8>>, DocumentError> {
         let Some(index) = self.index_of(name) else {
             return Ok(None);
         };
@@ -129,12 +125,7 @@ impl<'a> Archive<'a> {
 
     /// Decompresses entry `index`, passing every chunk to `push`, and enforces the caps
     /// on what actually comes out. Returns the decompressed length.
-    fn drain(
-        &mut self,
-        index: usize,
-        per_entry_cap: u64,
-        mut push: impl FnMut(&[u8]),
-    ) -> Result<u64, DocumentError> {
+    fn drain(&mut self, index: usize, per_entry_cap: u64, mut push: impl FnMut(&[u8])) -> Result<u64, DocumentError> {
         let entry = self
             .zip
             .by_index_data(index)
@@ -175,9 +166,9 @@ impl<'a> Archive<'a> {
         let mut buffer = [0u8; 16 * 1024];
         let mut total: u64 = 0;
         loop {
-            let read = reader.read(&mut buffer).map_err(|error| {
-                malformed(&format!("entry `{name}` could not be decompressed"), &error)
-            })?;
+            let read = reader
+                .read(&mut buffer)
+                .map_err(|error| malformed(&format!("entry `{name}` could not be decompressed"), &error))?;
             if read == 0 {
                 break;
             }
@@ -253,10 +244,7 @@ mod tests {
         under_report(&mut bytes, 100);
         // The ZIP reader rejects the mismatch even when the declared size fits.
         let mut archive = open(&bytes, caps(10, 64 * KIB, u64::MAX));
-        assert!(matches!(
-            archive.read("bomb"),
-            Err(DocumentError::Malformed { .. })
-        ));
+        assert!(matches!(archive.read("bomb"), Err(DocumentError::Malformed { .. })));
     }
 
     #[test]
@@ -291,13 +279,7 @@ mod tests {
             archive.read("pad"),
             Err(DocumentError::CompressionRatio { ref entry, ratio, limit: 100 }) if entry == "pad" && ratio > 100
         ));
-        assert_eq!(
-            open(&bytes, caps(10, MIB, 2000))
-                .read("pad")
-                .unwrap()
-                .unwrap(),
-            zeros
-        );
+        assert_eq!(open(&bytes, caps(10, MIB, 2000)).read("pad").unwrap().unwrap(), zeros);
     }
 
     // Spreadsheets are read by a library that opens the container itself; the preflight
@@ -317,9 +299,7 @@ mod tests {
         // The budget is shared: two small bytes first, then an entry that no longer fits.
         assert_eq!(
             open(&bytes, caps(10, 64 * KIB + 2, 2000)).preflight(),
-            Err(DocumentError::ArchiveTooLarge {
-                limit: 64 * KIB + 2
-            })
+            Err(DocumentError::ArchiveTooLarge { limit: 64 * KIB + 2 })
         );
         assert_eq!(
             open(&bytes, caps(10, 128 * KIB, 2000)).read("small"),
@@ -342,14 +322,9 @@ mod tests {
 
         // General-purpose bit 0 of the central directory marks the entry encrypted.
         let mut encrypted = stored(&[("secret", b"hello")]);
-        let central = encrypted
-            .windows(4)
-            .position(|w| w == b"PK\x01\x02")
-            .unwrap();
+        let central = encrypted.windows(4).position(|w| w == b"PK\x01\x02").unwrap();
         encrypted[central + 8] |= 0x01;
-        let error = open(&encrypted, caps(10, MIB, 1000))
-            .read("secret")
-            .unwrap_err();
+        let error = open(&encrypted, caps(10, MIB, 1000)).read("secret").unwrap_err();
         assert_eq!(error, DocumentError::Encrypted);
 
         // A stored entry whose data no longer matches its checksum.

@@ -53,10 +53,7 @@ pub(crate) fn normalize_provider(name: &str) -> String {
 
 /// PHP `nullable()`: trimmed, and `None` when blank.
 fn nullable(value: Option<&str>) -> Option<String> {
-    value
-        .map(trim)
-        .filter(|text| !text.is_empty())
-        .map(str::to_owned)
+    value.map(trim).filter(|text| !text.is_empty()).map(str::to_owned)
 }
 
 /// Domain-list normalization shared by the search request and the policy:
@@ -202,8 +199,7 @@ impl WebSearchRequest {
     /// its PHP `json_encode` bytes.
     #[must_use]
     pub fn cache_payload(&self) -> Value {
-        let domains =
-            |list: &[String]| Value::Array(list.iter().map(|d| Value::String(d.clone())).collect());
+        let domains = |list: &[String]| Value::Array(list.iter().map(|d| Value::String(d.clone())).collect());
         object(vec![
             ("query", Value::String(self.query.clone())),
             ("provider", opt(&self.provider)),
@@ -282,11 +278,7 @@ pub struct WebSearchResponse {
 
 impl WebSearchResponse {
     /// A response from `provider` for `query`.
-    pub fn new(
-        provider: impl Into<String>,
-        query: impl Into<String>,
-        results: Vec<WebSearchResult>,
-    ) -> Self {
+    pub fn new(provider: impl Into<String>, query: impl Into<String>, results: Vec<WebSearchResult>) -> Self {
         WebSearchResponse {
             provider: provider.into(),
             query: query.into(),
@@ -392,11 +384,7 @@ pub struct WebFetchResponse {
 
 impl WebFetchResponse {
     /// A response from `provider` for `url` with `content`.
-    pub fn new(
-        provider: impl Into<String>,
-        url: impl Into<String>,
-        content: impl Into<String>,
-    ) -> Self {
+    pub fn new(provider: impl Into<String>, url: impl Into<String>, content: impl Into<String>) -> Self {
         WebFetchResponse {
             provider: provider.into(),
             url: url.into(),

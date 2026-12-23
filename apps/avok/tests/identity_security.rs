@@ -54,12 +54,8 @@ async fn scoped_participants_resolve_members_and_resident_agents_only(_app: Appl
 async fn ledger_keeps_independent_workspace_sequences_and_hashes(_app: Application) {
     let a = Uuid::new_v4();
     let b = Uuid::new_v4();
-    identity::actor_in_workspace("ledger-actor", a, "viewer")
-        .await
-        .unwrap();
-    identity::actor_in_workspace("ledger-actor", b, "viewer")
-        .await
-        .unwrap();
+    identity::actor_in_workspace("ledger-actor", a, "viewer").await.unwrap();
+    identity::actor_in_workspace("ledger-actor", b, "viewer").await.unwrap();
 
     let mut entry = LedgerEntry {
         workspace_id: a.to_string(),
@@ -83,12 +79,8 @@ async fn ledger_keeps_independent_workspace_sequences_and_hashes(_app: Applicati
         occurred_at: "2026-12-02T00:00:00Z".into(),
     };
     let scope = WorkspaceScope::new(a);
-    let first = AuthorizationLedger::record(&scope, entry.clone())
-        .await
-        .unwrap();
-    let second = AuthorizationLedger::record(&scope, entry.clone())
-        .await
-        .unwrap();
+    let first = AuthorizationLedger::record(&scope, entry.clone()).await.unwrap();
+    let second = AuthorizationLedger::record(&scope, entry.clone()).await.unwrap();
     assert!(
         AuthorizationLedger::record(&WorkspaceScope::new(b), entry.clone())
             .await
@@ -160,23 +152,12 @@ fn token_routes() -> Application {
         .create()
 }
 
-async fn issue(
-    workspace: AuthorizedWorkspace,
-    principal: Principal,
-) -> laravel::Result<Json<Value>> {
-    let IssuedToken { metadata, secret } = Tokens::issue_personal(
-        &principal,
-        &workspace,
-        "fixture",
-        &["workspace.read".into()],
-        3600,
-    )
-    .await?;
+async fn issue(workspace: AuthorizedWorkspace, principal: Principal) -> laravel::Result<Json<Value>> {
+    let IssuedToken { metadata, secret } =
+        Tokens::issue_personal(&principal, &workspace, "fixture", &["workspace.read".into()], 3600).await?;
     let list = Tokens::list_personal(&principal, &workspace).await?;
     if list.len() != 1 || list[0].id != metadata.id {
-        return Err(laravel::Error::msg(
-            "No token was found in the actor's workspace.",
-        ));
+        return Err(laravel::Error::msg("No token was found in the actor's workspace."));
     }
     Ok(Json(json!({"id": metadata.id, "secret": secret})))
 }
@@ -186,9 +167,7 @@ async fn write(_workspace: AuthorizedWorkspace) {}
 async fn revoke(
     workspace: AuthorizedWorkspace,
     principal: Principal,
-    laravel::routing::Params(params): laravel::routing::Params<
-        std::collections::BTreeMap<String, String>,
-    >,
+    laravel::routing::Params(params): laravel::routing::Params<std::collections::BTreeMap<String, String>>,
 ) -> laravel::Result<()> {
     let id = params
         .get("id")
@@ -205,12 +184,8 @@ async fn personal_token_cannot_widen_roles_or_workspaces_and_can_be_revoked(app:
     let first = Uuid::new_v4();
     let second = Uuid::new_v4();
     let user = "token-human";
-    identity::actor_in_workspace(user, first, "member")
-        .await
-        .unwrap();
-    identity::actor_in_workspace(user, second, "admin")
-        .await
-        .unwrap();
+    identity::actor_in_workspace(user, first, "member").await.unwrap();
+    identity::actor_in_workspace(user, second, "admin").await.unwrap();
 
     let issue = app
         .get(format!("/api/v1/token-fixture/{first}/issue"))
@@ -221,21 +196,17 @@ async fn personal_token_cannot_widen_roles_or_workspaces_and_can_be_revoked(app:
     let secret = issued["secret"].as_str().unwrap();
     let id = issued["id"].as_str().unwrap();
     let bearer = format!("Bearer {secret}");
-    let row =
-        laravel::db::query!("SELECT secret_hash FROM identity_tokens WHERE id = {id}::text::uuid")
-            .select_one()
-            .await
-            .unwrap()
-            .unwrap();
+    let row = laravel::db::query!("SELECT secret_hash FROM identity_tokens WHERE id = {id}::text::uuid")
+        .select_one()
+        .await
+        .unwrap()
+        .unwrap();
     let hash: String = row.try_get("secret_hash").unwrap();
     assert!(!hash.contains(secret));
     assert_eq!(hash.len(), 64);
 
     let show = |workspace: Uuid| format!("/api/v1/workspaces/{workspace}");
-    app.get(show(first))
-        .header("authorization", &bearer)
-        .await
-        .assert_ok();
+    app.get(show(first)).header("authorization", &bearer).await.assert_ok();
     app.get(show(second))
         .header("authorization", &bearer)
         .await
@@ -266,9 +237,7 @@ async fn remember_opening(
     Ok(())
 }
 
-async fn revalidate_opening(
-    credential: laravel::container::Inject<OpeningCredential>,
-) -> laravel::Result<()> {
+async fn revalidate_opening(credential: laravel::container::Inject<OpeningCredential>) -> laravel::Result<()> {
     let principal = credential
         .saved
         .lock()
@@ -276,10 +245,7 @@ async fn revalidate_opening(
         .clone()
         .ok_or_else(|| laravel::abort(401))?;
     let refreshed = principal.refresh_credential().await?;
-    assert_eq!(
-        principal.credential_binding(),
-        refreshed.credential_binding()
-    );
+    assert_eq!(principal.credential_binding(), refreshed.credential_binding());
     Ok(())
 }
 
@@ -297,9 +263,7 @@ async fn stream_refresh_requires_the_exact_opening_session_after_logout(app: App
         .with_cookies_from(&session)
         .await
         .assert_ok();
-    app.get("/api/v1/token-fixture/revalidate")
-        .await
-        .assert_ok();
+    app.get("/api/v1/token-fixture/revalidate").await.assert_ok();
     let token = session.cookie("XSRF-TOKEN").unwrap();
     app.post("/api/v1/auth/logout")
         .with_cookies_from(&session)
@@ -345,9 +309,7 @@ async fn host_rotation_and_revocation_invalidate_only_that_host(app: Application
         .await
         .unwrap();
     let approval = ApprovedHost::from_approval(workspace, host, vec!["computer".into()]).unwrap();
-    let credential = Tokens::issue_host(&approval, "fixture", 3600)
-        .await
-        .unwrap();
+    let credential = Tokens::issue_host(&approval, "fixture", 3600).await.unwrap();
     let old = format!("Bearer {}", credential.secret);
     let probe = format!("/api/v1/token-fixture/{workspace}/host");
     app.get(format!("/api/v1/token-fixture/{foreign}/host"))
@@ -359,20 +321,11 @@ async fn host_rotation_and_revocation_invalidate_only_that_host(app: Application
         .await
         .assert_ok()
         .assert_see(&host.to_string());
-    let rotation = app
-        .post(format!("{probe}/rotate"))
-        .header("authorization", &old)
-        .await;
+    let rotation = app.post(format!("{probe}/rotate")).header("authorization", &old).await;
     rotation.assert_ok();
     let rotated = format!("Bearer {}", rotation.json()["secret"].as_str().unwrap());
-    app.get(&probe)
-        .header("authorization", &old)
-        .await
-        .assert_status(401);
-    app.get(&probe)
-        .header("authorization", &rotated)
-        .await
-        .assert_ok();
+    app.get(&probe).header("authorization", &old).await.assert_status(401);
+    app.get(&probe).header("authorization", &rotated).await.assert_ok();
     assert_eq!(Tokens::revoke_host(&approval).await.unwrap(), 1);
     app.get(&probe)
         .header("authorization", &rotated)

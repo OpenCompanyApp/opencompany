@@ -55,11 +55,7 @@ pub struct Output {
 }
 
 impl QueryResult {
-    pub(crate) fn new(
-        schema: SchemaRef,
-        batches: Vec<RecordBatch>,
-        row_limit: Option<usize>,
-    ) -> Self {
+    pub(crate) fn new(schema: SchemaRef, batches: Vec<RecordBatch>, row_limit: Option<usize>) -> Self {
         Self {
             schema,
             batches,
@@ -103,24 +99,18 @@ impl QueryResult {
                 .map(|column| ArrayFormatter::try_new(column.as_ref(), &options))
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|_| Error::Render)?;
-            let nulls: Vec<_> = batch
-                .columns()
-                .iter()
-                .map(|column| column.logical_nulls())
-                .collect();
+            let nulls: Vec<_> = batch.columns().iter().map(|column| column.logical_nulls()).collect();
             for row in 0..batch.num_rows() {
                 let start = output.bytes.len();
-                let values = formatters
-                    .iter()
-                    .zip(&nulls)
-                    .zip(batch.schema_ref().fields())
-                    .map(|((formatter, nulls), field)| {
+                let values = formatters.iter().zip(&nulls).zip(batch.schema_ref().fields()).map(
+                    |((formatter, nulls), field)| {
                         (
                             formatter.value(row),
                             nulls.as_ref().is_some_and(|nulls| nulls.is_null(row)),
                             field.data_type(),
                         )
-                    });
+                    },
+                );
                 let result = write_row(format, &mut output, &mut cell, first, values);
                 if output.full || cell.full {
                     output.bytes.truncate(start);
@@ -146,11 +136,7 @@ fn header(schema: &Schema, format: Format, output: &mut Buffer) -> io::Result<()
         separator(format, output, index)?;
         encode(format, output, field.name(), false, &DataType::Utf8)?;
     }
-    output.append(if format == Format::Json {
-        b"],\"rows\":["
-    } else {
-        b"\n"
-    })
+    output.append(if format == Format::Json { b"],\"rows\":[" } else { b"\n" })
 }
 
 /// Format one row transactionally. The caller rolls back any partially
@@ -160,13 +146,7 @@ fn write_row<'a>(
     output: &mut Buffer,
     cell: &mut Buffer,
     first: bool,
-    values: impl ExactSizeIterator<
-        Item = (
-            crate::arrow::util::display::ValueFormatter<'a>,
-            bool,
-            &'a DataType,
-        ),
-    >,
+    values: impl ExactSizeIterator<Item = (crate::arrow::util::display::ValueFormatter<'a>, bool, &'a DataType)>,
 ) -> Result<(), Error> {
     let finish = |output: &mut Buffer, bytes| output.append(bytes).map_err(|_| Error::Render);
     if format == Format::Json {
@@ -191,22 +171,12 @@ fn separator(format: Format, output: &mut Buffer, index: usize) -> io::Result<()
     if index == 0 {
         return Ok(());
     }
-    output.append(if format == Format::Display {
-        b" | "
-    } else {
-        b","
-    })
+    output.append(if format == Format::Display { b" | " } else { b"," })
 }
 
 /// Escape display controls, quote CSV fields and emit native JSON numbers and
 /// booleans. Decimal and temporal values remain exact strings in JSON.
-fn encode(
-    format: Format,
-    output: &mut Buffer,
-    text: &str,
-    null: bool,
-    ty: &DataType,
-) -> io::Result<()> {
+fn encode(format: Format, output: &mut Buffer, text: &str, null: bool, ty: &DataType) -> io::Result<()> {
     match format {
         Format::Display if null => output.append(b"NULL"),
         Format::Display => {
@@ -227,11 +197,7 @@ fn encode(
         }
         Format::Csv if null => Ok(()),
         Format::Csv => {
-            if text.is_empty()
-                || text
-                    .bytes()
-                    .any(|byte| matches!(byte, b',' | b'"' | b'\n' | b'\r'))
-            {
+            if text.is_empty() || text.bytes().any(|byte| matches!(byte, b',' | b'"' | b'\n' | b'\r')) {
                 output.append(b"\"")?;
                 for (index, part) in text.split('"').enumerate() {
                     if index > 0 {

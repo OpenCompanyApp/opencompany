@@ -46,9 +46,7 @@ impl Query {
                 .remove("limit")
                 .map(|limit| limit.parse())
                 .transpose()
-                .map_err(|_| {
-                    InvalidInput::new().with("limit", "Enter an integer from 1 to 100.")
-                })?,
+                .map_err(|_| InvalidInput::new().with("limit", "Enter an integer from 1 to 100."))?,
             cursor: fields.remove("cursor"),
         };
         Ok(Self {
@@ -82,19 +80,13 @@ pub(crate) async fn inbox(
         None | Some("false") => false,
         Some("true") => true,
         _ => {
-            return Err(InvalidInput::new()
-                .with("unread_only", "Enter true or false.")
-                .into());
+            return Err(InvalidInput::new().with("unread_only", "Enter true or false.").into());
         }
     };
     let page = PageRequest::<DateTime, String>::parse(query.limit, query.cursor.as_deref())?
         .validate_keys(|key, id| key.is_some_and(|time| time.year() > 0) && valid_id(id))?;
     let scope = workspace.scope();
-    let Page {
-        data,
-        next,
-        previous,
-    } = account::inbox_page(scope, principal.id(), unread_only, page).await?;
+    let Page { data, next, previous } = account::inbox_page(scope, principal.id(), unread_only, page).await?;
     Ok(Json(CursorPage {
         data: project(scope, data).await?,
         meta: meta(next, previous),
@@ -143,10 +135,7 @@ pub(crate) async fn set_read(
 }
 
 /// Mark all notifications currently visible to this workspace recipient.
-pub(crate) async fn mark_all(
-    workspace: AuthorizedWorkspace,
-    principal: Principal,
-) -> laravel::Result<StatusCode> {
+pub(crate) async fn mark_all(workspace: AuthorizedWorkspace, principal: Principal) -> laravel::Result<StatusCode> {
     account::mark_all(workspace.scope(), principal.id()).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -175,19 +164,13 @@ pub(crate) async fn search(
         }
     };
     let user_type = query.get("user_type");
-    if user_type.is_some_and(|value| {
-        query.get("type") != Some("users") || !matches!(value, "human" | "agent")
-    }) {
+    if user_type.is_some_and(|value| query.get("type") != Some("users") || !matches!(value, "human" | "agent")) {
         invalid.add("user_type", "Choose human or agent with type=users.");
     }
     if !invalid.is_empty() {
         return Err(invalid.into());
     }
-    let Page {
-        data,
-        next,
-        previous,
-    } = workspace_search(
+    let Page { data, next, previous } = workspace_search(
         &workspace,
         &principal,
         term,

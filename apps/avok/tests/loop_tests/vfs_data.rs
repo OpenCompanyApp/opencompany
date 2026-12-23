@@ -7,8 +7,7 @@ use laravel::storage::Disk;
 use std::sync::Mutex;
 
 static PDF: &[u8] = include_bytes!("../../../../tests/conformance/extract/documents/hello.pdf");
-static WORKBOOK: &[u8] =
-    include_bytes!("../../../../tests/conformance/extract/documents/budget.xlsx");
+static WORKBOOK: &[u8] = include_bytes!("../../../../tests/conformance/extract/documents/budget.xlsx");
 static SCAN: &[u8] = include_bytes!("../../../../tests/conformance/extract/documents/scan.pdf");
 
 fn vfs_data_app() -> Application {
@@ -18,10 +17,7 @@ fn vfs_data_app() -> Application {
         ("APP_KEY".into(), Encrypter::generate_key(Cipher::Aes256Cbc)),
         ("CACHE_STORE".into(), "memory".into()),
         ("QUEUE_CONNECTION".into(), "sync".into()),
-        (
-            "VFS_WORKER_BINARY".into(),
-            env!("CARGO_BIN_EXE_avok").into(),
-        ),
+        ("VFS_WORKER_BINARY".into(), env!("CARGO_BIN_EXE_avok").into()),
         ("VFS_SQL_ROWS".into(), "2".into()),
         ("VFS_SQL_SOURCES".into(), "2".into()),
     ]);
@@ -60,10 +56,7 @@ impl TurnProvider for Program {
 
     async fn turn(&self, request: &ChatRequest) -> Result<ProviderTurn, AiError> {
         if let Some(Message::Tool { results }) = request.messages.last() {
-            self.outcomes
-                .lock()
-                .unwrap()
-                .push(results[0].output["data"].clone());
+            self.outcomes.lock().unwrap().push(results[0].output["data"].clone());
         }
         let index = self.next.fetch_add(1, Ordering::SeqCst);
         let events = if let Some(args) = self.commands.get(index) {
@@ -92,9 +85,7 @@ impl TurnProvider for Program {
                 }),
             ]
         };
-        Ok(ProviderTurn::Streaming(Box::pin(
-            futures_util::stream::iter(events),
-        )))
+        Ok(ProviderTurn::Streaming(Box::pin(futures_util::stream::iter(events))))
     }
 }
 
@@ -115,14 +106,14 @@ async fn input(
         "INSERT INTO public.workspace_files
           (id, workspace_id, name, parent_id, owner_id, storage_disk, storage_path, size, is_folder)
          VALUES ({id}, {workspace}, {name}, {parent}, 'runtime-human', 'local', {key}, {size}, false)"
-    ).statement().await?;
+    )
+    .statement()
+    .await?;
     Ok(())
 }
 
 #[laravel::test(app = vfs_data_app)]
-async fn data_commands_obey_folder_and_workspace_scope_and_publish_once(
-    _app: Application,
-) -> laravel::Result<()> {
+async fn data_commands_obey_folder_and_workspace_scope_and_publish_once(_app: Application) -> laravel::Result<()> {
     let (scope, foreign, task, _) = fixtures().await?;
     let workspace = scope.id();
     let other = foreign.id();
@@ -142,11 +133,7 @@ async fn data_commands_obey_folder_and_workspace_scope_and_publish_once(
     .statement()
     .await?;
     for (id, name, bytes) in [
-        (
-            "vfs-data-csv",
-            "sales.csv",
-            b"label,n\na,1\nb,2\na,3\n".as_slice(),
-        ),
+        ("vfs-data-csv", "sales.csv", b"label,n\na,1\nb,2\na,3\n".as_slice()),
         ("vfs-data-pdf", "hello.pdf", PDF),
         ("vfs-data-scan", "scan.pdf", SCAN),
         ("vfs-data-xlsx", "budget.xlsx", WORKBOOK),
@@ -268,11 +255,7 @@ async fn data_commands_obey_folder_and_workspace_scope_and_publish_once(
     assert_eq!(results[10]["error"]["code"], "sql_limit", "{}", results[10]);
     assert!(stdout(11).contains("Rendered by Avok"), "{}", results[11]);
     assert_eq!(results[12]["intended_changes"].as_array().unwrap().len(), 1);
-    assert_eq!(
-        results[13]["error"]["code"], "permission_denied",
-        "{}",
-        results[13]
-    );
+    assert_eq!(results[13]["error"]["code"], "permission_denied", "{}", results[13]);
 
     assert_eq!(results[14]["error"]["code"], "sql_limit", "{}", results[14]);
     assert!(
@@ -283,11 +266,7 @@ async fn data_commands_obey_folder_and_workspace_scope_and_publish_once(
     );
 
     let file = files::resolve_path(&scope, &["Shared", "report.pdf"]).await?;
-    assert!(
-        files::resolve_path(&scope, &["Shared", "preview.pdf"])
-            .await
-            .is_err()
-    );
+    assert!(files::resolve_path(&scope, &["Shared", "preview.pdf"]).await.is_err());
     let id = file.id;
     let receipt = laravel::db::query!(
         "SELECT count(*) AS total FROM public.workspace_events AS mutation
@@ -343,7 +322,9 @@ async fn reviewed_render(app: Application, conflict: bool) -> laravel::Result<()
         "INSERT INTO agent_permissions (id, agent_id, scope_type, scope_key, permission, requires_approval)
          VALUES ('review-files', 'runtime-agent', 'file_folder', 'vfs-review-files', 'allow', false),
                 ('review-render', 'runtime-agent', 'tool', 'vfs_write', 'allow', true)"
-    ).statement().await?;
+    )
+    .statement()
+    .await?;
     input(
         &disk,
         workspace,
@@ -404,11 +385,7 @@ async fn reviewed_render(app: Application, conflict: bool) -> laravel::Result<()
         },
     };
     let frame = ChatRequest::new("fake", vec![Message::user("Render the report.")]);
-    let TurnOutcome::Parked(ids) = runner
-        .execute(&scope, first, frame.clone())
-        .await
-        .map_err(failure)?
-    else {
+    let TurnOutcome::Parked(ids) = runner.execute(&scope, first, frame.clone()).await.map_err(failure)? else {
         panic!("the rendered files should wait for review");
     };
     assert_eq!(ids.len(), 1);
@@ -426,11 +403,7 @@ async fn reviewed_render(app: Application, conflict: bool) -> laravel::Result<()
             .iter()
             .all(|item| item["operation"] == "render" && item["object_type"] == "workspace_file")
     );
-    assert!(
-        files::resolve_path(&scope, &["Shared", "copy.pdf"])
-            .await
-            .is_err()
-    );
+    assert!(files::resolve_path(&scope, &["Shared", "copy.pdf"]).await.is_err());
     let pending = files::resolve_path(&scope, &["Shared", "report.pdf"]).await;
     if conflict {
         assert_eq!(files::contents(&scope, &settings, &pending?).await?, PDF);
@@ -438,8 +411,7 @@ async fn reviewed_render(app: Application, conflict: bool) -> laravel::Result<()
         assert!(pending.is_err());
     }
     assert!(runtime::settle(&scope, first, RunState::Waiting, Some("approval_required")).await?);
-    laravel::storage::Disk::delete(&disk, &format!("{workspace}/fixtures/vfs-render-template"))
-        .await?;
+    laravel::storage::Disk::delete(&disk, &format!("{workspace}/fixtures/vfs-render-template")).await?;
     if conflict {
         files::replace_contents(
             &scope,
@@ -489,28 +461,17 @@ async fn reviewed_render(app: Application, conflict: bool) -> laravel::Result<()
     assert_eq!(receipts.len(), items.len());
     for (receipt, item) in receipts.iter().zip(items) {
         assert_eq!(receipt["object_id"], item["object_id"]);
-        assert_eq!(
-            receipt["status"],
-            if conflict { "aborted" } else { "applied" }
-        );
+        assert_eq!(receipt["status"], if conflict { "aborted" } else { "applied" });
         assert_eq!(
             receipt["error_code"],
-            if conflict {
-                json!("conflict")
-            } else {
-                Value::Null
-            }
+            if conflict { json!("conflict") } else { Value::Null }
         );
     }
     let report = files::resolve_path(&scope, &["Shared", "report.pdf"]).await?;
     if conflict {
         assert_eq!(report.id, "vfs-render-base");
         assert_eq!(files::contents(&scope, &settings, &report).await?, SCAN);
-        assert!(
-            files::resolve_path(&scope, &["Shared", "copy.pdf"])
-                .await
-                .is_err()
-        );
+        assert!(files::resolve_path(&scope, &["Shared", "copy.pdf"]).await.is_err());
     } else {
         let copy = files::resolve_path(&scope, &["Shared", "copy.pdf"]).await?;
         assert_eq!(report.id, items[0]["object_id"]);

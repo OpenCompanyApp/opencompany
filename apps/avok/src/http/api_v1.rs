@@ -36,19 +36,12 @@ impl CursorQuery {
             .as_ref()
             .is_some_and(|cursor| !(1..=2048).contains(&cursor.chars().count()))
         {
-            errors.add(
-                "cursor",
-                "The cursor must contain between 1 and 2048 characters.",
-            );
+            errors.add("cursor", "The cursor must contain between 1 and 2048 characters.");
         }
         if !(1..=100).contains(&limit) {
             errors.add("limit", "The limit must be between 1 and 100.");
         }
-        if errors.is_empty() {
-            Ok(limit)
-        } else {
-            Err(errors)
-        }
+        if errors.is_empty() { Ok(limit) } else { Err(errors) }
     }
 }
 
@@ -71,10 +64,7 @@ pub struct CursorMeta {
 
 /// Issue a five-minute, private credential after the area checks read access.
 /// Parameters include the issuer as `actor` and the authorized resource selectors.
-pub(crate) fn download_grant<H, T>(
-    handler: H,
-    params: impl RouteParams,
-) -> laravel::Result<Response>
+pub(crate) fn download_grant<H, T>(handler: H, params: impl RouteParams) -> laravel::Result<Response>
 where
     H: RouteHandler<T>,
 {
@@ -90,13 +80,9 @@ where
 /// Authenticate the complete temporary URL before exposing its issuer ID.
 /// The area must still authorize current access to the named resource.
 pub(crate) fn download_grant_actor(request: &Request) -> laravel::Result<String> {
-    let query = url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
-        .collect::<BTreeMap<_, _>>();
-    if !query
-        .get("expires")
-        .is_some_and(|value| value.parse::<u64>().is_ok())
-        || !request.has_valid_signature()
-    {
+    let query =
+        url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes()).collect::<BTreeMap<_, _>>();
+    if !query.get("expires").is_some_and(|value| value.parse::<u64>().is_ok()) || !request.has_valid_signature() {
         return Err(laravel::abort(403));
     }
     query
@@ -276,11 +262,7 @@ fn is_api(path: &str) -> bool {
 }
 
 /// Build an expected API failure without exposing backend error text.
-pub(crate) fn problem(
-    status: StatusCode,
-    code: ErrorCode,
-    message: impl Into<String>,
-) -> laravel::Error {
+pub(crate) fn problem(status: StatusCode, code: ErrorCode, message: impl Into<String>) -> laravel::Error {
     ApiError {
         status,
         body: ErrorEnvelope::new(code, message),

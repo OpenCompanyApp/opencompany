@@ -3,9 +3,7 @@
 
 use serde_json::{Value, json};
 
-use crate::{
-    Block, ButtonAction, Card, Content, Error, RichText, Span, connector_http::safe_web_url,
-};
+use crate::{Block, ButtonAction, Card, Content, Error, RichText, Span, connector_http::safe_web_url};
 
 /// Maximum payload bytes for a Google Chat message, including its cards.
 pub const MESSAGE_BYTES: usize = 32_000;
@@ -42,10 +40,7 @@ fn render_spans(spans: &[Span]) -> String {
             Span::Strike(text) => format!("~{}~", literal(text)),
             Span::Code(text) => format!("`{}`", text.replace('`', "ˋ").replace(['\n', '\r'], " ")),
             Span::Link { label, url } if safe_web_url(url) => {
-                let url = url
-                    .replace('|', "%7C")
-                    .replace('<', "%3C")
-                    .replace('>', "%3E");
+                let url = url.replace('|', "%7C").replace('<', "%3C").replace('>', "%3E");
                 format!(
                     "<{url}|{}>",
                     literal(label).replace('|', "｜").replace(['\n', '\r'], " ")
@@ -80,16 +75,19 @@ pub fn render_card(card: &Card) -> Value {
     let fallback = card.fallback().plain();
     let mut widgets = vec![json!({"textParagraph": {"text": card_text(&fallback)}})];
     for row in &card.buttons {
-        let buttons: Vec<_> = row.iter().filter_map(|button| {
-            let on_click = match &button.action {
-                ButtonAction::Callback(id) if !id.is_empty() => json!({
-                    "action": {"function": "opencompany_action", "parameters": [{"key": "actionId", "value": id}]},
-                }),
-                ButtonAction::Link(url) if safe_web_url(url) => json!({"openLink": {"url": url}}),
-                _ => return None,
-            };
-            Some(json!({"text": button.label, "onClick": on_click}))
-        }).collect();
+        let buttons: Vec<_> = row
+            .iter()
+            .filter_map(|button| {
+                let on_click = match &button.action {
+                    ButtonAction::Callback(id) if !id.is_empty() => json!({
+                        "action": {"function": "opencompany_action", "parameters": [{"key": "actionId", "value": id}]},
+                    }),
+                    ButtonAction::Link(url) if safe_web_url(url) => json!({"openLink": {"url": url}}),
+                    _ => return None,
+                };
+                Some(json!({"text": button.label, "onClick": on_click}))
+            })
+            .collect();
         if !buttons.is_empty() {
             widgets.push(json!({"buttonList": {"buttons": buttons}}));
         }

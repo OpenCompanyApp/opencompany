@@ -50,11 +50,7 @@ impl ProviderWindows {
     /// case-insensitive lookup after trimming whitespace.
     pub fn matches(&self, name: &str) -> bool {
         let name = name.trim().to_ascii_lowercase();
-        name == self.id
-            || self
-                .aliases
-                .iter()
-                .any(|alias| alias.eq_ignore_ascii_case(&name))
+        name == self.id || self.aliases.iter().any(|alias| alias.eq_ignore_ascii_case(&name))
     }
 
     /// The window a model resolves to inside this provider: its own when it
@@ -91,9 +87,7 @@ impl ContextCatalog {
 
     /// The provider a name or alias denotes.
     pub fn provider(&self, name: &str) -> Option<&ProviderWindows> {
-        self.providers
-            .iter()
-            .find(|provider| provider.matches(name))
+        self.providers.iter().find(|provider| provider.matches(name))
     }
 }
 
@@ -234,22 +228,13 @@ mod tests {
             context_window("north-1", Some("north"), &catalog(), &overrides, 32_000),
             2
         );
-        assert_eq!(
-            context_window("north-1", None, &catalog(), &overrides, 32_000),
-            1
-        );
+        assert_eq!(context_window("north-1", None, &catalog(), &overrides, 32_000), 1);
     }
 
     #[test]
     fn fuzzy_matches_need_five_edits_at_most() {
         let empty: Vec<(String, i64)> = Vec::new();
-        assert_eq!(
-            context_window("north-l", None, &catalog(), &empty, 32_000),
-            128_000
-        );
-        assert_eq!(
-            context_window("zzzzzzzzzzzz", None, &catalog(), &empty, 32_000),
-            32_000
-        );
+        assert_eq!(context_window("north-l", None, &catalog(), &empty, 32_000), 128_000);
+        assert_eq!(context_window("zzzzzzzzzzzz", None, &catalog(), &empty, 32_000), 32_000);
     }
 }

@@ -19,20 +19,12 @@ use crate::http::{
 };
 
 /// Evaluate the area capability after the authenticated workspace gate.
-pub(crate) fn authorize(
-    workspace: &AuthorizedWorkspace,
-    principal: &Principal,
-    action: &str,
-) -> laravel::Result<()> {
+pub(crate) fn authorize(workspace: &AuthorizedWorkspace, principal: &Principal, action: &str) -> laravel::Result<()> {
     authorize_facts(workspace.facts(), principal, action)
 }
 
 /// Evaluate an area action with server-derived resource or installation facts.
-fn authorize_facts(
-    facts: &opencompany_authz::Facts,
-    principal: &Principal,
-    action: &str,
-) -> laravel::Result<()> {
+fn authorize_facts(facts: &opencompany_authz::Facts, principal: &Principal, action: &str) -> laravel::Result<()> {
     let decision = opencompany_authz::decide(
         &Request {
             actor: Some(principal.id().into()),
@@ -74,10 +66,7 @@ pub(crate) fn config(ciphertext: &str) -> laravel::Result<serde_json::Map<String
 }
 
 /// Framework-compatible config decoding shared by settings and inference.
-pub(crate) fn decrypt_config(
-    key: &Encrypter,
-    ciphertext: &str,
-) -> laravel::Result<serde_json::Map<String, Value>> {
+pub(crate) fn decrypt_config(key: &Encrypter, ciphertext: &str) -> laravel::Result<serde_json::Map<String, Value>> {
     let plain = key
         .decrypt_string(ciphertext)
         .map_err(|_| laravel::Error::msg("Integration settings could not be decrypted."))?;

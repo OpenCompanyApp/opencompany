@@ -164,11 +164,7 @@ pub async fn insert_channel(
 }
 
 /// Record activity after a successful post in the same transaction.
-pub async fn touch_channel(
-    scope: &WorkspaceScope,
-    id: &str,
-    now: Timestamp,
-) -> laravel::Result<u64> {
+pub async fn touch_channel(scope: &WorkspaceScope, id: &str, now: Timestamp) -> laravel::Result<u64> {
     WorkspaceScope::update(
         scope,
         id.to_owned(),
@@ -178,10 +174,7 @@ pub async fn touch_channel(
 }
 
 /// Load memberships for an authorized policy check or resource projection.
-pub async fn members(
-    scope: &WorkspaceScope,
-    channel_id: &str,
-) -> laravel::Result<Vec<ChannelMember>> {
+pub async fn members(scope: &WorkspaceScope, channel_id: &str) -> laravel::Result<Vec<ChannelMember>> {
     scope
         .query::<ChannelMember>()
         .filter(ChannelMember::channel_id.eq(channel_id))
@@ -312,10 +305,7 @@ fn sorted_pair<'a>(a: &'a str, b: &'a str) -> [&'a str; 2] {
 
 /// Remove direct-pair indexes before deleting an agent. The channels and
 /// message history keep their normal retention lifecycle.
-pub(crate) async fn remove_direct_pairs(
-    scope: &WorkspaceScope,
-    agent: &str,
-) -> laravel::Result<()> {
+pub(crate) async fn remove_direct_pairs(scope: &WorkspaceScope, agent: &str) -> laravel::Result<()> {
     let matches = scope
         .query::<DirectMessage>()
         .filter(DirectMessage::user1_id.eq(agent) | DirectMessage::user2_id.eq(agent))

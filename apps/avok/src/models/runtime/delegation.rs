@@ -32,18 +32,14 @@ pub async fn check_delegation(
     let mut ancestors = BTreeSet::new();
     while let Some(task) = next {
         if ancestors.len() > usize::from(max_depth) || !ancestors.insert(task) {
-            return Err(laravel::Error::msg(
-                "Delegation lineage exceeds its allowed depth.",
-            ));
+            return Err(laravel::Error::msg("Delegation lineage exceeds its allowed depth."));
         }
         let row = scope
             .find::<RunTask>(task)
             .await?
             .ok_or_else(|| laravel::Error::msg("Delegation lineage is unavailable."))?;
         if row.agent_id.as_deref() == Some(target) {
-            return Err(laravel::Error::msg(
-                "Delegation would revisit an ancestor agent.",
-            ));
+            return Err(laravel::Error::msg("Delegation would revisit an ancestor agent."));
         }
         next = row.parent_task_id;
     }

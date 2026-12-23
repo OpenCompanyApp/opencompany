@@ -8,9 +8,7 @@ use laravel::{
 };
 use serde_json::Value;
 
-use crate::models::workspace_scope::{
-    Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope,
-};
+use crate::models::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
 
 /// The endpoint and authentication options contain Laravel ciphertext.
 #[model(table = "mcp_servers")]
@@ -97,8 +95,7 @@ pub(crate) async fn add_server(
     base_slug: &str,
     definition: Definition,
 ) -> laravel::Result<McpServer> {
-    let slugs: std::collections::BTreeSet<_> =
-        list(scope).await?.into_iter().map(|row| row.slug).collect();
+    let slugs: std::collections::BTreeSet<_> = list(scope).await?.into_iter().map(|row| row.slug).collect();
     let mut slug = base_slug.to_owned();
     for suffix in 1..=slugs.len() {
         if !slugs.contains(&slug) {
@@ -119,11 +116,7 @@ pub(crate) async fn add_server(
 }
 
 /// Replace only editable settings on the already resolved server.
-pub(crate) async fn replace(
-    scope: &WorkspaceScope,
-    id: &str,
-    definition: Definition,
-) -> laravel::Result<McpServer> {
+pub(crate) async fn replace(scope: &WorkspaceScope, id: &str, definition: Definition) -> laravel::Result<McpServer> {
     WorkspaceScope::update::<McpServer>(scope, id.to_owned(), changes(definition)?).await?;
     load_server(scope, id).await
 }
@@ -158,11 +151,7 @@ pub(crate) async fn remove(scope: &WorkspaceScope, id: &str) -> laravel::Result<
 }
 
 /// Save exact approved hashes under the authorized server.
-pub(crate) async fn save_pins(
-    scope: &WorkspaceScope,
-    id: &str,
-    pins: Value,
-) -> laravel::Result<McpServer> {
+pub(crate) async fn save_pins(scope: &WorkspaceScope, id: &str, pins: Value) -> laravel::Result<McpServer> {
     WorkspaceScope::update::<McpServer>(
         scope,
         id.to_owned(),
@@ -190,11 +179,7 @@ pub(crate) async fn reset_trust(scope: &WorkspaceScope, id: &str) -> laravel::Re
 }
 
 /// Record only whether the vault holds an authorized credential, never its value.
-pub(crate) async fn mark_oauth(
-    scope: &WorkspaceScope,
-    id: &str,
-    configured: bool,
-) -> laravel::Result<()> {
+pub(crate) async fn mark_oauth(scope: &WorkspaceScope, id: &str, configured: bool) -> laravel::Result<()> {
     WorkspaceScope::update::<McpServer>(
         scope,
         id.to_owned(),

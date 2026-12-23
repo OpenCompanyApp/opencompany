@@ -20,8 +20,8 @@ use crate::{
 use super::{
     Binding,
     mounts::{
-        Changed, Mount, Reach, ReachWrite, ReadChunk, Write, WriteMode, content, domain_error,
-        entry, not_found, not_readable, not_writable, slug, suffix,
+        Changed, Mount, Reach, ReachWrite, ReadChunk, Write, WriteMode, content, domain_error, entry, not_found,
+        not_readable, not_writable, slug, suffix,
     },
     records::{Journal, draft_row_version, staged_read_limit},
 };
@@ -48,12 +48,7 @@ impl Mount for TablesMount {
         }
     }
 
-    async fn stat(
-        &self,
-        actor: &Binding<'_>,
-        path: &str,
-        relative: &str,
-    ) -> Result<Entry, ShellError> {
+    async fn stat(&self, actor: &Binding<'_>, path: &str, relative: &str) -> Result<Entry, ShellError> {
         let view = workspace(actor, path).await?;
         if matches!(relative, "" | "by-id") {
             let mut item = entry(path, FileKind::Directory);
@@ -247,10 +242,7 @@ impl Mount for TablesMount {
         limits: PageLimits,
         state: Option<Value>,
     ) -> Result<Option<ReadChunk>, ShellError> {
-        if !matches!(
-            relative.rsplit('/').next(),
-            Some("rows.ndjson" | "rows.csv")
-        ) {
+        if !matches!(relative.rsplit('/').next(), Some("rows.ndjson" | "rows.csv")) {
             return Ok(None);
         }
         let view = workspace(actor, path).await?;
@@ -258,9 +250,7 @@ impl Mount for TablesMount {
         if !matches!(rest, "rows.ndjson" | "rows.csv") {
             return Ok(None);
         }
-        export(actor, &view, &table, path, rest, limits, state)
-            .await
-            .map(Some)
+        export(actor, &view, &table, path, rest, limits, state).await.map(Some)
     }
     async fn write(
         &self,
@@ -277,10 +267,7 @@ impl Mount for TablesMount {
         let facts = actor.editor_facts(path).await?;
         let editor = actor.mount_editor(&facts);
         // Every table write is staged. Publication takes the table locks.
-        let journal = actor
-            .record_drafts
-            .as_ref()
-            .ok_or_else(|| not_writable(path))?;
+        let journal = actor.record_drafts.as_ref().ok_or_else(|| not_writable(path))?;
         if rest == "rows/new.json" {
             let bytes = match write {
                 Write::Content {
@@ -288,10 +275,7 @@ impl Mount for TablesMount {
                     mode: WriteMode::Create,
                     version: None,
                 } => text.as_bytes(),
-                Write::Overwrite {
-                    bytes,
-                    version: None,
-                } => bytes,
+                Write::Overwrite { bytes, version: None } => bytes,
                 _ => return Err(not_writable(path)),
             };
             actor.require_domain_tool("add_table_row", path).await?;
@@ -303,10 +287,7 @@ impl Mount for TablesMount {
             editor
                 .authorize(table.id.to_string(), ActionClass::ReversibleEdit)
                 .map_err(|error| domain_error(path, error))?;
-            let row = journal
-                .lock()
-                .await
-                .create_row(table.id, cells, actor.agent)?;
+            let row = journal.lock().await.create_row(table.id, cells, actor.agent)?;
             return Ok(drafted_row(&table, &row, path, "created"));
         }
         let (id, trashed) = row_id(rest).ok_or_else(|| not_writable(path))?;
@@ -339,10 +320,7 @@ impl Mount for TablesMount {
                     version,
                 };
                 check_read(actor, journal, &columns, &row, path, edit).await?;
-                if changes
-                    .iter()
-                    .all(|(key, value)| row.data.get(key) == Some(value))
-                {
+                if changes.iter().all(|(key, value)| row.data.get(key) == Some(value)) {
                     return Ok(drafted_row(&table, &row, path, "unchanged"));
                 }
                 let row = journal.lock().await.edit_row(row, changes)?;
@@ -488,12 +466,7 @@ async fn readable_version(actor: &Binding<'_>, row: &DataTableRow) -> String {
     row.version.to_string()
 }
 
-async fn payload(
-    actor: &Binding<'_>,
-    table: &DataTable,
-    row: &DataTableRow,
-    columns: &[DataTableColumn],
-) -> Value {
+async fn payload(actor: &Binding<'_>, table: &DataTable, row: &DataTableRow, columns: &[DataTableColumn]) -> Value {
     views::render_row(table, row, columns, &readable_version(actor, row).await)
 }
 
@@ -536,9 +509,7 @@ pub(super) async fn staged_rows(
         }
     }
     let mut rows = merged.into_values().collect::<Vec<_>>();
-    rows.sort_unstable_by_key(|row| {
-        std::cmp::Reverse((row.created_on.is_none(), row.created_on, row.id))
-    });
+    rows.sort_unstable_by_key(|row| std::cmp::Reverse((row.created_on.is_none(), row.created_on, row.id)));
     Ok(Some(rows))
 }
 
@@ -626,12 +597,7 @@ async fn export(
     })
 }
 
-fn row_record(
-    csv: bool,
-    row: &DataTableRow,
-    columns: &[DataTableColumn],
-    data: Value,
-) -> Result<Vec<u8>, ShellError> {
+fn row_record(csv: bool, row: &DataTableRow, columns: &[DataTableColumn], data: Value) -> Result<Vec<u8>, ShellError> {
     Ok(if csv {
         let cells: Vec<_> = columns
             .iter()
@@ -691,10 +657,7 @@ pub(super) async fn resolve<'a>(
         })
         .collect();
     if matches.len() == 1 {
-        return matches
-            .pop()
-            .map(|table| (table, rest))
-            .ok_or_else(|| not_found(path));
+        return matches.pop().map(|table| (table, rest)).ok_or_else(|| not_found(path));
     }
     if matches.is_empty() {
         return Err(not_found(path));
@@ -708,13 +671,7 @@ pub(super) async fn resolve<'a>(
 
 fn token(table: &DataTable, tables: &[DataTable]) -> String {
     let label = slug(&table.name);
-    if tables
-        .iter()
-        .filter(|other| slug(&other.name) == label)
-        .take(2)
-        .count()
-        > 1
-    {
+    if tables.iter().filter(|other| slug(&other.name) == label).take(2).count() > 1 {
         suffix(&label, &table.id.to_string())
     } else {
         label
@@ -729,12 +686,10 @@ fn table_entry(path: &str, table: &DataTable, rest: &str, kind: FileKind) -> Ent
     } else {
         format!("{base}/{rest}")
     });
-    item.metadata
-        .insert("backend_type".into(), json!("data_table"));
+    item.metadata.insert("backend_type".into(), json!("data_table"));
     item.metadata.insert("backend_id".into(), json!(table.id));
     if rest.is_empty() {
-        let relation =
-            opencompany_sql::table_name_for_path(&super::data_commands::table_path(table));
+        let relation = opencompany_sql::table_name_for_path(&super::data_commands::table_path(table));
         item.metadata.insert("sql_name".into(), json!(relation));
     }
     item
@@ -754,10 +709,7 @@ pub(super) fn count(limit: usize) -> u32 {
     u32::try_from(limit).unwrap_or(10_001).clamp(1, 10_001)
 }
 
-pub(super) async fn workspace(
-    actor: &Binding<'_>,
-    path: &str,
-) -> Result<WorkspaceView, ShellError> {
+pub(super) async fn workspace(actor: &Binding<'_>, path: &str) -> Result<WorkspaceView, ShellError> {
     WorkspaceView::for_agent(actor.scope(), actor.agent, actor.represented())
         .await
         .map_err(|error| domain_error(path, error))
@@ -785,10 +737,7 @@ pub(super) fn resolve_cells_by_name(
     raw: rows::Cells,
     ignore_case: bool,
 ) -> Result<rows::Cells, ShellError> {
-    let ids: std::collections::BTreeMap<_, _> = columns
-        .iter()
-        .map(|column| (column.id.to_string(), column))
-        .collect();
+    let ids: std::collections::BTreeMap<_, _> = columns.iter().map(|column| (column.id.to_string(), column)).collect();
     let mut resolved = rows::Cells::new();
     for (name, value) in raw {
         let column = match ids.get(&name) {
@@ -815,20 +764,13 @@ pub(super) fn resolve_cells_by_name(
             }
         };
         if resolved.insert(column.id.to_string(), value).is_some() {
-            return Err(ShellError::invalid(
-                "A table column was supplied more than once.",
-            ));
+            return Err(ShellError::invalid("A table column was supplied more than once."));
         }
     }
     Ok(resolved)
 }
 
-pub(super) fn drafted_row(
-    table: &DataTable,
-    row: &DataTableRow,
-    path: &str,
-    status: &'static str,
-) -> Changed {
+pub(super) fn drafted_row(table: &DataTable, row: &DataTableRow, path: &str, status: &'static str) -> Changed {
     let id = row.id;
     let rest = if status == "trashed" {
         format!("rows/.trash/{id}.json")
@@ -836,9 +778,7 @@ pub(super) fn drafted_row(
         format!("rows/by-id/{id}.json")
     };
     let mut entry = table_entry(path, table, &rest, FileKind::File);
-    entry
-        .metadata
-        .insert("backend_type".into(), json!("data_table_row"));
+    entry.metadata.insert("backend_type".into(), json!("data_table_row"));
     entry.metadata.insert("backend_id".into(), json!(id));
     entry.version = Some(draft_row_version(row));
     Changed {

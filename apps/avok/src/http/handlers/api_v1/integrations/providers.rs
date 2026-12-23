@@ -50,12 +50,7 @@ enum Kind {
 
 impl Kind {
     fn from_request(request: &Request) -> laravel::Result<Self> {
-        match request
-            .path()
-            .split('/')
-            .filter(|part| !part.is_empty())
-            .nth(4)
-        {
+        match request.path().split('/').filter(|part| !part.is_empty()).nth(4) {
             Some("ai-providers") => Ok(Self::Ai),
             Some("web-providers") => Ok(Self::Web),
             Some("chat-providers") => Ok(Self::Chat),
@@ -66,11 +61,7 @@ impl Kind {
     fn definitions(self, ai: &AiSettings) -> Vec<Definition<'_>> {
         match self {
             Self::Ai => ai.catalog.providers().map(providers::definition).collect(),
-            Self::Web => ai
-                .web
-                .entries()
-                .filter_map(other_providers::web_definition)
-                .collect(),
+            Self::Web => ai.web.entries().filter_map(other_providers::web_definition).collect(),
             Self::Chat => ai.chat.definitions().collect(),
         }
     }
@@ -124,9 +115,7 @@ pub(crate) async fn show(
     let definition = kind.find(&ai, &target.provider)?;
     let alias = query_alias(&request)?;
     let row = providers::selected(workspace.scope(), definition.id, alias.as_deref()).await?;
-    Ok(Json(
-        describe(kind, &ai, &definition, row.as_ref(), &codex).await?,
-    ))
+    Ok(Json(describe(kind, &ai, &definition, row.as_ref(), &codex).await?))
 }
 
 /// Apply only the fields declared by this provider.
@@ -149,9 +138,7 @@ pub(crate) async fn patch(
         parse(input(&request, false)?)?,
     )
     .await?;
-    Ok(Json(
-        describe(kind, &ai, &definition, Some(&row), &codex).await?,
-    ))
+    Ok(Json(describe(kind, &ai, &definition, Some(&row), &codex).await?))
 }
 
 /// List the aliases belonging to this provider and workspace.
@@ -175,10 +162,7 @@ pub(crate) async fn accounts(
         .iter()
         .map(providers::account_resource)
         .collect::<laravel::Result<_>>()?;
-    Ok(Json(CursorPage {
-        data,
-        meta: rows.meta,
-    }))
+    Ok(Json(CursorPage { data, meta: rows.meta }))
 }
 
 /// Create one replayable named credential slot.
@@ -249,20 +233,13 @@ async fn describe(
 ) -> laravel::Result<Value> {
     let installation = match kind {
         Kind::Ai => {
-            let provider = ai
-                .catalog
-                .provider(definition.id)
-                .ok_or_else(|| laravel::abort(404))?;
+            let provider = ai.catalog.provider(definition.id).ok_or_else(|| laravel::abort(404))?;
             ai.installation(provider, row)?
         }
         Kind::Web | Kind::Chat => Default::default(),
     };
     let mut resource = providers::resource(definition, row, installation)?;
-    if definition
-        .fields
-        .iter()
-        .any(|field| field.kind == "oauth_connect")
-    {
+    if definition.fields.iter().any(|field| field.kind == "oauth_connect") {
         let (configured, enabled) = codex.presence().await?;
         resource["configured"] = json!(configured);
         resource["enabled"] = json!(enabled);
@@ -305,15 +282,11 @@ pub(crate) async fn check(
     let scope = workspace.scope();
     match kind {
         Kind::Ai => {
-            let provider = ai
-                .catalog
-                .provider(definition.id)
-                .ok_or_else(|| laravel::abort(404))?;
+            let provider = ai.catalog.provider(definition.id).ok_or_else(|| laravel::abort(404))?;
             if provider.auth == AuthMode::Oauth {
                 codex.authorize(&workspace, &principal).await?;
             }
-            ai.check(scope, provider, alias.as_deref(), patch, &*codex)
-                .await?;
+            ai.check(scope, provider, alias.as_deref(), patch, &*codex).await?;
         }
         Kind::Web | Kind::Chat => {
             let row = providers::selected(scope, definition.id, alias.as_deref()).await?;

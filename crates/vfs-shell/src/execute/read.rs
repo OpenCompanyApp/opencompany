@@ -9,18 +9,10 @@ use std::ops::Range;
 
 impl Run<'_> {
     /// Head and tail slice bytes or complete lines without inventing line ends.
-    pub(super) fn head_tail(
-        &mut self,
-        args: &Options<'_>,
-        stdin: &[u8],
-        head: bool,
-    ) -> Result<Segment> {
+    pub(super) fn head_tail(&mut self, args: &Options<'_>, stdin: &[u8], head: bool) -> Result<Segment> {
         let name = if head { "head" } else { "tail" };
         let (mut value, mut bytes) = args.numeric.map_or(("10", false), |value| {
-            (
-                value.trim_end_matches(char::is_alphabetic),
-                value.ends_with('c'),
-            )
+            (value.trim_end_matches(char::is_alphabetic), value.ends_with('c'))
         });
         if let Some(lines) = args.value("-n") {
             (value, bytes) = (lines, false);
@@ -175,9 +167,7 @@ impl Run<'_> {
             let in_left = left_directories.contains(dir);
             let in_right = right_directories.contains(dir);
             if in_left && in_right {
-                stdout.extend(
-                    format!("Common subdirectories: {left}/{dir} and {right}/{dir}\n").bytes(),
-                );
+                stdout.extend(format!("Common subdirectories: {left}/{dir} and {right}/{dir}\n").bytes());
             } else {
                 different = true;
                 let root = if in_left { left } else { right };
@@ -192,11 +182,7 @@ impl Run<'_> {
     }
 
     /// Keep a relative display path while deduplicating by canonical identity.
-    fn relative_entries(
-        &mut self,
-        root: &str,
-        recursive: bool,
-    ) -> Result<(BTreeSet<String>, Vec<String>)> {
+    fn relative_entries(&mut self, root: &str, recursive: bool) -> Result<(BTreeSet<String>, Vec<String>)> {
         let mut files = BTreeSet::new();
         let mut directories = Vec::new();
         let max_files = self.limits.max_files.clamp(1, 2000);
@@ -220,10 +206,7 @@ impl Run<'_> {
                 continue;
             }
             visited += 1;
-            let Ok(entries) = self
-                .filesystem
-                .list_bounded(&parent, 1_000, max_files.max(100))
-            else {
+            let Ok(entries) = self.filesystem.list_bounded(&parent, 1_000, max_files.max(100)) else {
                 continue;
             };
             for entry in entries {
@@ -275,12 +258,7 @@ impl Run<'_> {
         }
     }
 
-    fn diff_input<'a>(
-        &mut self,
-        path: &str,
-        stdin: &'a [u8],
-        missing_empty: bool,
-    ) -> Result<Cow<'a, [u8]>> {
+    fn diff_input<'a>(&mut self, path: &str, stdin: &'a [u8], missing_empty: bool) -> Result<Cow<'a, [u8]>> {
         match self.input_file(path, stdin) {
             Err(error) if error.code == "not_found" && missing_empty => Ok(Cow::Borrowed(b"")),
             result => result,

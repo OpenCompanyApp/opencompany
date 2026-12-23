@@ -26,14 +26,7 @@ pub(super) async fn issue(
     actor: &opencompany_channels::Actor,
 ) -> laravel::Result<String> {
     let expires = Timestamp::now() + Span::new().minutes(10);
-    let link = telegram::issue_link(
-        scope,
-        setting,
-        &actor.id,
-        actor.username.as_deref(),
-        expires,
-    )
-    .await?;
+    let link = telegram::issue_link(scope, setting, &actor.id, actor.username.as_deref(), expires).await?;
     Ok(laravel::url::temporary_signed_route(
         claim,
         expires,
@@ -67,8 +60,7 @@ pub(crate) async fn claim(
                 .uri()
                 .path_and_query()
                 .map_or("/telegram/link", |uri| uri.as_str());
-            let redirect =
-                percent_encoding::utf8_percent_encode(redirect, percent_encoding::NON_ALPHANUMERIC);
+            let redirect = percent_encoding::utf8_percent_encode(redirect, percent_encoding::NON_ALPHANUMERIC);
             return Ok(Redirect::to(format!(
                 "{}/login?redirect={redirect}",
                 spa.base_path().trim_end_matches('/')
@@ -105,16 +97,10 @@ pub(crate) async fn claim(
                     },
                 );
             }
-            if link
-                .expires_at
-                .is_none_or(|expires| expires <= Timestamp::now())
-            {
+            if link.expires_at.is_none_or(|expires| expires <= Timestamp::now()) {
                 return Ok("link_error=expired");
             }
-            let Some(connection) = StoredSettings
-                .connection(scope, &link.integration_setting_id)
-                .await?
-            else {
+            let Some(connection) = StoredSettings.connection(scope, &link.integration_setting_id).await? else {
                 return Err(laravel::abort(404));
             };
             let payload = link.payload.ok_or_else(|| laravel::abort(404))?;
@@ -122,12 +108,8 @@ pub(crate) async fn claim(
                 .as_str()
                 .filter(|id| connection.config.permits(id))
                 .ok_or_else(|| laravel::abort(404))?;
-            if !global_tables::link_telegram_identity(
-                principal.id(),
-                external,
-                payload["display_name"].as_str(),
-            )
-            .await?
+            if !global_tables::link_telegram_identity(principal.id(), external, payload["display_name"].as_str())
+                .await?
             {
                 return Ok("link_error=conflict");
             }

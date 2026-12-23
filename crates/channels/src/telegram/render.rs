@@ -70,10 +70,7 @@ fn render_blocks(text: &RichText, markdown: bool) -> String {
         .iter()
         .map(|block| {
             let spans = match block {
-                Block::Paragraph(spans)
-                | Block::Heading(spans)
-                | Block::Bullet(spans)
-                | Block::Quote(spans) => spans,
+                Block::Paragraph(spans) | Block::Heading(spans) | Block::Bullet(spans) | Block::Quote(spans) => spans,
                 Block::Code(code) => {
                     return if markdown {
                         format!("```\n{}```", escape_markdown(code, r"`\"))
@@ -82,10 +79,7 @@ fn render_blocks(text: &RichText, markdown: bool) -> String {
                     };
                 }
             };
-            let line: String = spans
-                .iter()
-                .map(|span| render_span(span, markdown))
-                .collect();
+            let line: String = spans.iter().map(|span| render_span(span, markdown)).collect();
             match (block, markdown) {
                 (Block::Heading(_), false) => format!("<b>{line}</b>"),
                 (Block::Heading(_), true) => format!("*{line}*"),
@@ -145,11 +139,7 @@ fn native_card(card: &Card) -> RichText {
             Block::Paragraph(Vec::new()),
             title,
         ];
-        blocks.extend(
-            card.fields
-                .iter()
-                .map(|(key, value)| line(format!("{key}: {value}"))),
-        );
+        blocks.extend(card.fields.iter().map(|(key, value)| line(format!("{key}: {value}"))));
         blocks.push(line(format!("Requester: {source}")));
         if let Some(expires_in) = expires_in {
             blocks.push(line(format!("Button expiry: {expires_in}")));
@@ -163,10 +153,7 @@ fn native_card(card: &Card) -> RichText {
             blocks.push(Block::Paragraph(Vec::new()));
             blocks.extend(card.fields.iter().map(|(key, value)| {
                 if card_label(key) {
-                    Block::Paragraph(vec![
-                        Span::Bold(format!("{key}:")),
-                        Span::Text(format!(" {value}")),
-                    ])
+                    Block::Paragraph(vec![Span::Bold(format!("{key}:")), Span::Text(format!(" {value}"))])
                 } else {
                     line(format!("{key}: {value}"))
                 }
@@ -228,9 +215,7 @@ pub(super) fn keyboard(content: &Content) -> Result<Option<Value>, Error> {
                         ButtonAction::Callback(data) if (1..=64).contains(&data.len()) => {
                             Ok(json!({ "text": label, "callback_data": data }))
                         }
-                        ButtonAction::Link(url) if web_url(url) => {
-                            Ok(json!({ "text": label, "url": url }))
-                        }
+                        ButtonAction::Link(url) if web_url(url) => Ok(json!({ "text": label, "url": url })),
                         _ => Err(Error::Invalid("Telegram button action")),
                     }
                 })
@@ -275,14 +260,8 @@ pub fn legacy_card_html(text: &str) -> String {
             format!("• {}", escape_html(bullet))
         } else if section_heading(line) {
             format!("<b>{}</b>", escape_html(line))
-        } else if let Some((label, value)) =
-            line.split_once(':').filter(|(label, _)| card_label(label))
-        {
-            format!(
-                "<b>{}:</b> {}",
-                escape_html(label),
-                escape_html(value.trim_start())
-            )
+        } else if let Some((label, value)) = line.split_once(':').filter(|(label, _)| card_label(label)) {
+            format!("<b>{}:</b> {}", escape_html(label), escape_html(value.trim_start()))
         } else {
             escape_html(line)
         };
@@ -292,10 +271,7 @@ pub fn legacy_card_html(text: &str) -> String {
         while output.last().is_some_and(String::is_empty) {
             output.pop();
         }
-        output.extend([
-            String::new(),
-            "More detail is available in OpenCompany.".into(),
-        ]);
+        output.extend([String::new(), "More detail is available in OpenCompany.".into()]);
     }
     output.join("\n")
 }
@@ -369,8 +345,7 @@ pub fn legacy_markdown_html(markdown: &str) -> String {
                 }
             }
             output.push(format!("<pre>{}</pre>", escape_html(&format_table(&rows))));
-        } else if line.trim_end().len() >= 3 && line.trim_end().bytes().all(|c| b"-*_".contains(&c))
-        {
+        } else if line.trim_end().len() >= 3 && line.trim_end().bytes().all(|c| b"-*_".contains(&c)) {
             output.push("───".into());
         } else if let Some(line) = line.strip_prefix('>') {
             output.push(format!(
@@ -408,9 +383,7 @@ fn inline_html(text: &str) -> String {
     let mut links = Vec::new();
     for event in Parser::new_ext(text, Options::ENABLE_STRIKETHROUGH) {
         match event {
-            Event::Text(text) | Event::Html(text) | Event::InlineHtml(text) => {
-                out.push_str(&escape_html(&text))
-            }
+            Event::Text(text) | Event::Html(text) | Event::InlineHtml(text) => out.push_str(&escape_html(&text)),
             Event::Code(code) => out.push_str(&format!("<code>{}</code>", escape_html(&code))),
             Event::Start(Tag::Heading { .. } | Tag::Strong) => out.push_str("<b>"),
             Event::End(TagEnd::Heading(_) | TagEnd::Strong) => out.push_str("</b>"),
@@ -446,10 +419,9 @@ fn table_cells(line: &str) -> Vec<String> {
         .map(|cell| {
             Parser::new_ext(cell.trim(), Options::ENABLE_STRIKETHROUGH)
                 .filter_map(|event| match event {
-                    Event::Text(text)
-                    | Event::Code(text)
-                    | Event::Html(text)
-                    | Event::InlineHtml(text) => Some(text.into_string()),
+                    Event::Text(text) | Event::Code(text) | Event::Html(text) | Event::InlineHtml(text) => {
+                        Some(text.into_string())
+                    }
                     _ => None,
                 })
                 .collect::<String>()

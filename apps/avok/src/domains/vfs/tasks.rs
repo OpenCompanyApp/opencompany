@@ -15,8 +15,8 @@ use crate::{
 use super::{
     Binding,
     mounts::{
-        Changed, Mount, Reach, ReachWrite, Write, content, domain_error, entry, not_found,
-        not_readable, not_writable, slug,
+        Changed, Mount, Reach, ReachWrite, Write, content, domain_error, entry, not_found, not_readable, not_writable,
+        slug,
     },
 };
 
@@ -60,15 +60,9 @@ fn target<'a>(path: &str, relative: &'a str) -> Result<Target<'a>, ShellError> {
         ["by-agent"] => Ok(Agents),
         ["by-agent", agent] => Ok(Collection(TaskSelection::All, Some(agent), false)),
         ["by-agent", _, file] if looks_like_task(file) => Ok(Task(file)),
-        ["by-agent", agent, status] => Ok(Collection(
-            TaskSelection::Status(status),
-            Some(agent),
-            false,
-        )),
+        ["by-agent", agent, status] => Ok(Collection(TaskSelection::Status(status), Some(agent), false)),
         ["by-id", file] => Ok(Task(file)),
-        ["open" | "completed", file] | ["by-status", _, file] | ["by-agent", _, _, file]
-            if looks_like_task(file) =>
-        {
+        ["open" | "completed", file] | ["by-status", _, file] | ["by-agent", _, _, file] if looks_like_task(file) => {
             Ok(Task(file))
         }
         _ => Err(not_found(path)),
@@ -88,8 +82,7 @@ fn bare(token: &str) -> &str {
 
 fn id_suffix(token: &str) -> Option<&str> {
     let (_, suffix) = token.rsplit_once("--")?;
-    (!suffix.is_empty() && suffix.len() <= 8 && suffix.bytes().all(|ch| ch.is_ascii_hexdigit()))
-        .then_some(suffix)
+    (!suffix.is_empty() && suffix.len() <= 8 && suffix.bytes().all(|ch| ch.is_ascii_hexdigit())).then_some(suffix)
 }
 
 fn looks_like_task(token: &str) -> bool {
@@ -105,28 +98,16 @@ async fn access<'a>(actor: &'a Binding<'_>, path: &str) -> Result<AgentTasks<'a>
 
 /// Resolve a full ID or a unique visible suffix, then use the invocation's
 /// latest draft for point reads and stat.
-async fn resolve(
-    actor: &Binding<'_>,
-    tasks: &AgentTasks<'_>,
-    path: &str,
-    token: &str,
-) -> Result<RunTask, ShellError> {
+async fn resolve(actor: &Binding<'_>, tasks: &AgentTasks<'_>, path: &str, token: &str) -> Result<RunTask, ShellError> {
     let token = bare(token);
     let task = if let Ok(id) = Uuid::parse_str(token) {
-        tasks
-            .task(id)
-            .await
-            .map_err(|error| domain_error(path, error))?
+        tasks.task(id).await.map_err(|error| domain_error(path, error))?
     } else if let Some(suffix) = id_suffix(token) {
         let mut matches = tasks
             .by_suffix(&suffix.to_ascii_lowercase())
             .await
             .map_err(|error| domain_error(path, error))?;
-        if matches.len() == 1 {
-            matches.pop()
-        } else {
-            None
-        }
+        if matches.len() == 1 { matches.pop() } else { None }
     } else {
         None
     };
@@ -156,33 +137,17 @@ async fn agents(actor: &Binding<'_>, path: &str) -> Result<Vec<(Participant, Str
             let mut token = slug(&agent.name);
             if counts.get(&token).copied().unwrap_or_default() > 1 {
                 token.push_str("--");
-                token.extend(
-                    agent
-                        .id
-                        .chars()
-                        .rev()
-                        .take(8)
-                        .collect::<Vec<_>>()
-                        .into_iter()
-                        .rev(),
-                );
+                token.extend(agent.id.chars().rev().take(8).collect::<Vec<_>>().into_iter().rev());
             }
             (agent, token)
         })
         .collect())
 }
 
-async fn assigned_agent(
-    actor: &Binding<'_>,
-    path: &str,
-    token: Option<&str>,
-) -> Result<Option<String>, ShellError> {
+async fn assigned_agent(actor: &Binding<'_>, path: &str, token: Option<&str>) -> Result<Option<String>, ShellError> {
     let Some(token) = token else { return Ok(None) };
     let roster = agents(actor, path).await?;
-    if let Some((agent, _)) = roster
-        .iter()
-        .find(|(agent, name)| agent.id == token || name == token)
-    {
+    if let Some((agent, _)) = roster.iter().find(|(agent, name)| agent.id == token || name == token) {
         return Ok(Some(agent.id.clone()));
     }
     let mut matches = roster.into_iter().filter(|(agent, _)| agent.name == token);
@@ -232,15 +197,13 @@ async fn collection(
     if !drafts.is_empty() {
         let modified: std::collections::BTreeSet<_> = drafts.iter().map(|row| row.id).collect();
         rows.retain(|row| !modified.contains(&row.id));
-        rows.extend(drafts.into_iter().filter(|row| {
-            selection.matches(row) && assigned.is_none_or(|id| row.agent_id.as_deref() == Some(id))
-        }));
+        rows.extend(
+            drafts
+                .into_iter()
+                .filter(|row| selection.matches(row) && assigned.is_none_or(|id| row.agent_id.as_deref() == Some(id))),
+        );
         rows.sort_by(|a, b| {
-            (b.updated_at.is_none(), b.updated_at, b.id).cmp(&(
-                a.updated_at.is_none(),
-                a.updated_at,
-                a.id,
-            ))
+            (b.updated_at.is_none(), b.updated_at, b.id).cmp(&(a.updated_at.is_none(), a.updated_at, a.id))
         });
     }
     rows.truncate(limit);
@@ -267,11 +230,7 @@ async fn count(
     }))
 }
 
-async fn agent_name(
-    actor: &Binding<'_>,
-    path: &str,
-    row: &RunTask,
-) -> Result<Option<String>, ShellError> {
+async fn agent_name(actor: &Binding<'_>, path: &str, row: &RunTask) -> Result<Option<String>, ShellError> {
     let Some(agent) = row.agent_id.as_deref() else {
         return Ok(None);
     };
@@ -283,10 +242,7 @@ async fn agent_name(
 
 fn version(row: &RunTask) -> String {
     let seed = hex::encode(Sha256::digest(row.status.as_bytes()));
-    let updated = row
-        .updated_at
-        .map(|time| time.to_string())
-        .unwrap_or_default();
+    let updated = row.updated_at.map(|time| time.to_string()).unwrap_or_default();
     hex::encode(Sha256::digest(format!("{updated}|{seed}")))
 }
 
@@ -367,8 +323,7 @@ fn describe_patch(item: &mut Entry, assigned: bool, access: PatchAccess) {
                 .map(|(key, value)| (format!("mutation_{key}"), value.clone())),
         );
     }
-    item.metadata
-        .insert("mutation_actions".into(), json!({"patch":patch}));
+    item.metadata.insert("mutation_actions".into(), json!({"patch":patch}));
 }
 
 fn task_entry(
@@ -383,11 +338,7 @@ fn task_entry(
     item.name = name;
     item.canonical_path = Some(format!("/tasks/by-id/{}", row.id));
     item.version = Some(version(row));
-    describe_patch(
-        &mut item,
-        row.agent_id.as_deref() == Some(actor.agent),
-        access,
-    );
+    describe_patch(&mut item, row.agent_id.as_deref() == Some(actor.agent), access);
     item.metadata.extend([
         ("backend_type".into(), json!("task")),
         ("backend_id".into(), json!(row.id)),
@@ -427,12 +378,7 @@ impl Mount for TasksMount {
         }
     }
 
-    async fn stat(
-        &self,
-        actor: &Binding<'_>,
-        path: &str,
-        relative: &str,
-    ) -> Result<Entry, ShellError> {
+    async fn stat(&self, actor: &Binding<'_>, path: &str, relative: &str) -> Result<Entry, ShellError> {
         match target(path, relative)? {
             Target::Task(token) => {
                 let tasks = access(actor, path).await?;
@@ -489,17 +435,14 @@ impl Mount for TasksMount {
                 .take(limit)
                 .map(|(agent, token)| {
                     let mut item = entry(&format!("{path}/{token}"), FileKind::Directory);
-                    item.metadata.extend([
-                        ("name".into(), json!(agent.name)),
-                        ("agent_id".into(), json!(agent.id)),
-                    ]);
+                    item.metadata
+                        .extend([("name".into(), json!(agent.name)), ("agent_id".into(), json!(agent.id))]);
                     item
                 })
                 .collect()),
             Target::Collection(selection, agent, by_id) => {
                 let agent = assigned_agent(actor, path, agent).await?;
-                let rows =
-                    collection(actor, &tasks, path, selection, agent.as_deref(), limit).await?;
+                let rows = collection(actor, &tasks, path, selection, agent.as_deref(), limit).await?;
                 let names: std::collections::BTreeMap<_, _> = agents(actor, path)
                     .await?
                     .into_iter()
@@ -543,9 +486,7 @@ impl Mount for TasksMount {
                 let open = count(actor, &tasks, path, TaskSelection::Open).await?;
                 let done = count(actor, &tasks, path, TaskSelection::Status("completed")).await?;
                 (
-                    format!(
-                        "{{\n    \"total\": {all},\n    \"open\": {open},\n    \"completed\": {done}\n}}"
-                    ),
+                    format!("{{\n    \"total\": {all},\n    \"open\": {open},\n    \"completed\": {done}\n}}"),
                     None,
                 )
             }
@@ -572,10 +513,7 @@ impl Mount for TasksMount {
                     name.as_deref().unwrap_or("Unassigned"),
                     task.description.as_deref().unwrap_or_default()
                 );
-                let steps = tasks
-                    .steps(&task)
-                    .await
-                    .map_err(|error| domain_error(path, error))?;
+                let steps = tasks.steps(&task).await.map_err(|error| domain_error(path, error))?;
                 if !steps.is_empty() {
                     text.push_str("\n\n## Steps");
                     for step in steps {
@@ -620,10 +558,7 @@ impl Mount for TasksMount {
                 json!({"path":path}),
             ));
         }
-        if base_version
-            .as_ref()
-            .is_some_and(|base| *base != version(&before))
-        {
+        if base_version.as_ref().is_some_and(|base| *base != version(&before)) {
             return Err(ShellError::new(
                 "conflict",
                 "The task changed. Read it again before writing.",
@@ -665,17 +600,13 @@ impl Mount for TasksMount {
                 "status" => {
                     let status = text()?;
                     if !STATES.contains(&status) {
-                        return Err(ShellError::invalid(format!(
-                            "Unsupported task status: {status}."
-                        )));
+                        return Err(ShellError::invalid(format!("Unsupported task status: {status}.")));
                     }
                     patch_status(&mut after, status, now);
                     status_changed = true;
                 }
                 _ => {
-                    return Err(ShellError::invalid(format!(
-                        "Unsupported patch field: {field}."
-                    )));
+                    return Err(ShellError::invalid(format!("Unsupported patch field: {field}.")));
                 }
             }
             changed.push(field.as_str());
@@ -692,14 +623,8 @@ impl Mount for TasksMount {
             name,
             PatchAccess::Allowed,
         );
-        let journal = actor
-            .record_drafts
-            .as_ref()
-            .ok_or_else(|| not_writable(path))?;
-        journal
-            .lock()
-            .await
-            .stage_task(before, after, status_changed)?;
+        let journal = actor.record_drafts.as_ref().ok_or_else(|| not_writable(path))?;
+        journal.lock().await.stage_task(before, after, status_changed)?;
         Ok(Changed {
             entry: item,
             status: "updated",

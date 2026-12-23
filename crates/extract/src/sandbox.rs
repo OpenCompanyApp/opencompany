@@ -18,8 +18,7 @@ use crate::kind::DocumentKind;
 use crate::model::{Extraction, ExtractionBody};
 use opencompany_sandbox::protocol::codes;
 use opencompany_sandbox::{
-    ChildContext, Limits, PayloadError, Registry, Sandbox, SandboxError, Worker,
-    is_child_invocation, run_child,
+    ChildContext, Limits, PayloadError, Registry, Sandbox, SandboxError, Worker, is_child_invocation, run_child,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -40,12 +39,7 @@ impl Extractor {
 
     /// Projects `bytes` under `limits`, assuming `kind` ([`DocumentKind::Auto`] detects
     /// the kind from content inside the child).
-    pub fn extract(
-        &self,
-        bytes: &[u8],
-        kind: DocumentKind,
-        limits: &Limits,
-    ) -> Result<Extraction, ExtractError> {
+    pub fn extract(&self, bytes: &[u8], kind: DocumentKind, limits: &Limits) -> Result<Extraction, ExtractError> {
         let body: ExtractionBody = self.run(bytes, &json!({ "kind": kind }), limits)?;
         let content_hash = content_hash(bytes);
         Ok(Extraction {
@@ -58,12 +52,7 @@ impl Extractor {
         })
     }
 
-    fn run<T: DeserializeOwned>(
-        &self,
-        bytes: &[u8],
-        args: &Value,
-        limits: &Limits,
-    ) -> Result<T, ExtractError> {
+    fn run<T: DeserializeOwned>(&self, bytes: &[u8], args: &Value, limits: &Limits) -> Result<T, ExtractError> {
         self.sandbox
             .run(PAYLOAD, args, bytes, limits)
             .map_err(|error| match error {
@@ -94,10 +83,7 @@ impl Extractor {
 /// Register the name for supervisor validation without retaining an in-process
 /// path to parsing. Executables attach the actual child entry separately.
 fn child_only(_: &Value, _: &[u8], _: &ChildContext) -> Result<Value, PayloadError> {
-    Err(PayloadError::new(
-        "worker",
-        "Extraction requires the sandbox child.",
-    ))
+    Err(PayloadError::new("worker", "Extraction requires the sandbox child."))
 }
 
 /// Extracts `bytes` with the running binary as its own sandbox child.
@@ -105,11 +91,7 @@ fn child_only(_: &Value, _: &[u8], _: &ChildContext) -> Result<Value, PayloadErr
 /// The binary must route the hidden sandbox subcommand to [`run_sandbox_child`] from
 /// the first line of its `main`. Deployments using a separate helper construct an
 /// [`Extractor`] with `Worker::Binary`.
-pub fn extract_in_sandbox(
-    bytes: &[u8],
-    kind: DocumentKind,
-    limits: &Limits,
-) -> Result<Extraction, ExtractError> {
+pub fn extract_in_sandbox(bytes: &[u8], kind: DocumentKind, limits: &Limits) -> Result<Extraction, ExtractError> {
     Extractor::new(Worker::CurrentExe).extract(bytes, kind, limits)
 }
 

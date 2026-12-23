@@ -73,26 +73,22 @@ struct InboxActor {
 
 /// Resolve actor details from current workspace participation in one query.
 /// Imported rows whose actors have left the workspace remain readable.
-pub(crate) async fn project(
-    scope: &WorkspaceScope,
-    rows: Vec<Notification>,
-) -> laravel::Result<Vec<InboxItem>> {
+pub(crate) async fn project(scope: &WorkspaceScope, rows: Vec<Notification>) -> laravel::Result<Vec<InboxItem>> {
     let ids: BTreeSet<_> = rows.iter().filter_map(|row| row.actor_id.clone()).collect();
-    let actors: BTreeMap<_, _> =
-        workspaces::participants(scope, &ids.into_iter().collect::<Vec<_>>())
-            .await?
-            .into_iter()
-            .map(|actor| {
-                (
-                    actor.id.clone(),
-                    InboxActor {
-                        id: actor.id,
-                        name: actor.name,
-                        avatar: actor.avatar,
-                    },
-                )
-            })
-            .collect();
+    let actors: BTreeMap<_, _> = workspaces::participants(scope, &ids.into_iter().collect::<Vec<_>>())
+        .await?
+        .into_iter()
+        .map(|actor| {
+            (
+                actor.id.clone(),
+                InboxActor {
+                    id: actor.id,
+                    name: actor.name,
+                    avatar: actor.avatar,
+                },
+            )
+        })
+        .collect();
     Ok(rows
         .into_iter()
         .map(|row| {
@@ -115,11 +111,7 @@ pub(crate) async fn project(
 /// Commit the inbox projection with its `notification.created` event.
 /// A failed event append rolls back the projection, so the stream cannot
 /// observe an item before the recipient can list it.
-pub async fn publish(
-    scope: &WorkspaceScope,
-    log: &EventLog,
-    notice: Notice<'_>,
-) -> laravel::Result<String> {
+pub async fn publish(scope: &WorkspaceScope, log: &EventLog, notice: Notice<'_>) -> laravel::Result<String> {
     account::transaction(async || {
         // Check the recipient before persisting any private content.
         let recipient = workspaces::participant(scope, notice.recipient)

@@ -7,9 +7,7 @@ use super::{
     glob::Pattern,
     mutation::output,
 };
-use crate::{
-    CursorBinding, CursorPayload, Entry, FileKind, Options, ShellError, paging::invalid_cursor,
-};
+use crate::{CursorBinding, CursorPayload, Entry, FileKind, Options, ShellError, paging::invalid_cursor};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
@@ -22,11 +20,7 @@ enum Predicate {
     Any(Vec<Self>),
     All(Vec<Self>),
     Not(Box<Self>),
-    Pattern {
-        pattern: Pattern,
-        path: bool,
-        fold: bool,
-    },
+    Pattern { pattern: Pattern, path: bool, fold: bool },
     Kind(FileKind),
     Empty,
     Size(Number, usize),
@@ -81,10 +75,7 @@ impl Query {
     fn parse(words: &[String]) -> Result<Self> {
         let start = words
             .iter()
-            .position(|word| {
-                word.starts_with('-') && word != "-"
-                    || matches!(word.as_str(), "(" | ")" | "!" | ",")
-            })
+            .position(|word| word.starts_with('-') && word != "-" || matches!(word.as_str(), "(" | ")" | "!" | ","))
             .unwrap_or(words.len());
         let mut query = Self {
             start,
@@ -102,11 +93,7 @@ impl Query {
                     let value = expression
                         .next()
                         .filter(|w| !w.is_empty() && w.bytes().all(|b| b.is_ascii_digit()))
-                        .ok_or_else(|| {
-                            ShellError::invalid(format!(
-                                "find {token} requires a non-negative integer."
-                            ))
-                        })?;
+                        .ok_or_else(|| ShellError::invalid(format!("find {token} requires a non-negative integer.")))?;
                     let depth = value.parse().unwrap_or(usize::MAX);
                     if token == "-mindepth" {
                         query.min_depth = depth;
@@ -177,10 +164,7 @@ impl<'a> Parser<'a> {
 
     fn and(&mut self, depth: usize) -> Result<Predicate> {
         let mut values = vec![self.atom(depth)?];
-        while self
-            .peek()
-            .is_some_and(|token| !matches!(token, "-o" | "-or" | ")"))
-        {
+        while self.peek().is_some_and(|token| !matches!(token, "-o" | "-or" | ")")) {
             if matches!(self.peek(), Some("-a" | "-and")) {
                 self.next();
             }
@@ -226,11 +210,7 @@ impl<'a> Parser<'a> {
                 } else {
                     Pattern::parse(raw)
                 };
-                Predicate::Pattern {
-                    pattern,
-                    path,
-                    fold,
-                }
+                Predicate::Pattern { pattern, path, fold }
             }
             "-type" => Predicate::Kind(match value()? {
                 "f" | "file" => FileKind::File,
@@ -260,9 +240,7 @@ impl<'a> Parser<'a> {
                 };
                 Predicate::Size(
                     Number::parse(number).ok_or_else(|| {
-                        ShellError::invalid(format!(
-                            "find -size {raw}: expected [+-]N[cwbkMG], e.g. -size +10k."
-                        ))
+                        ShellError::invalid(format!("find -size {raw}: expected [+-]N[cwbkMG], e.g. -size +10k."))
                     })?,
                     unit,
                 )
@@ -270,9 +248,8 @@ impl<'a> Parser<'a> {
             "-mtime" | "-mmin" => {
                 let raw = value()?;
                 Predicate::Age(
-                    Number::parse(raw).ok_or_else(|| {
-                        ShellError::invalid(format!("find {token} {raw}: expected [+-]N."))
-                    })?,
+                    Number::parse(raw)
+                        .ok_or_else(|| ShellError::invalid(format!("find {token} {raw}: expected [+-]N.")))?,
                     if token == "-mtime" { 86_400 } else { 60 },
                 )
             }
@@ -362,11 +339,7 @@ impl Predicate {
                 true
             }
             Self::Not(predicate) => !predicate.matches(cx, entry)?,
-            Self::Pattern {
-                pattern,
-                path,
-                fold,
-            } => {
+            Self::Pattern { pattern, path, fold } => {
                 let name = if *path { &entry.path } else { &entry.name };
                 let folded;
                 let candidate = if *fold {
@@ -378,11 +351,7 @@ impl Predicate {
                 pattern.matches(candidate)
                     || !*path
                         && entry.kind == FileKind::File
-                        && entry
-                            .metadata
-                            .get("content_format")
-                            .and_then(serde_json::Value::as_str)
-                            == Some("markdown")
+                        && entry.metadata.get("content_format").and_then(serde_json::Value::as_str) == Some("markdown")
                         && !candidate.to_ascii_lowercase().ends_with(".md")
                         && pattern.matches(&format!("{candidate}.md"))
             }
@@ -394,8 +363,7 @@ impl Predicate {
                 .is_ok_and(|entries| entries.is_empty()),
             Self::Empty => entry_size(cx, entry) == 0,
             Self::Size(number, unit) => {
-                entry.kind == FileKind::File
-                    && number.matches(entry_size(cx, entry).div_ceil(*unit) as u64)
+                entry.kind == FileKind::File && number.matches(entry_size(cx, entry).div_ceil(*unit) as u64)
             }
             Self::Age(number, unit) => {
                 let modified = timestamp(entry);
@@ -408,8 +376,7 @@ impl Predicate {
                 } else {
                     modified
                 };
-                let now =
-                    chrono::DateTime::<chrono::Utc>::from(cx.run.filesystem.now()).timestamp();
+                let now = chrono::DateTime::<chrono::Utc>::from(cx.run.filesystem.now()).timestamp();
                 modified != 0 && number.matches((now.saturating_sub(modified).max(0) / unit) as u64)
             }
         })
@@ -479,9 +446,7 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
         while let Some((entry, depth)) = work.pop() {
             cx.checkpoint()?;
             if depth > 0
-                && (entry.alias
-                    || !identities
-                        .insert(entry.canonical_path.as_ref().unwrap_or(&entry.path).clone()))
+                && (entry.alias || !identities.insert(entry.canonical_path.as_ref().unwrap_or(&entry.path).clone()))
             {
                 continue;
             }
@@ -567,9 +532,7 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
                 "[truncated: visited {scanned} entries (maxFiles) — pass cursor \"{token}\" or raise maxFiles / narrow the path]"
             )
         } else {
-            format!(
-                "[truncated: visited {scanned} entries (maxFiles) — raise maxFiles or narrow the path]"
-            )
+            format!("[truncated: visited {scanned} entries (maxFiles) — raise maxFiles or narrow the path]")
         };
         if let Some(token) = token {
             cx.run.next_cursor.get_or_insert(token);

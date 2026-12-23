@@ -78,15 +78,23 @@ pub(crate) struct WorkspaceSummary {
 
 /// Membership-scoped projection for the account switcher.
 pub(crate) async fn memberships(id: &str) -> laravel::Result<Vec<Membership>> {
-    db::query!("SELECT w.id::text AS id, w.name, w.slug, w.icon, w.color,
+    db::query!(
+        "SELECT w.id::text AS id, w.name, w.slug, w.icon, w.color,
                 CASE WHEN w.owner_id = {id} THEN 'owner'
                      WHEN m.role IN ('admin', 'approver', 'member', 'viewer') THEN m.role ELSE 'viewer' END AS role
                 FROM public.workspace_members m JOIN public.workspaces w ON w.id = m.workspace_id
-                WHERE m.user_id = {id} ORDER BY w.id")
-        .select().await?.into_iter().map(|row| Ok(Membership {
+                WHERE m.user_id = {id} ORDER BY w.id"
+    )
+    .select()
+    .await?
+    .into_iter()
+    .map(|row| {
+        Ok(Membership {
             workspace: WorkspaceSummary::from_row(&row)?,
             role: row.try_get("role")?,
-        })).collect()
+        })
+    })
+    .collect()
 }
 
 /// A human's effective role in their workspace. The fallback can only lower access.
@@ -125,10 +133,7 @@ pub(crate) async fn bootstrap(
 }
 
 /// Create a workspace and its initial records as one transaction.
-pub(crate) async fn provision_workspace(
-    owner: &str,
-    workspace: NewWorkspace<'_>,
-) -> laravel::Result<WorkspaceSummary> {
+pub(crate) async fn provision_workspace(owner: &str, workspace: NewWorkspace<'_>) -> laravel::Result<WorkspaceSummary> {
     db::transaction(async move |_| {
         lock_onboarding().await?;
         insert_workspace(owner, workspace).await
@@ -138,10 +143,7 @@ pub(crate) async fn provision_workspace(
 
 /// Bootstrap only the new tenant. Every child uses the freshly inserted UUID
 /// (or the ID of its fresh parent). This operation cannot target an existing tenant.
-pub(super) async fn insert_workspace(
-    owner: &str,
-    input: NewWorkspace<'_>,
-) -> laravel::Result<WorkspaceSummary> {
+pub(super) async fn insert_workspace(owner: &str, input: NewWorkspace<'_>) -> laravel::Result<WorkspaceSummary> {
     let NewWorkspace {
         name,
         slug,
@@ -155,24 +157,36 @@ pub(super) async fn insert_workspace(
         "INSERT INTO public.workspaces (id, name, slug, icon, color, owner_id, created_at, updated_at)
          VALUES ({id}, {name}, {slug}, {icon}, {color}, {owner}, timezone('UTC', now()), timezone('UTC', now()))
          RETURNING id::text AS id, name, slug, icon, color"
-    ).insert_returning_as::<WorkspaceSummary>().await?.ok_or_else(|| laravel::Error::msg("Workspace insert returned no row."))?;
+    )
+    .insert_returning_as::<WorkspaceSummary>()
+    .await?
+    .ok_or_else(|| laravel::Error::msg("Workspace insert returned no row."))?;
     attach_member(id, owner, "admin").await?;
 
     let system_id = format!("sys-{}", laravel::str::ulid());
-    db::query!("INSERT INTO public.users (id, workspace_id, name, type, agent_type, status, presence, created_at, updated_at)
+    db::query!(
+        "INSERT INTO public.users (id, workspace_id, name, type, agent_type, status, presence, created_at, updated_at)
                 VALUES ({system_id}, {id}, 'Automation', 'agent', 'system', 'idle', 'online',
-                        timezone('UTC', now()), timezone('UTC', now()))")
-        .insert().await?;
+                        timezone('UTC', now()), timezone('UTC', now()))"
+    )
+    .insert()
+    .await?;
     let channel = laravel::str::uuid().to_string();
-    db::query!("INSERT INTO public.channels (id, workspace_id, name, type, description, creator_id, created_at, updated_at)
+    db::query!(
+        "INSERT INTO public.channels (id, workspace_id, name, type, description, creator_id, created_at, updated_at)
                 VALUES ({channel}, {id}, 'general', 'public', 'General discussion and announcements', {owner},
-                        timezone('UTC', now()), timezone('UTC', now()))")
-        .insert().await?;
+                        timezone('UTC', now()), timezone('UTC', now()))"
+    )
+    .insert()
+    .await?;
     let member = laravel::str::uuid();
-    db::query!("INSERT INTO public.channel_members (id, channel_id, user_id, role, joined_at, created_at, updated_at)
+    db::query!(
+        "INSERT INTO public.channel_members (id, channel_id, user_id, role, joined_at, created_at, updated_at)
                 VALUES ({member}, {channel}, {owner}, 'admin', timezone('UTC', now()),
-                        timezone('UTC', now()), timezone('UTC', now()))")
-        .insert().await?;
+                        timezone('UTC', now()), timezone('UTC', now()))"
+    )
+    .insert()
+    .await?;
     create_shared_document_folder(id, owner).await?;
     record_identity_event(id, "workspace.created", owner, &workspace.id).await?;
     Ok(workspace)
@@ -200,16 +214,17 @@ async fn create_shared_document_folder(workspace: Uuid, author: &str) -> laravel
 
 /// Insert a membership during bootstrap or redemption of a locked invitation.
 /// Existing roles survive repeated grants.
-pub(super) async fn attach_member(
-    workspace: Uuid,
-    user: &str,
-    role: &str,
-) -> laravel::Result<bool> {
+pub(super) async fn attach_member(workspace: Uuid, user: &str, role: &str) -> laravel::Result<bool> {
     let id = laravel::str::uuid();
-    Ok(db::query!("INSERT INTO public.workspace_members (id, workspace_id, user_id, role, created_at, updated_at)
+    Ok(db::query!(
+        "INSERT INTO public.workspace_members (id, workspace_id, user_id, role, created_at, updated_at)
                 VALUES ({id}, {workspace}, {user}, {role}, timezone('UTC', now()), timezone('UTC', now()))
-                ON CONFLICT (workspace_id, user_id) DO NOTHING")
-        .insert().await?.rows_affected() == 1)
+                ON CONFLICT (workspace_id, user_id) DO NOTHING"
+    )
+    .insert()
+    .await?
+    .rows_affected()
+        == 1)
 }
 
 /// Record an internal identity transition in its write transaction. The
@@ -254,13 +269,13 @@ pub(crate) async fn list_workspaces(
          )
          ORDER BY CASE WHEN {backward} THEN w.id END DESC, CASE WHEN NOT {backward} THEN w.id END ASC
          LIMIT {limit}"
-    ).select_as().await
+    )
+    .select_as()
+    .await
 }
 
 /// Read the details of an already authorized workspace root.
-pub(crate) async fn workspace_details(
-    scope: &WorkspaceScope,
-) -> laravel::Result<(WorkspaceSummary, String)> {
+pub(crate) async fn workspace_details(scope: &WorkspaceScope) -> laravel::Result<(WorkspaceSummary, String)> {
     let id = scope.id();
     let row = db::query!("SELECT id::text AS id, name, slug, icon, color,
                          to_char(COALESCE(created_at, TIMESTAMP '1970-01-01'), 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created
@@ -308,21 +323,28 @@ pub(crate) async fn append_authorization_entry(
     use opencompany_authz::ledger::{EntryKind, entry_hash, redact_details};
     let workspace_id = scope.id();
     if entry.workspace_id != workspace_id.to_string() {
-        return Err(laravel::Error::msg(
-            "The audit entry belongs to a different workspace.",
-        ));
+        return Err(laravel::Error::msg("The audit entry belongs to a different workspace."));
     }
     db::transaction(async move |_| {
         db::query!("SELECT id FROM public.workspaces WHERE id = {workspace_id} FOR NO KEY UPDATE")
-            .select_one().await?.ok_or_else(|| laravel::abort(404))?;
-        let previous = db::query!("SELECT sequence, entry_hash FROM public.authorization_ledger_entries
-                                  WHERE workspace_id = {workspace_id} ORDER BY sequence DESC LIMIT 1")
-            .select_one().await?;
+            .select_one()
+            .await?
+            .ok_or_else(|| laravel::abort(404))?;
+        let previous = db::query!(
+            "SELECT sequence, entry_hash FROM public.authorization_ledger_entries
+                                  WHERE workspace_id = {workspace_id} ORDER BY sequence DESC LIMIT 1"
+        )
+        .select_one()
+        .await?;
         let (sequence, previous_hash) = if let Some(previous) = previous {
-            let sequence = previous.try_get::<i64>("sequence")?.checked_add(1)
+            let sequence = previous
+                .try_get::<i64>("sequence")?
+                .checked_add(1)
                 .ok_or_else(|| laravel::Error::msg("The audit chain sequence is exhausted."))?;
             (sequence, Some(previous.try_get::<String>("entry_hash")?))
-        } else { (1, None) };
+        } else {
+            (1, None)
+        };
         entry.sequence = u64::try_from(sequence)?;
         let timestamp: laravel::time::Timestamp = entry.occurred_at.parse()?;
         // PHP hashes and stores second precision. Truncate first so PostgreSQL's
@@ -333,21 +355,40 @@ pub(crate) async fn append_authorization_entry(
         let details = serde_json::to_string(&redact_details(&entry.details))?;
         let trace = entry.trace.as_ref().map(serde_json::to_string).transpose()?;
         let id = laravel::str::ulid().to_string();
-        let kind = match entry.kind { EntryKind::Decision => "decision", EntryKind::SecurityChange => "security_change" };
+        let kind = match entry.kind {
+            EntryKind::Decision => "decision",
+            EntryKind::SecurityChange => "security_change",
+        };
         let opencompany_authz::ledger::LedgerEntry {
-            action, effect, reason_code, reason, actor_type, actor_id, on_behalf_of_id,
-            resource_type, resource_id, policy_version, policy_hash, correlation_id, run_id, ..
+            action,
+            effect,
+            reason_code,
+            reason,
+            actor_type,
+            actor_id,
+            on_behalf_of_id,
+            resource_type,
+            resource_id,
+            policy_version,
+            policy_hash,
+            correlation_id,
+            run_id,
+            ..
         } = entry;
         let effect = effect.as_str();
-        db::query!("INSERT INTO public.authorization_ledger_entries
+        db::query!(
+            "INSERT INTO public.authorization_ledger_entries
                     (id, workspace_id, sequence, kind, action, effect, reason_code, reason, actor_type, actor_id,
                      on_behalf_of_id, resource_type, resource_id, policy_version, policy_hash, correlation_id,
                      run_id, details, trace, occurred_at, prev_hash, entry_hash)
                     VALUES ({id}, {workspace_id}, {sequence}, {kind}, {action}, {effect}, {reason_code}, {reason},
                             {actor_type}, {actor_id}, {on_behalf_of_id}, {resource_type}, {resource_id},
                             {policy_version}, {policy_hash}, {correlation_id}, {run_id}, {details}::json,
-                            {trace}::json, timezone('UTC', {occurred_at}::timestamptz), {previous_hash}, {hash})")
-            .insert().await?;
+                            {trace}::json, timezone('UTC', {occurred_at}::timestamptz), {previous_hash}, {hash})"
+        )
+        .insert()
+        .await?;
         Ok(hash)
-    }).await
+    })
+    .await
 }

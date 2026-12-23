@@ -8,8 +8,7 @@ mod zai;
 use serde_json::Value;
 
 use crate::{
-    JsonMap, WebCapability, WebError, WebFetchRequest, WebFetchResponse, WebSearchRequest,
-    WebSearchResponse,
+    JsonMap, WebCapability, WebError, WebFetchRequest, WebFetchResponse, WebSearchRequest, WebSearchResponse,
     php_compat::utf8::utf8_to_utf8,
     registry::{CredentialStore, ProviderConfig},
     safety::{PublicTargets, WebAccessPolicy},
@@ -31,19 +30,13 @@ pub trait WebProvider: Send + Sync {
 /// A provider that can execute a normalized search request.
 pub trait WebSearchProvider: WebProvider {
     /// Search once using this provider's protocol.
-    fn search<'a>(
-        &'a self,
-        request: &'a WebSearchRequest,
-    ) -> WebFuture<'a, Result<WebSearchResponse, WebError>>;
+    fn search<'a>(&'a self, request: &'a WebSearchRequest) -> WebFuture<'a, Result<WebSearchResponse, WebError>>;
 }
 
 /// A provider that can fetch or extract a normalized page request.
 pub trait WebFetchProvider: WebProvider {
     /// Fetch once using this provider's protocol.
-    fn fetch<'a>(
-        &'a self,
-        request: &'a WebFetchRequest,
-    ) -> WebFuture<'a, Result<WebFetchResponse, WebError>>;
+    fn fetch<'a>(&'a self, request: &'a WebFetchRequest) -> WebFuture<'a, Result<WebFetchResponse, WebError>>;
 }
 
 /// Options scoped to direct page fetching.
@@ -126,9 +119,7 @@ impl<'a> Provider<'a> {
             .config
             .base_url(self.credentials, workspace, setting)
             .filter(|value| !value.is_empty())
-            .ok_or_else(|| {
-                WebError::provider(format!("{} base URL is not configured.", self.config.label))
-            })?;
+            .ok_or_else(|| WebError::provider(format!("{} base URL is not configured.", self.config.label)))?;
         let url = crate::safety::page_url(&endpoint)?;
         if url.query().is_some() || url.fragment().is_some() {
             return Err(WebError::provider(
@@ -153,8 +144,7 @@ impl<'a> Provider<'a> {
             .map(crate::php_compat::trim)
             .filter(|key| !key.is_empty())
             && request.headers.iter().any(|(name, value)| {
-                is_credential_header(name)
-                    && (value == key || value.strip_prefix("Bearer ") == Some(key))
+                is_credential_header(name) && (value == key || value.strip_prefix("Bearer ") == Some(key))
             })
         {
             let origin = crate::safety::page_url(&request.url)?.origin();
@@ -196,9 +186,8 @@ impl<'a> Provider<'a> {
     async fn json_response(&self, request: HttpRequest) -> Result<Value, WebError> {
         let response = self.send(request).await?;
         self.check_response(&response)?;
-        decode_json(&response.body).ok_or_else(|| {
-            WebError::provider(format!("{} returned invalid JSON.", self.config.label))
-        })
+        decode_json(&response.body)
+            .ok_or_else(|| WebError::provider(format!("{} returned invalid JSON.", self.config.label)))
     }
 
     /// Convert a provider HTTP status into the adapter's error shape.
@@ -234,19 +223,13 @@ impl WebProvider for Provider<'_> {
 }
 
 impl WebSearchProvider for Provider<'_> {
-    fn search<'a>(
-        &'a self,
-        request: &'a WebSearchRequest,
-    ) -> WebFuture<'a, Result<WebSearchResponse, WebError>> {
+    fn search<'a>(&'a self, request: &'a WebSearchRequest) -> WebFuture<'a, Result<WebSearchResponse, WebError>> {
         Box::pin(async move { self.search_builtin(request).await })
     }
 }
 
 impl WebFetchProvider for Provider<'_> {
-    fn fetch<'a>(
-        &'a self,
-        request: &'a WebFetchRequest,
-    ) -> WebFuture<'a, Result<WebFetchResponse, WebError>> {
+    fn fetch<'a>(&'a self, request: &'a WebFetchRequest) -> WebFuture<'a, Result<WebFetchResponse, WebError>> {
         Box::pin(async move { self.fetch_builtin(request).await })
     }
 }
@@ -263,12 +246,7 @@ fn decode_json(body: &[u8]) -> Option<Value> {
 fn php_array_shapes(value: Value) -> Value {
     match value {
         Value::Array(values) => Value::Array(values.into_iter().map(php_array_shapes).collect()),
-        Value::Object(fields)
-            if fields
-                .keys()
-                .enumerate()
-                .all(|(index, key)| *key == index.to_string()) =>
-        {
+        Value::Object(fields) if fields.keys().enumerate().all(|(index, key)| *key == index.to_string()) => {
             Value::Array(fields.into_values().map(php_array_shapes).collect())
         }
         Value::Object(fields) => Value::Object(

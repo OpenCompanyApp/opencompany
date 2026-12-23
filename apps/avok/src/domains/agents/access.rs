@@ -35,13 +35,7 @@ impl AgentAccess<'_> {
     ) -> laravel::Result<Result<(), laravel::Error>> {
         let decision = self.decide(action, agent, context);
         if opencompany_authz::audit_mode(action).records(decision.effect) {
-            let mut entry = self.entry(
-                action,
-                agent,
-                EntryKind::Decision,
-                decision.effect,
-                Value::Null,
-            )?;
+            let mut entry = self.entry(action, agent, EntryKind::Decision, decision.effect, Value::Null)?;
             entry.reason = Some(decision.reason.clone());
             entry.reason_code = decision.reason_code.into();
             entry.policy_version = decision.policy_version.into();
@@ -59,19 +53,8 @@ impl AgentAccess<'_> {
     }
 
     /// Write a replayable change record alongside the profile or grant update.
-    pub async fn record_change(
-        &self,
-        action: &str,
-        agent: &Agent,
-        details: Value,
-    ) -> laravel::Result<()> {
-        let mut entry = self.entry(
-            action,
-            Some(agent),
-            EntryKind::SecurityChange,
-            Effect::Allow,
-            details,
-        )?;
+    pub async fn record_change(&self, action: &str, agent: &Agent, details: Value) -> laravel::Result<()> {
+        let mut entry = self.entry(action, Some(agent), EntryKind::SecurityChange, Effect::Allow, details)?;
         entry.reason_code = "security_change".into();
         AuthorizationLedger::record(self.workspace.scope(), entry).await?;
         Ok(())
@@ -111,14 +94,7 @@ impl AgentAccess<'_> {
         let workspace_id = scope.id().to_string();
         Ok(LedgerEntry {
             resource_id: Some(agent.map_or_else(|| workspace_id.clone(), |agent| agent.id.clone())),
-            resource_type: Some(
-                if agent.is_some() {
-                    "agent"
-                } else {
-                    "workspace"
-                }
-                .into(),
-            ),
+            resource_type: Some(if agent.is_some() { "agent" } else { "workspace" }.into()),
             workspace_id,
             sequence: 0,
             kind,

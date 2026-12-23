@@ -138,10 +138,7 @@ fn uniq_key(line: &[u8], fields: usize, bytes: usize, width: usize) -> &[u8] {
             break;
         };
         tail = &tail[start..];
-        let end = tail
-            .iter()
-            .position(u8::is_ascii_whitespace)
-            .unwrap_or(tail.len());
+        let end = tail.iter().position(u8::is_ascii_whitespace).unwrap_or(tail.len());
         tail = &tail[end..];
     }
     let tail = &tail[bytes.min(tail.len())..];
@@ -188,10 +185,7 @@ fn ranges(raw: &str) -> Result<Vec<(usize, usize)>> {
     parsed.sort_unstable();
     let mut merged: Vec<(usize, usize)> = Vec::new();
     for (start, end) in parsed {
-        if let Some(last) = merged
-            .last_mut()
-            .filter(|last| start <= last.1.saturating_add(1))
-        {
+        if let Some(last) = merged.last_mut().filter(|last| start <= last.1.saturating_add(1)) {
             last.1 = last.1.max(end);
         } else {
             merged.push((start, end));
@@ -216,9 +210,7 @@ fn cut(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Vec<u8>> {
         .map_or(std::slice::from_ref(delimiter), str::as_bytes);
     let bytes = args.value("-c").or(args.value("-b"));
     let ranges = ranges(bytes.or(args.value("-f")).ok_or_else(|| {
-        ShellError::invalid(
-            "cut: you must specify a list of bytes, characters, or fields (-b, -c, or -f).",
-        )
+        ShellError::invalid("cut: you must specify a list of bytes, characters, or fields (-b, -c, or -f).")
     })?)?;
     let complement = args.has("--complement");
     let selected = |i| {
@@ -233,12 +225,7 @@ fn cut(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Vec<u8>> {
     for line in byte_lines(&input) {
         cx.run.budget.check_time()?;
         if bytes.is_some() {
-            out.extend(
-                line.iter()
-                    .enumerate()
-                    .filter(|(i, _)| selected(*i))
-                    .map(|(_, b)| *b),
-            );
+            out.extend(line.iter().enumerate().filter(|(i, _)| selected(*i)).map(|(_, b)| *b));
         } else if line.contains(delimiter) {
             let mut first = true;
             for (index, cell) in line.split(|byte| byte == delimiter).enumerate() {
@@ -263,10 +250,7 @@ fn cut(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Vec<u8>> {
 /// Expand the VFS tr subset into bytes before building the translation map.
 fn tr_set(raw: &str) -> Vec<u8> {
     const CLASSES: &[(&str, &str)] = &[
-        (
-            "[:alpha:]",
-            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",
-        ),
+        ("[:alpha:]", "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"),
         ("[:digit:]", "0123456789"),
         (
             "[:alnum:]",
@@ -345,9 +329,7 @@ fn translate(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Vec<
         for byte in first {
             contained[usize::from(byte)] = true;
         }
-        first = (0..=u8::MAX)
-            .filter(|byte| !contained[usize::from(*byte)])
-            .collect();
+        first = (0..=u8::MAX).filter(|byte| !contained[usize::from(*byte)]).collect();
     }
     let mut map: [Option<u8>; 256] = std::array::from_fn(|i| Some(i as u8));
     if delete {
@@ -497,13 +479,7 @@ fn tabs(
 }
 
 /// Match wordwrap's single ASCII space breaks and optional long word cuts.
-fn wrap(
-    cx: &CommandContext<'_, '_>,
-    out: &mut Vec<u8>,
-    text: &[u8],
-    width: usize,
-    cut: bool,
-) -> Result<()> {
+fn wrap(cx: &CommandContext<'_, '_>, out: &mut Vec<u8>, text: &[u8], width: usize, cut: bool) -> Result<()> {
     let mut start = 0;
     let mut space = None;
     for (i, &byte) in text.iter().enumerate() {
@@ -546,10 +522,7 @@ fn paragraph(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Vec<
                 paragraph.clear();
             }
         } else {
-            for word in line
-                .split(u8::is_ascii_whitespace)
-                .filter(|word| !word.is_empty())
-            {
+            for word in line.split(u8::is_ascii_whitespace).filter(|word| !word.is_empty()) {
                 if !paragraph.is_empty() {
                     push(cx, &mut paragraph, b" ")?;
                 }
@@ -584,9 +557,7 @@ fn column(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Vec<u8>
     let separator = args.value("-s").map(str::as_bytes);
     let glue = args.value("-o").unwrap_or("  ").as_bytes();
     if separator.is_some_and(<[u8]>::is_empty) {
-        return Err(ShellError::invalid(
-            "column: the separator must not be empty.",
-        ));
+        return Err(ShellError::invalid("column: the separator must not be empty."));
     }
     let input = input(cx, args, 0)?;
     let mut out = Vec::new();
@@ -619,11 +590,7 @@ fn column(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Vec<u8>
             push(cx, &mut out, field)?;
             spaces(cx, &mut out, width.saturating_sub(length(field)))?;
         }
-        while out.len() > start
-            && out
-                .last()
-                .is_some_and(|b| b.is_ascii_whitespace() || *b == 0)
-        {
+        while out.len() > start && out.last().is_some_and(|b| b.is_ascii_whitespace() || *b == 0) {
             out.pop();
         }
         push(cx, &mut out, b"\n")?;
@@ -679,10 +646,7 @@ fn paste(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Vec<u8>>
             push(cx, &mut out, b"\n")?;
         }
     } else {
-        let mut columns: Vec<_> = contents
-            .iter()
-            .map(|content| byte_lines(content).peekable())
-            .collect();
+        let mut columns: Vec<_> = contents.iter().map(|content| byte_lines(content).peekable()).collect();
         while columns.iter_mut().any(|column| column.peek().is_some()) {
             cx.run.budget.check_time()?;
             for (index, column) in columns.iter_mut().enumerate() {
@@ -700,9 +664,7 @@ fn paste(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Vec<u8>>
 /// Depth-first postorder with an explicit stack and stable encounter order.
 fn topology(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Vec<u8>> {
     let input = input(cx, args, 0)?;
-    let mut words = input
-        .split(u8::is_ascii_whitespace)
-        .filter(|word| !word.is_empty());
+    let mut words = input.split(u8::is_ascii_whitespace).filter(|word| !word.is_empty());
     let mut nodes: IndexMap<&[u8], Vec<&[u8]>> = IndexMap::new();
     while let Some(from) = words.next() {
         cx.run.budget.check_time()?;
@@ -749,18 +711,14 @@ fn join(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Vec<u8>> 
         other => other.map(str::as_bytes),
     };
     if separator.is_some_and(<[u8]>::is_empty) {
-        return Err(ShellError::invalid(
-            "join: the separator must not be empty.",
-        ));
+        return Err(ShellError::invalid("join: the separator must not be empty."));
     }
     let both = number(args, "join", "-j", 1)?.max(1);
     let left_key = number(args, "join", "-1", both)?.max(1) - 1;
     let right_key = number(args, "join", "-2", both)?.max(1) - 1;
     let paths = cx.run.paths(args, 0)?;
     let [left, right] = paths.as_slice() else {
-        return Err(ShellError::invalid(
-            "join requires exactly two files (- for stdin).",
-        ));
+        return Err(ShellError::invalid("join requires exactly two files (- for stdin)."));
     };
     let right = cx.run.input_file(right, cx.stdin)?;
     let left = cx.run.input_file(left, cx.stdin)?;
@@ -804,10 +762,7 @@ fn join(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Vec<u8>> 
 fn shuf(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Vec<u8>> {
     let input;
     let mut items: Vec<_> = if args.has("-e") {
-        args.operands
-            .iter()
-            .map(|operand| operand.as_bytes())
-            .collect()
+        args.operands.iter().map(|operand| operand.as_bytes()).collect()
     } else {
         input = self::input(cx, args, 0)?;
         byte_lines(&input).collect()

@@ -54,9 +54,7 @@ pub(crate) async fn login(
     ensure_guest(&auth).await?;
     let email = identity::email(&input.email, false)?;
     if input.password.as_str().is_empty() {
-        return Err(InvalidInput::new()
-            .with("password", "Enter your password.")
-            .into());
+        return Err(InvalidInput::new().with("password", "Enter your password.").into());
     }
     let key = format!(
         "identity:login:{}:{}",
@@ -106,10 +104,7 @@ pub(crate) struct RegistrationInput {
 }
 
 /// Sign in a newly created human only while direct registration is open.
-pub(crate) async fn register(
-    auth: Auth<Account>,
-    request: Request,
-) -> laravel::Result<(StatusCode, Json<Me>)> {
+pub(crate) async fn register(auth: Auth<Account>, request: Request) -> laravel::Result<(StatusCode, Json<Me>)> {
     ensure_guest(&auth).await?;
     if !global_tables::account_flags().await?.1 {
         return Err(registration_closed());
@@ -175,23 +170,14 @@ pub(crate) async fn confirm(
 ) -> laravel::Result<StatusCode> {
     required_account(&auth).await?;
     verify_password(&auth, "password", &input.password).await?;
-    session.put(
-        "auth.password_confirmed_at",
-        laravel::now().timestamp().as_second(),
-    );
+    session.put("auth.password_confirmed_at", laravel::now().timestamp().as_second());
     Ok(StatusCode::NO_CONTENT)
 }
 
 /// Do not distinguish a missing password hash from a mismatched password.
-pub(crate) async fn verify_password(
-    auth: &Auth<Account>,
-    field: &str,
-    password: &Password,
-) -> laravel::Result<()> {
+pub(crate) async fn verify_password(auth: &Auth<Account>, field: &str, password: &Password) -> laravel::Result<()> {
     if password.as_str().is_empty() || !auth.check_password(password).await? {
-        return Err(InvalidInput::new()
-            .with(field, "The password is incorrect.")
-            .into());
+        return Err(InvalidInput::new().with(field, "The password is incorrect.").into());
     }
     Ok(())
 }
@@ -199,11 +185,7 @@ pub(crate) async fn verify_password(
 /// Send another verification mail only for a currently unverified address.
 pub(crate) async fn verification_notice(auth: Auth<Account>) -> laravel::Result<StatusCode> {
     let account = required_account(&auth).await?;
-    rate_limit::attempt(
-        &format!("identity:verification:{}", account.id),
-        Limit::per_minute(6),
-    )
-    .await??;
+    rate_limit::attempt(&format!("identity:verification:{}", account.id), Limit::per_minute(6)).await??;
     send_verification(&account).await?;
     Ok(StatusCode::ACCEPTED)
 }
@@ -216,10 +198,7 @@ pub(crate) async fn verify_email(
     request: Request,
 ) -> laravel::Result<Redirect> {
     let account = required_account(&auth).await?;
-    let email = account
-        .email
-        .as_deref()
-        .ok_or_else(|| laravel::abort(403))?;
+    let email = account.email.as_deref().ok_or_else(|| laravel::abort(403))?;
     if !request.has_valid_signature()
         || account.id != id
         || !bool::from(hash.as_bytes().ct_eq(email_hash(email).as_bytes()))
@@ -235,16 +214,11 @@ pub(crate) async fn verify_email(
 
 /// Dispatch the signed-link message through the configured sensitive mail transport.
 pub(crate) async fn send_verification(account: &Account) -> laravel::Result<()> {
-    let Some(email) = account
-        .email
-        .as_deref()
-        .filter(|_| account.verified.is_none())
-    else {
+    let Some(email) = account.email.as_deref().filter(|_| account.verified.is_none()) else {
         return Ok(());
     };
     let hash = email_hash(email);
-    let link =
-        laravel::url::temporary_signed_route(verify_email, 60.minutes(), (&account.id, &hash))?;
+    let link = laravel::url::temporary_signed_route(verify_email, 60.minutes(), (&account.id, &hash))?;
     send_link(email, "Verify your email address", link).await
 }
 
@@ -260,13 +234,7 @@ async fn send_link(email: &str, subject: &str, link: String) -> laravel::Result<
     } else {
         link
     };
-    laravel::mail::send(
-        laravel::mail::Message::new()
-            .to(email)
-            .subject(subject)
-            .text(body),
-    )
-    .await?;
+    laravel::mail::send(laravel::mail::Message::new().to(email).subject(subject).text(body)).await?;
     Ok(())
 }
 
@@ -303,10 +271,7 @@ async fn issue_reset(email: &str, spa: &Spa) -> laravel::Result<()> {
         return Ok(());
     };
     if global_tables::save_reset_token(&account.id, email, hash.as_str()).await? {
-        let path = format!(
-            "{}/reset-password/{token}",
-            spa.base_path().trim_end_matches('/')
-        );
+        let path = format!("{}/reset-password/{token}", spa.base_path().trim_end_matches('/'));
         let mut link = url::Url::parse(&laravel::url::to(&path))?;
         link.query_pairs_mut().append_pair("email", email);
         send_link(email, "Reset your password", link.into()).await?;
@@ -325,10 +290,7 @@ pub(crate) struct ResetInput {
 }
 
 /// Complete a password reset without identifying invalid/unknown accounts.
-pub(crate) async fn reset(
-    auth: Auth<Account>,
-    Json(input): Json<ResetInput>,
-) -> laravel::Result<StatusCode> {
+pub(crate) async fn reset(auth: Auth<Account>, Json(input): Json<ResetInput>) -> laravel::Result<StatusCode> {
     ensure_guest(&auth).await?;
     let email = identity::email(&input.email, false)?;
     let token = identity::name("token", &input.token, 255)?;

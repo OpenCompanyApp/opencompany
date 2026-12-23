@@ -26,16 +26,10 @@ impl CatalogMount {
         }
         let mut catalog = "# Tools\n".to_owned();
         for definition in definitions {
-            catalog.push_str(&format!(
-                "\n- `{}`: {}",
-                definition.name, definition.description
-            ));
+            catalog.push_str(&format!("\n- `{}`: {}", definition.name, definition.description));
         }
         files.insert("catalog.md".into(), Some(catalog));
-        files.insert(
-            "index.json".into(),
-            Some(pretty(&json!({"tools": definitions}))?),
-        );
+        files.insert("index.json".into(), Some(pretty(&json!({"tools": definitions}))?));
         for (path, key) in [
             ("vfs.md", "readme"),
             ("vfs/README.md", "readme"),
@@ -46,10 +40,7 @@ impl CatalogMount {
                 files.insert(path.into(), Some(text.clone()));
             }
         }
-        files.insert(
-            "vfs/code.json".into(),
-            Some(pretty(&reference.code_catalog)?),
-        );
+        files.insert("vfs/code.json".into(), Some(pretty(&reference.code_catalog)?));
         files.insert("vfs/openapi.json".into(), Some(pretty(&reference.openapi)?));
         let mut commands = serde_json::Map::new();
         let mut markdown = "# VFS commands\n".to_owned();
@@ -63,10 +54,7 @@ impl CatalogMount {
             markdown.push_str(&format!("\n- `{name}`: {}", spec.description));
             commands.insert(name.clone(), entry);
         }
-        files.insert(
-            "vfs/commands.json".into(),
-            Some(pretty(&Value::Object(commands))?),
-        );
+        files.insert("vfs/commands.json".into(), Some(pretty(&Value::Object(commands))?));
         files.insert("vfs/commands.md".into(), Some(markdown));
         Ok(Self { files })
     }
@@ -80,22 +68,14 @@ impl CatalogMount {
                     .commands
                     .iter()
                     .filter(|(_, spec)| spec.status == "implemented")
-                    .map(|(name, spec)| {
-                        (
-                            name.clone(),
-                            Some(format!("# {name}\n\n`{}`\n", spec.usage)),
-                        )
-                    }),
+                    .map(|(name, spec)| (name.clone(), Some(format!("# {name}\n\n`{}`\n", spec.usage)))),
             )
             .collect();
         for name in super::data_commands::NAMES {
             let help = super::data_commands::help(name);
             files.insert(
                 (*name).to_owned(),
-                Some(format!(
-                    "# {name}\n\n`{}`\n\n{}\n",
-                    help.usage, help.markdown
-                )),
+                Some(format!("# {name}\n\n`{}`\n\n{}\n", help.usage, help.markdown)),
             );
         }
         Ok(Self { files })
@@ -130,8 +110,7 @@ pub(super) fn command_help(definition: &ToolDefinition) -> String {
 }
 
 fn pretty(value: &Value) -> Result<String, ShellError> {
-    serde_json::to_string_pretty(value)
-        .map_err(|_| ShellError::invalid("Tool documentation is unavailable."))
+    serde_json::to_string_pretty(value).map_err(|_| ShellError::invalid("Tool documentation is unavailable."))
 }
 
 #[async_trait]
@@ -166,13 +145,7 @@ impl Mount for CatalogMount {
         Ok(meta)
     }
 
-    async fn list(
-        &self,
-        _: &Binding<'_>,
-        path: &str,
-        relative: &str,
-        limit: usize,
-    ) -> Result<Vec<Entry>, ShellError> {
+    async fn list(&self, _: &Binding<'_>, path: &str, relative: &str, limit: usize) -> Result<Vec<Entry>, ShellError> {
         if !relative.is_empty() && !matches!(self.lookup(relative), Some(None)) {
             return Err(not_readable(path));
         }
@@ -196,13 +169,7 @@ impl Mount for CatalogMount {
             .collect())
     }
 
-    async fn read(
-        &self,
-        _: &Binding<'_>,
-        path: &str,
-        relative: &str,
-        ceiling: usize,
-    ) -> Result<Content, ShellError> {
+    async fn read(&self, _: &Binding<'_>, path: &str, relative: &str, ceiling: usize) -> Result<Content, ShellError> {
         let value = self.lookup(relative).ok_or_else(|| not_found(path))?;
         let value = value.as_ref().ok_or_else(|| not_readable(path))?;
         content(path, value.as_bytes().to_vec(), None, ceiling)

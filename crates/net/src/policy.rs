@@ -240,12 +240,8 @@ fn parse_entry(entry: &str) -> Result<Option<AllowlistEntry>, ConfigError> {
 
     if let Some(network) = parse_network(text) {
         let span = match network {
-            IpNet::V4(net) => {
-                addr::contains_private_v4(u32::from(net.network()), u32::from(net.broadcast()))
-            }
-            IpNet::V6(net) => {
-                addr::contains_private_v6(u128::from(net.network()), u128::from(net.broadcast()))
-            }
+            IpNet::V4(net) => addr::contains_private_v4(u32::from(net.network()), u32::from(net.broadcast())),
+            IpNet::V6(net) => addr::contains_private_v6(u128::from(net.network()), u128::from(net.broadcast())),
         };
         if !span {
             return Err(invalid(
@@ -259,9 +255,7 @@ fn parse_entry(entry: &str) -> Result<Option<AllowlistEntry>, ConfigError> {
     let host = normalize_host(text);
     validate_hostname(&host).map_err(invalid)?;
     if METADATA_HOSTS.contains(&host.as_str()) {
-        return Err(invalid(
-            "cloud metadata host names can never be allowlisted",
-        ));
+        return Err(invalid("cloud metadata host names can never be allowlisted"));
     }
     Ok(Some(AllowlistEntry::Host(host)))
 }
@@ -306,9 +300,7 @@ fn validate_hostname(host: &str) -> Result<(), &'static str> {
             && label.len() <= 63
             && !label.starts_with('-')
             && !label.ends_with('-')
-            && label
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-');
+            && label.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-');
         // A host whose last label is all digits is spelled as an IPv4 literal in every URL,
         // so the entry could never match one. It is almost always a mistyped address.
         if !valid || (label == last_label && label.bytes().all(|byte| byte.is_ascii_digit())) {
@@ -455,18 +447,11 @@ impl NetPolicy {
         }
 
         match url.host() {
-            Some(Host::Ipv4(address)) => {
-                self.check_address(&address.to_string(), IpAddr::V4(address))
-            }
-            Some(Host::Ipv6(address)) => {
-                self.check_address(&address.to_string(), IpAddr::V6(address))
-            }
+            Some(Host::Ipv4(address)) => self.check_address(&address.to_string(), IpAddr::V4(address)),
+            Some(Host::Ipv6(address)) => self.check_address(&address.to_string(), IpAddr::V6(address)),
             Some(Host::Domain(name)) => self.check_name(&normalize_host(name)),
             // http and https URLs always have a host; an empty one is refused like any other.
-            None => Err(Reason::Hostname {
-                host: String::new(),
-            }
-            .into()),
+            None => Err(Reason::Hostname { host: String::new() }.into()),
         }?;
 
         // Only http and https reach this point, so the scheme always has a default port.
@@ -483,17 +468,11 @@ impl NetPolicy {
         // Invariant: metadata names are refused before the allowlist is consulted. No entry
         // can permit them.
         if METADATA_HOSTS.contains(&host) {
-            return Err(Reason::Hostname {
-                host: host.to_owned(),
-            }
-            .into());
+            return Err(Reason::Hostname { host: host.to_owned() }.into());
         }
         let local = host == LOCALHOST || host.ends_with(LOCALHOST_SUFFIX);
         if local && !self.allowlist.hosts.contains(host) {
-            return Err(Reason::Hostname {
-                host: host.to_owned(),
-            }
-            .into());
+            return Err(Reason::Hostname { host: host.to_owned() }.into());
         }
         Ok(())
     }
@@ -563,9 +542,7 @@ impl NetPolicy {
             });
         }
         if self.total_timeout.is_zero() {
-            return Err(ConfigError::ZeroTimeout {
-                which: "total timeout",
-            });
+            return Err(ConfigError::ZeroTimeout { which: "total timeout" });
         }
         Ok(())
     }
@@ -636,10 +613,7 @@ mod tests {
 
     #[test]
     fn urls_with_embedded_credentials_are_refused() {
-        assert_eq!(
-            reason("http://user:secret@example.com/"),
-            Reason::Credentials
-        );
+        assert_eq!(reason("http://user:secret@example.com/"), Reason::Credentials);
         assert_eq!(reason("http://user@example.com/"), Reason::Credentials);
         // An empty user name with a password separator still counts as credentials.
         assert_eq!(reason("http://:secret@example.com/"), Reason::Credentials);
@@ -657,14 +631,8 @@ mod tests {
 
     #[test]
     fn only_allowlisted_ports_are_allowed() {
-        assert_eq!(
-            reason("http://example.com:8080/"),
-            Reason::Port { port: 8080 }
-        );
-        assert_eq!(
-            reason("https://example.com:8443/"),
-            Reason::Port { port: 8443 }
-        );
+        assert_eq!(reason("http://example.com:8080/"), Reason::Port { port: 8080 });
+        assert_eq!(reason("https://example.com:8443/"), Reason::Port { port: 8443 });
         assert_eq!(reason("http://example.com:1/"), Reason::Port { port: 1 });
         // The scheme's default port is what a URL without a port connects to.
         allowed(&NetPolicy::new(), "http://example.com/");
@@ -677,10 +645,7 @@ mod tests {
         policy.ports([8443, 9000]);
         allowed(&policy, "https://example.com:8443/");
         allowed(&policy, "http://example.com:9000/");
-        assert!(
-            !policy.port_policy().allows(80),
-            "the default ports are replaced"
-        );
+        assert!(!policy.port_policy().allows(80), "the default ports are replaced");
         blocked_with(&policy, "http://example.com/");
 
         let mut policy = NetPolicy::new();
@@ -757,30 +722,15 @@ mod tests {
     fn literal_refusals_name_the_address_and_its_class() {
         let policy = NetPolicy::new();
         for (text, host, ip, class) in [
-            (
-                "http://10.0.0.1/",
-                "10.0.0.1",
-                "10.0.0.1",
-                AddressClass::Private,
-            ),
-            (
-                "http://2130706433/",
-                "127.0.0.1",
-                "127.0.0.1",
-                AddressClass::Private,
-            ),
+            ("http://10.0.0.1/", "10.0.0.1", "10.0.0.1", AddressClass::Private),
+            ("http://2130706433/", "127.0.0.1", "127.0.0.1", AddressClass::Private),
             (
                 "http://[::ffff:10.0.0.1]/",
                 "::ffff:10.0.0.1",
                 "10.0.0.1",
                 AddressClass::Private,
             ),
-            (
-                "http://[fd00::1]/",
-                "fd00::1",
-                "fd00::1",
-                AddressClass::Private,
-            ),
+            ("http://[fd00::1]/", "fd00::1", "fd00::1", AddressClass::Private),
             (
                 "http://169.254.169.254/",
                 "169.254.169.254",
@@ -805,10 +755,7 @@ mod tests {
             assert!(message.contains(&class.to_string()), "{message}");
         }
         // A globally routable literal on a port that is not allowed is refused for the port.
-        let message = policy
-            .check_url(&url("http://8.8.8.8:8080/"))
-            .unwrap_err()
-            .to_string();
+        let message = policy.check_url(&url("http://8.8.8.8:8080/")).unwrap_err().to_string();
         assert!(message.contains("8080"), "{message}");
     }
 
@@ -844,11 +791,7 @@ mod tests {
             allowlist.hosts().collect::<Vec<_>>(),
             ["k8s.internal", "localhost", "mcp.internal"]
         );
-        let networks = allowlist
-            .networks()
-            .iter()
-            .map(ToString::to_string)
-            .collect::<Vec<_>>();
+        let networks = allowlist.networks().iter().map(ToString::to_string).collect::<Vec<_>>();
         assert_eq!(
             networks,
             [
@@ -908,18 +851,14 @@ mod tests {
                 panic!("{entry}: expected an allowlist entry error")
             };
             assert_eq!(reported, entry.trim(), "{entry}");
-            assert!(
-                reported_reason.contains(reason),
-                "{entry}: {reported_reason}"
-            );
+            assert!(reported_reason.contains(reason), "{entry}: {reported_reason}");
         }
     }
 
     #[test]
     fn entries_that_cover_both_private_and_always_blocked_addresses_are_accepted() {
         // The entry is accepted; only its private addresses are ever permitted.
-        let allowlist =
-            Allowlist::parse(["0.0.0.0/0", "::/0", "100.64.0.0/10", "fc00::/7"]).unwrap();
+        let allowlist = Allowlist::parse(["0.0.0.0/0", "::/0", "100.64.0.0/10", "fc00::/7"]).unwrap();
         assert_eq!(allowlist.networks().len(), 4);
         let mut policy = NetPolicy::new();
         policy.allow_private_hosts(["0.0.0.0/0", "::/0"]).unwrap();
@@ -939,9 +878,7 @@ mod tests {
     #[test]
     fn allowlisted_networks_open_their_private_addresses_for_any_host() {
         let mut policy = NetPolicy::new();
-        policy
-            .allow_private_hosts(["10.20.0.0/16", "fd00::/8"])
-            .unwrap();
+        policy.allow_private_hosts(["10.20.0.0/16", "fd00::/8"]).unwrap();
         policy.ports([8080]);
         allowed(&policy, "http://10.20.3.4:8080/");
         allowed(&policy, "http://[fd12::5]:8080/");
@@ -950,9 +887,7 @@ mod tests {
 
         // The resolver path asks the same question.
         assert!(policy.permits_address("anything.example", IpAddr::from_str("10.20.0.9").unwrap()));
-        assert!(
-            !policy.permits_address("anything.example", IpAddr::from_str("10.21.0.9").unwrap())
-        );
+        assert!(!policy.permits_address("anything.example", IpAddr::from_str("10.21.0.9").unwrap()));
     }
 
     #[test]
@@ -987,9 +922,7 @@ mod tests {
 
         // An IPv4-mapped CIDR entry is honoured as written.
         let mut policy = NetPolicy::new();
-        policy
-            .allow_private_hosts(["[::ffff:192.168.0.0]/112"])
-            .unwrap();
+        policy.allow_private_hosts(["[::ffff:192.168.0.0]/112"]).unwrap();
         assert!(
             policy
                 .check_address("192.168.1.1", "192.168.1.1".parse().unwrap())
@@ -1014,9 +947,7 @@ mod tests {
             }
         );
         blocked_with(&policy, "http://localhost/");
-        policy
-            .allow_private_hosts(["127.0.0.0/8", "localhost"])
-            .unwrap();
+        policy.allow_private_hosts(["127.0.0.0/8", "localhost"]).unwrap();
         allowed(&policy, "http://localhost/");
         allowed(&policy, "http://Localhost./");
         blocked_with(&policy, "http://a.localhost/");
@@ -1046,8 +977,7 @@ mod tests {
     #[test]
     fn from_entries_builds_the_same_allowlist_as_parse() {
         let entry = AllowlistEntry::parse("10.0.0.0/8").unwrap().unwrap();
-        let built =
-            Allowlist::from_entries([AllowlistEntry::Host("localhost".to_owned()), entry.clone()]);
+        let built = Allowlist::from_entries([AllowlistEntry::Host("localhost".to_owned()), entry.clone()]);
         let parsed = Allowlist::parse(["localhost", "10.0.0.0/8"]).unwrap();
         assert_eq!(built, parsed);
         assert_eq!(entry.to_string(), "10.0.0.0/8");
@@ -1071,16 +1001,11 @@ mod tests {
         policy.total_timeout(Duration::ZERO);
         assert_eq!(
             policy.validate(),
-            Err(ConfigError::ZeroTimeout {
-                which: "total timeout"
-            })
+            Err(ConfigError::ZeroTimeout { which: "total timeout" })
         );
         let mut policy = NetPolicy::new();
         policy.redirects(RedirectPolicy::revalidate(3));
-        assert_eq!(
-            policy.redirect_policy(),
-            RedirectPolicy::Revalidate { max_hops: 3 }
-        );
+        assert_eq!(policy.redirect_policy(), RedirectPolicy::Revalidate { max_hops: 3 });
     }
 
     #[test]

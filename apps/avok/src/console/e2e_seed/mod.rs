@@ -66,15 +66,12 @@ async fn run() -> laravel::Result<()> {
             )
             .await?
             .ok_or_else(|| {
-                laravel::Error::msg(
-                    "E2E bootstrap requires an empty database or the existing fixture owner.",
-                )
+                laravel::Error::msg("E2E bootstrap requires an empty database or the existing fixture owner.")
             })?
         }
     };
     global_tables::verify_account(&owner.id, OWNER).await?;
-    let authorized =
-        AuthorizedWorkspace::read_for_human(&owner.id, Uuid::parse_str(&workspace.id)?).await?;
+    let authorized = AuthorizedWorkspace::read_for_human(&owner.id, Uuid::parse_str(&workspace.id)?).await?;
     agents_people::seed(&authorized, &owner.id).await?;
     account::seed(&authorized, &owner.id).await?;
     chat::seed(authorized.scope(), &owner.id).await?;

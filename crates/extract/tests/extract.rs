@@ -3,9 +3,7 @@
 
 mod support;
 
-use opencompany_extract::{
-    DocumentError, DocumentKind, ExtractError, Extractor, Output, extract_in_process,
-};
+use opencompany_extract::{DocumentError, DocumentKind, ExtractError, Extractor, Output, extract_in_process};
 use opencompany_sandbox::{Limits, SandboxError, Worker};
 
 const WORKER: &str = env!("CARGO_BIN_EXE_oc-extract-worker");
@@ -51,9 +49,7 @@ fn encoded_jpeg_and_png_report_header_facts() {
             image::ExtendedColorType::Rgba8,
         )
         .unwrap();
-    for (bytes, format, width, height, color) in
-        [(jpeg, "jpeg", 4, 3, "rgb8"), (png, "png", 2, 2, "rgba8")]
-    {
+    for (bytes, format, width, height, color) in [(jpeg, "jpeg", 4, 3, "rgb8"), (png, "png", 2, 2, "rgba8")] {
         let extraction = extractor()
             .extract(&bytes, DocumentKind::Auto, &Limits::default())
             .unwrap();
@@ -99,14 +95,11 @@ fn an_image_header_claiming_an_absurd_size_is_refused() {
 #[test]
 fn a_container_with_too_many_entries_is_refused_by_the_entry_cap() {
     let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-    let options =
-        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
     writer.start_file("[Content_Types].xml", options).unwrap();
     std::io::Write::write_all(&mut writer, DOCX_TYPES).unwrap();
     for index in 0..10_000 {
-        writer
-            .start_file(format!("filler/{index}"), options)
-            .unwrap();
+        writer.start_file(format!("filler/{index}"), options).unwrap();
     }
     let bytes = writer.finish().unwrap().into_inner();
     let error = extractor()
@@ -130,18 +123,14 @@ fn a_text_file_over_the_output_cap_is_a_budget_error() {
     assert!(error.is_budget());
     assert_eq!(
         document_error(error),
-        DocumentError::OutputTooLarge {
-            limit: 8 * 1024 * 1024
-        }
+        DocumentError::OutputTooLarge { limit: 8 * 1024 * 1024 }
     );
     // A larger cap lets the same document through, which is what makes it a budget.
     let limits = Limits {
         max_output_bytes: 16 * 1024 * 1024,
         ..Limits::default()
     };
-    let extraction = extractor()
-        .extract(csv.as_bytes(), DocumentKind::Csv, &limits)
-        .unwrap();
+    let extraction = extractor().extract(csv.as_bytes(), DocumentKind::Csv, &limits).unwrap();
     assert_eq!(text(&extraction.output).len(), csv.len());
 }
 
@@ -187,9 +176,7 @@ fn unknown_and_legacy_formats_are_named() {
             .extract(&plain, DocumentKind::Auto, &Limits::default())
             .unwrap_err(),
     );
-    assert!(
-        matches!(error, DocumentError::Unsupported { ref reason } if reason.starts_with("a zip archive"))
-    );
+    assert!(matches!(error, DocumentError::Unsupported { ref reason } if reason.starts_with("a zip archive")));
 
     let mut legacy = vec![0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
     legacy.extend_from_slice(&[0x5a; 512]);
@@ -236,9 +223,7 @@ fn in_process_and_sandbox_results_are_the_same_projection() {
     ))
     .unwrap();
     let limits = Limits::default();
-    let sandboxed = extractor()
-        .extract(&docx, DocumentKind::Auto, &limits)
-        .unwrap();
+    let sandboxed = extractor().extract(&docx, DocumentKind::Auto, &limits).unwrap();
     let in_process = extract_in_process(&docx, DocumentKind::Auto, &limits).unwrap();
     assert_eq!(in_process.kind, sandboxed.kind);
     assert_eq!(in_process.output, sandboxed.output);

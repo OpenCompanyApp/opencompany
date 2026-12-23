@@ -11,8 +11,8 @@ use serde_json::Value;
 use subtle::ConstantTimeEq;
 
 use crate::{
-    Actor, ConversationKind, Destination, Error, Event, EventKind, Inbound, Message, ReactionCount,
-    ThreadAction, Webhook,
+    Actor, ConversationKind, Destination, Error, Event, EventKind, Inbound, Message, ReactionCount, ThreadAction,
+    Webhook,
 };
 
 /// Header Telegram sets when a webhook is registered with a secret token.
@@ -68,19 +68,13 @@ pub(super) fn receive(request: Webhook<'_>, secret: &str) -> Result<Inbound, Err
 
 /// Enforce the one-update/one-receipt invariant before dispatching the event.
 fn parse(bytes: &[u8]) -> Result<Event, Error> {
-    let mut value: Value =
-        serde_json::from_slice(bytes).map_err(|_| Error::Invalid("Telegram update JSON"))?;
-    let fields = value
-        .as_object_mut()
-        .ok_or(Error::Invalid("Telegram update object"))?;
+    let mut value: Value = serde_json::from_slice(bytes).map_err(|_| Error::Invalid("Telegram update JSON"))?;
+    let fields = value.as_object_mut().ok_or(Error::Invalid("Telegram update object"))?;
     let id = fields
         .remove("update_id")
         .and_then(|id| id.as_u64())
         .ok_or(Error::Invalid("Telegram update_id"))?;
-    let mut kinds = KINDS
-        .iter()
-        .copied()
-        .filter(|kind| fields.contains_key(*kind));
+    let mut kinds = KINDS.iter().copied().filter(|kind| fields.contains_key(*kind));
     let provider_kind = kinds.next().unwrap_or("unknown");
     if kinds.next().is_some() {
         return Err(Error::Invalid("multiple Telegram update kinds"));
@@ -186,16 +180,11 @@ fn message_kind(provider_kind: &str, body: &Value) -> Result<EventKind, Error> {
         .iter()
         .any(|entity| entity["type"] == "bot_command" && entity["offset"].as_i64() == Some(0));
     // Preserve PHP's leading-slash fallback, retaining the target for the app's bot-username check.
-    if provider_kind != "guest_message"
-        && !text.is_empty()
-        && (command_entity || text.starts_with('/'))
-    {
+    if provider_kind != "guest_message" && !text.is_empty() && (command_entity || text.starts_with('/')) {
         let (command, argument) = text.trim().split_once(' ').unwrap_or((text.trim(), ""));
         let (name, addressed_to) = command
             .split_once('@')
-            .map_or((command, None), |(name, target)| {
-                (name, Some(target.to_owned()))
-            });
+            .map_or((command, None), |(name, target)| (name, Some(target.to_owned())));
         return Ok(EventKind::Command {
             name: name.into(),
             addressed_to,
@@ -220,14 +209,8 @@ fn reactions(body: &Value) -> Result<EventKind, Error> {
             _ => None,
         }
     }
-    let before: BTreeSet<_> = items(&body["old_reaction"])
-        .iter()
-        .filter_map(reaction_id)
-        .collect();
-    let after: BTreeSet<_> = items(&body["new_reaction"])
-        .iter()
-        .filter_map(reaction_id)
-        .collect();
+    let before: BTreeSet<_> = items(&body["old_reaction"]).iter().filter_map(reaction_id).collect();
+    let after: BTreeSet<_> = items(&body["new_reaction"]).iter().filter_map(reaction_id).collect();
     let counts = items(&body["reactions"])
         .iter()
         .filter_map(|r| {

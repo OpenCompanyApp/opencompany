@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 use url::Url;
 
 use crate::{
-    Adapter, Capabilities, Content, Delivered, Destination, Dialect, Error, FileLimits, FileRef,
-    Inbound, MessageRef, Outbound, RichText, SendOptions, Streaming, Threads, Upload, Webhook,
+    Adapter, Capabilities, Content, Delivered, Destination, Dialect, Error, FileLimits, FileRef, Inbound, MessageRef,
+    Outbound, RichText, SendOptions, Streaming, Threads, Upload, Webhook,
 };
 
 use super::{inbound, render_card, render_mrkdwn};
@@ -84,11 +84,7 @@ impl Slack {
         if message.id.is_empty() || emoji.is_empty() {
             return Err(Error::Invalid("Slack reaction target"));
         }
-        let method = if add {
-            "reactions.add"
-        } else {
-            "reactions.remove"
-        };
+        let method = if add { "reactions.add" } else { "reactions.remove" };
         self.api(
             method,
             &json!({
@@ -110,17 +106,13 @@ impl Slack {
 
     /// Build and send a Slack JSON API call and require the Web API success flag.
     async fn api(&self, method: &str, fields: &Value) -> Result<Value, Error> {
-        let response = self
-            .execute(self.authenticated(method).json(fields))
-            .await?;
+        let response = self.execute(self.authenticated(method).json(fields)).await?;
         api_result(response).await
     }
 
     /// Run one request without retrying an ambiguous mutation.
     async fn execute(&self, builder: RequestBuilder) -> Result<Response, Error> {
-        let request = builder
-            .build()
-            .map_err(|_| Error::Invalid("Slack request"))?;
+        let request = builder.build().map_err(|_| Error::Invalid("Slack request"))?;
         self.execute_request(request).await
     }
 
@@ -137,11 +129,7 @@ impl Slack {
         } else {
             request
         };
-        let response = self
-            .client
-            .execute(request)
-            .await
-            .map_err(|_| Error::Transport)?;
+        let response = self.client.execute(request).await.map_err(|_| Error::Transport)?;
         check_status(response)
     }
 
@@ -163,10 +151,7 @@ impl Slack {
             return Err(Error::Invalid("Slack upload name or length"));
         }
         let caption = caption.map(render_mrkdwn);
-        if caption
-            .as_ref()
-            .is_some_and(|text| text.chars().count() > MAX_TEXT)
-        {
+        if caption.as_ref().is_some_and(|text| text.chars().count() > MAX_TEXT) {
             return Err(Error::Invalid("Slack file caption length"));
         }
 
@@ -219,9 +204,7 @@ fn check_status(response: Response) -> Result<Response, Error> {
         return Err(Error::RateLimited { retry_after });
     }
     if !status.is_success() {
-        return Err(Error::Rejected {
-            code: status.as_u16(),
-        });
+        return Err(Error::Rejected { code: status.as_u16() });
     }
     Ok(response)
 }
@@ -233,12 +216,7 @@ async fn api_result(response: Response) -> Result<Value, Error> {
     let payload: Value = response.json().await.map_err(|_| Error::InvalidResponse)?;
     match payload["ok"].as_bool() {
         Some(true) => Ok(payload),
-        Some(false)
-            if matches!(
-                payload["error"].as_str(),
-                Some("ratelimited" | "rate_limited")
-            ) =>
-        {
+        Some(false) if matches!(payload["error"].as_str(), Some("ratelimited" | "rate_limited")) => {
             Err(Error::RateLimited { retry_after: None })
         }
         Some(false) => Err(Error::Rejected { code: status }),
@@ -283,12 +261,7 @@ fn validate_channel(destination: &Destination) -> Result<(), Error> {
 
 /// Slack routes replies to the root, never to an individual child reply.
 fn set_thread(fields: &mut Value, to: &Destination, options: SendOptions<'_>) {
-    if let Some(thread) = to
-        .thread
-        .as_deref()
-        .or(options.reply_to)
-        .filter(|id| !id.is_empty())
-    {
+    if let Some(thread) = to.thread.as_deref().or(options.reply_to).filter(|id| !id.is_empty()) {
         fields["thread_ts"] = json!(thread);
     }
 }
@@ -352,11 +325,7 @@ impl Adapter for Slack {
 
     async fn deliver(&self, operation: Outbound<'_>) -> Result<Delivered, Error> {
         match operation {
-            Outbound::Send {
-                to,
-                content,
-                options,
-            } => {
+            Outbound::Send { to, content, options } => {
                 let mut fields = message_body(to, content)?;
                 set_thread(&mut fields, to, options);
                 if !options.show_link_preview {
@@ -397,9 +366,7 @@ impl Adapter for Slack {
                 options,
             } => self.upload(to, file, caption, options).await,
             Outbound::Acknowledge { text: None, .. } => Ok(Delivered::Done),
-            Outbound::Acknowledge { .. } => Err(Error::Unsupported(
-                "Slack asynchronous interaction response",
-            )),
+            Outbound::Acknowledge { .. } => Err(Error::Unsupported("Slack asynchronous interaction response")),
             Outbound::Typing { .. } => Err(Error::Unsupported("Slack typing")),
             Outbound::Stream { .. } => Err(Error::Unsupported("Slack stream")),
         }
@@ -411,10 +378,8 @@ impl Adapter for Slack {
         if reference.file_id.is_empty() || reference.size.is_some_and(|size| size > max_bytes) {
             return Err(Error::Invalid("Slack file reference or size"));
         }
-        let mut info =
-            Url::parse(&format!("{API}files.info")).map_err(|_| Error::InvalidResponse)?;
-        info.query_pairs_mut()
-            .append_pair("file", &reference.file_id);
+        let mut info = Url::parse(&format!("{API}files.info")).map_err(|_| Error::InvalidResponse)?;
+        info.query_pairs_mut().append_pair("file", &reference.file_id);
         let response = self
             .execute(self.client.get(info).bearer_auth(&self.config.bot_token))
             .await?;
@@ -429,16 +394,12 @@ impl Adapter for Slack {
         if file["size"].as_u64().is_some_and(|size| size > max_bytes) {
             return Err(Error::Invalid("Slack file size"));
         }
-        let raw = response_field(file, "url_private_download")
-            .or_else(|_| response_field(file, "url_private"))?;
+        let raw = response_field(file, "url_private_download").or_else(|_| response_field(file, "url_private"))?;
         let url = file_url(raw, "/files-pri/")?;
         let mut response = self
             .execute(self.client.get(url).bearer_auth(&self.config.bot_token))
             .await?;
-        if response
-            .content_length()
-            .is_some_and(|size| size > max_bytes)
-        {
+        if response.content_length().is_some_and(|size| size > max_bytes) {
             return Err(Error::Invalid("Slack file size"));
         }
         let mut bytes = Vec::new();

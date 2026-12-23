@@ -46,10 +46,7 @@ pub(crate) async fn dispatch(
         }
         _ => return Err(invalid("routine", "Unknown routine kind.")),
     };
-    let owner = routine
-        .created_by_id
-        .as_deref()
-        .ok_or_else(owner_unavailable)?;
+    let owner = routine.created_by_id.as_deref().ok_or_else(owner_unavailable)?;
     if !owner_can_run(scope, owner, &routine.mode).await? {
         return Err(owner_unavailable());
     }
@@ -67,8 +64,7 @@ pub(crate) async fn dispatch(
         "source_receipt": source_receipt(routine),
         "keep_history": routine.keep_history
     });
-    let task =
-        routines::create_task(scope, routine, owner, &channel, number, causality, context).await?;
+    let task = routines::create_task(scope, routine, owner, &channel, number, causality, context).await?;
     // Keep runtime transaction state out of the parent slot or HTTP transaction.
     Box::pin(runtime::ensure_run(scope, task, kind, Uuid::new_v4()))
         .await
@@ -124,10 +120,7 @@ fn source_receipt(routine: &Routine) -> Value {
 }
 
 fn owner_unavailable() -> laravel::Error {
-    invalid(
-        "routine",
-        "The routine owner no longer has permission to run it.",
-    )
+    invalid("routine", "The routine owner no longer has permission to run it.")
 }
 
 fn agent_unavailable() -> laravel::Error {
@@ -149,10 +142,7 @@ async fn output_channel(
             .ok_or_else(|| invalid("routine", "The routine output channel is unavailable."))?;
         return Ok(row.id);
     }
-    let name: String = format!("Routine: {}", routine.name)
-        .chars()
-        .take(100)
-        .collect();
+    let name: String = format!("Routine: {}", routine.name).chars().take(100).collect();
     let channel = channels::insert_channel(scope, &name, ChannelKind::Private, None, owner).await?;
     channels::insert_member(scope, &channel.id, owner, ChannelRole::Admin).await?;
     channels::insert_member(scope, &channel.id, agent, ChannelRole::Member).await?;
@@ -201,11 +191,7 @@ pub(crate) async fn tick(now: Timestamp) -> laravel::Result<usize> {
 
 /// Skip backlog like PHP. Recheck the slot and activity under the lock before
 /// appending, so overlapping ticks cannot produce another run for this slot.
-async fn claim_slot(
-    scope: &WorkspaceScope,
-    id: &str,
-    now: Timestamp,
-) -> laravel::Result<Option<Uuid>> {
+async fn claim_slot(scope: &WorkspaceScope, id: &str, now: Timestamp) -> laravel::Result<Option<Uuid>> {
     let Some(routine) = routines::definition(scope, id, true)
         .await?
         .filter(|r| r.deleted_at.is_none() && r.is_active)
@@ -269,13 +255,7 @@ async fn claim_slot(
     let run = match Box::pin(dispatch(scope, &routine, chain, true)).await {
         Ok(run) => run,
         Err(error) if error.status() == laravel::http::StatusCode::UNPROCESSABLE_ENTITY => {
-            reject_slot(
-                scope,
-                &routine,
-                "The routine is unavailable for dispatch.",
-                Some(next),
-            )
-            .await?;
+            reject_slot(scope, &routine, "The routine is unavailable for dispatch.", Some(next)).await?;
             return Ok(None);
         }
         Err(error) => return Err(error),
@@ -374,11 +354,7 @@ pub(crate) async fn record_outcome(
     if !matches!(state, RunState::Completed | RunState::Failed) {
         return Ok(());
     }
-    let Some(id) = task
-        .context
-        .as_ref()
-        .and_then(|ctx| ctx["routine_id"].as_str())
-    else {
+    let Some(id) = task.context.as_ref().and_then(|ctx| ctx["routine_id"].as_str()) else {
         return Ok(());
     };
     let Some(routine) = routines::definition(scope, id, true)
@@ -411,21 +387,12 @@ pub(crate) async fn record_outcome(
     };
     let hash = digest(summary.as_bytes());
     if !summary.is_empty()
-        && should_notify(
-            &routine.notify,
-            routine.last_output_digest.as_deref(),
-            &hash,
-            failed,
-        )
+        && should_notify(&routine.notify, routine.last_output_digest.as_deref(), &hash, failed)
         && let (Some(channel), Some(agent)) = (run.channel_id.as_deref(), run.agent_id.as_deref())
         && let Some(live) = live_definition(scope, run, task).await?
         && live.channel_id.as_deref() == Some(channel)
     {
-        let text: String = summary
-            .chars()
-            .filter(|ch| *ch != '\0')
-            .take(100_000)
-            .collect();
+        let text: String = summary.chars().filter(|ch| *ch != '\0').take(100_000).collect();
         if let Ok(draft) = MessageDraft::new(&text, None, &[]) {
             let events = laravel::resolve::<EventLog>().await?;
             let delivery = Box::pin(chat::post_message(

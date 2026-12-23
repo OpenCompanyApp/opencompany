@@ -4,8 +4,7 @@
 use serde_json::{Value, json};
 
 use crate::{
-    Actor, Content, ConversationKind, Destination, Error, Event, EventKind, Inbound, Message,
-    Webhook,
+    Actor, Content, ConversationKind, Destination, Error, Event, EventKind, Inbound, Message, Webhook,
     connector_http::{json_response, receipt_hash, string},
 };
 
@@ -19,31 +18,24 @@ impl GoogleChat {
     /// Verify the interaction bearer token before inspecting the request body.
     pub(super) async fn inbound(&self, request: Webhook<'_>) -> Result<Inbound, Error> {
         self.audience.verify(&request, &self.keys).await?;
-        let payload = serde_json::from_slice(request.body)
-            .map_err(|_| Error::Invalid("Google Chat event JSON"))?;
+        let payload = serde_json::from_slice(request.body).map_err(|_| Error::Invalid("Google Chat event JSON"))?;
         parse(payload, &self.bot_user_id)
     }
 }
 
 /// Map one authenticated Chat API event to an app-owned receipt.
 fn parse(payload: Value, bot_user_id: &str) -> Result<Inbound, Error> {
-    let provider_kind =
-        string(&payload, "/type").ok_or(Error::Invalid("Google Chat interaction type"))?;
+    let provider_kind = string(&payload, "/type").ok_or(Error::Invalid("Google Chat interaction type"))?;
     let space = payload
         .get("space")
         .or_else(|| payload.pointer("/message/space"))
         .unwrap_or(&Value::Null);
-    let thread_name =
-        string(&payload, "/message/thread/name").or_else(|| string(&payload, "/thread/name"));
-    let thread_key = string(&payload, "/message/thread/threadKey")
-        .or_else(|| string(&payload, "/thread/threadKey"));
+    let thread_name = string(&payload, "/message/thread/name").or_else(|| string(&payload, "/thread/name"));
+    let thread_key = string(&payload, "/message/thread/threadKey").or_else(|| string(&payload, "/thread/threadKey"));
     let destination = string(space, "/name").map(|channel| Destination {
         channel,
         thread: thread_name.or_else(|| thread_key.map(|key| format!("key:{key}"))),
-        kind: match space["spaceType"]
-            .as_str()
-            .or_else(|| space["type"].as_str())
-        {
+        kind: match space["spaceType"].as_str().or_else(|| space["type"].as_str()) {
             _ if space["singleUserBotDm"] == true => ConversationKind::Direct,
             Some("DIRECT_MESSAGE" | "DM") => ConversationKind::Direct,
             Some("SPACE" | "ROOM" | "GROUP_CHAT") => ConversationKind::Group,
@@ -51,9 +43,7 @@ fn parse(payload: Value, bot_user_id: &str) -> Result<Inbound, Error> {
         },
     });
     let actor_payload = if provider_kind == "MESSAGE" {
-        payload
-            .pointer("/message/sender")
-            .or_else(|| payload.get("user"))
+        payload.pointer("/message/sender").or_else(|| payload.get("user"))
     } else {
         payload.get("user")
     };
@@ -78,10 +68,7 @@ fn parse(payload: Value, bot_user_id: &str) -> Result<Inbound, Error> {
         "MESSAGE" => EventKind::Message {
             message: Message {
                 id: message_id.ok_or(Error::Invalid("Google Chat message name"))?,
-                text: payload["message"]["text"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .into(),
+                text: payload["message"]["text"].as_str().unwrap_or_default().into(),
                 reply_to: string(&payload, "/message/quotedMessageMetadata/name"),
                 media_group: None,
                 files: Vec::new(),
@@ -137,10 +124,7 @@ fn parse(payload: Value, bot_user_id: &str) -> Result<Inbound, Error> {
 /// Render an app-authorized reply to a verified interaction. Return this
 /// response in the webhook's response window after persisting the receipt.
 /// For background replies, use the adapter's asynchronous send operation.
-pub fn synchronous_reply(
-    event: &Event,
-    content: &Content,
-) -> Result<http::Response<Vec<u8>>, Error> {
+pub fn synchronous_reply(event: &Event, content: &Content) -> Result<http::Response<Vec<u8>>, Error> {
     let destination = event
         .destination
         .as_ref()

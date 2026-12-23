@@ -30,9 +30,7 @@ pub const REPLAY_WINDOW: Duration = Duration::from_secs(300);
 /// treated as "no key configured".
 pub(super) fn key(hex_key: &str) -> Result<VerifyingKey, Error> {
     let bytes = hex::decode(hex_key).map_err(|_| Error::Invalid("Discord public key"))?;
-    let bytes: [u8; 32] = bytes
-        .try_into()
-        .map_err(|_| Error::Invalid("Discord public key"))?;
+    let bytes: [u8; 32] = bytes.try_into().map_err(|_| Error::Invalid("Discord public key"))?;
     VerifyingKey::from_bytes(&bytes).map_err(|_| Error::Invalid("Discord public key"))
 }
 
@@ -43,12 +41,7 @@ pub(super) fn key(hex_key: &str) -> Result<VerifyingKey, Error> {
 /// `X-Signature-Timestamp` header and `body` the unmodified request bytes. A
 /// malformed key or any non-matching signature is [`Error::Unauthorized`], so
 /// the caller never distinguishes a bad signature from a bad header.
-pub fn verify_signature(
-    public_key: &[u8; 32],
-    signature: &str,
-    timestamp: &str,
-    body: &[u8],
-) -> Result<(), Error> {
+pub fn verify_signature(public_key: &[u8; 32], signature: &str, timestamp: &str, body: &[u8]) -> Result<(), Error> {
     VerifyingKey::from_bytes(public_key)
         .map_err(|_| Error::Unauthorized)
         .and_then(|key| verify(&key, signature, timestamp, body))
@@ -57,12 +50,7 @@ pub fn verify_signature(
 /// The adapter's verification path: the key was validated at construction, so
 /// only the public header format is checked with early returns. The signature
 /// check itself runs in constant time inside `ed25519-dalek`.
-pub(super) fn verify(
-    public_key: &VerifyingKey,
-    signature: &str,
-    timestamp: &str,
-    body: &[u8],
-) -> Result<(), Error> {
+pub(super) fn verify(public_key: &VerifyingKey, signature: &str, timestamp: &str, body: &[u8]) -> Result<(), Error> {
     if timestamp.is_empty() || signature.len() != 128 {
         return Err(Error::Unauthorized);
     }
@@ -122,11 +110,7 @@ mod tests {
         assert!(verify_signature(&public, &signature.to_uppercase(), TIMESTAMP, BODY).is_ok());
         assert!(verify(&public_key, &signature, TIMESTAMP, BODY).is_ok());
         for (signature, timestamp, body) in [
-            (
-                signed(&signer, "1796223601", BODY),
-                TIMESTAMP,
-                BODY.to_vec(),
-            ),
+            (signed(&signer, "1796223601", BODY), TIMESTAMP, BODY.to_vec()),
             (signature.clone(), TIMESTAMP, br#"{"type":2}"#.to_vec()),
             (
                 signed(&SigningKey::from_bytes(&[7; 32]), TIMESTAMP, BODY),
@@ -158,18 +142,9 @@ mod tests {
 
     #[test]
     fn configured_secret_must_match_exactly_and_cannot_be_blank() {
-        assert!(secret_matches(
-            "fixture-gateway-secret",
-            b"fixture-gateway-secret"
-        ));
-        assert!(!secret_matches(
-            "fixture-gateway-secret",
-            b"Fixture-gateway-secret"
-        ));
-        assert!(!secret_matches(
-            "fixture-gateway-secret",
-            b"fixture-gateway-secre"
-        ));
+        assert!(secret_matches("fixture-gateway-secret", b"fixture-gateway-secret"));
+        assert!(!secret_matches("fixture-gateway-secret", b"Fixture-gateway-secret"));
+        assert!(!secret_matches("fixture-gateway-secret", b"fixture-gateway-secre"));
         assert!(!secret_matches("fixture-gateway-secret", b""));
         assert!(!secret_matches("", b""));
     }

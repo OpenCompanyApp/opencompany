@@ -18,17 +18,12 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
     }
     let args = registry::args(cx.name, cx.spec, cx.argv, cx.literal, cx.glob)?;
     let operand = args.operands.first().copied();
-    let required =
-        || operand.ok_or_else(|| ShellError::invalid(format!("{} requires a path.", cx.name)));
+    let required = || operand.ok_or_else(|| ShellError::invalid(format!("{} requires a path.", cx.name)));
     let lines = match cx.name {
         "date" => vec![date(cx, &args)?],
         "basename" => {
             let name = leaf(required()?);
-            let name = if name.is_empty() || name == "0" {
-                "/"
-            } else {
-                name
-            };
+            let name = if name.is_empty() || name == "0" { "/" } else { name };
             let name = args
                 .operands
                 .get(1)
@@ -85,11 +80,7 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
 
 /// Environment values are drawn from the invocation binding and session.
 fn env(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
-    if cx
-        .argv
-        .iter()
-        .any(|arg| arg.starts_with('-') || arg.contains('='))
-    {
+    if cx.argv.iter().any(|arg| arg.starts_with('-') || arg.contains('=')) {
         return Err(ShellError::new(
             "unsupported",
             "env assignment, options, and command execution forms are not supported in VFS commands.",
@@ -97,9 +88,7 @@ fn env(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
         ));
     }
     if cx.argv.len() > 1 {
-        return Err(ShellError::invalid(
-            "env accepts at most one variable name.",
-        ));
+        return Err(ShellError::invalid("env accepts at most one variable name."));
     }
     let (workspace, agent) = cx.run.filesystem.shell_identity().unwrap_or_default();
     let values = [
@@ -110,13 +99,7 @@ fn env(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
     ];
     if let Some(name) = cx.argv.first() {
         let value = values.into_iter().find(|(key, _)| key == name);
-        let mut result = output(
-            value
-                .map(|(_, value)| value.to_owned())
-                .into_iter()
-                .collect(),
-            "browse",
-        );
+        let mut result = output(value.map(|(_, value)| value.to_owned()).into_iter().collect(), "browse");
         result.status = u8::from(value.is_none());
         Ok(result)
     } else {
@@ -141,11 +124,7 @@ fn date(cx: &mut CommandContext<'_, '_>, args: &crate::Options<'_>) -> Result<St
             .or_else(|| {
                 NaiveDateTime::parse_from_str(raw, "%Y-%m-%d %H:%M:%S")
                     .ok()
-                    .or_else(|| {
-                        NaiveDate::parse_from_str(raw, "%Y-%m-%d")
-                            .ok()?
-                            .and_hms_opt(0, 0, 0)
-                    })
+                    .or_else(|| NaiveDate::parse_from_str(raw, "%Y-%m-%d").ok()?.and_hms_opt(0, 0, 0))
                     .map(|date| date.and_utc().fixed_offset())
             })
             .ok_or_else(|| ShellError::invalid(format!("date: invalid date \"{raw}\".")))?
@@ -169,8 +148,8 @@ fn date(cx: &mut CommandContext<'_, '_>, args: &crate::Options<'_>) -> Result<St
         substitutions(format, |code| match code {
             'Z' if args.has("-u") || date.offset().local_minus_utc() == 0 => Some("UTC".into()),
             'Z' => Some(date.format("%:z").to_string()),
-            'Y' | 'm' | 'd' | 'H' | 'M' | 'S' | 'F' | 'T' | 's' | 'a' | 'A' | 'b' | 'B' | 'z'
-            | 'j' | 'u' | 'y' | 'e' | 'D' | 'R' | 'n' | 't' | '%' => Some(format_date(&date, code)),
+            'Y' | 'm' | 'd' | 'H' | 'M' | 'S' | 'F' | 'T' | 's' | 'a' | 'A' | 'b' | 'B' | 'z' | 'j' | 'u' | 'y'
+            | 'e' | 'D' | 'R' | 'n' | 't' | '%' => Some(format_date(&date, code)),
             _ => None,
         })
     } else if args.has("-I") {
@@ -187,10 +166,7 @@ fn format_date(date: &DateTime<FixedOffset>, code: char) -> String {
 }
 
 /// Substitute only known percent tokens, preserving unknown format letters.
-pub(super) fn substitutions(
-    format: &str,
-    mut substitution: impl FnMut(char) -> Option<String>,
-) -> String {
+pub(super) fn substitutions(format: &str, mut substitution: impl FnMut(char) -> Option<String>) -> String {
     let mut out = String::new();
     let mut chars = format.chars();
     while let Some(c) = chars.next() {
@@ -237,9 +213,7 @@ fn test(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
     } else {
         parser.or(0).and_then(|value| {
             if let Some(word) = parser.peek() {
-                Err(ShellError::invalid(format!(
-                    "test: unexpected argument \"{word}\"."
-                )))
+                Err(ShellError::invalid(format!("test: unexpected argument \"{word}\".")))
             } else {
                 Ok(value)
             }
@@ -367,12 +341,7 @@ impl Predicate<'_, '_> {
                             "-s" => entry.size.is_some_and(|size| size > 0),
                             _ => true,
                         }),
-                        Err(error)
-                            if matches!(
-                                error.code,
-                                "not_found" | "permission_denied" | "not_readable"
-                            ) =>
-                        {
+                        Err(error) if matches!(error.code, "not_found" | "permission_denied" | "not_readable") => {
                             Ok(false)
                         }
                         Err(error) => Err(error),

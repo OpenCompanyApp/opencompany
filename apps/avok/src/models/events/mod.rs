@@ -58,10 +58,7 @@ impl WorkspaceOwned for RetiredNamespace {
 }
 
 /// Check if the cursor namespace belongs to this workspace's retired history.
-pub(crate) async fn retired_namespace(
-    scope: &WorkspaceScope,
-    namespace: Uuid,
-) -> laravel::Result<bool> {
+pub(crate) async fn retired_namespace(scope: &WorkspaceScope, namespace: Uuid) -> laravel::Result<bool> {
     Ok(scope.find::<RetiredNamespace>(namespace).await?.is_some())
 }
 
@@ -131,9 +128,7 @@ pub(crate) async fn channel(
     };
     Ok(Some(Channel {
         channel_type,
-        members: role.map_or_else(BTreeMap::new, |role| {
-            BTreeMap::from([(actor_id.to_owned(), role)])
-        }),
+        members: role.map_or_else(BTreeMap::new, |role| BTreeMap::from([(actor_id.to_owned(), role)])),
     }))
 }
 

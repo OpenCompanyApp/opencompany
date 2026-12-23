@@ -57,8 +57,7 @@ pub(super) fn page<T, K: Ord + Serialize + DeserializeOwned>(
     let mut start = 0;
     let mut end = limit.min(rows.len());
     if let Some(seek) = seek {
-        let position = rows
-            .partition_point(|row| key(row) < seek.key || (!seek.previous && key(row) == seek.key));
+        let position = rows.partition_point(|row| key(row) < seek.key || (!seek.previous && key(row) == seek.key));
         (start, end) = if seek.previous {
             (position.saturating_sub(limit), position)
         } else {
@@ -72,11 +71,7 @@ pub(super) fn page<T, K: Ord + Serialize + DeserializeOwned>(
         })?))
     };
     let has_more = end < rows.len() && start < end;
-    let data = rows
-        .into_iter()
-        .skip(start)
-        .take(end - start)
-        .collect::<Vec<_>>();
+    let data = rows.into_iter().skip(start).take(end - start).collect::<Vec<_>>();
     Ok(CursorPage {
         meta: CursorMeta {
             next_cursor: data

@@ -22,11 +22,7 @@ pub(crate) async fn send(request: reqwest::RequestBuilder) -> Result<reqwest::Re
 }
 
 /// Parse the standard delay seconds and HTTP date forms of Retry-After.
-pub(crate) fn check_status(
-    status: http::StatusCode,
-    headers: &http::HeaderMap,
-    now: SystemTime,
-) -> Result<(), Error> {
+pub(crate) fn check_status(status: http::StatusCode, headers: &http::HeaderMap, now: SystemTime) -> Result<(), Error> {
     if status.as_u16() == 429 {
         let retry_after = headers
             .get(http::header::RETRY_AFTER)
@@ -44,18 +40,14 @@ pub(crate) fn check_status(
         return Err(Error::RateLimited { retry_after });
     }
     if !status.is_success() {
-        return Err(Error::Rejected {
-            code: status.as_u16(),
-        });
+        return Err(Error::Rejected { code: status.as_u16() });
     }
     Ok(())
 }
 
 /// Reject unsafe action URLs rather than interpolating them into render syntax.
 pub(crate) fn safe_web_url(value: &str) -> bool {
-    !value
-        .chars()
-        .any(|ch| ch.is_control() || ch.is_whitespace())
+    !value.chars().any(|ch| ch.is_control() || ch.is_whitespace())
         && url::Url::parse(value).is_ok_and(|url| {
             matches!(url.scheme(), "http" | "https")
                 && url.host_str().is_some()

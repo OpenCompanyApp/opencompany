@@ -3,9 +3,7 @@
 
 use std::{io::Cursor, sync::Arc, time::Duration};
 
-use app::file_worker_protocol::{
-    Answer, ColumnKind, InputKind, OutputFormat, Query, RENDER, Rows, SQL,
-};
+use app::file_worker_protocol::{Answer, ColumnKind, InputKind, OutputFormat, Query, RENDER, Rows, SQL};
 use opencompany_render::{RenderInput, RenderJob};
 use opencompany_sandbox::{ChildContext, PayloadError, Registry};
 use opencompany_sql::{
@@ -34,9 +32,7 @@ fn query_payload(args: &Value, bytes: &[u8], _: &ChildContext) -> Result<Value, 
     let mut input = bytes;
     let mut sources = Vec::new();
     for relation in request.relations {
-        let (raw, remaining) = input
-            .split_at_checked(relation.length)
-            .ok_or_else(bad_request)?;
+        let (raw, remaining) = input.split_at_checked(relation.length).ok_or_else(bad_request)?;
         input = remaining;
         let format = match relation.kind {
             InputKind::Rows(columns) => {
@@ -118,12 +114,7 @@ fn query_payload(args: &Value, bytes: &[u8], _: &ChildContext) -> Result<Value, 
         Err(opencompany_sql::Error::OutputLimit { .. }) if into.is_some() => (String::new(), true),
         Err(error) => return Err(sql_error(error)),
     };
-    serde_json::to_value(Answer {
-        text,
-        truncated,
-        into,
-    })
-    .map_err(|_| bad_request())
+    serde_json::to_value(Answer { text, truncated, into }).map_err(|_| bad_request())
 }
 
 #[derive(Deserialize)]
@@ -142,13 +133,8 @@ fn render_payload(args: &Value, bytes: &[u8], _: &ChildContext) -> Result<Value,
             ..Default::default()
         })
     } else {
-        let mut fields: serde_json::Map<String, Value> =
-            serde_json::from_slice(bytes).map_err(|_| bad_request())?;
-        let format = if args.format == "pdf-json" {
-            "pdf"
-        } else {
-            &args.format
-        };
+        let mut fields: serde_json::Map<String, Value> = serde_json::from_slice(bytes).map_err(|_| bad_request())?;
+        let format = if args.format == "pdf-json" { "pdf" } else { &args.format };
         fields.insert("format".into(), json!(format));
         serde_json::from_value(Value::Object(fields)).map_err(|_| bad_request())?
     };
@@ -165,8 +151,7 @@ fn render_payload(args: &Value, bytes: &[u8], _: &ChildContext) -> Result<Value,
     })
     .map_err(|error| {
         let failure = error.failure();
-        PayloadError::new("render_failed", "The renderer rejected the input.")
-            .with_data(json!(failure))
+        PayloadError::new("render_failed", "The renderer rejected the input.").with_data(json!(failure))
     })?;
     serde_json::to_value(output).map_err(|_| bad_request())
 }

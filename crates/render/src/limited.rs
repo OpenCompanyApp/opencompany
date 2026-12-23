@@ -43,10 +43,7 @@ impl LimitedWriter {
     /// Refuse a write, and remember why.
     fn refuse(&mut self) -> io::Error {
         self.overflowed = true;
-        io::Error::new(
-            io::ErrorKind::FileTooLarge,
-            "the output exceeded its size limit",
-        )
+        io::Error::new(io::ErrorKind::FileTooLarge, "the output exceeded its size limit")
     }
 }
 
@@ -80,10 +77,7 @@ impl Seek for LimitedWriter {
             SeekFrom::Current(offset) => self.position as i128 + i128::from(offset),
         };
         if base < 0 || base > self.limit as i128 {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "a seek left the buffer",
-            ));
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "a seek left the buffer"));
         }
         // A zip writer never seeks past what it wrote. If one did, the gap
         // would read back as zeros, as it does on a file.

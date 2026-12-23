@@ -8,8 +8,7 @@
 
 use opencompany_sandbox::protocol::{encode_frame, encode_json_frame};
 use opencompany_sandbox::{
-    CHILD_SUBCOMMAND, LIMITS_ENV, Limits, PARENT_PID_ENV, Sandbox, SandboxError,
-    WALL_TIMEOUT_MARKER, Worker, selftest,
+    CHILD_SUBCOMMAND, LIMITS_ENV, Limits, PARENT_PID_ENV, Sandbox, SandboxError, WALL_TIMEOUT_MARKER, Worker, selftest,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -119,12 +118,7 @@ fn allocation_bomb_is_a_memory_limit_error() {
     };
     let started = Instant::now();
     let error = sandbox()
-        .run::<Value>(
-            selftest::ALLOC_BOMB,
-            &json!({ "bytes": 512 << 20 }),
-            &[],
-            &limits,
-        )
+        .run::<Value>(selftest::ALLOC_BOMB, &json!({ "bytes": 512 << 20 }), &[], &limits)
         .unwrap_err();
     assert!(matches!(error, SandboxError::MemoryLimit), "{error:?}");
     assert!(error.is_budget());
@@ -167,10 +161,7 @@ fn wall_clock_deadline_kills_a_waiting_child() {
     let error = sandbox()
         .run::<Value>(selftest::SLEEP, &json!({ "ms": 30_000 }), &[], &limits)
         .unwrap_err();
-    assert!(
-        matches!(error, SandboxError::WallTimeout { ms: 300 }),
-        "{error:?}"
-    );
+    assert!(matches!(error, SandboxError::WallTimeout { ms: 300 }), "{error:?}");
     assert!(started.elapsed() < 5 * SECOND, "not the 30 s sleep");
 }
 
@@ -183,12 +174,7 @@ fn oversized_output_is_refused() {
         ..limits()
     };
     let error = sandbox()
-        .run::<Value>(
-            selftest::OUTPUT_FLOOD,
-            &json!({ "bytes": 2 << 20 }),
-            &[],
-            &limits,
-        )
+        .run::<Value>(selftest::OUTPUT_FLOOD, &json!({ "bytes": 2 << 20 }), &[], &limits)
         .unwrap_err();
     assert!(
         matches!(error, SandboxError::OutputTooLarge { limit: 65_536 }),
@@ -196,12 +182,7 @@ fn oversized_output_is_refused() {
     );
     // Just under the cap the same payload succeeds.
     let ok: Value = sandbox()
-        .run(
-            selftest::OUTPUT_FLOOD,
-            &json!({ "bytes": 32_000 }),
-            &[],
-            &limits,
-        )
+        .run(selftest::OUTPUT_FLOOD, &json!({ "bytes": 32_000 }), &[], &limits)
         .unwrap();
     assert_eq!(ok.as_str().map(str::len), Some(32_000));
 }
@@ -278,17 +259,11 @@ fn panic_comes_back_as_a_payload_error_with_its_message() {
     };
     assert_eq!(payload.code, "panic");
     assert!(
-        payload
-            .message
-            .contains("index past the end of the xref table"),
+        payload.message.contains("index past the end of the xref table"),
         "{}",
         payload.message
     );
-    assert!(
-        payload.message.contains("selftest.rs"),
-        "{}",
-        payload.message
-    );
+    assert!(payload.message.contains("selftest.rs"), "{}", payload.message);
 }
 
 // stderr is a pipe nobody would drain if the supervisor only waited for stdout; a
@@ -297,12 +272,7 @@ fn panic_comes_back_as_a_payload_error_with_its_message() {
 fn stderr_flood_does_not_deadlock_the_supervisor() {
     let started = Instant::now();
     let result: Value = sandbox()
-        .run(
-            selftest::STDERR_FLOOD,
-            &json!({ "bytes": 2 << 20 }),
-            &[],
-            &limits(),
-        )
+        .run(selftest::STDERR_FLOOD, &json!({ "bytes": 2 << 20 }), &[], &limits())
         .unwrap();
     assert_eq!(result["written"], json!(2 << 20));
     assert!(started.elapsed() < 5 * SECOND);
@@ -311,9 +281,7 @@ fn stderr_flood_does_not_deadlock_the_supervisor() {
 #[cfg(target_os = "linux")]
 #[test]
 fn confined_child_cannot_touch_files_network_or_processes() {
-    let outcomes: Value = sandbox()
-        .run(selftest::CONFINE, &Value::Null, &[], &limits())
-        .unwrap();
+    let outcomes: Value = sandbox().run(selftest::CONFINE, &Value::Null, &[], &limits()).unwrap();
     let object = outcomes.as_object().expect("object of outcomes");
     // JSON map iteration depends on the workspace's serde_json features.
     let mut names: Vec<&str> = object.keys().map(String::as_str).collect();
@@ -375,13 +343,7 @@ fn input_over_the_cap_is_refused_without_spawning() {
         .run::<Value>(selftest::ECHO, &Value::Null, &[0; 17], &limits)
         .unwrap_err();
     assert!(
-        matches!(
-            error,
-            SandboxError::InputTooLarge {
-                size: 17,
-                limit: 16
-            }
-        ),
+        matches!(error, SandboxError::InputTooLarge { size: 17, limit: 16 }),
         "{error:?}"
     );
     let error = sandbox
@@ -437,10 +399,7 @@ fn result_of_the_wrong_shape_is_a_protocol_error() {
 fn worker_without_the_child_entry_is_reported() {
     let sandbox = Sandbox::new(Worker::Binary("/usr/bin/true".into()));
     let error = sandbox.probe(&limits()).unwrap_err();
-    assert!(
-        matches!(error, SandboxError::WorkerExited { .. }),
-        "{error:?}"
-    );
+    assert!(matches!(error, SandboxError::WorkerExited { .. }), "{error:?}");
     let message = error.to_string();
     assert!(message.contains("without a response"), "{message}");
 }
@@ -514,10 +473,7 @@ fn probe_binary_reports_a_healthy_host() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     if cfg!(target_os = "linux") {
-        assert!(
-            output.status.success(),
-            "stdout: {stdout}\nstderr: {stderr}"
-        );
+        assert!(output.status.success(), "stdout: {stdout}\nstderr: {stderr}");
         assert!(
             stdout.contains(&format!("{:<22}{}", "syscall_filter", "ok")),
             "{stdout}"

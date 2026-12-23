@@ -46,13 +46,8 @@ pub(crate) enum Kind {
 impl Kind {
     /// The fields in the order `CronExpression` checks them, without the year field it no
     /// longer has a type for: month, day of month, day of week, hour, minute.
-    pub(crate) const CHECK_ORDER: [Kind; 5] = [
-        Kind::Month,
-        Kind::DayOfMonth,
-        Kind::DayOfWeek,
-        Kind::Hour,
-        Kind::Minute,
-    ];
+    pub(crate) const CHECK_ORDER: [Kind; 5] =
+        [Kind::Month, Kind::DayOfMonth, Kind::DayOfWeek, Kind::Hour, Kind::Minute];
 
     /// The field at a `CronExpression` position, or `None` for a sixth field.
     pub(crate) fn at(position: usize) -> Option<Kind> {
@@ -136,9 +131,7 @@ pub(crate) fn validate(kind: Kind, value: &str) -> bool {
             if value == "?" || value == "L" {
                 return true;
             }
-            value
-                .strip_suffix('W')
-                .is_some_and(|prefix| validate(kind, prefix))
+            value.strip_suffix('W').is_some_and(|prefix| validate(kind, prefix))
         }
         Kind::DayOfWeek => {
             if basic {
@@ -158,9 +151,7 @@ pub(crate) fn validate(kind: Kind, value: &str) -> bool {
                     return true;
                 }
             }
-            value
-                .strip_suffix('L')
-                .is_some_and(|prefix| validate(kind, prefix))
+            value.strip_suffix('L').is_some_and(|prefix| validate(kind, prefix))
         }
     }
 }
@@ -210,8 +201,7 @@ pub(crate) fn is_satisfied_by(kind: Kind, date: &Zdt, value: &str) -> Result<boo
             let value = convert_literals(kind, value);
             // `5L`: the last Friday of the month, which is any Friday in its last seven days.
             if let Some(position) = value.find('L').filter(|position| *position > 0) {
-                let weekday =
-                    php_text::int_cast_leading(&convert_literals(kind, &value[..position])) % 7;
+                let weekday = php_text::int_cast_leading(&convert_literals(kind, &value[..position])) % 7;
                 let remaining = i64::from(dt.days_in_month() - dt.day());
                 return Ok(weekday == php_time::weekday_php(date) && remaining < 7);
             }
@@ -238,11 +228,7 @@ pub(crate) fn is_satisfied_by(kind: Kind, date: &Zdt, value: &str) -> Result<boo
 }
 
 /// `increment()` (forward): moves `date` to the next candidate for the field.
-pub(crate) fn increment(
-    kind: Kind,
-    date: &mut Zdt,
-    parts: Option<&str>,
-) -> Result<(), RunDateError> {
+pub(crate) fn increment(kind: Kind, date: &mut Zdt, parts: Option<&str>) -> Result<(), RunDateError> {
     match kind {
         Kind::Minute => increment_minutes(date, parts),
         Kind::Hour => increment_hours(date, parts),
@@ -325,11 +311,7 @@ fn is_in_range(kind: Kind, date_value: i64, value: &str) -> bool {
 }
 
 /// `AbstractField::isInIncrementsOfRanges()` for `*/step` and `a-b/step`.
-fn is_in_increments_of_ranges(
-    kind: Kind,
-    date_value: i64,
-    value: &str,
-) -> Result<bool, RunDateError> {
+fn is_in_increments_of_ranges(kind: Kind, date_value: i64, value: &str) -> Result<bool, RunDateError> {
     let Some((range, step)) = explode2(value, '/') else {
         return Ok(false);
     };
@@ -368,9 +350,7 @@ fn is_in_increments_of_ranges(
     let step = php_text::int_cast_leading(step);
     // `range()` throws a ValueError for a step that is not positive.
     if step <= 0 {
-        return Err(RunDateError::Propagated(
-            "range(): step must be greater than 0",
-        ));
+        return Err(RunDateError::Propagated("range(): step must be greater than 0"));
     }
     Ok((start..=end).contains(&date_value) && (date_value - start) % step == 0)
 }
@@ -378,11 +358,7 @@ fn is_in_increments_of_ranges(
 /// `AbstractField::getRangeForExpression()`: the values a field part stands for, in the
 /// library's order (a list's ranges in list order, each range ascending). Values are cast
 /// with `(int)`, so a non-numeric part such as `15W` yields its leading number.
-fn get_range_for_expression(
-    kind: Kind,
-    expression: &str,
-    max: i64,
-) -> Result<Vec<i64>, RunDateError> {
+fn get_range_for_expression(kind: Kind, expression: &str, max: i64) -> Result<Vec<i64>, RunDateError> {
     let expression = convert_literals(kind, expression);
     let expression = expression.as_ref();
     if expression.contains(',') {
@@ -397,28 +373,27 @@ fn get_range_for_expression(
         return Ok(vec![php_text::int_cast_leading(expression)]);
     }
     let (low, high) = kind.range();
-    let (offset, to, step_size): (Cow<'_, str>, Cow<'_, str>, Cow<'_, str>) =
-        if !expression.contains('/') {
-            let (start, end) = explode2(expression, '-').unwrap_or_default();
-            (
-                convert_literals(kind, start),
-                convert_literals(kind, end),
-                Cow::Borrowed("1"),
-            )
-        } else {
-            let (range, step) = explode2(expression, '/').unwrap_or_default();
-            let (start, end) = explode2(range, '-').unwrap_or((range, ""));
-            (
-                Cow::Borrowed(start.trim_matches(PHP_TRIM)),
-                // `$to = $range[1] ?? $max`: a single value steps up to the field's end.
-                if end.is_empty() {
-                    Cow::Owned(max.to_string())
-                } else {
-                    Cow::Borrowed(end.trim_matches(PHP_TRIM))
-                },
-                Cow::Borrowed(step),
-            )
-        };
+    let (offset, to, step_size): (Cow<'_, str>, Cow<'_, str>, Cow<'_, str>) = if !expression.contains('/') {
+        let (start, end) = explode2(expression, '-').unwrap_or_default();
+        (
+            convert_literals(kind, start),
+            convert_literals(kind, end),
+            Cow::Borrowed("1"),
+        )
+    } else {
+        let (range, step) = explode2(expression, '/').unwrap_or_default();
+        let (start, end) = explode2(range, '-').unwrap_or((range, ""));
+        (
+            Cow::Borrowed(start.trim_matches(PHP_TRIM)),
+            // `$to = $range[1] ?? $max`: a single value steps up to the field's end.
+            if end.is_empty() {
+                Cow::Owned(max.to_string())
+            } else {
+                Cow::Borrowed(end.trim_matches(PHP_TRIM))
+            },
+            Cow::Borrowed(step),
+        )
+    };
     let offset = if offset == "*" {
         Cow::Owned(low.to_string())
     } else {
@@ -432,9 +407,7 @@ fn get_range_for_expression(
         // PHP loops forever on a step that is not positive; the case is unreachable for a
         // validated expression because matching throws first.
         if step <= 0 {
-            return Err(RunDateError::Propagated(
-                "range(): step must be greater than 0",
-            ));
+            return Err(RunDateError::Propagated("range(): step must be greater than 0"));
         }
         let mut current = php_text::int_cast_leading(&offset);
         while php_text::compare(&current.to_string(), &to) != Ordering::Greater {
@@ -615,9 +588,7 @@ fn is_nth_weekday(date: &Zdt, weekday_text: &str, rest: &str) -> Result<bool, Ru
         return Err(RunDateError::Propagated("Weekday must be between 0 and 7"));
     }
     if !(1..=5).contains(&nth) {
-        return Err(RunDateError::Propagated(
-            "Weekday ordinal must be between 1 and 5",
-        ));
+        return Err(RunDateError::Propagated("Weekday ordinal must be between 1 and 5"));
     }
     // The current weekday must match the targeted weekday to proceed.
     if php_time::weekday_iso(date) != weekday {
@@ -704,12 +675,9 @@ fn convert_literals<'a>(kind: Kind, value: &'a str) -> Cow<'a, str> {
 /// `explode($separator, $value, 2)`: the text before the first separator, and the rest of
 /// the value unchanged (further separators included), or an empty string without one.
 fn explode2(value: &str, separator: char) -> Option<(&str, &str)> {
-    value.find(separator).map(|position| {
-        (
-            &value[..position],
-            &value[position + separator.len_utf8()..],
-        )
-    })
+    value
+        .find(separator)
+        .map(|position| (&value[..position], &value[position + separator.len_utf8()..]))
 }
 
 /// The characters PHP's `trim()` removes.

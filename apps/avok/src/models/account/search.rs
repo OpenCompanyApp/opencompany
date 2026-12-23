@@ -22,14 +22,9 @@ pub(crate) async fn channels(
         Channel::id.expr().is_in(readable.to_vec())
             & (Channel::name.contains(term) | Channel::description.contains(term)),
     );
-    page_by(
-        query,
-        page,
-        Channel::id.expr(),
-        Channel::id.expr(),
-        false,
-        |row| (Some(row.id.clone()), row.id.clone()),
-    )
+    page_by(query, page, Channel::id.expr(), Channel::id.expr(), false, |row| {
+        (Some(row.id.clone()), row.id.clone())
+    })
     .await
 }
 
@@ -45,14 +40,9 @@ pub(crate) async fn messages(
             & Message::deleted_at.is_null()
             & Message::content.contains(term),
     );
-    page_by(
-        query,
-        page,
-        Message::id.expr(),
-        Message::id.expr(),
-        false,
-        |row| (Some(row.id.clone()), row.id.clone()),
-    )
+    page_by(query, page, Message::id.expr(), Message::id.expr(), false, |row| {
+        (Some(row.id.clone()), row.id.clone())
+    })
     .await
 }
 
@@ -87,18 +77,12 @@ pub(crate) async fn tasks(
     readable: &[String],
     page: PageRequest<Uuid, Uuid>,
 ) -> laravel::Result<Page<RunTask>> {
-    let channel: Condition =
-        RunTask::channel_id.is_null() | RunTask::channel_id.expr().is_in(readable.to_vec());
+    let channel: Condition = RunTask::channel_id.is_null() | RunTask::channel_id.expr().is_in(readable.to_vec());
     let query = scope
         .query::<RunTask>()
         .filter(channel & (RunTask::title.contains(term) | RunTask::description.contains(term)));
-    page_by(
-        query,
-        page,
-        RunTask::id.expr(),
-        RunTask::id.expr(),
-        false,
-        |row| (Some(row.id), row.id),
-    )
+    page_by(query, page, RunTask::id.expr(), RunTask::id.expr(), false, |row| {
+        (Some(row.id), row.id)
+    })
     .await
 }

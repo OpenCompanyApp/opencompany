@@ -11,9 +11,9 @@ type Result<T> = std::result::Result<T, ShellError>;
 /// Formats shell argv using the first word as the format.
 /// Raw byte escapes are preserved for use by downstream virtual commands.
 pub fn shell_printf(argv: &[String]) -> Result<Vec<u8>> {
-    let (format, args) = argv.split_first().ok_or_else(|| {
-        ShellError::hint("printf requires a format string.", r#"printf "%s\n" value"#)
-    })?;
+    let (format, args) = argv
+        .split_first()
+        .ok_or_else(|| ShellError::hint("printf requires a format string.", r#"printf "%s\n" value"#))?;
     let (format, _) = escapes(format.as_bytes(), false);
     let args: Vec<_> = args.iter().map(|arg| PrintfValue::Text(arg)).collect();
     render(&format, &args, true)
@@ -82,10 +82,7 @@ impl<'a> Fields<'a> {
             .precision
             .map(|precision| {
                 if precision == b"*" {
-                    check_field(
-                        &next_arg(args, index).integer().max(0).to_string(),
-                        "precision",
-                    )
+                    check_field(&next_arg(args, index).integer().max(0).to_string(), "precision")
                 } else {
                     check_field(as_ascii(precision), "precision")
                 }
@@ -137,10 +134,7 @@ impl Measure {
         let sign = if negative { "-" } else { self.sign };
         let mut text = sign.as_bytes().to_vec();
         if zero {
-            text.resize(
-                self.width.saturating_sub(digits.len()).max(text.len()),
-                b'0',
-            );
+            text.resize(self.width.saturating_sub(digits.len()).max(text.len()), b'0');
         }
         text.extend(digits.into_bytes());
         self.pad(text, false)
@@ -174,10 +168,7 @@ impl Measure {
                     text
                 } else {
                     if !shell {
-                        return Err(ShellError::hint(
-                            "awk printf does not support %q.",
-                            "Use %s.",
-                        ));
+                        return Err(ShellError::hint("awk printf does not support %q.", "Use %s."));
                     }
                     quote(&arg.text())
                 };
@@ -208,12 +199,7 @@ impl Measure {
             }
             _ => {
                 let value = arg.number();
-                let digits = float_body(
-                    conv,
-                    value.abs(),
-                    self.precision.unwrap_or(6),
-                    self.alternate,
-                );
+                let digits = float_body(conv, value.abs(), self.precision.unwrap_or(6), self.alternate);
                 self.signed(value < 0.0, digits, self.zero)
             }
         };
@@ -265,9 +251,7 @@ impl PrintfValue<'_> {
 fn parse_number(text: &str) -> PrintfValue<'static> {
     let text = text.trim_matches([' ', '\t', '\n', '\r', '\0', '\x0b']);
     let signless = text.trim_start_matches(['+', '-']);
-    if let Some(hex) = signless
-        .strip_prefix("0x")
-        .or_else(|| signless.strip_prefix("0X"))
+    if let Some(hex) = signless.strip_prefix("0x").or_else(|| signless.strip_prefix("0X"))
         && !hex.is_empty()
         && hex.bytes().all(|byte| byte.is_ascii_hexdigit())
     {
@@ -281,11 +265,7 @@ fn parse_number(text: &str) -> PrintfValue<'static> {
         });
     }
     let bytes = text.as_bytes();
-    let mut end = usize::from(
-        bytes
-            .first()
-            .is_some_and(|byte| matches!(byte, b'+' | b'-')),
-    );
+    let mut end = usize::from(bytes.first().is_some_and(|byte| matches!(byte, b'+' | b'-')));
     let front = take_while(bytes, &mut end, |byte| byte.is_ascii_digit()).len();
     let decimal = bytes.get(end) == Some(&b'.');
     let fraction = if decimal {
@@ -317,13 +297,11 @@ fn parse_number(text: &str) -> PrintfValue<'static> {
     if decimal || exponent {
         PrintfValue::Float(prefix.parse().unwrap_or(0.0))
     } else {
-        PrintfValue::Integer(prefix.parse().unwrap_or_else(|_| {
-            if prefix.starts_with('-') {
-                i64::MIN
-            } else {
-                i64::MAX
-            }
-        }))
+        PrintfValue::Integer(prefix.parse().unwrap_or_else(
+            |_| {
+                if prefix.starts_with('-') { i64::MIN } else { i64::MAX }
+            },
+        ))
     }
 }
 
@@ -350,8 +328,7 @@ fn render(format: &[u8], args: &[PrintfValue<'_>], shell: bool) -> Result<Vec<u8
                 continue;
             }
             let measure = fields.measure(args, &mut index)?;
-            let (part, stop) =
-                measure.convert(fields.conversion, next_arg(args, &mut index), shell)?;
+            let (part, stop) = measure.convert(fields.conversion, next_arg(args, &mut index), shell)?;
             append(&mut out, &part)?;
             if stop {
                 return Ok(out);
@@ -406,11 +383,7 @@ pub(crate) fn escapes(text: &[u8], argument: bool) -> (Vec<u8>, bool) {
                 let extra = if escaped == b'0' && argument { 3 } else { 2 };
                 let available = &text[..text.len().min(index + extra)];
                 let digits = take_while(available, &mut index, |byte| matches!(byte, b'0'..=b'7'));
-                output.push(
-                    digits
-                        .iter()
-                        .fold(digit(escaped), |n, &ch| (n << 3) + digit(ch)),
-                );
+                output.push(digits.iter().fold(digit(escaped), |n, &ch| (n << 3) + digit(ch)));
             }
             _ => output.extend([byte, escaped]),
         }
@@ -509,11 +482,7 @@ fn fixed(value: f64, precision: usize) -> String {
     let keep = precision.min(fraction.len());
     let mut digits = Vec::from(whole.as_bytes());
     digits.extend_from_slice(&fraction.as_bytes()[..keep]);
-    if fraction
-        .as_bytes()
-        .get(keep)
-        .is_some_and(|byte| *byte >= b'5')
-    {
+    if fraction.as_bytes().get(keep).is_some_and(|byte| *byte >= b'5') {
         let mut carry = true;
         for digit in digits.iter_mut().rev() {
             if *digit != b'9' {

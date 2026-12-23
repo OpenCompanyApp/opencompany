@@ -169,10 +169,7 @@ impl<'a> Host<'a> {
             reply
         };
         if serde_json::to_vec(&reply).map_or(true, |bytes| bytes.len() > sandbox::CALLBACK_BYTES) {
-            return (
-                failed(index, slug, "callback_result_too_large"),
-                Value::Null,
-            );
+            return (failed(index, slug, "callback_result_too_large"), Value::Null);
         }
         (
             Receipt {
@@ -215,9 +212,7 @@ impl<'a> Host<'a> {
         self.context
             .scope
             .serialize(async || {
-                self.events
-                    .append_current(self.context.scope, event)
-                    .await?;
+                self.events.append_current(self.context.scope, event).await?;
                 Ok(())
             })
             .await
@@ -280,30 +275,43 @@ fn failed(sequence: i32, tool: &str, reason: &str) -> Receipt {
 
 /// Keep agent-visible output bounded and structured. The runtime wraps the
 /// whole result as untrusted data before adding it to the model conversation.
-fn render(
-    id: &str,
-    outcome: Result<Execution, ClientError>,
-    start: Instant,
-    validate: bool,
-) -> Value {
+fn render(id: &str, outcome: Result<Execution, ClientError>, start: Instant, validate: bool) -> Value {
     let (result, console, error, cpu) = match outcome {
         Ok(execution) => (
             execution.completion.result,
-            execution.logs.into_iter().map(|line| line.into_iter()
-                .map(|value| value.as_str().map_or_else(|| value.to_string(), str::to_owned))
-                .collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("\n"),
-            execution.completion.error.map(|error| json!({
-                "code": error.kind, "message": error.message, "line": error.line, "column": error.column,
-            })),
+            execution
+                .logs
+                .into_iter()
+                .map(|line| {
+                    line.into_iter()
+                        .map(|value| value.as_str().map_or_else(|| value.to_string(), str::to_owned))
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                })
+                .collect::<Vec<_>>()
+                .join("\n"),
+            execution.completion.error.map(|error| {
+                json!({
+                    "code": error.kind, "message": error.message, "line": error.line, "column": error.column,
+                })
+            }),
             execution.completion.usage.and_then(|usage| usage.cpu_ms),
         ),
         Err(error) => {
             let (code, message) = match error {
-                ClientError::InvalidRequest(_) => ("invalid_source", "Ruby source or capability catalog exceeded its limits."),
+                ClientError::InvalidRequest(_) => (
+                    "invalid_source",
+                    "Ruby source or capability catalog exceeded its limits.",
+                ),
                 ClientError::DeadlineExceeded => ("wall_time_exceeded", "Code Mode exceeded its wall-time budget."),
                 _ => ("engine_unavailable", "The isolated Ruby invocation did not complete."),
             };
-            (Value::Null, String::new(), Some(json!({"code": code, "message": message})), None)
+            (
+                Value::Null,
+                String::new(),
+                Some(json!({"code": code, "message": message})),
+                None,
+            )
         }
     };
     json!({
