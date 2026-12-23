@@ -1,13 +1,8 @@
 ---
-name: "source-command-video"
-description: "Produce a polished product video/commercial in Apple keynote style"
+name: video
+description: Produce a polished product video or commercial in Apple keynote style. Use when asked for a product video, demo reel or commercial.
+argument-hint: <brief description of what the video should showcase>
 ---
-
-# source-command-video
-
-Use this skill when the user asks to run the migrated source command `video`.
-
-## Command Template
 
 # Video Production Skill
 
@@ -15,7 +10,7 @@ Produce a polished 1920×1080 H.264 video with original MIDI music, entirely fro
 
 ## Assets
 
-Reusable assets live in `.Codex/video-assets/`:
+Reusable assets live in `.claude/video-assets/`:
 - **Lexend.ttf** — Brand font (converted from woff2)
 - **soundfont.sf2** — GeneralUser GS SoundFont for FluidSynth rendering
 - **compose.py** — Reference MIDI composition script (100 BPM, C major, piano/pad/bass/drums)
@@ -41,7 +36,7 @@ Always use `/tmp/oc-video/` as the working directory. Create subdirectories:
 - Secondary text: `(142, 142, 147)` Apple system gray
 - Muted text: `(174, 174, 178)`
 - Code/terminal text: `(52, 199, 89)` Apple green
-- Font: Lexend (`.Codex/video-assets/Lexend.ttf`)
+- Font: Lexend (`.claude/video-assets/Lexend.ttf`)
 - All text fade-ins use **ease-out cubic** easing: `1 - (1 - t)³`
 - Text slides up 8-15px as it fades in (parallax feel)
 - Fade duration: 20-25 frames (~0.7-0.8s)
@@ -90,7 +85,7 @@ python3 music_script.py  # outputs soundtrack.mid
 
 # Render to WAV
 fluidsynth -ni -F /tmp/oc-video/music/soundtrack.wav -r 44100 \
-  .Codex/video-assets/soundfont.sf2 /tmp/oc-video/music/soundtrack.mid
+  .claude/video-assets/soundfont.sf2 /tmp/oc-video/music/soundtrack.mid
 ```
 
 ### Music style
@@ -99,7 +94,7 @@ fluidsynth -ni -F /tmp/oc-video/music/soundtrack.wav -r 44100 \
 - Progression: Cmaj7 → Am7 → Fmaj7 → G
 - Structure: Sparse intro → build → groove → peak → wind down → outro
 - Match music sections to video scene timing
-- Reference: `.Codex/video-assets/compose.py`
+- Reference: `.claude/video-assets/compose.py`
 
 ## Frame Generation
 
@@ -124,7 +119,7 @@ def cross_dissolve(a, b, t):
     return Image.blend(a.convert('RGB'), b.convert('RGB'), t)
 ```
 
-See `.Codex/video-assets/generate_frames_v2.py` for the full reference implementation.
+See `.claude/video-assets/generate_frames_v2.py` for the full reference implementation.
 
 ## Final Assembly
 
