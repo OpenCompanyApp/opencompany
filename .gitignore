@@ -3,55 +3,40 @@
 .env
 .env.backup
 .env.production
+.env.testing
+/.cargo/config.local.toml
+/.codex
+/.cursor/
 /.fleet
 /.idea
 /.nova
 /.vscode
 /.zed
-/auth.json
 /node_modules
-Thumbs.db
-
-
-# Playwright
-/screenshots
-/.playwright-mcp
-/.playwright-cli/
-/.auth/
-
-# Claude Code video assets
-/.claude/video-assets
-
-# Inspiration repos
-/inspiration
-
-# Local package development
-/tmp
-/.runtime/
-
-# Confidential business docs
-/docs/confidential
-
-
-# Local agent/browser tooling state
-/.playwright-cli/
-/.claude/settings.local.json
-
-/clients/web/playwright-report/
-/clients/web/test-results/
-
-/clients/web/node_modules/
-
-# Generated standalone SPA
-clients/web/.build/
-public/telegram.html
-/public/index.html
-/public/assets/
-/target/
 /storage/
 /apps/avok/storage/
-.env.testing
+/target/
+Thumbs.db
+
+# Built web client and Code Mode engine
+/bin/ruby-engine
+/clients/web/.build/
+/clients/web/node_modules/
+/clients/web/playwright-report/
+/clients/web/test-results/
+/public/assets/
+/public/index.html
+/public/telegram.html
+
+# Local agent and browser state
+/.auth/
+/.claude/settings.local.json
+/.claude/video-assets
+/.playwright-cli/
+
+# Backups made with the commands in README.md
 *.pg.dump
 avok-storage.tar.gz
 
-/bin/ruby-engine
+# Private documents belong in the separate private repository, never here
+/docs/confidential

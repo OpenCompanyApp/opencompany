@@ -3,6 +3,9 @@
 *.css diff=css
 *.html diff=html
 *.md diff=markdown
+*.rs diff=rust
+
+/api/openapi/dist/** linguist-generated
+/clients/web/src/api/schema.d.ts linguist-generated
 
 /.github export-ignore
-CHANGELOG.md export-ignore
