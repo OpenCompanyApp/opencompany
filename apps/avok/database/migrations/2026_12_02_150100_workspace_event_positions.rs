@@ -1,10 +1,10 @@
 //! Assign durable cursor state and forward-migrate existing PHP event rows.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Backfill a deterministic order for historical entries from before positions
 /// existed. New positions are allocated only by the transaction that appends.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "CREATE TABLE public.workspace_event_logs (
             workspace_id uuid PRIMARY KEY REFERENCES public.workspaces(id) ON DELETE CASCADE,

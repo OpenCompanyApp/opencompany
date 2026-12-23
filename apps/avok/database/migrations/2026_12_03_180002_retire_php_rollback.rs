@@ -1,10 +1,10 @@
 //! Retire PHP write compatibility after the Avok cutover.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Keep the invariants Avok needs for events, leases, routine history and
 /// approvals. Remove only the write adapters for a retired PHP process.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         r#"
         DROP TRIGGER allocate_php_workspace_event_position ON public.workspace_events;

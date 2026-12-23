@@ -6,7 +6,7 @@ mod support;
 
 use std::{collections::BTreeSet, process::Output};
 
-use laravel::db::sqlx::{self, PgPool};
+use laravel::db::{AssertSqlSafe, Connection, DatabaseError, Decode};
 use php_schema::{PHP_HISTORY, load_php};
 use support::ScratchDatabase;
 
@@ -39,50 +39,51 @@ async fn assert_refused(db: &ScratchDatabase) {
         String::from_utf8_lossy(&output.stderr)
             .contains("Database does not match the empty or current PHP schema baseline.")
     );
-    assert_eq!(baseline_count(&db.pool).await, 0);
+    assert_eq!(baseline_count(&db.connection).await, 0);
     assert!(
         !scalar::<bool>(
-            &db.pool,
+            &db.connection,
             "SELECT to_regclass('public.web_sessions') IS NOT NULL"
         )
         .await
     );
 }
 
-async fn scalar<T>(pool: &PgPool, sql: &'static str) -> T
-where
-    T: for<'r> sqlx::Decode<'r, sqlx::Postgres> + sqlx::Type<sqlx::Postgres> + Send + Unpin,
-{
-    sqlx::query_scalar(sql).fetch_one(pool).await.unwrap()
+async fn scalar<T: Decode>(connection: &Connection, sql: &'static str) -> T {
+    connection.query(sql).scalar().await.unwrap().unwrap()
 }
 
 /// Count exact historical rows independently of forward Rust migrations.
-async fn historical_count(pool: &PgPool) -> i64 {
+async fn historical_count(connection: &Connection) -> i64 {
     let last_id = PHP_HISTORY
         .lines()
         .filter_map(|line| line.split('\t').next()?.parse::<i32>().ok())
         .max()
         .unwrap();
-    sqlx::query_scalar("SELECT count(*) FROM public.migrations WHERE id <= $1")
+    connection
+        .query("SELECT count(*) FROM public.migrations WHERE id <= $1")
         .bind(last_id)
-        .fetch_one(pool)
+        .scalar()
         .await
+        .unwrap()
         .unwrap()
 }
 
-async fn baseline_count(pool: &PgPool) -> i64 {
-    sqlx::query_scalar("SELECT count(*) FROM public.migrations WHERE migration = $1")
+async fn baseline_count(connection: &Connection) -> i64 {
+    connection
+        .query("SELECT count(*) FROM public.migrations WHERE migration = $1")
         .bind(BASELINE)
-        .fetch_one(pool)
+        .scalar()
         .await
+        .unwrap()
         .unwrap()
 }
 
 /// Both install paths leave the same pin column, validated check and runtime index.
-async fn assert_approval_pin_schema(pool: &PgPool) {
+async fn assert_approval_pin_schema(connection: &Connection) {
     assert!(
         scalar::<bool>(
-            pool,
+            connection,
             "SELECT format_type(a.atttypid, a.atttypmod) = 'character varying(64)'
                  AND NOT a.attnotnull AND NOT a.atthasdef AND c.convalidated
                  AND to_regclass('public.approval_requests_runtime_slot_idx') IS NOT NULL
@@ -98,10 +99,10 @@ async fn assert_approval_pin_schema(pool: &PgPool) {
 
 // A fresh or adopted schema must use UUID ownership and a validated composite
 // FK. A version can follow only a file in its own workspace.
-async fn assert_scoped_file_versions(pool: &PgPool) {
+async fn assert_scoped_file_versions(connection: &Connection) {
     assert!(
         scalar::<bool>(
-            pool,
+            connection,
             "SELECT a.atttypid = 'uuid'::regtype AND c.convalidated AND c.confdeltype = 'c'
          FROM pg_attribute a
          JOIN pg_constraint c ON c.conrelid = a.attrelid
@@ -112,48 +113,52 @@ async fn assert_scoped_file_versions(pool: &PgPool) {
         .await
     );
 
-    sqlx::raw_sql(
+    connection.query(
         "INSERT INTO public.workspaces (id, name, slug) VALUES
             ('22345678-0000-0000-0000-000000000001', 'Owner', 'version-owner'),
             ('22345678-0000-0000-0000-000000000002', 'Other', 'version-other');
          INSERT INTO public.users (id, name, type) VALUES ('version-author', 'Author', 'human');
          INSERT INTO public.workspace_files (id, name, workspace_id, owner_id)
             VALUES ('version-file', 'File', '22345678-0000-0000-0000-000000000001', 'version-author');"
-    ).execute(pool).await.unwrap();
+    ).unprepared().await.unwrap();
 
     let insert = |workspace: &'static str| {
-        sqlx::query("INSERT INTO public.workspace_file_versions
+        connection
+            .query("INSERT INTO public.workspace_file_versions
               (id, workspace_id, workspace_file_id, version_number, name, content, content_hash)
              VALUES ('22345678-0000-0000-0000-000000000003', $1::uuid, 'version-file', 1, 'File', 'bytes', 'hash')")
             .bind(workspace)
     };
     let error = insert("22345678-0000-0000-0000-000000000002")
-        .execute(pool)
+        .statement()
         .await
         .unwrap_err();
     assert_eq!(
         error
-            .as_database_error()
-            .and_then(|error| error.constraint()),
+            .downcast_ref::<DatabaseError>()
+            .and_then(DatabaseError::as_server_error)
+            .and_then(|error| error.constraint.as_deref()),
         Some("workspace_file_versions_scoped_file_foreign")
     );
     insert("22345678-0000-0000-0000-000000000001")
-        .execute(pool)
+        .statement()
         .await
         .unwrap();
-    sqlx::query("DELETE FROM public.workspace_files WHERE id = 'version-file'")
-        .execute(pool)
+    connection
+        .query("DELETE FROM public.workspace_files WHERE id = 'version-file'")
+        .statement()
         .await
         .unwrap();
-    assert!(scalar::<bool>(pool,
+    assert!(scalar::<bool>(connection,
         "SELECT NOT EXISTS (SELECT 1 FROM public.workspace_file_versions WHERE workspace_file_id = 'version-file')").await);
 }
 
 /// Compare object definitions while discounting physical column order. Adoption
 /// keeps the original positions of columns PHP or Avok added at different times.
-async fn catalog(pool: &PgPool) -> BTreeSet<(String, String, String, String)> {
-    let rows = sqlx::query_as::<_, (String, String, String, String)>(CATALOG)
-        .fetch_all(pool)
+async fn catalog(connection: &Connection) -> BTreeSet<(String, String, String, String)> {
+    let rows = connection
+        .query(CATALOG)
+        .select_as::<(String, String, String, String)>()
         .await
         .unwrap();
     rows.into_iter()
@@ -169,20 +174,22 @@ async fn catalog(pool: &PgPool) -> BTreeSet<(String, String, String, String)> {
 }
 
 /// Only retired framework relations and rollback functions disappear.
-async fn assert_retired_php_writes(pool: &PgPool) {
+async fn assert_retired_php_writes(connection: &Connection) {
     for name in PHP_FRAMEWORK_TABLES {
         assert!(
-            sqlx::query_scalar::<_, bool>("SELECT to_regclass($1) IS NULL")
+            connection
+                .query("SELECT to_regclass($1) IS NULL")
                 .bind(format!("public.{name}"))
-                .fetch_one(pool)
+                .scalar::<bool>()
                 .await
+                .unwrap()
                 .unwrap(),
             "{name} still exists"
         );
     }
     assert!(
         scalar::<bool>(
-            pool,
+            connection,
             "
         SELECT to_regprocedure('public.allocate_php_workspace_event_position()') IS NULL
            AND to_regprocedure('public.release_php_run_lease()') IS NULL
@@ -203,27 +210,27 @@ async fn empty_installs_full_schema_and_records_one_baseline() {
     ScratchDatabase::run(|db| async move {
         assert_success(db.migrate());
         assert_success(db.migrate());
-        assert_eq!(baseline_count(&db.pool).await, 1);
-        assert_retired_php_writes(&db.pool).await;
-        assert_approval_pin_schema(&db.pool).await;
-        assert_scoped_file_versions(&db.pool).await;
+        assert_eq!(baseline_count(&db.connection).await, 1);
+        assert_retired_php_writes(&db.connection).await;
+        assert_approval_pin_schema(&db.connection).await;
+        assert_scoped_file_versions(&db.connection).await;
         assert!(
             scalar::<bool>(
-                &db.pool,
+                &db.connection,
                 "SELECT to_regclass('public.workspace_disks') IS NOT NULL"
             )
             .await
         );
         assert!(
             scalar::<bool>(
-                &db.pool,
+                &db.connection,
                 "SELECT to_regclass('public.web_sessions') IS NOT NULL"
             )
             .await
         );
         assert_eq!(
             scalar::<i64>(
-                &db.pool,
+                &db.connection,
                 "SELECT count(*) FROM pg_extension WHERE extname IN ('vector', 'pg_trgm')"
             )
             .await,
@@ -239,15 +246,16 @@ async fn empty_installs_full_schema_and_records_one_baseline() {
 #[tokio::test]
 async fn empty_database_with_preinstalled_extensions_installs_full_schema() {
     ScratchDatabase::run(|db| async move {
-        sqlx::raw_sql("CREATE EXTENSION vector; CREATE EXTENSION pg_trgm;")
-            .execute(&db.pool)
+        db.connection
+            .query("CREATE EXTENSION vector; CREATE EXTENSION pg_trgm;")
+            .unprepared()
             .await
             .unwrap();
         assert_success(db.migrate());
-        assert_eq!(baseline_count(&db.pool).await, 1);
+        assert_eq!(baseline_count(&db.connection).await, 1);
         assert!(
             scalar::<bool>(
-                &db.pool,
+                &db.connection,
                 "SELECT to_regclass('public.web_sessions') IS NOT NULL"
             )
             .await
@@ -269,14 +277,14 @@ async fn ordinary_role_installs_schema_beside_extensions_it_does_not_own() {
              CREATE ROLE {role} LOGIN PASSWORD '{role}';
              DO $$ BEGIN EXECUTE format('ALTER DATABASE %I OWNER TO {role}', current_database()); END $$;"
         );
-        sqlx::raw_sql(sqlx::AssertSqlSafe(setup))
-            .execute(&db.pool)
+        db.connection.query(AssertSqlSafe(setup))
+            .unprepared()
             .await
             .unwrap();
 
         let migrated = db.migrate_as(&role, &role);
         let extensions_kept = scalar::<i64>(
-            &db.pool,
+            &db.connection,
             "SELECT count(*) FROM pg_extension e JOIN pg_roles r ON r.oid = e.extowner
              WHERE e.extname IN ('vector', 'pg_trgm') AND r.rolname = current_user",
         )
@@ -284,14 +292,14 @@ async fn ordinary_role_installs_schema_beside_extensions_it_does_not_own() {
 
         // Roles are cluster-wide, so remove this one before any assertion can panic.
         let cleanup = format!("REASSIGN OWNED BY {role} TO CURRENT_USER; DROP ROLE {role};");
-        sqlx::raw_sql(sqlx::AssertSqlSafe(cleanup))
-            .execute(&db.pool)
+        db.connection.query(AssertSqlSafe(cleanup))
+            .unprepared()
             .await
             .unwrap();
 
         assert_success(migrated);
         assert_eq!(extensions_kept, 2);
-        assert_eq!(baseline_count(&db.pool).await, 1);
+        assert_eq!(baseline_count(&db.connection).await, 1);
     })
     .await;
 }
@@ -299,12 +307,12 @@ async fn ordinary_role_installs_schema_beside_extensions_it_does_not_own() {
 #[tokio::test]
 async fn exact_php_schema_is_adopted_without_replacing_business_tables_or_history() {
     ScratchDatabase::run(|db| async move {
-        load_php(&db.pool).await;
+        load_php(&db.connection).await;
         // The adopted grant already carries a PHP-issued pin. Only Avok adds
         // the runtime slot index when the database changes hands.
         assert!(
             scalar::<bool>(
-                &db.pool,
+                &db.connection,
                 "SELECT to_regclass('public.approval_requests_runtime_slot_idx') IS NULL"
             )
             .await
@@ -312,7 +320,7 @@ async fn exact_php_schema_is_adopted_without_replacing_business_tables_or_histor
         // PHP chat used both direct storage paths and references into Files.
         // The forward migration imports the former and reuses the latter.
         // The posted message owns the channel even when a staging value survives.
-        sqlx::raw_sql(
+        db.connection.query(
             r#"
             INSERT INTO public.workspaces (id, name, slug)
                 VALUES ('12345678-0000-0000-0000-000000000001', 'Historical', 'historical');
@@ -355,32 +363,32 @@ async fn exact_php_schema_is_adopted_without_replacing_business_tables_or_histor
             UPDATE public.workspaces SET owner_id = 'old-human';
             "#,
         )
-        .execute(&db.pool)
+        .unprepared()
         .await
         .unwrap();
         let original_table =
-            scalar::<i64>(&db.pool, "SELECT 'public.messages'::regclass::oid::bigint").await;
+            scalar::<i64>(&db.connection, "SELECT 'public.messages'::regclass::oid::bigint").await;
         assert_success(db.migrate());
         assert_eq!(
-            scalar::<i64>(&db.pool, "SELECT 'public.messages'::regclass::oid::bigint").await,
+            scalar::<i64>(&db.connection, "SELECT 'public.messages'::regclass::oid::bigint").await,
             original_table
         );
-        assert_eq!(baseline_count(&db.pool).await, 1);
-        assert_retired_php_writes(&db.pool).await;
-        assert_approval_pin_schema(&db.pool).await;
+        assert_eq!(baseline_count(&db.connection).await, 1);
+        assert_retired_php_writes(&db.connection).await;
+        assert_approval_pin_schema(&db.connection).await;
         assert_eq!(
-            scalar::<String>(&db.pool, "SELECT exact_call FROM public.policy_grants WHERE agent_id = 'old-agent'").await,
+            scalar::<String>(&db.connection, "SELECT exact_call FROM public.policy_grants WHERE agent_id = 'old-agent'").await,
             "a".repeat(64)
         );
-        assert_scoped_file_versions(&db.pool).await;
+        assert_scoped_file_versions(&db.connection).await;
         // Agents of an adopted workspace get a folder to write in as well.
         assert!(scalar::<bool>(
-            &db.pool,
+            &db.connection,
             "SELECT d.is_folder AND d.title = 'Shared' AND d.author_id = 'old-human' AND d.parent_id IS NULL
              FROM public.workspaces w JOIN public.documents d ON d.id = w.shared_document_folder_id",
         ).await);
         assert!(scalar::<bool>(
-            &db.pool,
+            &db.connection,
             "SELECT EXISTS (
                 SELECT 1 FROM public.chat_attachments a JOIN public.workspace_files f ON f.id = a.file_id
                 WHERE a.id = 'legacy-upload' AND a.message_id = 'old-message' AND a.channel_id = 'old-chat'
@@ -388,17 +396,17 @@ async fn exact_php_schema_is_adopted_without_replacing_business_tables_or_histor
             )",
         ).await);
         assert_eq!(scalar::<String>(
-            &db.pool,
+            &db.connection,
             "SELECT file_id FROM public.chat_attachments WHERE id = 'file-link'",
         ).await, "old-file");
         assert_eq!(scalar::<i64>(
-            &db.pool,
+            &db.connection,
             "SELECT count(*) FROM public.chat_attachments WHERE id = 'unsupported-link'",
         ).await, 0);
 
         // Preserve unimported uploads, prior decisions and replay receipts.
         // Old dangling purge links keep their original historical values.
-        assert!(scalar::<bool>(&db.pool, "
+        assert!(scalar::<bool>(&db.connection, "
             SELECT EXISTS (SELECT 1 FROM public.message_attachments WHERE id = 'unsupported-link')
                AND EXISTS (SELECT 1 FROM public.approval_requests WHERE id = 'old-trash'
                             AND type = 'trash' AND status = 'approved' AND responded_by_id = 'old-human')
@@ -408,61 +416,63 @@ async fn exact_php_schema_is_adopted_without_replacing_business_tables_or_histor
                             AND purge_approval_id = 'old-missing-approval')
         ").await);
 
-        let error = sqlx::query("UPDATE public.workspace_files
+        let error = db.connection.query("UPDATE public.workspace_files
             SET purge_approval_id = 'new-missing-approval' WHERE id = 'old-file'")
-            .execute(&db.pool)
+            .statement()
             .await
             .unwrap_err();
         assert_eq!(
-            error.as_database_error().and_then(|error| error.constraint()),
+            error.downcast_ref::<DatabaseError>()
+            .and_then(DatabaseError::as_server_error)
+            .and_then(|error| error.constraint.as_deref()),
             Some("workspace_files_purge_approval_id_fkey")
         );
 
         // A non-UUID legacy owner is repaired from the file without dropping the version.
-        assert!(scalar::<bool>(&db.pool,
+        assert!(scalar::<bool>(&db.connection,
             "SELECT workspace_id = '12345678-0000-0000-0000-000000000001'::uuid
                     AND content = 'old contents' AND content_hash = 'old-hash'
              FROM public.workspace_file_versions WHERE id = '12345678-0000-0000-0000-000000000008'").await);
 
         // Existing runtime writers can still insert a scoped message using
         // the channel and legacy timestamp columns after the forward migration.
-        sqlx::raw_sql(
+        db.connection.query(
             r#"INSERT INTO public.messages (id, content, author_id, channel_id, "timestamp")
                 VALUES ('legacy-write', 'New note', 'old-human', 'old-chat', '2026-12-01 10:37:31')"#,
         )
-        .execute(&db.pool)
+        .unprepared()
         .await
         .unwrap();
         assert!(scalar::<bool>(
-            &db.pool,
+            &db.connection,
             r#"SELECT workspace_id = '12345678-0000-0000-0000-000000000001'
                 AND created_at = "timestamp" FROM public.messages WHERE id = 'legacy-write'"#,
         ).await);
 
         // Routine cursors still derive from Avok's write timestamp, including
         // the sentinel for undated imports.
-        sqlx::raw_sql(
+        db.connection.query(
             "INSERT INTO public.tasks (id, workspace_id, title, requester_id, created_at)
              VALUES ('12345678-0000-0000-0000-000000000010',
                      '12345678-0000-0000-0000-000000000001', 'Routine history',
                      'old-human', '2026-12-01 10:37:30')",
         )
-        .execute(&db.pool)
+        .unprepared()
         .await
         .unwrap();
-        assert!(scalar::<bool>(&db.pool, "
+        assert!(scalar::<bool>(&db.connection, "
             SELECT routine_history_at = '2026-12-01 10:37:30' FROM public.tasks").await);
-        sqlx::query("UPDATE public.tasks SET created_at = NULL")
-            .execute(&db.pool)
+        db.connection.query("UPDATE public.tasks SET created_at = NULL")
+            .statement()
             .await
             .unwrap();
-        assert!(scalar::<bool>(&db.pool, "
+        assert!(scalar::<bool>(&db.connection, "
             SELECT routine_history_at = '1970-01-01' FROM public.tasks").await);
 
-        let adopted = catalog(&db.pool).await;
+        let adopted = catalog(&db.connection).await;
         ScratchDatabase::run(move |fresh| async move {
             assert_success(fresh.migrate());
-            let installed = catalog(&fresh.pool).await;
+            let installed = catalog(&fresh.connection).await;
             assert_eq!(
                 (
                     adopted.difference(&installed).collect::<Vec<_>>(),
@@ -475,12 +485,12 @@ async fn exact_php_schema_is_adopted_without_replacing_business_tables_or_histor
         .await;
 
         assert_eq!(
-            historical_count(&db.pool).await,
+            historical_count(&db.connection).await,
             PHP_HISTORY.lines().count() as i64
         );
         assert!(
             scalar::<bool>(
-                &db.pool,
+                &db.connection,
                 "SELECT to_regclass('public.web_jobs') IS NOT NULL"
             )
             .await
@@ -492,8 +502,9 @@ async fn exact_php_schema_is_adopted_without_replacing_business_tables_or_histor
 #[tokio::test]
 async fn partial_schema_is_refused() {
     ScratchDatabase::run(|db| async move {
-        sqlx::raw_sql("CREATE TABLE public.workspaces (id uuid PRIMARY KEY)")
-            .execute(&db.pool)
+        db.connection
+            .query("CREATE TABLE public.workspaces (id uuid PRIMARY KEY)")
+            .unprepared()
             .await
             .unwrap();
         assert_refused(&db).await;
@@ -504,13 +515,14 @@ async fn partial_schema_is_refused() {
 #[tokio::test]
 async fn unknown_migration_is_refused() {
     ScratchDatabase::run(|db| async move {
-        load_php(&db.pool).await;
-        sqlx::raw_sql(
-            "INSERT INTO public.migrations (migration, batch) VALUES ('unknown_migration', 99)",
-        )
-        .execute(&db.pool)
-        .await
-        .unwrap();
+        load_php(&db.connection).await;
+        db.connection
+            .query(
+                "INSERT INTO public.migrations (migration, batch) VALUES ('unknown_migration', 99)",
+            )
+            .unprepared()
+            .await
+            .unwrap();
         assert_refused(&db).await;
     })
     .await;
@@ -519,9 +531,10 @@ async fn unknown_migration_is_refused() {
 #[tokio::test]
 async fn missing_trigram_index_is_refused() {
     ScratchDatabase::run(|db| async move {
-        load_php(&db.pool).await;
-        sqlx::raw_sql("DROP INDEX public.data_table_rows_data_text_trgm_idx")
-            .execute(&db.pool)
+        load_php(&db.connection).await;
+        db.connection
+            .query("DROP INDEX public.data_table_rows_data_text_trgm_idx")
+            .unprepared()
             .await
             .unwrap();
         assert_refused(&db).await;

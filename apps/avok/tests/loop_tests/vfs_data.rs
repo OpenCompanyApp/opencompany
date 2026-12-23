@@ -3,7 +3,7 @@
 
 use super::*;
 use app::domains::{events::EventLog, files, vfs::register_tools};
-use laravel::{config::Env, storage::Disk};
+use laravel::storage::Disk;
 use std::sync::Mutex;
 
 static PDF: &[u8] = include_bytes!("../../../../tests/conformance/extract/documents/hello.pdf");
@@ -12,8 +12,7 @@ static WORKBOOK: &[u8] =
 static SCAN: &[u8] = include_bytes!("../../../../tests/conformance/extract/documents/scan.pdf");
 
 fn vfs_data_app() -> Application {
-    let mut env: Env = app::testing::environment();
-    env.set(vec![
+    let env = app::testing::environment(vec![
         ("APP_ENV".into(), "testing".into()),
         ("APP_URL".into(), "http://localhost".into()),
         ("APP_KEY".into(), Encrypter::generate_key(Cipher::Aes256Cbc)),

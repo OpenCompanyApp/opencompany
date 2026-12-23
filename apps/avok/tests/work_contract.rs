@@ -1062,9 +1062,9 @@ async fn concurrent_humans_settle_a_company_purge_once() {
             );
             let mut statuses = [first["status"].as_str().unwrap(), second["status"].as_str().unwrap()];
             let approval = pending["approval"]["id"].as_str().unwrap();
-            let stored: i64 = laravel::db::sqlx::query_scalar(
+            let stored: i64 = db.connection.query(
                 "SELECT count(DISTINCT actor_id) FROM approval_decisions WHERE approval_id = $1",
-            ).bind(approval).fetch_one(&db.pool).await.unwrap();
+            ).bind(approval).scalar().await.unwrap().unwrap();
             assert_eq!(stored, 2);
             assert_eq!(first["decisions"].as_array().unwrap().len() + second["decisions"].as_array().unwrap().len(), 3);
             statuses.sort_unstable();

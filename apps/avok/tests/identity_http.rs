@@ -122,9 +122,70 @@ async fn login_accepts_php_bcrypt_and_logout_invalidates_that_session(app: Appli
         .assert_status(401);
 }
 
+/// A request that still carries the cookie from before a sign-out gets a new
+/// session. Its old session ID never returns to the store.
+#[laravel::test(app = database_sessions)]
+async fn signed_out_session_id_is_never_stored_again(app: Application) {
+    let hash = "$2y$04$dMtttkFdOa.4he9XlfQEaOOePW9/6pOjiP7dpTHqTmEnFP3rpELh2";
+    laravel::db::query!(
+        "INSERT INTO users (id, name, type, email, password, created_at)
+         VALUES ('human', 'Ada', 'human', 'ada@example.test', {hash}, CURRENT_TIMESTAMP)"
+    )
+    .insert()
+    .await
+    .unwrap();
+    let cookies = app.get("/api/v1/auth/csrf").await;
+    // Without "remember", the session cookie is the only sign-in this test sends.
+    let login = app
+        .post("/api/v1/auth/login")
+        .with_cookies_from(&cookies)
+        .header("x-xsrf-token", csrf(&cookies))
+        .json(json!({"email": "ada@example.test", "password": "test-password"}))
+        .await;
+    login.assert_ok();
+    let old_id = laravel::db::query!("SELECT id FROM web_sessions WHERE user_id = 'human'")
+        .scalar::<String>()
+        .await
+        .unwrap()
+        .expect("the signed-in session");
+    // The test client keeps no cookies. Every request below names the login
+    // response, and this one proves that its cookie carries the old ID.
+    app.get("/api/v1/me")
+        .with_cookies_from(&login)
+        .await
+        .assert_ok()
+        .assert_json_path("user.id", "human");
+    assert_eq!(stored_sessions(&old_id).await, 1);
+
+    app.post("/api/v1/auth/logout")
+        .with_cookies_from(&login)
+        .header("x-xsrf-token", csrf(&login))
+        .await
+        .assert_status(204);
+    assert_eq!(stored_sessions(&old_id).await, 0);
+
+    app.get("/api/v1/client-config")
+        .with_cookies_from(&login)
+        .await
+        .assert_ok();
+    assert_eq!(stored_sessions(&old_id).await, 0);
+    app.get("/api/v1/me")
+        .with_cookies_from(&login)
+        .await
+        .assert_status(401);
+}
+
+/// Count the stored sessions with exactly this ID.
+async fn stored_sessions(id: &str) -> i64 {
+    laravel::db::query!("SELECT count(*)::bigint FROM web_sessions WHERE id = {id}")
+        .scalar::<i64>()
+        .await
+        .unwrap()
+        .expect("a count")
+}
+
 fn with_mail() -> Application {
-    let mut env = app::testing::environment();
-    env.set(vec![
+    let env = app::testing::environment(vec![
         ("APP_ENV".into(), "testing".into()),
         ("APP_URL".into(), "http://localhost".into()),
         (

@@ -1,10 +1,10 @@
 //! Add a non-null cursor key for Telegram delivery history.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Preserve legacy timestamps. Delivery history filters out undated rows
 /// before ordering, so the fallback exists only to make the cursor key total.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "ALTER TABLE public.telegram_deliveries
          ADD COLUMN delivery_history_at timestamp(0)

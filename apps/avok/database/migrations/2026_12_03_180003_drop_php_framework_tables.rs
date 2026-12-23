@@ -1,11 +1,11 @@
 //! Remove retired PHP framework state after fresh install or adoption.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Drop only the framework tables replaced by Avok's configured stores or
 /// retired with Telescope. Keep the migration ledger and password resets,
 /// which Avok uses. Restrict drops so an unexpected dependency aborts safely.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "DROP TABLE public.cache, public.cache_locks, public.failed_jobs,
             public.job_batches, public.jobs, public.sessions, public.telescope_entries,

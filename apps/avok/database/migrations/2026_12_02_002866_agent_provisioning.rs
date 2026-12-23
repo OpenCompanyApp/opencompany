@@ -1,9 +1,9 @@
 //! Support the v1 profile field sizes and durable agent creation retry receipts.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Store receipts independently of agent deletion, scoped to the creator and workspace.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     for statement in [
         "ALTER TABLE public.users ALTER COLUMN current_task TYPE text,
                                  ALTER COLUMN sleeping_reason TYPE varchar(500)",

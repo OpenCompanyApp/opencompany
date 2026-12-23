@@ -1,12 +1,12 @@
 //! Give every workspace one folder its agents may write documents in.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// The composite key keeps the folder in its own workspace. Purging the folder
 /// clears the reference, which leaves agents with their explicit grants only.
 /// Existing workspaces get the folder in the name of their owner or, without
 /// one, of an administrator. A workspace without either is left as it is.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "ALTER TABLE public.workspaces ADD COLUMN shared_document_folder_id varchar(255);
          ALTER TABLE public.workspaces ADD CONSTRAINT workspaces_shared_document_folder

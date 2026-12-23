@@ -1,9 +1,9 @@
 //! Durable, encrypted device challenges bound to their issuer and workspace.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Install the attempt table without altering the installation token format.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "CREATE TABLE public.codex_device_attempts (
             id uuid PRIMARY KEY,

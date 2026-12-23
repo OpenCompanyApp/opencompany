@@ -1,10 +1,10 @@
 //! Link shared MCP definitions to the credential vault and store tool approvals.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Existing definitions have no pins. Credentials and pending attempts cascade
 /// from their connection when a definition is removed or reconfigured.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "ALTER TABLE public.mcp_servers
              ADD COLUMN tool_pins jsonb NOT NULL DEFAULT '{}'::jsonb,

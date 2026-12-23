@@ -1483,13 +1483,11 @@ mod loop_tests {
     async fn staged_table_write_allows_an_unrelated_workspace_write_before_commit() {
         use crate::support::ScratchDatabase;
         use app::domains::{events::EventLog, vfs::register_tools};
-        use laravel::db::sqlx;
 
         ScratchDatabase::run(|scratch| async move {
             let migration = scratch.migrate();
             assert!(migration.status.success(), "scratch migration failed");
-            let mut env = app::testing::environment();
-            env.set(vec![
+            let env = app::testing::environment(vec![
                 ("APP_ENV".into(), "testing".into()),
                 ("DATABASE_URL".into(), scratch.url().into()),
                 ("DB_WRITE_URL".into(), String::new()),
@@ -1503,16 +1501,16 @@ mod loop_tests {
                 let column = Uuid::new_v4();
                 let row = Uuid::new_v4();
                 let original = json!({column.to_string(): "original"});
-                sqlx::query("INSERT INTO data_tables (id, workspace_id, name) VALUES ($1, $2, 'Inventory')")
-                    .bind(table).bind(workspace).execute(&scratch.pool).await?;
-                sqlx::query("INSERT INTO data_table_columns (id, table_id, name, type) VALUES ($1, $2, 'Label', 'text')")
-                    .bind(column).bind(table).execute(&scratch.pool).await?;
-                sqlx::query("INSERT INTO data_table_rows (id, table_id, data) VALUES ($1, $2, $3::json)")
-                    .bind(row).bind(table).bind(original.to_string()).execute(&scratch.pool).await?;
+                scratch.connection.query("INSERT INTO data_tables (id, workspace_id, name) VALUES ($1, $2, 'Inventory')")
+                    .bind(table).bind(workspace).statement().await?;
+                scratch.connection.query("INSERT INTO data_table_columns (id, table_id, name, type) VALUES ($1, $2, 'Label', 'text')")
+                    .bind(column).bind(table).statement().await?;
+                scratch.connection.query("INSERT INTO data_table_rows (id, table_id, data) VALUES ($1, $2, $3::json)")
+                    .bind(row).bind(table).bind(original.to_string()).statement().await?;
 
                 let run = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
-                sqlx::query("UPDATE agent_runs SET on_behalf_of_user_id = 'runtime-human' WHERE id = $1 AND workspace_id = $2")
-                    .bind(run).bind(workspace).execute(&scratch.pool).await?;
+                scratch.connection.query("UPDATE agent_runs SET on_behalf_of_user_id = 'runtime-human' WHERE id = $1 AND workspace_id = $2")
+                    .bind(run).bind(workspace).statement().await?;
                 let Admission::Acquired(lease) = runtime::admit(&scope, run).await? else {
                     panic!("run admission");
                 };
@@ -1522,7 +1520,7 @@ mod loop_tests {
                 })?;
                 let mut registry = ToolRegistry::new(scope);
                 register_tools(&mut registry, EventLog::default(), key.clone())?;
-                registry.register(Arc::new(ConcurrentWriter { pool: scratch.pool.clone(), row, column }))?;
+                registry.register(Arc::new(ConcurrentWriter { connection: scratch.connection.clone(), row, column }))?;
                 let provider = ConflictProvider { row };
                 let runner = TurnLoop {
                     provider: &provider, tools: &registry, policy: &FakeGovernance,
@@ -1532,11 +1530,11 @@ mod loop_tests {
                 assert!(matches!(runner.execute(&scope, lease,
                     ChatRequest::new("fake-model", vec![Message::user("Stage a row edit.")]))
                     .await.map_err(failure)?, TurnOutcome::Ready(text) if text == "Done."));
-                let actual = sqlx::query_scalar::<_, String>("SELECT data::text FROM data_table_rows WHERE id = $1")
-                    .bind(row).fetch_one(&scratch.pool).await?;
+                let actual = scratch.connection.query("SELECT data::text FROM data_table_rows WHERE id = $1")
+                    .bind(row).scalar::<String>().await?.unwrap();
                 assert_eq!(serde_json::from_str::<Value>(&actual)?, json!({column.to_string(): "human edit"}));
-                let writes = sqlx::query_scalar::<_, i64>("SELECT count(*) FROM change_records WHERE run_id = $1")
-                    .bind(run).fetch_one(&scratch.pool).await?;
+                let writes = scratch.connection.query("SELECT count(*) FROM change_records WHERE run_id = $1")
+                    .bind(run).scalar::<i64>().await?.unwrap();
                 assert_eq!(writes, 0);
                 Ok(())
             }).await.expect("run in scratch workspace");
@@ -1546,7 +1544,7 @@ mod loop_tests {
     /// The shell waits for the separate connection's commit while its row
     /// already has a draft. A workspace lock across execution would time out.
     struct ConcurrentWriter {
-        pool: laravel::db::sqlx::PgPool,
+        connection: laravel::db::Connection,
         row: Uuid,
         column: Uuid,
     }
@@ -1568,19 +1566,20 @@ mod loop_tests {
         }
 
         async fn execute(&self, context: &ToolContext<'_>, _: Value) -> laravel::Result<Value> {
-            use laravel::db::sqlx;
             let workspace = context.scope.id();
             tokio::time::timeout(std::time::Duration::from_secs(3), async {
-                sqlx::query("UPDATE workspaces SET name = 'concurrent write' WHERE id = $1")
+                self.connection
+                    .query("UPDATE workspaces SET name = 'concurrent write' WHERE id = $1")
                     .bind(workspace)
-                    .execute(&self.pool)
+                    .statement()
                     .await?;
-                sqlx::query("UPDATE data_table_rows SET data = $1::json WHERE id = $2")
+                self.connection
+                    .query("UPDATE data_table_rows SET data = $1::json WHERE id = $2")
                     .bind(json!({self.column.to_string(): "human edit"}).to_string())
                     .bind(self.row)
-                    .execute(&self.pool)
+                    .statement()
                     .await?;
-                Ok::<_, sqlx::Error>(())
+                Ok::<_, laravel::Error>(())
             })
             .await
             .expect("an unrelated workspace write must commit before the shell ends")?;

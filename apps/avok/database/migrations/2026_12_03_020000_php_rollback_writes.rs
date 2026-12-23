@@ -1,10 +1,10 @@
 //! Keep the unchanged PHP write paths usable during the rollback window.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Install the compatibility writes without altering the frozen migrations.
 /// Database constraints continue to validate the results of the triggers.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         r#"
         CREATE FUNCTION public.allocate_php_workspace_event_position() RETURNS trigger

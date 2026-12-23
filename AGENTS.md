@@ -18,10 +18,12 @@
 ## Rust workspace
 
 - `apps/avok` is the Laravel application. `crates/*` are framework-free libraries. Use the toolchain pinned in `rust-toolchain.toml`, Rust 1.99 as the minimum, edition 2024, and AGPL-3.0-only. Inherit the workspace package fields and
-  lints. Pin Laravel for Rust and its directly imported core crate exactly to 0.1.4 in the workspace.
-  Framework upgrades get a dedicated PR, an UPGRADE.md review and the full suite. Keep one reqwest
-  0.13 and one sqlx 0.9. The framework enables `serde_json/arbitrary_precision` throughout the graph.
-  Test JSON parsing crates with their normal features and with that feature.
+  lints. Pin Laravel for Rust and its directly imported core crate exactly to 0.5.0 in the workspace.
+  Framework upgrades get a dedicated PR, a review of the guide in the crate's `docs/upgrade.md` and
+  the full suite. Keep one reqwest 0.13, one rustls 0.23 and one tokio-postgres 0.7, the driver
+  inside the framework, and no sqlx. `apps/avok` enables `serde_json/arbitrary_precision` for the
+  application graph, and exact decimals in the API depend on it. Test JSON parsing crates with
+  their normal features and with that feature.
 - `src/app.rs` assembles the application. Put HTTP adapters in `src/http/handlers`, middleware in
   `src/http/middleware`, domain services in `src/domains`, persistence in `src/models`, typed config
   in `src/config`, and commands and schedules in `src/console`. The SPA lives in `clients/web`.
@@ -54,6 +56,13 @@
   from generated model methods. Keep global access in `models/global_tables.rs`,
   with a reason and a fixed operation for each reviewed table. Migrations and test fixture setup
   may use raw SQL. Copy the two-workspace test pattern in `tests/workspace_scope.rs` for new repositories.
+- Laravel repeats a query once when the connection drops outside a transaction, writes included.
+  Run a write there only when a second execution has the same effect: an insert with an explicit
+  key, a plain set by key, or a delete. Put counters, claims and inserts with a generated key in a
+  transaction, which is never repeated.
+- Laravel sends String, JSON, vector and ULID parameters without a type, so PostgreSQL infers it.
+  Add a cast such as `$1::text` where raw SQL gives no hint, for example in `jsonb_build_object`
+  or a lone `$1 IS NULL`.
 
 In `models/workspaces/`, a disk declares its owner through the generated typed column.
 
@@ -139,10 +148,12 @@ same PostgreSQL event log. To forward volatile updates between processes, config
 
 ## Worker and test stacks
 
-- Laravel Rust 0.1.4 builds its own Tokio runtime inside `Application::run`. Avok starts with
-  a `RUST_MIN_STACK` floor of 8 MiB before the framework starts its workers. The binary applies
-  the same floor to HTTP, queue and scheduler commands and preserves higher operator settings.
-  On Unix it uses process replacement so supervisors retain their normal signal handling.
+- Laravel for Rust builds its own Tokio runtime inside `Application::run` and has no setting for
+  the worker stack. Avok starts with a `RUST_MIN_STACK` floor of 8 MiB before the framework starts
+  its workers. The binary applies the same floor to HTTP, queue and scheduler commands and
+  preserves higher operator settings. On Unix it uses process replacement so supervisors retain
+  their normal signal handling. The floor is still needed with 0.5.0: debug builds of the calendar
+  feed requests overflow the default 2 MiB stack.
 - `.cargo/config.toml` and Rust CI set `RUST_MIN_STACK=8388608` for test threads. Framework
   request and database wrappers can copy large future states in debug builds. Continue boxing
   large futures at the source, particularly when passing storage work into a transaction.

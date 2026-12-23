@@ -9,7 +9,7 @@ publish.workspace = true
 repository.workspace = true
 
 [dependencies]
-# One time crate in the tree: laravel-rust 0.1.4 also builds on jiff. The bundled
+# One time crate in the tree: laravel-rust also builds on jiff. The bundled
 # tzdb keeps results identical on every host (CI, containers) instead of
 # depending on the operator's /usr/share/zoneinfo release.
 jiff = { version = "1.0.0", features = ["tzdb-bundle-always"] }

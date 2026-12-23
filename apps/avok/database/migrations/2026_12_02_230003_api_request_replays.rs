@@ -1,9 +1,9 @@
 //! Receipt storage for retryable v1 commands.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Receipts identify the tenant even when the route has no tenant-owned result.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "CREATE TABLE public.api_request_replays (
             id varchar(64) PRIMARY KEY,

@@ -1,10 +1,10 @@
 //! Queue metadata for the Telegram receipt inbox and delivery outbox.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Existing PHP receipts and deliveries retain their original states. Queue
 /// workers select only rows with a due time assigned by Avok.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "ALTER TABLE public.telegram_update_receipts
              ADD COLUMN avok_event json,

@@ -1,10 +1,10 @@
 //! Link uploads to workspace Files, retaining read support for PHP attachments.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// New files are private to the placement's document policy. Existing
 /// attachments have no File link and keep their original, scoped disk path.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "ALTER TABLE public.workspace_files
             ADD COLUMN document_attachment_only boolean NOT NULL DEFAULT false;

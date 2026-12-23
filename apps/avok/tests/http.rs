@@ -11,6 +11,10 @@ async fn health_and_api_misses_use_their_own_response_contracts(app: Application
         .await
         .assert_status(404)
         .assert_json(json!({"message": "Not found.", "code": "not_found"}));
+    app.post("/api/v1/workspaces/missing/disks")
+        .await
+        .assert_status(404)
+        .assert_json(json!({"message": "Not found.", "code": "not_found"}));
     app.get("/api/v1/client-config")
         .await
         .assert_ok()
@@ -76,10 +80,9 @@ async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
 
     // Exercise the configured prefix on a disposable directory with only built
     // asset fixtures. Nothing should serve the SPA shell for missing API or asset paths.
-    let mut env = app::testing::environment();
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spa");
     // Laravel skips host checks in local and testing environments.
-    env.set(vec![
+    let env = app::testing::environment(vec![
         ("APP_ENV".into(), "staging".into()),
         ("APP_URL".into(), "http://localhost".into()),
         ("SESSION_DRIVER".into(), "memory".into()),
@@ -169,9 +172,8 @@ async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
 
 #[tokio::test]
 async fn the_root_spa_serves_bookmark_redirects_and_avatar_assets() {
-    let mut env = app::testing::environment();
     let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spa");
-    env.set(vec![
+    let env = app::testing::environment(vec![
         ("APP_ENV".into(), "testing".into()),
         (
             "DATABASE_URL".into(),

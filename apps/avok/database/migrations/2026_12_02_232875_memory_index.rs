@@ -1,10 +1,10 @@
 //! Evolve PHP's memory index for lexical-only rows and workspace-scoped cache keys.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Keep legacy vectors in place until reindex. The source fingerprint and
 /// embedding space protect reads from obsolete document or provider content.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "ALTER TABLE public.document_chunks
             ALTER COLUMN embedding DROP NOT NULL,

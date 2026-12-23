@@ -1,10 +1,10 @@
 //! Enforce scope on cascading document and comment hierarchies.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// A descendant reached through a cascade must belong to the same workspace
 /// or document as its parent. Validate inherited rows before enabling purge.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         "ALTER TABLE public.documents
             ADD CONSTRAINT documents_workspace_key UNIQUE (workspace_id, id);

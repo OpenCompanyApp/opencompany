@@ -1,10 +1,10 @@
 //! Reconcile schema differences left by the two original installation paths.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Use the same Work read indexes and reference rules on both paths.
 /// Preserve legacy replay bodies, staged uploads, and historical purge links.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         r#"
         CREATE TABLE IF NOT EXISTS public.work_request_replays (

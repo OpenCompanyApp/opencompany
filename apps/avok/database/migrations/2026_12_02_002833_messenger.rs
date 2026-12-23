@@ -1,10 +1,10 @@
 //! Add durable chat ownership, trash and File-backed attachment references.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 /// Backfill the adopted PHP rows before enforcing same-workspace references.
 /// The historical attachment table remains available for rollback and audit.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.query(
         r#"
         ALTER TABLE public.channels ADD UNIQUE (id, workspace_id);

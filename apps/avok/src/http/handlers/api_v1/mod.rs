@@ -14,11 +14,6 @@ mod replay;
 pub(crate) mod telegram_mini_app;
 pub(crate) mod workspace_admin;
 
-/// Render a generic 404 regardless of whether a missing path resembles a
-/// workspace resource path.
-pub(crate) async fn not_found() -> laravel::Result<()> {
-    Err(laravel::abort(404))
-}
 pub mod auth;
 pub mod invitations;
 pub mod me;
