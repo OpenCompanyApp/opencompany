@@ -35,8 +35,7 @@ observe cancellation at the next checkpoint. Input bytes are counted across regi
 files and input batches. The memory ceiling covers DataFusion's reservation pool and
 accounted buffers, including retained batches and decoder expansion estimates. Process
 isolation is the boundary for overall RSS and for forcibly stopping synchronous file
-decoders. In Avok, execute queries over untrusted file bytes inside the rewrite's file
-worker boundary. The application also owns concurrency limits and any allocations made by a
+decoders. Avok runs queries over untrusted file bytes in its sandboxed worker process. The application also owns concurrency limits and any allocations made by a
 source producer before it hands a batch to this crate.
 
 `QueryResult` exposes the typed Arrow results and a row-limit notice if an additional
@@ -47,6 +46,6 @@ labels survive. Booleans and finite numbers use JSON primitives. Dates, timestam
 decimals and complex Arrow display values use strings. SQL null is JSON null, an empty
 CSV field, or `NULL` in the display table.
 
-Avok owns the `sql` command registration, `app.sql` binding and any write into a Table
-through a governed change set. The VFS shell crate provides the command argument and
+Avok owns the `sql` command registration and any write into a Table through a governed
+change set. Scripts reach the engine by running `sql` through `app.vfs.shell`. The VFS shell crate provides the command argument and
 output adapters for that registration.

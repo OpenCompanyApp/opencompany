@@ -47,8 +47,7 @@ URL, the authenticated workspace ID and the
 [OpenCompany stream v1 contract](../../docs/architecture/realtime-stream-protocol.md).
 It prefers WebSocket and falls back to SSE when a WebSocket cannot open.
 SSE uses serial command POSTs with the API's XSRF header. The browser uses
-same-origin session cookies for both modes. Native bearer authentication
-will need a header-capable stream opener.
+same-origin session cookies for both modes.
 
 Each durable subscription resumes from its last applied cursor, replays
 through the new fence, then releases buffered live events. Ephemeral
@@ -61,10 +60,10 @@ protocol fixtures with fake WebSocket, EventSource and replay responses.
 Create `src/areas/<area>/index.ts` and export `nav` and `routes`. The router mounts
 each route as a child of `/w/:ws`, so use relative paths and use named
 `components: { default, context }` when a route has a context pane. Export
-`nav` items with an ID, label, icon, section and a named destination. Reuse an
-unique ID and reference the corresponding Vue Router route by name.
+`nav` items with a unique ID, label, icon, section and the name of the Vue Router
+route they open.
 
-Use the ported wrappers in `src/components/shared/` for area pages.
+Use the wrappers in `src/components/shared/` for area pages.
 
 - Actions and input: Button, Checkbox, Input, SearchInput, Select
 - Menus and overlays: ConfirmDialog, ContextMenu, DropdownMenu, Modal, Popover, Slideover, Tooltip
@@ -118,4 +117,4 @@ the URL when the user switches objects. Use the bare area URL for its default vi
 Use the router's resolved href in the browser and `SpaLinks` on the server so
 generated links follow the installation's base path.
 
-See the [producer and destination inventory](../../docs/architecture/spa-deep-link-audit.md).
+See the [producer and destination inventory](../../docs/architecture/deep-links.md).

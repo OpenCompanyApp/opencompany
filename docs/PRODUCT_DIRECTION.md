@@ -10,9 +10,7 @@ hosted included). The product name **Avok** (replacing OpenCompany) was locked t
 Supersedes: earlier positioning ("A Company in a Box", "Slack/Discord where half the team is AI",
 the Reader-first modular company OS, the AI app builder framing) and the earlier integration and
 automation plans, wherever they conflict with this document.
-Evidence: [Agent landscape report (2026-11)](research/2026-11-agent-landscape.md), the
-[Grok Bot investigation (2026-08)](architecture/grok-bot-opencompany-investigation-2026-08-17.md) and the
-[integration strategy research](planning/integration-strategy-2026-11.md).
+The research behind it is kept outside this repository.
 
 This document owns *what OpenCompany is becoming and in what order*. It makes no implementation
 claims. What exists today is in [Current State](CURRENT_STATE.md). Engineering priority and open
@@ -122,7 +120,7 @@ the summary, under one set of rules. The desktop app is native and quiet, and fo
 - **Computers come from providers.** OpenCompany defines a `ComputerProvider` contract: create,
   start, stop, snapshot, fork, exec, files, browser, screen stream and ports. It is shaped on
   Bowerbird's public Workspace API `v1alpha`; browser and screen stream are
-  OpenCompany extensions. See the [computer contract](architecture/computer-provider-contract.md).
+  OpenCompany extensions. See the [computer contract](planning/computer-provider-contract.md).
 - **Provider order:**
   1. Local Docker or Firecracker on the self-hosted machine (self-host default).
   2. [boat](https://boat.dev) as the first hosted partner (EU regions).
@@ -202,8 +200,8 @@ the summary, under one set of rules. The desktop app is native and quiet, and fo
   live staged edits in the agent's color, then review per cell, row or all, then apply. "Revert this
   run" undoes a run at any time, and human edits always win. Docs use collaborative suggestion mode.
   Full design: [UI structure and agent editing](planning/ui-structure-and-agent-editing.md).
-- **A new client.** The messenger is a new Vue 3 + Reka UI single-page app with a token-based design
-  system. Old Inertia pages are deleted as the new client reaches parity.
+- **A new client.** The messenger is a Vue 3 + Reka UI single-page app with a token-based design
+  system, in `clients/web`. It has replaced the old Inertia pages.
 - **Approval cards** state what will happen, why, and where the request came from. They can be
   answered with one tap on web, mobile and Telegram.
 - **API-first now** (decided 2026-11-02; previously "planned, likely soon"):
@@ -212,12 +210,11 @@ the summary, under one set of rules. The desktop app is native and quiet, and fo
     notifications.
   - Web, mobile and desktop apps share one backend. Telegram and other channels stay server-side
     adapters.
-  - Inertia is frozen: no new Inertia pages or page props.
   - **Client and backend stack** (decided 2026-11-09; desktop and mobile changed 2026-12-22):
-    - `/api/v1` is spec-first: the OpenAPI document is the contract, and new clients use a
-      TypeScript client generated from it, which replaces Wayfinder for them over time.
-    - The realtime stream has its own contract (cursors and resume) and is not tied to Reverb, so
-      the gateway behind it can change.
+    - `/api/v1` is spec-first: the OpenAPI document is the contract, and clients use code
+      generated from it.
+    - The realtime stream has its own contract (cursors and resume), so the gateway behind it can
+      change.
     - **Desktop is a native Rune app** (Rust, GPU-drawn), replacing the earlier Electron plan. The
       Vue SPA stays the complete client for browsers. Full design:
       [Native clients](planning/native-client.md).
@@ -226,12 +223,9 @@ the summary, under one set of rules. The desktop app is native and quiet, and fo
     - A shared Rust client core on the `oc-api` crate (sync, stream, offline cache, auth,
       approvals) serves `oc`, desktop and mobile. It contains no UI code.
     - The server stays authoritative. Clients hold a cache, and one app can connect to several servers.
-    - Later, a Rust backend gradually replaces PHP behind the unchanged `/api/v1` contract, one
-      piece at a time; no big-bang rewrite. Phase 0 writes governance conformance vectors that
-      both implementations must pass.
-
-    Implementation note (GIN-2889, 2026-12-03): Avok on Laravel for Rust now serves
-    the versioned API following the [backend cutover](planning/laravel-rust-rewrite.md#cutover).
+    - The backend is Avok, written in Rust on Laravel for Rust. It replaced the PHP application on
+      2026-12-03 behind the same `/api/v1` contract. Language-neutral governance vectors pin its
+      policy decisions.
   - Still open: whether the web client leaves this repository.
 - **Telegram** is the first external surface. Slack, X and others are later entry points into the
   same conversations.
@@ -545,8 +539,8 @@ Connections ──produce──▶ Events ──match──▶ Triggers ──st
   broker. One generic OAuth broker serves them all, with client registration in this order: CIMD,
   then DCR, then admin-entered client credentials.
 - **Connection tiers:**
-  - **Tier 1, deep connectors.** Native, few, high quality, app-owned under
-    `app/Domain/Connections/`.
+  - **Tier 1, deep connectors.** Native, few, high quality, app-owned, in
+    the application's own domains.
     - **Storage mounts:** Google Drive and OneDrive/SharePoint first, then Dropbox, Box, S3/R2,
       WebDAV and SFTP. Files are indexed and fetched lazily into Files and the VFS. Writes go
       through the VFS write path with revision checks. Effective access is the intersection of the
@@ -555,7 +549,7 @@ Connections ──produce──▶ Events ──match──▶ Triggers ──st
     - **Calendars:** Google, Microsoft and CalDAV.
     - **Later:** Notion/Confluence import and Git repositories.
   - **Tier 2, generic:**
-    - a rebuilt MCP client on `laravel/mcp` (MCP 2026-07-28, OAuth 2.1, pinned tool definitions
+    - an app-owned MCP client (MCP 2026-07-28, OAuth 2.1, pinned tool definitions
       that need re-approval when they change, server hints treated as hints only);
     - API manifests: an OpenAPI subset exposed as search-and-execute tools;
     - SKILL.md skills, and plugin import for Agent Plugins 1.0 and Claude plugin bundles (skills
@@ -737,7 +731,7 @@ OpenCompany has no users yet, so it breaks compatibility freely:
   including those in the mruby plan.
 - **Behaviour modes deleted** in favour of the policy model (pillar 5): presets, gating by
   reversibility, and an autonomy slider that only writes scoped grants.
-- **API-first now.** Inertia is frozen. Workload and the old Dashboard are deleted, and Lists folds
+- **API-first now.** The Inertia pages are gone. Workload and the old Dashboard are deleted, and Lists folds
   into Issues.
 - **Branches cleaned up.** After the Phase 0 work lands, it becomes `main`. The old `main` is tagged
   for history, and the QuickJS, mruby and Lua branches are deleted. Remote deletions and archiving
@@ -764,16 +758,16 @@ Phases may overlap. Phase 0 security work always takes priority over new surface
 | Earlier direction | Disposition |
 |---|---|
 | "A Company in a Box", "Inspired by OpenClaw" website messaging | Replaced by the one-sentence decision above |
-| Reader-first modular company OS and Allbase lab ([plan](planning/modular-platform-and-allbase-lab.md)) | Replaced by add-on apps built only from core primitives (pillar 7). Reader is not the first product; Mail, Calendar and CRM are the first apps |
-| AI app builder positioning ([market research](market/ai-app-builder-market-research-2026-05-25.md)) | Not the product. Artifacts are a core primitive bound to governed workspace data, not a standalone app builder |
+| Reader-first modular company OS and Allbase lab | Replaced by add-on apps built only from core primitives (pillar 7). Reader is not the first product; Mail, Calendar and CRM are the first apps |
+| AI app builder positioning | Not the product. Artifacts are a core primitive bound to governed workspace data, not a standalone app builder |
 | Lua scripting and the QuickJS branch | Retired. mruby is the only Code Mode runtime |
 | Embedded Chromium browser in the app | Replaced by the browser on the agent's computer. The desktop app may embed a web engine only to show artifacts ([Native clients](planning/native-client.md#content-and-artifacts)) |
 | Positioning against Zapier, n8n, Make and Activepieces | Secondary. Primary competitors are Grok Bot and its clones, Paperclip, Multica and Plane agents. Activepieces is an optional connector |
-| Per-package PHP integrations ([integrations](planning/integrations.md), [integration refactor](planning/integration-refactor.md)) | Deleted. Replaced by deep connectors plus generic MCP, API manifests and skills (pillar 9) |
-| Automations and visual programming ([research](planning/visual-programming-research.md)) | Replaced by Routines authored in chat; no flow builder |
-| Bowerbird owning triggers and durable execution ([integration doc](architecture/bowerbird-durable-automation-integration.md)) | Superseded. OpenCompany owns events and routines natively. Bowerbird is a computer provider, and optionally later an executor for heavy pipeline routines behind the routine contract |
+| Per-package PHP integrations | Deleted. Replaced by deep connectors plus generic MCP, API manifests and skills (pillar 9) |
+| Automations and visual programming | Replaced by Routines authored in chat; no flow builder |
+| Bowerbird owning triggers and durable execution | Superseded. OpenCompany owns events and routines natively. Bowerbird is a computer provider, and optionally later an executor for heavy pipeline routines behind the routine contract |
 | Agent behaviour modes (autonomous, supervised, strict) | Deleted. Replaced by the policy model with presets, gating by reversibility, and a per-agent autonomy slider that writes scoped grants (pillar 5) |
-| Inertia pages as the UI architecture | Frozen. API-first clients |
+| Inertia pages as the UI architecture | Replaced by API-first clients |
 | Electron desktop and Capacitor mobile (2026-11-09) | Replaced on 2026-12-22 by native clients on a shared Rust core, with Rune on the desktop ([Native clients](planning/native-client.md)) |
 
 ## Non-goals

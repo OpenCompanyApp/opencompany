@@ -1,8 +1,6 @@
 # OpenCompany Trademark and Compatibility Policy
 
-Status: Interim policy prepared for the prospective AGPL-3.0-only release; legal review is required before
-publication.
-Last verified: 2026-09-01.
+Status: interim policy. Legal review is still open.
 
 The OpenCompany software license grants copyright and patent permissions subject to its terms. It
 does not grant a general license to the OpenCompany names, logos, product identity, domains, or

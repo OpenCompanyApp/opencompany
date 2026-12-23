@@ -1,8 +1,7 @@
 # OpenCompany and Bowerbird: the boundary
 
-Status: **Accepted** (owner, 2026-11-02). Nothing here is implemented. Binding summary:
-[Product Direction](../PRODUCT_DIRECTION.md), "Relationship to Bowerbird". This page uses public
-Bowerbird information only; see [bowerbird.si](https://bowerbird.si).
+Status: accepted. The shared mruby engine is in use today; the other three paths are planned. The binding
+summary is in the [Product Direction](../PRODUCT_DIRECTION.md), "Relationship to Bowerbird".
 
 [Bowerbird](https://bowerbird.si) is a sister product: a durable execution and CI/CD engine with
 hosted runners and agent sandboxes. OpenCompany and Bowerbird are separate products that work well
@@ -14,8 +13,6 @@ together. Neither depends on the other.
   surface (messenger, Home, approval cards).
 - **Bowerbird owns software delivery and heavy, durable pipelines:** CI/CD, builds, and long,
   reproducible runs with evidence.
-- This supersedes older docs that gave Bowerbird ownership of OpenCompany's triggers and workflows
-  ([earlier integration doc](../architecture/bowerbird-durable-automation-integration.md)).
 
 ## The only ways the products meet
 
@@ -23,7 +20,7 @@ OpenCompany reaches Bowerbird through these four paths and no others:
 
 1. **The `ComputerProvider` driver.** Bowerbird agent sandboxes are one computer provider among
    several, implemented directly on Bowerbird's public Workspace API `v1alpha`
-   ([computer contract](../architecture/computer-provider-contract.md)). OpenCompany is a reference
+   ([computer contract](computer-provider-contract.md)). OpenCompany is a reference
    consumer of that API, runs its conformance and agent-experience suites, and proposes `browser`,
    `screen` and `desktop_stream` as an optional capability. The driver follows once Bowerbird's
    agent sandboxes launch; boat and local providers ship first.

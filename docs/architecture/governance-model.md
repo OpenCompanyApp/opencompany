@@ -1,12 +1,11 @@
 # Governance Model
 
-Status: Design — planned (Phases 0–4). No implementation claims beyond those marked "exists today".
-Verified: 2026-11-02 against docs/PRODUCT_DIRECTION.md (pillar 5 as locked in commit 5127548); current-state statements checked against docs/CURRENT_STATE.md and docs/ROADMAP.md.
-Owner doc: [Product Direction](../PRODUCT_DIRECTION.md).
+Status: accepted design, partly built. [What exists today](#what-exists-today) lists the built part.
+Everything else on this page is planned.
 
 Company governance is OpenCompany's moat
 ([pillar 5](../PRODUCT_DIRECTION.md#5-company-governance-is-the-moat-one-engine-three-presets-gated-by-reversibility)).
-It must feel like Grok Bot for a solo user and scale to large or regulated teams. The design is **one
+It must feel light for a solo user and scale to large or regulated teams. The design is **one
 policy engine with three presets on top**, gating actions **by reversibility, not by "write"**. This
 document is the full model behind pillar 5: who may do what, who may allow what, what nobody may
 allow, what it may cost, and how every answer is recorded. Phase 3 exit: *an admin can answer "who
@@ -24,16 +23,32 @@ Related designs:
 - [Artifacts and Forms](../planning/artifacts-and-forms.md) (pillar 7): the publishing ladder,
   visitor identities, published queries, mruby endpoints, the AI bridge and the form submission
   pipeline governed here.
-- [Computer Provider Contract](computer-provider-contract.md) (pillar 2): computer actions, takeover,
+- [Computer Provider Contract](../planning/computer-provider-contract.md) (pillar 2): computer actions, takeover,
   egress and per-agent computer attachment.
 - [Messenger UI](../planning/messenger-ui.md) and [API-first client split](api-first-client-split.md)
   (pillar 4): approval cards, budget pauses, takeovers and Home are API resources and realtime events.
 - [Agent-native work apps](../planning/agent-native-work-apps.md): record-change events, which are
   triggers and never consent.
-- [Agent Run Queue Control Plane](agent-run-queue-control-plane.md): the run records every chat and
-  routine run executes on.
-- [VFS Runtime Reference](../tools/vfs.md) and the
-  [VFS agent-friendliness audit (2026-11)](vfs-agent-friendliness-audit-2026-11.md) (pillar 3).
+- [Agent runtime](agent-runtime.md): the run records every chat and routine run executes on.
+
+## What exists today
+
+| Area | Built |
+|---|---|
+| Engine | `crates/authz` decides without I/O from facts the application loads. Shared [test vectors](../../tests/conformance/authorization/README.md) pin the decisions |
+| Roles | Owner, admin, approver, member and viewer, with fixed capabilities. They can be assigned through the API; there is no settings screen yet |
+| Presets | Personal, Team and Company set the default gate per action class. The preset is an API setting without a screen |
+| Tool calls | Explicit deny, floor, the human the agent acts for, the trigger rule, scoped grants, agent rules and then the preset, in that order |
+| Exceptions | Once, this run, this task, until a time, or always, for the exact same call. "Always" is not offered for purge, exposure or structural actions |
+| Approvals | An agent never approves and nobody approves their own request. Company needs two approvers for purge, spend and exposure. A rejection resolves the approval at once |
+| Change sets | Agent edits through the VFS and Code Mode are staged, applied together and can be reverted per run. A later human edit wins |
+| Trash | Files, tables and routines have trash, restore and purge under the preset |
+| Audit | A hash-chained authorization ledger, readable with `audit.read`, and the workspace event log |
+| MCP | Tool definitions are pinned, and a change needs approval again. Server hints are ignored |
+
+Not built yet: Spaces, field-level rules, taint tracking, learned exceptions, batched review, the autonomy
+slider, budgets, the workspace kill switch, a Governance area in Admin, published surfaces, connected hosts,
+agent computers and outside agents.
 
 ## Principles
 
@@ -54,9 +69,6 @@ Related designs:
 8. **Everything leaves a receipt** in the one workspace event log.
 9. **Security is never paywalled.** All presets and all governance features ship in the AGPL
    self-hosted product.
-
-Industry evidence is in the
-[agent landscape report](../research/2026-11-agent-landscape.md#converged-design-patterns-across-all-vendors).
 
 ## Always-on invariants
 
@@ -92,7 +104,7 @@ can relax them.
 
 | | Personal | Team | Company |
 |---|---|---|---|
-| Who | Solo user, Grok Bot style | About 2–50 people | Larger or regulated teams |
+| Who | Solo user | About 2–50 people | Larger or regulated teams |
 | Roles | Owner only | Owner, Admin, Member | Owner, Admin, Member; custom roles later |
 | Approvers | The owner is the only approver | Each agent's manager is its default approver; admins too | Approver policies; two approvers on high-risk classes |
 | Permissions | Owner sees everything; private items | Spaces carry permissions | Spaces carry permissions; per-Space policies |
@@ -110,7 +122,7 @@ can relax them.
 
 ### Humans
 
-Fixed roles (ROADMAP P0 #1) per preset as above; custom roles later. Capabilities are named so
+Fixed roles per preset as above; custom roles later. Capabilities are named so
 policies and the audit can refer to them, for example `approval.resolve` (optionally per action
 class), `exception.grant`, `agent.manage`, `agent.computer.attach`, `computer.takeover`,
 `connection.share`, `budget.raise`, `policy.edit`, `structure.approve`, `trash.purge`, `app.install`,
@@ -160,8 +172,8 @@ Simple on purpose, with no Notion-style ACL soup:
 
 - **Space-level access.** Access is granted per Space. Private Spaces and personal items exist.
 - **Guest sharing** of a single object is the one explicit exception to Space-level access.
-- **No per-document ACLs.** Today's stored document permission rows (ROADMAP P0 #3) must still be
-  enforced until they are migrated to Space-level permissions; no new per-object ACLs are designed.
+- **No per-document ACLs.** Stored document sharing rows are enforced until Spaces replace them; no new
+  per-object ACLs are designed.
 - **Agents join Spaces like teammates.** "Add Ada to Sales" is the whole data-access model.
   Connections and computers are granted per agent on top.
 - **Effective access** for an agent action:
@@ -220,7 +232,7 @@ Simple on purpose, with no Notion-style ACL soup:
 14. **Preset resolution.** For anything not settled above, the preset supplies the default gate for
     the action's reversibility class: allow, ask, propose (change-set review) or ask two approvers.
     Defaults only; they never override steps 1–13.
-14a. **Field-level approval rules** (business rules; locked 2026-11-02). The engine evaluates them
+14a. **Field-level approval rules** (business rules). The engine evaluates them
     together with the approval requirement, after every boundary, floor, access and budget step.
     Rules come from app manifests (`approval_rules`) and from Table settings, for example
     "discount > 20% needs the sales lead". The final gate is the **strictest** of the step 14
@@ -228,15 +240,12 @@ Simple on purpose, with no Notion-style ACL soup:
     the reverse. Rules apply to humans and agents alike. See
     [Field-level approval rules](#field-level-approval-rules-business-rules).
 15. **Execution-time recheck.** On approved execution, change-set apply or replay, steps 1–11 and
-    14a run again against current state (today only the tool permission is rechecked).
-
-This replaces the order in today's `OpenCompanyPermissionEvaluator` (workspace boundary → integration
-enablement → session grant → tool permission → approval requirement) and its behaviour-mode step.
+    14a run again against current state.
 
 ## Field-level approval rules (business rules)
 
-Locked 2026-11-02 ([Product Direction](../PRODUCT_DIRECTION.md) pillars 5 and 7; story 14 in
-[example flows](../planning/example-flows.md)).
+See [Product Direction](../PRODUCT_DIRECTION.md) pillars 5 and 7, and story 14 in
+[example flows](../planning/example-flows.md).
 
 - **What they are.** Declarative rules on record fields that turn a matching edit into a proposal
   routed to a named approver role. Examples: "discount > 20% needs the sales lead", "amount >
@@ -264,8 +273,7 @@ Locked 2026-11-02 ([Product Direction](../PRODUCT_DIRECTION.md) pillars 5 and 7;
 
 ## Action classes and default gates
 
-Gating is by **reversibility**. This replaces the earlier rule that all writes need approval by
-default. The table matches pillar 5; "proposal" means a change-set or plan card that a human reviews.
+Gating is by **reversibility**. The table matches pillar 5; "proposal" means a change-set or plan card that a human reviews.
 
 | Class | Examples | Personal | Team | Company |
 |---|---|---|---|---|
@@ -465,8 +473,7 @@ Artifacts are the only code-bearing primitive; forms are a view type on any Tabl
   a governance change that benefits their own capabilities. In Personal the owner necessarily approves
   their own agents' requests; that is "ask before sending", not self-approval. In Company, the second
   approver must differ from the human who initiated the run.
-- **Interim (Phase 1).** Before approver policies exist, only workspace admins or the human who started
-  the conversation may answer, never the requesting agent (Product Direction open question, proposed).
+- **Until approver policies exist,** a workspace owner, admin or approver other than the requester answers.
 - **Capability check at answer time,** atomically with the existing pending → resolved claim.
 - **Expiry** is a denial. **Circuit breaker:** repeated denials in one run pause it and notify the
   manager.
@@ -487,8 +494,6 @@ Artifacts are the only code-bearing primitive; forms are a view type on any Tabl
 - **Per-agent autonomy slider: Ask first · Balanced · Autopilot.**
   - Each position is a **named bundle of scoped exceptions** written into the policy engine, capped by
     the preset and the floor. Moving the slider changes grants; it never bypasses the engine.
-  - This is **not** the deleted behaviour modes (`autonomous`/`supervised`/`strict`), which bypassed
-    policy.
   - New agents start at **Balanced**. The activity view suggests promotions based on approval history.
   - Moving the slider is a `governance` action by the agent's manager or an admin (the owner in
     Personal), recorded as an event. An agent cannot move its own slider (floor).
@@ -518,7 +523,7 @@ approval cards or secure forms.
 ## Connections, OAuth and the credential broker
 
 Detailed in [Connections, Events and Routines](../planning/connections-events-routines.md#1-connections)
-and the [catalog](../planning/agent-primitives-catalog.md#1-credentials-and-identity).
+and the [catalog](../planning/agent-primitives-catalog.md#credentials-and-identity).
 
 - **Vault** (Phase 0 schema): per-workspace, personal and shared entries, each granted to specific
   agents. Connection secrets, MCP OAuth tokens, API-manifest keys, provider keys and plugin
@@ -538,8 +543,7 @@ and the [catalog](../planning/agent-primitives-catalog.md#1-credentials-and-iden
 
 - **Pinned MCP tool definitions** (invariant). A changed definition is disabled until re-approved.
   Company requires MCP servers to be on an admin-approved allowlist; adding a server is `exposure_widening`.
-- **MCP isolation:** per-workspace registration at request or job time; `WebRequestGuard` with redirect
-  and size limits; stdio servers only on an agent's computer or a sidecar.
+- **MCP isolation:** servers are registered per workspace, and calls go through the outbound network policy; stdio servers only on an agent's computer or a sidecar.
 - **API manifests:** non-GET operations are `external_send` by default; base URLs are SSRF-guarded.
 - **Skills and plugins:** scanned; approval bound to the content digest; no automatic install from
   public registries; skills cannot grant tools, budgets, computers or egress. Skill approval is a
@@ -627,7 +631,7 @@ or connected host. Governance:
 
 Connected hosts (bring your own machine through the outbound `oc host` daemon, or SSH-only hosts) are
 governed like provider computers, with extra disclosure
-([Computer Provider Contract, connected hosts](computer-provider-contract.md#connected-hosts)):
+([Computer Provider Contract, connected hosts](../planning/computer-provider-contract.md#connected-hosts)):
 
 - **Host approval is `exposure_widening`:** Personal asks; Team needs an admin; Company needs an admin
   plus a second approver. A host stays pending, with no capability usable, until approved.
@@ -659,12 +663,11 @@ governed like provider computers, with extra disclosure
 - Storage-mount writes go through the VFS write path and are then pushed with a revision check.
 - VFS tools, mruby bridge calls and computer bridges emit the same `vfs.*` events and share one
   decision, change-set and replay path.
-- See [Computer Provider Contract, VFS invariant](computer-provider-contract.md#vfs-invariant-the-computer-is-never-a-bypass).
+- See [Computer Provider Contract, VFS invariant](../planning/computer-provider-contract.md#vfs-invariant-the-computer-is-never-a-bypass).
 
 ## Run modes
 
-Routines declare a mode, read-only or act; chat runs act. Enforced where tools are registered
-(`ToolRegistry` and the tool providers), not by prompt.
+Routines declare a mode, read-only or act; chat runs act. Enforced where tools are registered, not by prompt.
 
 | Mode | Use | Tool surface |
 |---|---|---|
@@ -702,12 +705,12 @@ Gmail, the Mail app and the agent inbox are Phase 2; phone numbers later.
 ## Controls and kill switch
 
 Distinct in UI and API because "stopping work does not undo completed actions"
-([catalog, control](../planning/agent-primitives-catalog.md#4-control)):
+([catalog, control](../planning/agent-primitives-catalog.md#control)):
 
 | Control | Effect | Who |
 |---|---|---|
-| Pause | Pauses the run; resumable (exists today through `ActiveAgentRun` / `ManageTasks`) | On-behalf-of human, manager, admin |
-| Stop (cancel run) | Ends the run; completed side effects stand (exists today as cancel) | On-behalf-of human, manager, admin |
+| Pause | Pauses the run; resumable (exists today) | On-behalf-of human, manager, admin |
+| Stop (cancel run) | Ends the run; completed side effects stand (exists today) | On-behalf-of human, manager, admin |
 | Cancel schedule | Disables a routine's triggers | Routine owner, manager, admin |
 | Delete | Removes an agent, routine, connection or computer per its own rules | Admin (owner in Personal) |
 | Host disconnect | Admin → Hosts → Disconnect revokes a host's token and stops agent processes on it | Admin (owner in Personal) |
@@ -721,7 +724,7 @@ wins over every grant and approval.
 
 - **Scopes:** per agent and per workspace; per routine (routine contract); per provider/model later.
 - **Resources:** tokens and money from model usage; compute from computer metering; spend from payment
-  tools. All are usage events in the event log (`llm_usage_events` exists today and migrates in).
+  tools. All are usage events in the event log (`llm_usage_events` exists today).
 - **Reserve before call, settle after.**
 - **Phase 2 basic compute cap** ships with the first computers.
 - **Pause at the limit (Phase 3):** the run moves to `paused` / `waiting` with reason `budget`,
@@ -741,8 +744,8 @@ time, idempotency key, untrusted payload, causality chain and depth) powers:
 - **Audit:** policy decisions with their decision trace (allow, deny, ask, propose, floor hit, with the
   failing term of the effective-access formula), approvals, exceptions granted and used, slider
   changes, secret uses, taint, budgets, change sets, trash and purge, connection, MCP and app
-  approvals, computer lifecycle and takeover, kill switch. This realizes ROADMAP P0 #9's authorization
-  decision ledger.
+  approvals, computer lifecycle and takeover, kill switch. Today the authorization ledger
+  holds the decisions.
 - **Replay:** re-rendering a run's timeline and decisions by following its causality chain; never
   re-executing side effects.
 - **Home and activity:** permission-checked views of the log.
@@ -761,25 +764,23 @@ event. Memory derived from untrusted content keeps that provenance.
 
 ## Phasing
 
-Consistent with the [Product Direction phases](../PRODUCT_DIRECTION.md#phases), the
-[catalog phasing](../planning/agent-primitives-catalog.md#phasing) and the
-[connections phasing](../planning/connections-events-routines.md#phasing).
+The phase order follows [Product Direction](../PRODUCT_DIRECTION.md#phases).
 
-| Area | Exists today (CURRENT_STATE) | Phase 0 | Phase 1 | Phase 2 | Phase 3 | Phase 4 |
-|---|---|---|---|---|---|---|
-| Policy engine | Behaviour modes, default `autonomous` | Policy engine with reversibility classes and presets replaces behaviour modes; on-behalf-of intersection | — | — | Learned exceptions, slider, batched review | Per-Space policies |
-| Scoping and permissions | Broad `workspace_id` scoping; human ACLs incomplete | Close cross-workspace flaws (P0 #2–5, credential singleton bug, MCP isolation/SSRF) | — | — | Decision-trace explainer | Spaces as the permission unit, guest sharing |
-| Approval authority | Any member can approve | Approver capability and no self-approval (P0 #6) | Interim: admins or the conversation starter | — | Manager approvers, approver policies, two approvers | — |
-| Floor | None | — | — | Money-transfer and password-change entries | Full floor | — |
-| Credentials | Encrypted at rest | Vault, credential broker, OAuth broker | — | Secure forms | 1Password, then Bitwarden/Vaultwarden | — |
-| Event log | Per-feature tables | Event log with causality chain | Activity on Home | — | Replay and audit views; Company audit export | — |
-| Budgets | Usage recorded, no enforcement | — | — | Basic compute cap | Budgets that pause; spend thresholds | — |
-| Change sets and trash | — | — | — | — | — | Change sets for every object; trash and purge (Tables earlier with the new client) |
-| Apps | — | — | — | Mail on the manifest model | Calendar | App manifest runtime, CRM, third-party manifest review |
-| Artifacts and forms | Renderer packages, no artifacts | User-content origin and sandbox proxy design; Code Mode bridge re-homed | Artifacts at private, Space and workspace level with read bindings | Endpoint profile, write bindings via change sets, AI bridge quotas, static bundles from computers; Forms v1 with public submission | Signed and public publishing, published queries, registry, abuse controls, kill switch; Forms v2 | Artifacts as app custom views and packaging |
-| Export and backups | — | `.ocarchive` format with the baseline schema; no-telemetry/no-remote-flags CI check | Object downloads, `oc export` | Workspace archive export/import, `oc admin backup/restore` | Scheduled encrypted backups, Git mirror, export gates, GDPR export, backup verification | — |
-| Agent delegation | — | — | — | ACP runner on computers and hosts; Copilot coding agent; provider/repository allowlist | Cursor, Codex, Jules, Claude Code cloud where APIs allow | — |
-| Connected hosts | — | Host token type | — | Outbound `oc host`, container sandbox, Admin → Hosts, SSH hosts | Local MCP bridge, event source, `oc mount`, bwrap | — |
+| Area | Phase 1 | Phase 2 | Phase 3 | Phase 4 |
+|---|---|---|---|---|
+| Policy engine | — | — | Learned exceptions, slider, batched review | Per-Space policies |
+| Permissions | — | — | Decision-trace explainer | Spaces as the permission unit, guest sharing |
+| Approval authority | Owner, admin or approver | — | Manager approvers, approver policies | — |
+| Floor | — | Money-transfer and password-change entries | Full floor | — |
+| Credentials | — | Secure forms | 1Password, then Bitwarden/Vaultwarden | — |
+| Event log | Activity on Home | — | Replay and audit views; Company audit export | — |
+| Budgets | — | Basic compute cap | Budgets that pause; spend thresholds | — |
+| Change sets and trash | Review in the client | — | — | Change sets and trash for every object |
+| Apps | — | Mail on the manifest model | Calendar | App manifest runtime, CRM, third-party manifest review |
+| Artifacts and forms | Artifacts at private, Space and workspace level with read bindings | Endpoint profile, write bindings via change sets, AI bridge quotas, static bundles from computers; Forms v1 with public submission | Signed and public publishing, published queries, registry, abuse controls, kill switch; Forms v2 | Artifacts as app custom views and packaging |
+| Export and backups | Object downloads, `oc export` | Workspace archive export/import, `oc admin backup/restore` | Scheduled encrypted backups, Git mirror, export gates, GDPR export, backup verification | — |
+| Agent delegation | — | ACP runner on computers and hosts; Copilot coding agent; provider/repository allowlist | Cursor, Codex, Jules, Claude Code cloud where APIs allow | — |
+| Connected hosts | — | Outbound `oc host`, container sandbox, Admin → Hosts, SSH hosts | Local MCP bridge, event source, `oc mount`, bwrap | — |
 
 ## Acceptance criteria
 

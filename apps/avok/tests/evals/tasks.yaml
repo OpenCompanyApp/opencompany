@@ -2,7 +2,7 @@
 # simulator suite (/tmp/vfs-audit/evals/tasks.yaml, 27 tasks) to the hardened
 # VFS on feat/vfs-hardening.
 #
-# What changed against the simulator spec (real contracts, docs/tools/vfs.md):
+# What changed against the simulator spec (real contracts, docs/architecture/vfs.md):
 # - Five model-visible tools: vfs_exec, vfs_read, vfs_edit, vfs_write,
 #   vfs_patch. Model-facing names are these slugs (the tools' name(); the
 #   2026-11-02 pilot ran before that and saw class basenames such as VfsExec).

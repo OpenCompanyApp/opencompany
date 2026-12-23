@@ -1,6 +1,6 @@
 # API v1 conventions
 
-**Stability** is beta. The [bundled OpenAPI 3.1 contract](../../api/openapi/dist/openapi.yaml) declares `x-stability: beta`. Avok and the SPA use this contract. Avok integration tests validate responses against its JSON Schema 2020-12 schemas.
+The API is in beta. The [bundled OpenAPI 3.1 contract](../../api/openapi/dist/openapi.yaml) declares `x-stability: beta`. The backend and the web client use this contract, and Avok integration tests validate responses against its JSON Schema 2020-12 schemas.
 
 ## Routes, requests and resources
 
@@ -21,7 +21,7 @@ Mark viewer-permitted writes with `x-viewer-allowed: true`, including caller-own
 
 Tasks and approvals linked to a channel inherit `channel.read`. Standalone work remains visible within the workspace. Apply the filter before pagination, aggregation, relationship loading or mutation. A concealed parent task is serialized with a null relationship and ID. Search and the command palette use the same Work scope.
 
-Check native UUID syntax before querying a UUID column. A malformed chat response task ID returns 404, like an absent or out-of-scope task. Telegram Mini App v1 details and commands resolve exact target IDs in the signed workspace. Prefix shortcuts belong to the legacy Telegram interface.
+Check native UUID syntax before querying a UUID column. A malformed chat response task ID returns 404, like an absent or out-of-scope task. Telegram Mini App v1 details and commands resolve exact target IDs in the signed workspace.
 
 ## Errors
 
@@ -65,6 +65,8 @@ For SPA queries that need a complete snapshot, use the shared cursor collector. 
 
 ## Sessions and email links
 
+Other clients send a personal access token as `Authorization: Bearer oc_pat_…`. An explicit bearer never falls back to a session. A token is valid in one workspace, and its scopes narrow its owner's permissions.
+
 Same-origin clients bootstrap with `GET /api/v1/auth/csrf`. Use credentials on requests, send `Accept: application/json`, and send `X-XSRF-TOKEN` with the URL-decoded `XSRF-TOKEN` cookie on unsafe requests. The session cookie is HTTP-only. Read the XSRF cookie again after login or logout because the server rotates it. Send browser writes from the installation origin. `CORS_ALLOWED_ORIGINS` is a comma-separated allowlist defaulting to empty. CORS applies only to v1 and does not permit credentials.
 
 Forgot-password requests with valid email syntax always return an empty 202 whether an address exists or has recently requested mail. Direct registration is open only while the installation has no workspace. Setup creates the first human and workspace together and closes as soon as a human exists. An active invitation is single-use, expires seven days after issuance, and a signed-in human must match the invited address. Guests with an existing account sign in before accepting.
@@ -78,7 +80,7 @@ legacy `/next/` URLs with their query strings.
 
 ## Mutation retries and record versions
 
-**Idempotent mutations.** Require `Idempotency-Key` on create and command mutations whose retry could create another record or repeat a side effect. Each applicable operation must declare the header as required in the spec before enforcement. The key is an opaque 1–128 character ASCII token from `[A-Za-z0-9._~-]`. Generate a fresh key for a new intent and preserve it on retries. Bind the key to actor, workspace, method and path, and compare the normalized payload. Replay the committed status, body and stable response headers for the same request, without repeating the effect. A changed payload or in-progress duplicate returns `409 conflict`. Apply authentication and authorization on every retry. Document the retry window per operation. M1 endpoints do not require the header.
+**Idempotent mutations.** Require `Idempotency-Key` on create and command mutations whose retry could create another record or repeat a side effect. Each applicable operation must declare the header as required in the spec before enforcement. The key is an opaque 1–128 character ASCII token from `[A-Za-z0-9._~-]`. Generate a fresh key for a new intent and preserve it on retries. Bind the key to actor, workspace, method and path, and compare the normalized payload. Replay the committed status, body and stable response headers for the same request, without repeating the effect. A changed payload or in-progress duplicate returns `409 conflict`. Apply authentication and authorization on every retry. Document the retry window per operation. Operations that do not declare the header do not require it.
 
 The shared replay parameter gives a 24-hour window. Codex device authorization documents a 15-minute window. Document PATCH requires a key when `save_version` is true. Its fingerprint and the restore-version fingerprint include the submitted `If-Match` token. Telegram Mini App routine runs and recovery commands require a key scoped to the verified linked actor and workspace. Refreshed launch credentials do not change the command fingerprint. Recovery commands return an empty 202 once the job is queued. A diagnostic Telegram delivery is created with 201 and reports the delivery state at acceptance. Read the delivery log for the provider outcome.
 
@@ -86,9 +88,9 @@ Work receipts in `work_request_replays` keep the original status and representat
 
 Chat reaction POST ensures a single row for the message, authenticated actor, and emoji. A new intent returns 201 for insertion or 200 for the existing resource. An optional idempotency key replays the original 200 or 201 response within 24 hours after checking access. Only the committed insertion publishes a realtime update.
 
-For editable records with lost-update protection, return a strong `ETag` encoding the current version, such as `"7"`, and a `version` field if the area needs to carry the value in JSON or realtime. The mutating operation sends `If-Match: "7"`. Check it against the current version in the same transaction as the write. A missing required precondition returns `428 precondition_required`. A stale `If-Match` returns `412 precondition_failed`. A domain-level conflict independent of the HTTP precondition returns `409 conflict`. Return the new version and ETag after the write. M1 profile edits do not define a version precondition.
+For editable records with lost-update protection, return a strong `ETag` encoding the current version, such as `"7"`, and a `version` field if the area needs to carry the value in JSON or realtime. The mutating operation sends `If-Match: "7"`. Check it against the current version in the same transaction as the write. A missing required precondition returns `428 precondition_required`. A stale `If-Match` returns `412 precondition_failed`. A domain-level conflict independent of the HTTP precondition returns `409 conflict`. Return the new version and ETag after the write.
 
-Documents share an opaque token with the VFS. Each change to the stored document advances its persisted revision as part of the row update, including format and metadata changes. During the revision migration, clients with a cached pre-migration token must refresh before saving.
+Documents share an opaque token with the VFS. Each change to the stored document advances its persisted revision as part of the row update, including format and metadata changes.
 
 ## File transport
 
@@ -96,9 +98,9 @@ Upload binary data using `multipart/form-data`, with `file` for one file and rep
 
 The download operation serves authorized bytes and publishes the expected `Content-Type` and `Content-Disposition`. An authenticated `POST …/{id}/download-url` returns the shared `DownloadGrant` with an absolute URI and UTC expiration. Issue grants to viewers with the same read permission required for direct download. Serve the grant with `Cache-Control: private, no-store`. The client redeems the full URL as issued within five minutes. Redemption requires a valid signature and current read access for the original issuer, independent of the client's session or bearer credentials.
 
-Document and Chat uploads use private storage. The cookie download checks current access to the owning document or channel. A signed attachment download rechecks that same access for the grant issuer, including staged-file ownership in Chat. Attachment responses use `Cache-Control: private, no-store`. Historical attachment paths under `/storage/` no longer serve uploads.
+Document and Chat uploads use private storage. The cookie download checks current access to the owning document or channel. A signed attachment download rechecks that same access for the grant issuer, including staged-file ownership in Chat. Attachment responses use `Cache-Control: private, no-store`. `/storage/` serves avatars only.
 
-Workspace storage disk operations and connection tests share the same egress policy. S3 validates and pins the destination of every signed HTTP request and disables transport redirects and proxies. SFTP connects to an approved literal address. The operator can allow specific private hosts or IP ranges with `WORKSPACE_STORAGE_ALLOWED_PRIVATE_TARGETS`. Workspace settings permissions apply independently.
+A workspace storage disk is local or S3. AWS S3 works as is, and another S3-compatible endpoint must be listed by the operator in `FILES_S3_ENDPOINTS`. SFTP settings can be saved but not connected. Workspace settings permissions apply independently.
 
 SPA code that reads download bytes, such as a file preview, calls the typed API operation with the applicable binary or text parser. This applies the configured API origin, platform credentials and session handling. Use resource or grant URLs for browser navigation where the operation provides them.
 
@@ -140,7 +142,7 @@ Avok integration tests use the shared OpenAPI assertion with the path template, 
 
 To exercise viewer read-state conformance, supply both `E2E_VIEWER_EMAIL` and `E2E_VIEWER_PASSWORD`. Seed a viewer membership with a readable channel and an unread notification in its workspace. The suite updates that fixture through the API.
 
-While beta, coordinate changes with SPA and Rust owners in the same PR and record the migration in the spec. For a stable operation, preserve existing consumers, mark it `deprecated: true`, document the replacement and announce the retirement date before removal. Include `Deprecation`, `Sunset` and a migration `Link` header when applicable. Put incompatible changes to a stable contract under a new major path version.
+While in beta, change the spec, the backend and the web client in the same pull request. For a stable operation, preserve existing consumers, mark it `deprecated: true`, document the replacement and announce the retirement date before removal. Include `Deprecation`, `Sunset` and a migration `Link` header when applicable. Put incompatible changes to a stable contract under a new major path version.
 
 ## Shared projections
 

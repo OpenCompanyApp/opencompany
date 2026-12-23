@@ -1,10 +1,9 @@
 # Commercial Use
 
-Status: Prospective commercial-use guidance for a future release distributed with the current root
-`LICENSE.md`; historical releases retain their shipped terms.
-Last verified: 2026-11-02.
+This page covers the current source tree, which ships with the root `LICENSE.md`. Earlier versions keep the terms they
+were shipped with.
 
-OpenCompany's planned `AGPL-3.0-only` release is open source. Commercial use is allowed; a separate
+OpenCompany is open source under `AGPL-3.0-only`. Commercial use is allowed; a separate
 commercial license is not required merely because an organization uses, modifies, redistributes,
 embeds, white-labels, or hosts the covered software. The [license text](LICENSE.md) controls.
 
@@ -52,7 +51,7 @@ interfaces. They may not silently privatize modifications to the AGPL-covered ap
 
 Versions already published under BSL 1.1 retain the BSL terms and future-license dates shipped with
 them. Any version actually published under FSL retains its FSL and Apache future-license terms. The
-new AGPL policy applies prospectively only when a release ships with that license.
+AGPL applies only to versions that ship with that license.
 
 ## Trademarks
 

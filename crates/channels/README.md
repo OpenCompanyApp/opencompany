@@ -1,8 +1,10 @@
 # Channel adapters
 
-`opencompany-channels` is framework-free. The `telegram`, `slack` and `discord`
-features are enabled by default so workspace CI exercises the adapters. Use
-`default-features = false` for the shared types and trait alone. Construct one
+`opencompany-channels` is framework-free. The `telegram`, `slack`, `discord`, `teams`
+and `google-chat` features are enabled by default so workspace CI exercises the
+adapters. Use `default-features = false` for the shared types and trait alone.
+Avok uses the Telegram adapter; the others are tested here and not wired into the
+application yet. Construct one
 `Adapter` per selected connection and store every provider ID under that
 connection's namespace.
 
@@ -85,26 +87,22 @@ so uploads report `Delivered::Done`. Downloads resolve current Slack-hosted
 file URLs by ID and honor the caller's byte cap. HTTP 429 responses expose
 `Retry-After` without retrying inside the adapter.
 
-The PHP recorder and Rust wire tests use fixtures under
-`tests/conformance/slack/`. Set `OPENCOMPANY_SLACK_TEST_BOT_TOKEN` to opt
-into a read-only `auth.test` smoke test.
-
 [Slack request verification](https://docs.slack.dev/authentication/verifying-requests-from-slack/)
 [Interaction acknowledgements](https://docs.slack.dev/interactivity/handling-user-interaction/)
 [Slack file transfers](https://docs.slack.dev/messaging/working-with-files/)
+
 ## Discord
 
 The adapter is gateway-free by itself: it receives Discord's signed
 interactions over HTTP and sends through the Bot REST API. Regular messages
 and reactions never arrive over HTTP. An app that needs them hosts a gateway
 connection and posts each dispatch back to the webhook endpoint (see
-[Gateway bridge](#discord-gateway-bridge)). Chatogrator ships that bridge as a
-PHP command, so this module implements only its receiving contract.
+[Gateway bridge](#gateway-bridge)). This module implements the receiving side of
+that contract; no bridge process exists yet.
 
 **Inbound.** Nothing is parsed before `X-Signature-Ed25519` is verified with
 the application's Ed25519 public key over `X-Signature-Timestamp` plus the raw
-body, and the timestamp is within five minutes of the receiving clock. PHP had
-no replay window. The returned response is the acknowledgement Discord expects
+body, and the timestamp is within five minutes of the receiving clock. The returned response is the acknowledgement Discord expects
 within three seconds: `PING` gets `PONG`, slash commands are deferred with type
 5, components with type 6, and autocomplete gets an empty choice list. Modal
 submits defer with type 6 when attached to a message and type 5 otherwise. Persist the returned events, then send that response.
@@ -122,13 +120,11 @@ never sends the bot token there.
 **Follow-ups.** Deferring a command leaves Discord's "thinking" message. Answer
 it through the token within fifteen minutes: `Outbound::Acknowledge` with the
 token and plain text replaces that message, `edit_original` replaces it with
-any content, and `follow_up` posts a new message. PHP deferred every command
-and then replied with a normal channel message, which left Discord's
-"application did not respond" state behind.
+any content, and `follow_up` posts a new message.
 
 **Outbound.** Calls use `Authorization: Bot …`; follow-up webhooks use the
 interaction token alone. A thread is a channel of its own, so a `Destination`
-that names a `thread` sends to the thread; PHP posted to the parent channel.
+that names a `thread` sends to the thread.
 `start_thread` and `create_thread` return such a destination. Reactions
 address a Unicode emoji or `name:id`. Files go up as multipart with a
 `payload_json` part. Text is rendered from semantic content with every
@@ -191,52 +187,27 @@ replay window.
 [Discord gateway](https://docs.discord.com/developers/events/gateway)
 [Discord rate limits](https://docs.discord.com/developers/topics/rate-limits)
 
-## Additional modules
-
-The following wire mappings come from the locked Chatogrator v1.2.0
-adapters. The Rust modules should implement the authentication checks
-required by each provider.
-
-| Module | Inbound verification and acknowledgement | Outbound and capabilities |
-| --- | --- | --- |
-| Microsoft Teams | Verify Bot Framework JWTs using the provider's OpenID metadata and rotating signing keys. Validate signature, issuer, app-ID audience, lifetime, channel endorsements and the signed service URL binding before accepting activities. Return synchronous invoke responses where the protocol requires them. Chatogrator's JWT-shaped-token check was a placeholder. | Acquire OAuth client-credentials tokens for `https://api.botframework.com/.default`. Send activities to the verified connector service URL under `/v3/conversations/{id}/activities`. Update with PUT and delete with DELETE on the activity ID. Use Adaptive Cards, including the `application/vnd.microsoft.card.adaptive` attachment type. |
-| Google Chat | Verify Google-signed bearer tokens for the configured audience and sender. For Workspace Events, authenticate the Pub/Sub push identity separately, decode its envelope, and deduplicate by delivery/event ID. Chatogrator's Chat event dispatch and Pub/Sub decoder provide the payload mappings. | Use service-account OAuth with the Chat scope. Address spaces and message/thread resource names as opaque identifiers, and use Chat API create/patch/delete plus `cardsV2` and text fallback. Register for event types that the chosen Chat or Workspace Events integration actually emits. |
-| GitHub | Verify `X-Hub-Signature-256` over raw bytes and deduplicate with `X-GitHub-Delivery`. Normalize issue/PR comments and other events as source events. | The event-source connection may disable sends. Where comment writes are enabled, Chatogrator uses REST issue-comment endpoints with bearer credentials, repo identity plus issue/PR number, and Markdown fallback. |
-| Linear | Verify `Linear-Signature` using HMAC-SHA256 over raw bytes, reject stale signed `webhookTimestamp`, and use the delivery ID for deduplication. Map issue and comment events. | For comment writes use the GraphQL comment create/update/delete mutations with the configured API credential and Markdown fallback. Store issue IDs as opaque identifiers. |
-
-[Chatogrator v1.2.0 reference](https://github.com/OpenCompanyApp/chatogrator/tree/v1.2.0/src/Adapters)
-
 ## Conformance
 
-The PHP recording instructions here apply to the [pre-cutover revision](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/README.md).
+The Telegram, Slack and Discord vectors under `tests/conformance/` were recorded from the
+earlier PHP application at the wire boundary: signature checks, webhook parsing, rendering
+and the provider requests. Teams and Google Chat have recorded message projections.
+[tests/conformance](../../tests/conformance/README.md) explains how the recordings are kept,
+and the [Discord](../../tests/conformance/discord/README.md) folder lists the defects that
+were corrected.
 
-`tests/Feature/Conformance/TelegramWireTest.php` runs the existing PHP
-classifier, message/media renderers, card/approval renderers, Mini App
-verifier and Bot API service with `Http::fake`. It checks the snapshots
-under `tests/conformance/telegram/`. Regenerate explicitly with
-`RECORD_TELEGRAM_CONFORMANCE=1 vendor/bin/phpunit tests/Feature/Conformance/TelegramWireTest.php`.
-The recorder stops at the wire boundary before PHP receipt writes, agent
-dispatch, policy decisions, notification routing, and VFS capture.
+Run the suite from the repository root with `cargo test -p opencompany-channels --locked`,
+and again with `--features serde_json/arbitrary_precision`. All five adapters are default
+features. The standard suite uses fixture tokens and local responses. These variables opt
+into read-only smoke tests against the real provider:
 
-`tests/Feature/Conformance/DiscordWireTest.php` does the same for
-Chatogrator's Discord adapter, with payloads shaped like Discord's API
-reference: the sodium signature verifier, the webhook entrypoint through a
-real unqueued `Chat`, the text and card renderers, and the Bot REST calls. It
-checks the snapshots under `tests/conformance/discord/`, whose README lists
-the recorded defects and the fixed behavior. Regenerate explicitly with
-`RECORD_DISCORD_CONFORMANCE=1 vendor/bin/phpunit tests/Feature/Conformance/DiscordWireTest.php`.
-This recorder also stops before PHP dispatch jobs and ChatBridge routing.
-
-Run each adapter's suite from the repository root with
-`cargo test -p opencompany-channels --features telegram --locked`,
-`cargo test -p opencompany-channels --features discord --locked` and the same
-commands with `,serde_json/arbitrary_precision` added. Default features also
-exercise Slack. Setting
-`OPENCOMPANY_TELEGRAM_TEST_BOT_TOKEN`, or `OPENCOMPANY_DISCORD_TEST_BOT_TOKEN`,
-`OPENCOMPANY_DISCORD_TEST_APPLICATION_ID` and
-`OPENCOMPANY_DISCORD_TEST_PUBLIC_KEY`, opts into a read-only `getMe` or
-`GET /users/@me` smoke test. The standard test suite uses fixture tokens and
-local responses.
+| Adapter | Variables | Request |
+| --- | --- | --- |
+| Telegram | `OPENCOMPANY_TELEGRAM_TEST_BOT_TOKEN` | `getMe` |
+| Slack | `OPENCOMPANY_SLACK_TEST_BOT_TOKEN` | `auth.test` |
+| Discord | `OPENCOMPANY_DISCORD_TEST_BOT_TOKEN`, `OPENCOMPANY_DISCORD_TEST_APPLICATION_ID`, `OPENCOMPANY_DISCORD_TEST_PUBLIC_KEY` | `GET /users/@me` |
+| Teams | `OPENCOMPANY_TEAMS_TEST_APP_ID`, `OPENCOMPANY_TEAMS_TEST_APP_SECRET`, optional `OPENCOMPANY_TEAMS_TEST_TENANT` | an OAuth token |
+| Google Chat | `OPENCOMPANY_GOOGLE_CHAT_TEST_ACCESS_TOKEN`, `OPENCOMPANY_GOOGLE_CHAT_TEST_SPACE` | read one space |
 
 ## Microsoft Teams
 
@@ -279,18 +250,3 @@ Typing, streaming and file operations are unavailable.
 
 [Google Chat request verification](https://developers.google.com/workspace/chat/verify-requests-from-chat)
 [Google Chat message delivery](https://developers.google.com/workspace/chat/create-messages)
-
-### Teams and Google Chat conformance
-
-The two features are enabled by default. Local tests use Chatogrator
-message projections and signed RSA test vectors. Regenerate the recorded
-PHP projection with
-`RECORD_TEAMS_GOOGLE_CHAT_CONFORMANCE=1 vendor/bin/phpunit tests/Feature/Conformance/TeamsGoogleChatWireTest.php`.
-Run Rust tests from the repository root with `cargo test -p opencompany-channels --locked`
-and `cargo test -p opencompany-channels --features serde_json/arbitrary_precision --locked`.
-
-The opt-in Teams smoke test requests an OAuth token using
-`OPENCOMPANY_TEAMS_TEST_APP_ID`, `OPENCOMPANY_TEAMS_TEST_APP_SECRET` and an
-optional `OPENCOMPANY_TEAMS_TEST_TENANT`. The Google Chat smoke test reads a
-space with `OPENCOMPANY_GOOGLE_CHAT_TEST_ACCESS_TOKEN` and
-`OPENCOMPANY_GOOGLE_CHAT_TEST_SPACE`.

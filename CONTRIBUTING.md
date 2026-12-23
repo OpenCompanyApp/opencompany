@@ -1,9 +1,5 @@
 # Contributing to OpenCompany
 
-Status: Accepted prospective community contribution policy; publication workflow and automation
-remain to be implemented and reviewed.
-Last verified: 2026-09-01.
-
 Issues, design discussions, reproducible bug reports, documentation, integrations, and pull
 requests are welcome. OpenCompany uses an inbound-equals-outbound model:
 
@@ -40,51 +36,36 @@ compatible. Disclose material AI assistance when it affects provenance review. D
   into an Apache-only artifact.
 
 Reviewers must verify destination license, third-party notices, test evidence, security impact, and
-the Signed-off-by chain before merge. The planned automation should enforce these checks; this
-document does not claim that automation exists today.
+the Signed-off-by chain before merge. No automated check does this yet.
 
 See [Licensing FAQ](LICENSING.md), [Commercial Use](COMMERCIAL_USE.md), and [Trademark and
 Compatibility Policy](TRADEMARKS.md). This policy is not legal advice.
 
-## Product direction and where to start
+## Where to start
 
-Read [docs/PRODUCT_DIRECTION.md](docs/PRODUCT_DIRECTION.md) before proposing features. It is the
-locked direction ("Grok Bot for companies") and sets the phase order. Check
-[docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) for what exists today and
-[docs/ROADMAP.md](docs/ROADMAP.md) for priority. Phase 0 security and authorization fixes always
-take priority over new surfaces. Proposals that revive superseded directions (Lua scripting,
-per-app integration packages, Automations as they were, agent behaviour modes, a visual flow
-builder, the embedded in-app browser, Reader-first modules, AI-app-builder positioning) should start
-as an issue, not a pull request.
+- [Current state](docs/CURRENT_STATE.md) says what exists, and the [Roadmap](docs/ROADMAP.md) what comes next.
+- Read the [Product direction](docs/PRODUCT_DIRECTION.md) before you propose a feature. It is decided. Start with an issue,
+  not a pull request, when your idea goes against it.
+- The [README](README.md#development) explains how to run the application, and the
+  [testing guide](docs/guides/testing.md) how to test it.
+- [AGENTS.md](AGENTS.md) holds the rules for code, comments, workspace scoping and routing.
 
-Contribution rules that follow from the direction:
+## Rules that follow from the direction
 
-- **API-first UI.** The only UI is the Vue 3 + Reka UI SPA in `clients/web`. It talks only to the
-  versioned `/api/v1` (spec-first, `api/openapi/`) and the realtime stream, so web, mobile and
-  desktop clients share one backend. Every capability the UI needs must be in the OpenAPI spec; never
-  add server-rendered pages or private endpoints. See `clients/web/README.md`,
-  [docs/architecture/api-v1-conventions.md](docs/architecture/api-v1-conventions.md),
-  [docs/architecture/api-first-client-split.md](docs/architecture/api-first-client-split.md) and
-  [docs/planning/ui-structure-and-agent-editing.md](docs/planning/ui-structure-and-agent-editing.md).
-- **Core primitives only.** Do not add new object kinds, generic pages or nested containers. New
-  product areas are add-on apps declared as manifests over the core primitives, with no storage of
-  their own.
-- **No new per-app integration packages.** Deep connectors are few, native and
-  app-owned in Avok's domain modules; everything else goes
-  through the generic tier (MCP servers, API manifests, skills, signed webhooks). See
-  [docs/planning/connections-events-routines.md](docs/planning/connections-events-routines.md).
-- **Routines, not flows.** Automation is Connections → Events → Triggers → Routines → Runs, with
-  routines authored in chat. Do not build a visual flow builder. A trigger is never consent.
-- **Policy, not modes.** One policy engine with Personal, Team and Company presets, gated by
-  reversibility: make actions undoable (change sets, trash, drafts) so they need no approval, and
-  gate external sends, spend and exposure. An agent never exceeds the human it acts for. Do not
-  reintroduce behaviour modes, and keep secrets behind the credential broker.
-- **Computers are optional.** Features must work for agents without a computer. Computer-specific
-  behavior goes through the `ComputerProvider` contract, and company data reaches a computer only
-  through the VFS.
-- **One scripting runtime.** Code Mode work targets mruby only.
-- **Honest docs.** Public copy and docs claim only what [CURRENT_STATE.md](docs/CURRENT_STATE.md)
-  supports. Add new documents to [docs/INDEX.md](docs/INDEX.md) with a class.
-
-Repository conventions for code, comments, workspace scoping, and routing live in
-[AGENTS.md](AGENTS.md).
+- **API first.** The web client in `clients/web` uses only the versioned `/api/v1` and the realtime stream, and so will
+  every other client. What the UI needs must be in the OpenAPI contract. No server-rendered pages and no private endpoints.
+  See the [API conventions](docs/architecture/api-v1-conventions.md).
+- **A fixed set of objects.** No new object kinds, generic pages or nested containers. New product areas are add-on apps
+  built from the existing objects, without storage of their own.
+- **No integration packages per app.** A few deep connectors live in the application. Everything else goes through MCP
+  servers, API manifests, skills and webhooks. See
+  [Connections, events and routines](docs/planning/connections-events-routines.md).
+- **Routines, not flows.** There is no visual flow builder, and a trigger is never consent.
+- **One policy engine.** Make an action reversible, so it needs no approval. Gate what leaves the workspace, costs money or
+  widens access. An agent never does more than the person it acts for. See the
+  [governance model](docs/architecture/governance-model.md).
+- **Computers are optional.** A feature must work for agents without one, and company data reaches a computer only through
+  the virtual file system.
+- **One scripting language.** Code Mode runs Ruby on mruby only.
+- **Correct docs.** Describe what exists in [Current state](docs/CURRENT_STATE.md) and `docs/architecture/`, and what is
+  planned in `docs/planning/`. Add a new document to [the index](docs/INDEX.md).

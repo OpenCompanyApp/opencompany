@@ -1,7 +1,7 @@
 # OpenCompany render
 
 `opencompany-render` lets a computerless agent deliver a finished file: a PDF typeset
-from Typst, a spreadsheet, a chart as SVG or PNG, or a Word document (Linear GIN-2803).
+from Typst, a spreadsheet, a chart as SVG or PNG, or a Word document.
 It can also rasterise SVG. Fonts are compiled in, document inputs stay in memory,
 and output metadata uses caller-supplied dates.
 

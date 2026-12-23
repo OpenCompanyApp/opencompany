@@ -1,23 +1,12 @@
 # Memory conformance vectors
 
-Language-neutral test cases for the pure logic of OpenCompany's memory
-services (`app/Services/Memory`). The PHP services produce them in
-`tests/Feature/Conformance/MemoryConformanceTest.php`. The Rust port
-(`crates/memory-core`) runs the same files unchanged.
-
-## Running and recording
-
-The PHP recording instructions here apply to the [pre-cutover revision](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/README.md).
-
-- Verify with `vendor/bin/phpunit tests/Feature/Conformance/MemoryConformanceTest.php`.
-- To record an intentional behaviour change, set `RECORD_MEMORY=1` for the
-  same command and review the JSON diff. Verification is the default.
+Test cases for `crates/memory-core`, recorded from the memory services of the
+earlier PHP application. [How recordings are kept](../README.md#recorded-fixtures).
 
 The recordings do not depend on local configuration: every `memory.*` setting
 is pinned to the committed defaults of `config/memory.php`, the clock is frozen
 at `2026-01-02T03:04:05+00:00`, `Str::random()` returns `rrrrrrrrrrrr`, and the
-only model call (the compaction summary) is faked. PHP 8.4 and PHP 8.5 produce
-byte-identical files.
+only model call (the compaction summary) is faked.
 
 ## Files
 

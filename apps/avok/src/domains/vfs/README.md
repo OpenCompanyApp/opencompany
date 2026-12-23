@@ -2,7 +2,7 @@
 
 Register a prefix and an adapter in `register_tools`. Routing chooses the
 longest prefix on a path-component boundary. The root lists top-level data
-mounts in PHP registration order. Shell commands remain available under `/bin`.
+mounts in a fixed order. Shell commands remain available under `/bin`.
 Paths without an adapter return `not_found`.
 
 Each adapter receives a checked run binding. Use an area service that accepts
@@ -19,9 +19,7 @@ database-only operations whose area writes, history, and events can roll back
 together. A mount that writes to external storage needs a staging contract
 before it can support dry-run.
 
-Session state is encrypted under the owning run. The shell's current grammar
-persists cwd and exit status, and the same record can store variables and
-functions when the grammar supports them. Read events coalesce by workspace,
+Session state (cwd and exit status) is encrypted under the owning run. Read events coalesce by workspace,
 actor, run, operation, and path. Mutation events share the mutation transaction.
 
 `/workspace/changes.ndjson` resumes from a signed cursor at the committed log

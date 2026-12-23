@@ -23,5 +23,5 @@ Submit `body` unchanged. Errors assert the status, code, and exact message in
 `errors[field]`. The approval stays pending and no grant is issued. Successful
 cases assert the response scope and whether an exact-call grant was issued.
 `audit` indicates whether to expect an `approval.resolve` ledger entry. A grant
-also produces a `policy_grant.issue` entry. The PHP backend CI runs these vectors
-through `ApprovalDecisionContractTest`.
+also produces a `policy_grant.issue` entry. `apps/avok/tests/work_contract.rs`
+replays the cases.

@@ -1,54 +1,53 @@
 # OpenCompany
 
-OpenCompany is a messenger-first workspace for teams and their AI teammates.
-People and agents work together in chat, use shared tools and records, and review
-governed actions. Optional agent computers expand what an agent can do. Workspace
-data goes through the governed virtual filesystem.
+OpenCompany is a messenger-first workspace for teams and their AI teammates. People and agents work together in chat,
+share documents, files and tables, and people approve the actions that matter. You host it yourself, with your own model
+keys, and it is open source.
 
-Avok is the backend, built on Laravel for Rust. It serves the Vue SPA, the
-versioned HTTP API and the workspace realtime stream. See
-[Current State](docs/CURRENT_STATE.md) for what is implemented and
-[Product Direction](docs/PRODUCT_DIRECTION.md) for the product plan.
+It is under active development and the API can still change. [Current state](docs/CURRENT_STATE.md) says what works today,
+the [Roadmap](docs/ROADMAP.md) what comes next, and the [Product direction](docs/PRODUCT_DIRECTION.md) where it goes.
 
 | Path | Contents |
 |---|---|
-| `apps/avok/` | Avok application and PostgreSQL migrations |
-| `crates/` | Framework-free libraries |
-| `clients/web/` | Vue SPA, its generated API types and browser tests |
-| `api/openapi/` | Source OpenAPI areas and their published bundle |
-| `tests/conformance/` | Language-neutral contract fixtures |
+| `apps/avok/` | Avok, the server: API, realtime stream, agent runtime and database migrations |
+| `crates/` | Rust libraries without the web framework |
+| `clients/web/` | Web client, in Vue |
+| `api/openapi/` | API contract |
+| `tests/conformance/` | Test cases shared by every implementation |
+| `docs/` | [Documentation](docs/INDEX.md) |
 
-For development on a Ginger box, run `dev wt up` in a new worktree, then
-`dev run --bg` and open the URL from `dev url`. Outside Ginger, install the
-pinned Rust toolchain, Node.js 22, PostgreSQL 18 with pgvector, Git, Ruby, Rake,
-and jq. See [the repository guide](AGENTS.md) for Cargo checks and
-[the SPA README](clients/web/README.md) for frontend checks.
+## Development
 
-## Routine script runtime
+You need the Rust toolchain from `rust-toolchain.toml`, Node.js in the version from `.node-version`, PostgreSQL 18 with
+pgvector, Git, Ruby, Rake, jq and a C compiler. Create an empty database, then run from the repository root:
 
-Install Ruby, Rake and jq on the build machine, then run
-`bash scripts/prepare-ruby-engine.sh` from the repository root before building Avok. This
-provisions the mruby source revision required by the pinned Rust client.
-Supply an absolute path to the sandbox executable in `RUBY_ENGINE_BINARY`
-and its SHA-256 in `RUBY_ENGINE_SHA256`. For local tests,
-`bash scripts/prepare-ruby-engine.sh --binary` builds the matching guest and
-prints those two settings.
+```sh
+npm ci
+npm run build
+bash scripts/prepare-ruby-engine.sh --install
+cargo build --locked -p avok
 
-Script admission records the source and engine digests. A queued invocation
-must still match that receipt and uses one semantic attempt on the run
-ledger. Developer console invocations have an empty capability set.
-Routine scripts can call `app.routine.context()` through the governed Tool
-registry. This initial bridge leaves the wider Code Mode catalog to its app
-bindings. The routine attempt receipt and callback slots give durable steps
-(GIN-2804) a place to declare continuation independently of process restart.
+export APP_ENV=local
+export APP_URL=http://127.0.0.1:8000
+export APP_KEY="base64:$(openssl rand -base64 32)"   # keep it: it encrypts stored secrets
+export DATABASE_URL=postgres://USER:PASSWORD@127.0.0.1:5432/opencompany
+
+./target/debug/avok migrate --force
+./target/debug/avok serve
+```
+
+Run `./target/debug/avok queue:work` and `./target/debug/avok schedule:work` in two more terminals with the same settings;
+agents answer only while a queue worker runs. Open `http://127.0.0.1:8000` to create the first owner and workspace. You
+can put the settings in a `.env` file instead.
+
+Next: the [testing guide](docs/guides/testing.md), the [web client README](clients/web/README.md) and the
+[contribution guide](CONTRIBUTING.md). [AGENTS.md](AGENTS.md) holds the rules of the codebase, for people and coding agents.
 
 ## Self-hosting Avok
 
-The self-host image is for deployment and CI. For local development, follow
-[Local development](AGENTS.md#local-development). The deployment uses Avok and PostgreSQL 18 with
-pgvector. Avok serves the compiled SPA at `/` and keeps files on a named volume.
-The stack runs without an OpenCompany Cloud account and sends no telemetry. External
-services, such as a mail provider, require explicit configuration.
+The deployment is two containers: Avok and PostgreSQL 18 with pgvector. Avok serves the web client and keeps files on a
+named volume. It needs no account with us and sends no telemetry. External services, such as a mail or model provider, are
+used only when you configure them.
 
 ### Install
 
@@ -76,13 +75,14 @@ set `APP_URL` to the external origin, set `SESSION_SECURE_COOKIE=true`, and list
 the proxy peers in `TRUSTED_PROXIES`. Preserve the request's host and forwarded
 scheme, and allow streaming responses. Keep port 8000 private to the proxy.
 
+Then connect a model provider under Integrations, so agents can answer.
+
 Avok starts as UID 10001. Its launcher runs `avok migrate --force` before starting
 `avok serve`, the configured workers and one scheduler. This keeps migration
 ordering and the scheduler together in the two-service stack. Tini reaps orphaned
 processes, and the launcher forwards shutdown to the process group and waits for
 its children. If a service process exits, Compose restarts Avok as a unit.
-The image includes the checksum-pinned mruby guest executable for the Rust host
-integration.
+The image includes the [Ruby engine](docs/guides/ruby-engine.md), checked against a fixed checksum.
 
 CI packages a prebuilt Linux binary with the same Dockerfile. To package your own,
 place an executable named `avok` in a directory by itself. Build it for the target
@@ -118,8 +118,8 @@ docker compose run --rm --no-deps -T avok \
 ```
 
 Check that both commands succeed before continuing. For a backup without an
-upgrade, resume service with `docker compose up -d --wait`. This Avok version has
-no `.ocarchive` exporter. Use the paired backup for instance recovery.
+upgrade, resume service with `docker compose up -d --wait`. There is no export of a
+whole workspace yet, so this paired backup is how you recover an installation.
 
 ### Environment
 
@@ -135,7 +135,7 @@ no `.ocarchive` exporter. Use the paired backup for instance recovery.
 | `TRUSTED_HOSTS` | Comma-separated additional allowed hosts. Compose also trusts the `APP_URL` hostname and the loopback health probe. |
 | `TRUSTED_PROXIES` | Comma-separated IPs or CIDRs of your directly connected proxy peers. Empty by default. |
 | `VAULT_KEY` | Optional separate encryption key. An unset value uses `APP_KEY`. Preserve a previously configured vault key. |
-| `AVOK_MAIL_MAILER`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `RESEND_API_KEY` | Optional mail delivery. The default `log` driver redacts links and sends nothing. To deliver account verification and password reset messages, select `resend` and configure your verified sender and API key. |
+| `AVOK_MAIL_MAILER`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `RESEND_API_KEY` | Optional mail delivery. The default `log` driver sends nothing and redacts links, so nobody can reset a password or verify an address, and creating a second workspace needs a verified address. To send mail, select `resend` and configure your verified sender and API key. |
 | `AVOK_IMAGE` | Image tag used by Compose. Defaults to `opencompany/avok:self-host`. |
 
 ## License

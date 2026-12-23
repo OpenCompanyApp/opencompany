@@ -1,12 +1,11 @@
 # Calendar conformance fixtures
 
-Language-neutral recordings of the PHP calendar code, replayed unchanged by the Rust
-`calendar` crate (`crates/calendar/tests/conformance.rs`). The PHP side recomputes every
-file on each run of `tests/Feature/Conformance/CalendarConformanceTest.php` and fails on the
-slightest drift, so the files are always what the current PHP code produces. The Rust crate
-must produce the same output from the same input, byte for byte where the output is text.
+Recordings of the earlier PHP calendar code, replayed by `crates/calendar/tests/conformance.rs`.
+The crate must produce the same output from the same input, byte for byte where the output is
+text. The deliberate differences are in `crates/calendar/tests/fixtures/expected_fix.json`.
+[How recordings are kept](../README.md#recorded-fixtures).
 
-| File | PHP code it exercises | Rust test |
+| File | PHP code it recorded | Rust test |
 |---|---|---|
 | `cron-next-run.json` | `Cron\CronExpression::getNextRunDate()` | `cron_next_run_matches_php` |
 | `expansion.json` | `ManageCalendarEvents::list()` | `expansion_matches_php` |
@@ -18,22 +17,10 @@ Every file is a JSON object with `format`, `description` and `cases`; the format
 `opencompany.calendar.<area>/v1` (`opencompany.calendar.cron/v1` for `cron-next-run.json`).
 Cases are independent and in no particular order; names are for humans only.
 
-## Re-recording
-
-The PHP recording instructions here apply to the [pre-cutover revision](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/README.md).
-
-```
-CALENDAR_CONFORMANCE_RECORD=1 php artisan test --filter=CalendarConformance
-```
-
-Record, review the diff, and commit the files together with the change that made them
-move. A recording is only trustworthy when a second run in verify mode passes, which the
-normal test run does.
-
 ## Shared shapes
 
 A wall clock is written as `YYYY-MM-DD HH:MM:SS` in the case's `timezone` (an IANA name),
-which is the application time zone PHP is configured with for that case and the way
+which is the application time zone of that case and the way
 `calendar_events` stores its columns.
 
 An **event** is a `calendar_events` row as an API request would have stored it:
@@ -129,8 +116,3 @@ year ahead on the wall clock. Feed occurrences keep their series' timestamps.
 `description` and `location` are empty strings when the file has none, as PHP stores them.
 The import is only recorded in UTC, the one time zone PHP configures: it stores the UTC text
 of a timed `DTSTART` as-is, which means the same thing only there.
-
-## Database independence
-
-The recordings come from the test database the PHP suite runs on (SQLite in CI, PostgreSQL
-locally) and are identical on both: the files were recorded on one and verified on the other.
