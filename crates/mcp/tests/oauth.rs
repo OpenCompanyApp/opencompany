@@ -1112,6 +1112,44 @@ async fn a_forged_issuer_in_the_callback_is_refused_and_the_attempt_kept() {
     assert!(world.as_server.token_requests().is_empty());
 }
 
+/// The authorization code belongs to the server the user approved at. An attempt
+/// recorded for another token endpoint, or for none, must not send it anywhere.
+#[tokio::test]
+async fn a_code_is_only_exchanged_with_the_server_the_authorization_started_with() {
+    let world = World::start(AsMode::registration(Registration::Supported), |options| {
+        options
+    })
+    .await;
+    let challenge = world.challenge().await;
+    let (callback, authorization) = world.authorize_and_redirect(Some(&challenge)).await;
+    let state = query(&authorization)["state"].clone();
+    let started = world
+        .states
+        .load(&state)
+        .await
+        .expect("the store answers")
+        .expect("the attempt is stored");
+    assert_eq!(
+        started.token_endpoint,
+        Some(format!("{}/token", world.as_server.issuer()))
+    );
+
+    for token_endpoint in [Some("https://previous.example/token".to_owned()), None] {
+        let mut attempt = started.clone();
+        attempt.token_endpoint = token_endpoint;
+        world.states.save(&state, &attempt).await.expect("saved");
+        assert_eq!(
+            world.oauth.complete(&callback).await,
+            Err(Error::OAuth(OAuthError::AuthorizationFailed))
+        );
+    }
+    assert!(world.as_server.token_requests().is_empty());
+
+    // A refusal keeps the attempt, so the real one still finishes.
+    world.states.save(&state, &started).await.expect("saved");
+    world.oauth.complete(&callback).await.expect("finishes");
+}
+
 #[tokio::test]
 async fn a_changed_issuer_forges_the_old_grant() {
     let world = World::start(AsMode::registration(Registration::Supported), |options| {

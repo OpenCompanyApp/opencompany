@@ -2,7 +2,7 @@
 //! Provider payloads may contain response URLs and must be kept in the app's
 //! protected receipt store.
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use http::{Method, Response, header::CONTENT_TYPE};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};

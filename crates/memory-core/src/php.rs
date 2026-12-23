@@ -177,9 +177,9 @@ pub(crate) fn replace_unsafe_bytes(text: &str) -> String {
 
 /// Lowercase hexadecimal form of a byte slice, as PHP's `md5()` returns it.
 pub(crate) fn md5_hex(bytes: &[u8]) -> String {
-    let digest = md5::compute(bytes);
+    let digest = <md5::Md5 as md5::Digest>::digest(bytes);
     let mut out = String::with_capacity(32);
-    for byte in digest.0 {
+    for byte in digest {
         push_hex_byte(&mut out, byte);
     }
     out

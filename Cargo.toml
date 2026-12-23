@@ -22,6 +22,42 @@ repository = "https://github.com/OpenCompanyApp/opencompany"
 laravel-rust = { version = "=0.5.0", default-features = false }
 laravel-core = { package = "laravel-rust-core", version = "=0.5.0", default-features = false }
 
+# Every crate that two or more members use. One entry keeps them on one version.
+# A member adds the features it needs.
+async-trait = "0.1"
+axum = { version = "0.8", default-features = false }
+base64 = "0.23"
+bytes = "1"
+# 0.40 reads more number formats as dates. That changes extracted text, so it needs a new EXTRACTOR_VERSION.
+calamine = { version = "0.39", default-features = false }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+encoding_rs = "0.8"
+flate2 = { version = "1", default-features = false }
+futures-util = { version = "0.3", default-features = false }
+hex = "0.4"
+http = "1"
+httpdate = "1"
+image = { version = "0.25", default-features = false }
+indexmap = "2"
+ipnet = "2"
+jiff = "1"
+jsonschema = { version = "0.67", default-features = false }
+md-5 = "0.11"
+regex = "1"
+reqwest = { version = "0.13", default-features = false }
+scraper = { version = "0.29", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.11"
+sha2 = "0.11"
+subtle = "2"
+thiserror = "2"
+time = "0.3"
+tokio = { version = "1", default-features = false }
+unicode-width = "0.2"
+url = "2"
+zip = { version = "9.10", default-features = false }
+
 [workspace.lints.rust]
 unsafe_code = "deny"
 

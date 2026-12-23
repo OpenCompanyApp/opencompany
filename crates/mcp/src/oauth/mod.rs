@@ -9,7 +9,8 @@
 //!   metadata. The challenge is on the [`Error::AuthorizationRequired`] a connection
 //!   fails with, and [`OAuth::authorize`] seeds discovery with it.
 //! * **PKCE with S256, the RFC 8707 `resource` indicator, and the RFC 9207 `iss`
-//!   check** on the callback.
+//!   check** on the callback. The code goes only to the token endpoint the
+//!   authorization was started for.
 //! * **Client registration in the direction's order**: a Client ID Metadata Document
 //!   (CIMD) when the authorization server advertises support, then Dynamic Client
 //!   Registration, then credentials an admin entered. `rmcp` prefers pre-registered
@@ -342,14 +343,16 @@ impl OAuth {
     /// Finishes an authorization with the URL the authorization server redirected
     /// the user back to.
     ///
-    /// The callback's `state` names the stored attempt; its PKCE verifier and the
-    /// expected issuer are read from it, the `iss` the callback carries is checked,
-    /// and the code is exchanged. The token is stored through the [`TokenStore`].
+    /// The callback's `state` names the stored attempt; its PKCE verifier, the
+    /// expected issuer and the token endpoint are read from it, the `iss` the callback
+    /// carries is checked, and the code is exchanged. The token is stored through the
+    /// [`TokenStore`].
     ///
     /// # Errors
     ///
     /// [`OAuthError::AuthorizationFailed`] for a callback that is not this
-    /// application's, [`OAuthError::UnknownAuthorizationState`] when the state names
+    /// application's or an attempt started for another authorization server,
+    /// [`OAuthError::UnknownAuthorizationState`] when the state names
     /// no stored attempt (never issued, expired, or already used),
     /// [`OAuthError::TokenExchangeFailed`], and the network variants. The stored
     /// attempt is kept on every other failure, so a callback that failed for a

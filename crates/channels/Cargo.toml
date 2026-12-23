@@ -13,33 +13,33 @@ workspace = true
 [features]
 default = ["telegram", "slack", "discord", "teams", "google-chat"]
 slack = ["dep:form_urlencoded", "dep:hex", "dep:hmac", "dep:reqwest", "dep:sha2", "dep:url"]
-teams = ["dep:base64", "dep:form_urlencoded", "dep:httpdate", "dep:reqwest", "dep:ring", "dep:sha2", "dep:tokio", "dep:url"]
-google-chat = ["dep:base64", "dep:httpdate", "dep:reqwest", "dep:ring", "dep:sha2", "dep:tokio", "dep:url"]
+teams = ["dep:base64", "dep:form_urlencoded", "dep:hex", "dep:httpdate", "dep:reqwest", "dep:ring", "dep:sha2", "dep:tokio", "dep:url"]
+google-chat = ["dep:base64", "dep:hex", "dep:httpdate", "dep:reqwest", "dep:ring", "dep:sha2", "dep:tokio", "dep:url"]
 telegram = ["dep:base64", "dep:ed25519-dalek", "dep:form_urlencoded", "dep:frankenstein", "dep:hex", "dep:hmac", "dep:pulldown-cmark", "dep:reqwest", "dep:sha2", "dep:subtle", "dep:time", "dep:unicode-width", "dep:url"]
 discord = ["dep:ed25519-dalek", "dep:hex", "dep:reqwest", "dep:subtle", "dep:time", "dep:url"]
 
 [dependencies]
-async-trait = "0.1"
-http = "1"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-thiserror = "2"
-base64 = { version = "0.22", optional = true }
-ed25519-dalek = { version = "2", optional = true }
+async-trait.workspace = true
+http.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+base64 = { workspace = true, optional = true }
+ed25519-dalek = { version = "3", optional = true }
 form_urlencoded = { version = "1", optional = true }
 frankenstein = { version = "0.54", default-features = false, features = ["client-reqwest"], optional = true }
-hex = { version = "0.4", optional = true }
-hmac = { version = "0.12", optional = true }
-httpdate = { version = "1", optional = true }
+hex = { workspace = true, optional = true }
+hmac = { version = "0.13", optional = true }
+httpdate = { workspace = true, optional = true }
 ring = { version = "0.17", optional = true }
-tokio = { version = "1", features = ["sync"], optional = true }
+tokio = { workspace = true, features = ["sync"], optional = true }
 pulldown-cmark = { version = "0.13", default-features = false, optional = true }
-reqwest = { version = "0.13", default-features = false, features = ["json", "multipart", "rustls", "stream"], optional = true }
-sha2 = { version = "0.10", optional = true }
-subtle = { version = "2", optional = true }
-time = { version = "0.3", features = ["formatting"], optional = true }
-unicode-width = { version = "0.2", optional = true }
-url = { version = "2", optional = true }
+reqwest = { workspace = true, features = ["json", "multipart", "rustls", "stream"], optional = true }
+sha2 = { workspace = true, optional = true }
+subtle = { workspace = true, optional = true }
+time = { workspace = true, features = ["formatting"], optional = true }
+unicode-width = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
 
 [dev-dependencies]
-tokio = { version = "1", features = ["macros", "rt"] }
+tokio = { workspace = true, features = ["macros", "rt"] }

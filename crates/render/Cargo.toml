@@ -9,27 +9,28 @@ repository.workspace = true
 description = "Document renderers for computerless agents: Typst to PDF, XLSX, charts and DOCX"
 
 [dependencies]
-base64 = "0.22"
+base64.workspace = true
 docx-rs = "0.4.22"
+# fontdb and resvg stay on the releases Typst uses, so SVG looks the same in a chart and in a PDF.
 fontdb = "0.23.0"
-image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
+image = { workspace = true, features = ["bmp", "gif", "jpeg", "png", "webp"] }
 resvg = { version = "0.47.0", default-features = false, features = ["raster-images", "text"] }
-rust_xlsxwriter = { version = "0.105.0", default-features = false }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-thiserror = "2"
+rust_xlsxwriter = { version = "0.107.0", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
 tiny-skia = "0.12"
 ttf-parser = { version = "0.25.1", default-features = false, features = ["std", "variable-fonts"] }
 typst = "0.15.1"
 typst-layout = "0.15.1"
 typst-pdf = "0.15.1"
-unicode-width = "0.2"
+unicode-width.workspace = true
 
 [dev-dependencies]
-calamine = "0.39"
-lopdf = { version = "0.47", default-features = false }
+calamine.workspace = true
+lopdf = { version = "0.48", default-features = false }
 roxmltree = "0.21"
-zip = { version = "9", default-features = false, features = ["deflate"] }
+zip = { workspace = true, features = ["deflate"] }
 
 [lints]
 workspace = true

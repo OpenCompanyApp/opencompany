@@ -76,7 +76,7 @@ impl Memory {
         self.nodes
             .get(path)
             .and_then(Option::as_ref)
-            .map(|bytes| format!("{:x}", Sha256::digest(bytes)))
+            .map(|bytes| hex::encode(Sha256::digest(bytes)))
     }
 
     fn check_version(&self, path: &str, given: Option<&str>) -> Result<(), ShellError> {

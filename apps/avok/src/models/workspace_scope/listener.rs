@@ -129,13 +129,20 @@ impl Tls {
 
     fn client(&self) -> Result<ClientConfig> {
         laravel_core::tls::install_crypto_provider();
-        let builder = ClientConfig::builder();
+        let provider = CryptoProvider::get_default()
+            .cloned()
+            .ok_or_else(|| laravel::Error::msg("No TLS crypto provider is installed."))?;
+        let builder = ClientConfig::builder_with_provider(Arc::clone(&provider))
+            .with_safe_default_protocol_versions()?;
         let builder = if self.mode == SslMode::VerifyFull {
             builder.with_root_certificates(self.roots()?)
         } else {
-            let provider = Arc::clone(builder.crypto_provider());
             let chain = if self.mode == SslMode::VerifyCa {
-                Some(WebPkiServerVerifier::builder(Arc::new(self.roots()?)).build()?)
+                let roots = Arc::new(self.roots()?);
+                Some(
+                    WebPkiServerVerifier::builder_with_provider(roots, Arc::clone(&provider))
+                        .build()?,
+                )
             } else {
                 None
             };

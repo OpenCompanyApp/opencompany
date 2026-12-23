@@ -79,7 +79,7 @@ pub(crate) fn receipt_hash(payload: &serde_json::Value) -> Result<String, Error>
     let mut payload = payload.clone();
     payload.sort_all_objects();
     let bytes = serde_json::to_vec(&payload).map_err(|_| Error::Invalid("event payload"))?;
-    Ok(format!("{:x}", Sha256::digest(bytes)))
+    Ok(hex::encode(Sha256::digest(bytes)))
 }
 
 /// Build a JSON synchronous acknowledgement or authorized reply.

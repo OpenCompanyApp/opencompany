@@ -12,8 +12,8 @@ description = "Framework-free port of OpenCompany's memory, context budget and r
 workspace = true
 
 [dependencies]
-chrono = { version = "0.4", default-features = false, features = ["std"] }
-md5 = "0.7"
-serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
-sha2 = "0.11"
+chrono.workspace = true
+md-5.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["preserve_order", "float_roundtrip"] }
+sha2.workspace = true

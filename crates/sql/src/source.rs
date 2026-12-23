@@ -171,7 +171,10 @@ pub fn table_name_for_path(path: &str) -> String {
             }
         })
         .collect();
-    format!("vfs_{label}_{:x}", Sha256::digest(path.as_bytes()))
+    format!(
+        "vfs_{label}_{}",
+        hex::encode(Sha256::digest(path.as_bytes()))
+    )
 }
 
 /// SQL identifiers can contain arbitrary labels when quoted. Reject control
