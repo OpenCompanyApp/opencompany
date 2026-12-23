@@ -230,15 +230,14 @@ pub(crate) fn catalog(with_agents: bool) -> Value {
             "code_function": "context", "returns": {"type": "object"}, "parameters": []
         }]
     });
-    // Embed the same Markdown that PHP ships so the production binary needs
-    // no checkout to serve its documentation.
+    // Embed the Markdown so the production binary needs no checkout to serve
+    // its documentation.
     let docs: Vec<_> = [
         ("overview", include_str!("../../../code-docs/_overview.md")),
         ("context", include_str!("../../../code-docs/context.md")),
         ("errors", include_str!("../../../code-docs/errors.md")),
         ("examples", include_str!("../../../code-docs/examples.md")),
         ("vfs", include_str!("../../../code-docs/vfs.md")),
-        ("web", include_str!("../../../code-docs/web.md")),
     ]
     .into_iter()
     .map(|(slug, content)| {
