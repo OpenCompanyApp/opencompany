@@ -24,6 +24,7 @@ use crate::{
         },
     },
     models::{
+        global_tables,
         workspace_admin::membership::{
             self, INVITATION_TTL_HOURS, Invitation, Member, ProfilePatch, RosterEntry,
         },
@@ -152,7 +153,8 @@ pub(crate) async fn update_member(
         .await
 }
 
-/// Remove a scoped membership and audit the removed role atomically.
+/// Remove a scoped membership with its personal tokens and audit the removed
+/// role atomically.
 pub(crate) async fn remove_member(
     workspace: AuthorizedWorkspace,
     principal: Principal,
@@ -172,6 +174,7 @@ pub(crate) async fn remove_member(
         .serialize(async || {
             let row = target(&workspace, id).await?;
             membership::remove(scope, id).await?;
+            global_tables::revoke_member_tokens(scope, &row.user_id).await?;
             admin::change(
                 &workspace,
                 &principal,
