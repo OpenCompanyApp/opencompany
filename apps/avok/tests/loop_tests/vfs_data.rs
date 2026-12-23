@@ -33,10 +33,10 @@ fn vfs_data_app() -> Application {
 }
 
 /// A provider supplies only commands and records the actual guarded responses.
-struct Program {
-    commands: Vec<Value>,
-    outcomes: Mutex<Vec<Value>>,
-    next: AtomicUsize,
+pub(super) struct Program {
+    pub(super) commands: Vec<Value>,
+    pub(super) outcomes: Mutex<Vec<Value>>,
+    pub(super) next: AtomicUsize,
 }
 
 #[async_trait]

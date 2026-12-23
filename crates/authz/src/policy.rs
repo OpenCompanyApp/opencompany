@@ -432,6 +432,14 @@ const ACTIONS: &[(&str, Spec)] = &[
         },
     ),
     (
+        "agent.read_identity",
+        Spec {
+            rule: Rule::AgentManaged,
+            actors: HUMAN,
+            audit: AuditMode::Deny,
+        },
+    ),
+    (
         "agent.update_identity",
         Spec {
             rule: Rule::AgentManaged,

@@ -303,7 +303,7 @@
           </div>
 
           <!-- Identity Tab -->
-          <div v-if="activeTab === 'identity'">
+          <div v-if="activeTab === 'identity' && canReadIdentity">
             <p v-if="identityLoading" role="status">Loading prompt files…</p>
             <p v-else-if="identityError" role="alert">{{ identityError.message }}</p>
             <AgentIdentityFiles
@@ -470,10 +470,10 @@ function participantAvatar(person: NonNullable<components['schemas']['AgentOverv
     agentType: person.agent_type ?? undefined,
   }
 }
-const canManage = computed(() => isAdmin.value || (
-  !!role.value && role.value !== 'viewer' && agent.value?.manager_id === session.value?.user.id
-))
-const tabs = [
+const isManager = computed(() => !!agent.value && agent.value.manager_id === session.value?.user.id)
+const canManage = computed(() => isAdmin.value || (!!role.value && role.value !== 'viewer' && isManager.value))
+const canReadIdentity = computed(() => isAdmin.value || isManager.value)
+const allTabs = [
   { id: 'overview', label: 'Overview' },
   { id: 'tasks', label: 'Tasks' },
   { id: 'identity', label: 'Identity' },
@@ -481,8 +481,9 @@ const tabs = [
   { id: 'activity', label: 'Activity' },
   { id: 'settings', label: 'Settings' },
 ] as const
-const activeTab = ref<(typeof tabs)[number]['id']>('overview')
-const identity = useIdentityFiles(() => props.id, () => activeTab.value === 'identity')
+const tabs = computed(() => allTabs.filter(tab => tab.id !== 'identity' || canReadIdentity.value))
+const activeTab = ref<(typeof allTabs)[number]['id']>('overview')
+const identity = useIdentityFiles(() => props.id, () => activeTab.value === 'identity' && canReadIdentity.value)
 const { data: identityFiles, error: identityError, isPending: identityLoading } = identity
 const identityFileSaving = mutations.identity.isPending
 watch([workspaceId, () => props.id], () => {

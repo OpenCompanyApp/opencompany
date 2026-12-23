@@ -1,6 +1,6 @@
 {
   "format": "opencompany.authz.vectors/v1",
-  "description": "Agent management and delegation (GIN-1201): admins manage every agent, a member manages the agents they manage, grants and manager changes need admin capabilities, agents never change their own grants, delegation follows the manager chain and admin contact rules.",
+  "description": "Agent management and delegation (GIN-1201): admins manage every agent, a member manages the agents assigned to them, only those two read an agent's identity and memory, grants and manager changes need admin capabilities, agents never change their own grants, delegation follows the manager chain and admin contact rules.",
   "facts": {
     "now": "2026-11-23T00:00:00Z",
     "workspace": {
@@ -156,6 +156,185 @@
       "expect": {
         "effect": "deny",
         "reason": "role_read_only"
+      }
+    },
+    {
+      "name": "manager reads identity and memory",
+      "request": {
+        "workspace": "ws1",
+        "actor": "u-member",
+        "on_behalf_of": null,
+        "action": "agent.read_identity"
+      },
+      "expect": {
+        "effect": "allow",
+        "reason": "agent_manager"
+      }
+    },
+    {
+      "name": "admin reads any identity",
+      "request": {
+        "workspace": "ws1",
+        "actor": "u-admin",
+        "on_behalf_of": null,
+        "action": "agent.read_identity"
+      },
+      "expect": {
+        "effect": "allow",
+        "reason": "agent_manage_capability"
+      }
+    },
+    {
+      "name": "owner reads any identity",
+      "request": {
+        "workspace": "ws1",
+        "actor": "u-owner",
+        "on_behalf_of": null,
+        "action": "agent.read_identity"
+      },
+      "expect": {
+        "effect": "allow",
+        "reason": "agent_manage_capability"
+      }
+    },
+    {
+      "name": "other member cannot read identity",
+      "request": {
+        "workspace": "ws1",
+        "actor": "u-member2",
+        "on_behalf_of": null,
+        "action": "agent.read_identity"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "agent_manager_required"
+      }
+    },
+    {
+      "name": "approver cannot read identity",
+      "request": {
+        "workspace": "ws1",
+        "actor": "u-approver",
+        "on_behalf_of": null,
+        "action": "agent.read_identity"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "agent_manager_required"
+      }
+    },
+    {
+      "name": "viewer cannot read identity",
+      "request": {
+        "workspace": "ws1",
+        "actor": "u-viewer",
+        "on_behalf_of": null,
+        "action": "agent.read_identity"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "agent_manager_required"
+      }
+    },
+    {
+      "name": "manager with the viewer role reads identity",
+      "facts": {
+        "resource": {
+          "manager_id": "u-viewer"
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "u-viewer",
+        "on_behalf_of": null,
+        "action": "agent.read_identity"
+      },
+      "expect": {
+        "effect": "allow",
+        "reason": "agent_manager"
+      }
+    },
+    {
+      "name": "manager with the viewer role cannot edit identity",
+      "facts": {
+        "resource": {
+          "manager_id": "u-viewer"
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "u-viewer",
+        "on_behalf_of": null,
+        "action": "agent.update_identity"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "role_read_only"
+      }
+    },
+    {
+      "name": "identity of an agent with no manager needs an admin",
+      "facts": {
+        "resource": {
+          "manager_id": null
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "u-member",
+        "on_behalf_of": null,
+        "action": "agent.read_identity"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "agent_manager_required"
+      }
+    },
+    {
+      "name": "former member cannot read identity",
+      "request": {
+        "workspace": "ws1",
+        "actor": "u-outsider",
+        "on_behalf_of": null,
+        "action": "agent.read_identity"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "actor_not_in_workspace"
+      }
+    },
+    {
+      "name": "identity of an agent in another workspace",
+      "facts": {
+        "resource": {
+          "type": "agent",
+          "id": "a-foreign",
+          "workspace_id": "ws2",
+          "manager_id": null
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "u-admin",
+        "on_behalf_of": null,
+        "action": "agent.read_identity"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "workspace_boundary"
+      }
+    },
+    {
+      "name": "agent does not read identity as a human",
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": null,
+        "action": "agent.read_identity"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "human_only_action"
       }
     },
     {

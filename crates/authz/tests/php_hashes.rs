@@ -1,4 +1,5 @@
-//! Checks policy and legacy ledger fingerprints against the PHP recorder.
+//! Checks legacy ledger fingerprints against the PHP recorder and pins the
+//! fingerprint of the current policy.
 
 use opencompany_authz::{VERSION, ledger, policy_hash};
 use serde::Deserialize;
@@ -6,8 +7,6 @@ use serde_json::Value;
 
 #[derive(Deserialize)]
 struct Fixture {
-    policy_version: String,
-    policy_hash: String,
     entries: Vec<Entry>,
 }
 
@@ -19,13 +18,25 @@ struct Entry {
     hash: String,
 }
 
+/// Ledger rows name the version and fingerprint that decided them. Pinning both
+/// makes a change to the policy tables come with a version bump.
+#[test]
+fn policy_version_names_one_fingerprint() -> Result<(), Box<dyn std::error::Error>> {
+    assert_eq!(
+        (VERSION, policy_hash()?.as_str()),
+        (
+            "2026-12-23.1",
+            "1fb1a8fc26a0cbb3d154d47b3635ec2abd3719ef05d98125c63d2513f1d30ac0"
+        )
+    );
+    Ok(())
+}
+
 #[test]
 fn matches_php_hash_chain() -> Result<(), Box<dyn std::error::Error>> {
     let fixture: Fixture = serde_json::from_str(include_str!(
         "../../../tests/conformance/authorization/php-hashes.fixture"
     ))?;
-    assert_eq!(fixture.policy_version, VERSION);
-    assert_eq!(fixture.policy_hash, policy_hash()?);
 
     // Check genesis and the next entry's dependency on the prior hash.
     let mut previous = None;

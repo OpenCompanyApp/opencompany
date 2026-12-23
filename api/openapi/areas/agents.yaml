@@ -126,6 +126,7 @@ paths:
     get:
       operationId: getAgentOverview
       summary: Read related settings and task previews for an agent
+      description: The identity summary quotes the agent's identity document for its manager and workspace admins. Other members get the profile's name and type with default values for the rest.
       tags: [Agents]
       responses:
         '200':
@@ -147,7 +148,9 @@ paths:
         schema: {$ref: '../shared.yaml#/components/schemas/Id'}
     get:
       operationId: getAgentIdentityFiles
+      x-error-codes: [agent_manager_required]
       summary: Read the fixed prompt document set
+      description: Only the agent's manager and workspace admins may read an agent's identity, instructions and memory.
       tags: [Agents]
       responses:
         '200':

@@ -26,7 +26,12 @@ use super::{AgentAccess, read, resources::created_at};
 pub(crate) async fn overview(access: &AgentAccess<'_>, id: &str) -> laravel::Result<Value> {
     let agent = read(access, id).await?;
     let scope = access.workspace.scope();
-    let identity_files = identity::files(scope, &agent).await?;
+    // The summary quotes IDENTITY.md. Everyone else gets the profile fields.
+    let identity_files = if access.allows("agent.read_identity", &agent) {
+        identity::files(scope, &agent).await?
+    } else {
+        Vec::new()
+    };
     let identity = identity_summary(
         &agent,
         identity_files

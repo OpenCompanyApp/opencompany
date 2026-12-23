@@ -5,6 +5,8 @@ pub(crate) mod identity;
 pub(crate) mod receipts;
 pub(crate) use super::runtime::{integration_keys, seed_model_settings};
 
+use std::collections::BTreeMap;
+
 use laravel::{
     model::{Column, model},
     str::Uuid,
@@ -213,6 +215,24 @@ pub(crate) async fn reports(scope: &WorkspaceScope, manager: &str) -> laravel::R
         .order_by(Agent::id.asc())
         .get()
         .await
+}
+
+/// Map each agent document folder to the managers of the agents that use it.
+/// Document policy decides with it who sees identity and memory documents.
+pub(crate) async fn folder_managers(
+    scope: &WorkspaceScope,
+) -> laravel::Result<BTreeMap<String, Vec<String>>> {
+    let mut folders = BTreeMap::<_, Vec<_>>::new();
+    for agent in resident_agents(scope)
+        .filter(Agent::docs_folder_id.is_not_null())
+        .get()
+        .await?
+    {
+        if let Some(folder) = agent.docs_folder_id {
+            folders.entry(folder).or_default().extend(agent.manager_id);
+        }
+    }
+    Ok(folders)
 }
 
 /// Fixture-only lookup by name. API record reads use stable agent IDs.

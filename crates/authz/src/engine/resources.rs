@@ -214,7 +214,7 @@ impl Evaluation<'_> {
         match rule {
             Rule::DocumentRead => {
                 self.require(WorkspaceRead, trace)?;
-                self.document_shares(document, false, trace)?;
+                self.document_visible(document, trace)?;
                 Ok(allow(
                     "document_readable",
                     "The actor can read this document.",
@@ -228,7 +228,7 @@ impl Evaluation<'_> {
                 ))
             }
             Rule::DocumentComment => {
-                self.document_shares(document, false, trace)?;
+                self.document_visible(document, trace)?;
                 self.require(WorkspaceWrite, trace)?;
                 Ok(allow(
                     "document_commentable",
@@ -367,7 +367,7 @@ impl Evaluation<'_> {
                 "This action needs a document comment with its document.",
             ));
         };
-        self.document_shares(document, false, trace)?;
+        self.document_visible(document, trace)?;
         self.require(WorkspaceWrite, trace)?;
         if owner_id.as_deref() == Some(self.id) {
             return Ok(allow("comment_owner", "The actor wrote this comment."));
@@ -382,6 +382,18 @@ impl Evaluation<'_> {
             "comment_owner_required",
             "Only the comment author or a document editor may change this comment.",
         ))
+    }
+
+    /// Whether a human may see the document. Sharing restricts every document.
+    /// Agent identity and memory also need the agent's manager or an admin, the
+    /// people `agent.read_identity` allows.
+    fn document_visible(&self, document: &Document, trace: &mut Vec<String>) -> Check {
+        self.document_shares(document, false, trace)?;
+        if document.is_system {
+            self.agent_manager(&document.agent_managers)?;
+            trace.push("document:agent_manager".into());
+        }
+        Ok(())
     }
 
     /// Every shared ancestor restricts access. An admin has no override.
@@ -412,7 +424,7 @@ impl Evaluation<'_> {
 
     /// Check visibility first so later flags do not expose a hidden document.
     fn document_writable(&self, document: &Document, trace: &mut Vec<String>) -> Check {
-        self.document_shares(document, false, trace)?;
+        self.document_visible(document, trace)?;
         self.require(WorkspaceWrite, trace)?;
         if document.is_system {
             return Err(deny(
