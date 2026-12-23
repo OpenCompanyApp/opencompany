@@ -27,5 +27,10 @@ pub(crate) fn register(router: &mut Router) {
     // Other processes of this installation forward volatile realtime updates here.
     router.post(PEER_PATH, api_v1::realtime::peer);
 
+    // The framework sends the files in `public/` itself before it tries the fallback, and the client
+    // is built there by default. These routes come first, so its pages get their cache header.
+    for page in ["/", "/index.html", "/telegram.html"] {
+        router.get(page, spa::serve);
+    }
     router.fallback(spa::serve);
 }
