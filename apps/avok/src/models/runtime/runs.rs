@@ -791,6 +791,28 @@ pub async fn settle(
     outcome: RunState,
     safe_error: Option<&str>,
 ) -> laravel::Result<bool> {
+    settle_with(scope, lease, outcome, safe_error, async |_| Ok(())).await
+}
+
+/// Fail a live lease and tell the person in the same transaction. The callback
+/// runs only when the run really ends as failed, not when a pause or a
+/// cancellation takes precedence.
+pub async fn fail(
+    scope: &WorkspaceScope,
+    lease: Lease,
+    safe_error: &str,
+    deliver: impl AsyncFnOnce(&AgentRun) -> laravel::Result<()>,
+) -> laravel::Result<bool> {
+    settle_with(scope, lease, RunState::Failed, Some(safe_error), deliver).await
+}
+
+async fn settle_with(
+    scope: &WorkspaceScope,
+    lease: Lease,
+    outcome: RunState,
+    safe_error: Option<&str>,
+    deliver: impl AsyncFnOnce(&AgentRun) -> laravel::Result<()>,
+) -> laravel::Result<bool> {
     scope
         .serialize(async || {
             let Some(run) = find_run(scope, lease.run_id).await? else {
@@ -801,15 +823,13 @@ pub async fn settle(
                 return Ok(false);
             }
             let task = task_for(scope, &run).await?;
-            let overridden = task_override(&run, &task);
-            let state = overridden.unwrap_or(outcome);
-            // Manual pause and cancellation supersede an approval wait.
-            let error = if overridden.is_some() {
-                None
+            // Manual pause and cancellation supersede the worker's outcome.
+            if let Some(state) = task_override(&run, &task) {
+                finish(scope, &run, &task, state, None, now).await?;
             } else {
-                safe_error
-            };
-            finish(scope, &run, &task, state, error, now).await?;
+                deliver(&run).await?;
+                finish(scope, &run, &task, outcome, safe_error, now).await?;
+            }
             Ok(true)
         })
         .await

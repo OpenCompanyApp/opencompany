@@ -275,6 +275,7 @@ impl RuntimeHost for LiveHost {
             frame,
             budgets: RunBudgets {
                 max_steps: 4,
+                max_tool_calls: 4,
                 max_output_tokens: 512,
                 max_delegation_depth: 2,
             },

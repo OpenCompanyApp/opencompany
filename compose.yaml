@@ -20,6 +20,8 @@ services:
       MAIL_FROM_ADDRESS:
       MAIL_FROM_NAME:
       RESEND_API_KEY:
+      AGENT_MAX_STEPS:
+      AGENT_MAX_TOOL_CALLS:
     ports:
       - "${AVOK_BIND:-127.0.0.1}:${AVOK_PORT:-8000}:8000"
     volumes:

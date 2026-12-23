@@ -166,6 +166,7 @@ async fn live_glm_code_mode_matches_php(_app: Application) -> laravel::Result<()
         encrypter: &encrypter,
         budgets: RunBudgets {
             max_steps: 20,
+            max_tool_calls: 20,
             max_output_tokens: 4096,
             max_delegation_depth: 0,
         },
@@ -507,6 +508,7 @@ async fn php_code_mode_scenarios_without_a_model(_app: Application) -> laravel::
             encrypter: &key,
             budgets: RunBudgets {
                 max_steps: 8,
+                max_tool_calls: 8,
                 max_output_tokens: 4096,
                 max_delegation_depth: 0,
             },

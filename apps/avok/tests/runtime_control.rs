@@ -728,6 +728,7 @@ mod loop_tests {
             encrypter: &key,
             budgets: RunBudgets {
                 max_steps: 8,
+                max_tool_calls: 8,
                 max_output_tokens: 500,
                 max_delegation_depth: 2,
             },
@@ -1324,6 +1325,7 @@ mod loop_tests {
             encrypter: &key,
             budgets: RunBudgets {
                 max_steps: 40,
+                max_tool_calls: 40,
                 max_output_tokens: 500,
                 max_delegation_depth: 2,
             },
@@ -1521,7 +1523,7 @@ mod loop_tests {
                 let runner = TurnLoop {
                     provider: &provider, tools: &registry, policy: &FakeGovernance,
                     approvals: &WorkApprovalHook, deltas: &CaptureDeltas::default(), encrypter: &key,
-                    budgets: RunBudgets { max_steps: 4, max_output_tokens: 500, max_delegation_depth: 2 },
+                    budgets: RunBudgets { max_steps: 4, max_tool_calls: 4, max_output_tokens: 500, max_delegation_depth: 2 },
                 };
                 assert!(matches!(runner.execute(&scope, lease,
                     ChatRequest::new("fake-model", vec![Message::user("Stage a row edit.")]))
@@ -1745,6 +1747,7 @@ mod loop_tests {
             encrypter: &encrypter,
             budgets: RunBudgets {
                 max_steps: 4,
+                max_tool_calls: 4,
                 max_output_tokens: 80,
                 max_delegation_depth: 2,
             },
@@ -1987,6 +1990,7 @@ mod loop_tests {
             encrypter: &key,
             budgets: RunBudgets {
                 max_steps: 8,
+                max_tool_calls: 8,
                 max_output_tokens: 500,
                 max_delegation_depth: 2,
             },
@@ -2218,6 +2222,7 @@ mod loop_tests {
             encrypter: &key,
             budgets: RunBudgets {
                 max_steps: 4,
+                max_tool_calls: 4,
                 max_output_tokens: 80,
                 max_delegation_depth: 2,
             },

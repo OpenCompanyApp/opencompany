@@ -28,6 +28,7 @@ use serde_json::{Value, json};
 
 pub const BUDGETS: RunBudgets = RunBudgets {
     max_steps: 10,
+    max_tool_calls: 10,
     max_output_tokens: 4096,
     max_delegation_depth: 0,
 };

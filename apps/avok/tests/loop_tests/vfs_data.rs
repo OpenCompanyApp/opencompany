@@ -237,6 +237,7 @@ async fn data_commands_obey_folder_and_workspace_scope_and_publish_once(
         encrypter: &key,
         budgets: RunBudgets {
             max_steps: 30,
+            max_tool_calls: 30,
             max_output_tokens: 2048,
             max_delegation_depth: 2,
         },
@@ -401,6 +402,7 @@ async fn reviewed_render(app: Application, conflict: bool) -> laravel::Result<()
         encrypter: &key,
         budgets: RunBudgets {
             max_steps: 8,
+            max_tool_calls: 8,
             max_output_tokens: 2048,
             max_delegation_depth: 2,
         },

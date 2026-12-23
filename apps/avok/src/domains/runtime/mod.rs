@@ -20,6 +20,7 @@ pub mod providers;
 
 pub mod turns;
 
+mod failure;
 mod realtime;
 pub mod worker;
 

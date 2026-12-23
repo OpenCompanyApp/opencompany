@@ -58,6 +58,7 @@ async fn shell(
         encrypter: &key,
         budgets: RunBudgets {
             max_steps: 12,
+            max_tool_calls: 12,
             max_output_tokens: 2048,
             max_delegation_depth: 2,
         },
