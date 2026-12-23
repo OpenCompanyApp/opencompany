@@ -36,9 +36,9 @@ same origin on credential-bearing requests.
    cache reads and writes. Output includes billable reasoning, which is also
    reported separately when the provider supplies it. Use
    `model_info.pricing.as_ref().and_then(|price| price.estimate(reply.usage))`
-   for the catalog estimate. It reproduces the PHP `CostCalculator` bit for bit,
-   including the rounding of exact ties, so ledger rows stay comparable across
-   the rewrite. Provider HTTP request IDs, response IDs, and actual cost are exposed separately.
+   for the catalog estimate. Its rounding, exact ties included, is pinned by the
+   recorded `php-parity/costs.json`, so older ledger rows stay comparable.
+   Provider HTTP request IDs, response IDs, and actual cost are exposed separately.
    OpenRouter uses the response ID for billing reconciliation. The transport
    falls back to the `X-Generation-Id` header when stream records omit the ID.
    xAI's exact charge (`cost_in_usd_ticks`) and OpenRouter's `usage.cost`
@@ -66,9 +66,8 @@ async fn collect_turn(
 
 Use `Catalog::resolve_cheap(provider, workspace_model)` when the caller
 requests the `cheap` alias. Pass the configured model for the canonical
-provider, if present. Otherwise the catalog uses its cheaper model or
-the provider default. The exporter derives the cheaper model by comparing
-catalog input and output token prices with equal weight. The workspace may
+provider, if present. Otherwise the catalog uses its `cheap_model` or
+the provider default. The workspace may
 select an unlisted model by ID and it inherits provider defaults.
 
 Attach an `Arc<dyn BudgetHook>` with `ChatClient::with_budget_hook` to apply
@@ -150,13 +149,11 @@ The default marks the last system block and the last tool definition.
 `CachePolicy.system_prefix` can limit the stable system blocks, and
 `conversation_prefix` can mark the last cacheable content block in the stable
 conversation prefix. The conversation count excludes system messages. These
-are prefix lengths, with zero disabling the corresponding breakpoint. The PHP
-runtime merged the catalog's `cache_control` at the top level of the request,
-where it has no effect. The PHP fixture is
-`tests/conformance/ai/php-parity/cache-policy.json` and the Rust tests assert
-the corrected positions in the `expected_fix` entries. Rust also checks cache
-capability on the selected provider and model, which keeps Anthropic's marker
-off other endpoints that share its wire format.
+are prefix lengths, with zero disabling the corresponding breakpoint. The
+client checks cache capability on the selected provider and model, which keeps
+Anthropic's marker off other endpoints that share its wire format. The
+`expected_fix` entries in `tests/conformance/ai/php-parity/cache-policy.json`
+hold the expected positions.
 
 Call `embed` for batch OpenAI-compatible, Gemini or Ollama embeddings. Its
 vectors retain input order. Supply dimensions only if the selected endpoint
@@ -180,10 +177,9 @@ cargo test -p opencompany-ai --locked --test live_glm glm_ -- --ignored --test-t
 The `conformance` tests replay one golden transcript and JSON reply per format.
 The `budget` tests exercise admission and settlement. The `cases` tests replay
 `tests/conformance/ai/<format>/cases/` and the shared HTTP retry matrix.
-The `php_parity` tests use cost and cache-policy fixtures recorded before
-cutover. The fixture layout and
-the sources of every recorded shape are documented in
-`tests/conformance/ai/README.md`.
+The `php_parity` tests use cost and cache-policy fixtures recorded from the
+earlier PHP application. The fixture layout and the sources of every recorded
+shape are documented in [`tests/conformance/ai`](../../tests/conformance/ai/README.md).
 
 The last command requires `GLM_API_KEY` and accepts `GLM_URL` when it matches the
 catalog coding endpoint. The tests exercise nonstream chat, streamed reasoning,

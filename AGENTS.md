@@ -11,8 +11,8 @@
 - The visual style is accepted (`docs/planning/ui-structure-and-agent-editing.md`, section 7; reference mockup `docs/ui/mockups/avok-table-2026-12.html`): quiet and minimal, hairlines instead of cards, colour only for agent changes, selection, status and what needs the user, one main button per view, no emoji as icons. Follow it in both the web and the desktop client.
 - Native clients (`docs/planning/native-client.md`, accepted 2026-12-22): the desktop app is a native Rune app, not Electron, and the Vue SPA stays the complete browser client. All native clients share one Rust client core with no UI code. The server stays authoritative; clients hold a disposable cache, and approvals, sends, purges, spend and exposure changes never wait in an offline queue.
 - Governance is one policy engine with Personal, Team and Company presets (pillar 5). Presets set defaults only and are never paywalled. Gate actions by reversibility, not by "write": reversible change sets auto-apply, delete goes to a 30-day trash, and purge, external sends, spend and exposure follow the preset table. Always-on invariants (hard-deny floor, on-behalf-of access intersection, an agent never approves, triggers are never consent, audit log) are never relaxed by a preset. Access is Space-level only (no per-doc ACLs); agents join Spaces like teammates. The autonomy slider only writes scoped grants; behaviour modes (autonomous/supervised/strict) are deleted, so do not build on them.
-- The Rust `oc` CLI (client and connected-host daemon) lives in the separate Apache-2.0 `opencompany-cli` repository (`docs/planning/oc-cli-and-hosts.md`). It uses only the public versioned API and the realtime stream, so never add CLI-only or private endpoints; every capability it needs must be in the OpenAPI spec. Connected hosts connect outbound only and are governed like any other computer: host approval is `exposure_widening`, capabilities are granted per agent, and host tokens are scoped and rotated.
-- Data sovereignty (pillar 11, `docs/planning/data-sovereignty.md`) is a product invariant. Every new primitive or app record must be exportable through object downloads and the round-trippable `.ocarchive`, which has a CI round-trip test. Self-hosted installs send no telemetry and have no remotely flippable flags or egress switches. Never add phone-home code. Agents can never change backup or mirror destinations or export credentials.
+- The Rust `oc` CLI (client and connected-host daemon) is planned for a separate Apache-2.0 repository, `opencompany-cli` (`docs/planning/oc-cli-and-hosts.md`). It uses only the public versioned API and the realtime stream, so never add CLI-only or private endpoints; every capability it needs must be in the OpenAPI spec. Connected hosts connect outbound only and are governed like any other computer: host approval is `exposure_widening`, capabilities are granted per agent, and host tokens are scoped and rotated.
+- Data sovereignty (pillar 11, `docs/planning/data-sovereignty.md`) is a product invariant. Every new primitive or app record must be exportable through object downloads and the round-trippable `.ocarchive`, which gets a CI round-trip test when it is built. Self-hosted installs send no telemetry and have no remotely flippable flags or egress switches. Never add phone-home code. Agents can never change backup or mirror destinations or export credentials.
 - Do not add per-app integration packages, a visual flow builder, or new Automations; use connections, routines, triggers and the workspace event log.
 
 ## Rust workspace
@@ -188,22 +188,17 @@ same PostgreSQL event log. To forward volatile updates between processes, config
 - Keep edits targeted. Do not revert unrelated user changes.
 - Never commit automatically. Only create commits when the user explicitly asks for a commit.
 - Run only the tests that directly matter for the change during local work; CI/CD is responsible for full suite coverage unless the user explicitly asks for a full local run.
-- Put audits and investigations into `docs/`.
-- MCP CLI: `~/.local/bin/mcp-cli`
-- MCP config: `~/.config/mcp/mcp_servers.json`
-- Common MCP usage: `mcp-cli`, `mcp-cli info <server>`, `mcp-cli call <server> <tool> '<json>'`
+- `docs/` is public: what works today in `docs/architecture/`, accepted designs in `docs/planning/`, how-to in `docs/guides/`. Keep audits, investigations and internal strategy out of this repository.
 
 ## Docs
 
 - Repo rules and local setup: `AGENTS.md`
 - Docs index: `docs/INDEX.md`
-- Runtime audit: `docs/architecture/runtime-alignment-implementation-audit.md`
-- Plane tool is available via `mcp-cli`
+- Agent runtime: `docs/architecture/agent-runtime.md`
 
 ## Licensing
 
-- The current working tree is prepared prospectively for `AGPL-3.0-only` on the complete
-  self-hosted application. Historical releases retain the BSL or FSL terms actually shipped.
+- The complete self-hosted application is licensed under `AGPL-3.0-only`. Historical releases retain the BSL or FSL terms actually shipped.
 - Public protocols, schemas, SDKs, integration/provider kits, examples, and templates should use
   Apache-2.0 only when their path notices explicitly establish that boundary.
 - Separate Cloud operations may remain proprietary, but they must not privately fork, patch, copy,

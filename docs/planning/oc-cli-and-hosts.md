@@ -1,16 +1,10 @@
 # The `oc` CLI and Connected Hosts
 
-Status: **Accepted** (owner, 2026-11-02). Nothing here is implemented. Binding summary: [Product Direction](../PRODUCT_DIRECTION.md) pillar 2 (connected hosts), pillar 10 (`oc` CLI) and the phase table.
-Direction: [Product Direction](../PRODUCT_DIRECTION.md) pillars 2 (computers), 4 (API-first), 5
-(governance) and 9 (connections).
+Status: accepted. The CLI and the host daemon do not exist yet. The binding summary is in the
+[Product Direction](../PRODUCT_DIRECTION.md), pillar 2 (connected hosts) and pillar 10 (`oc` CLI).
 
-Owner requirements (2026-11-02):
-
-- OpenCompany needs an **extremely good `oc` CLI**, written in **Rust**.
-- A machine the owner already has, for example **a Raspberry Pi on Tailscale**, must be connectable
-  to OpenCompany.
-
-These are one design. The `oc` binary is both the command-line client and the daemon that turns a
+OpenCompany needs a very good command-line client, written in Rust, and a way to connect a machine you already
+own, for example a Raspberry Pi on Tailscale. These are one design. The `oc` binary is both the command-line client and the daemon that turns a
 machine into a **connected host**.
 
 ## 1. Connected hosts ("bring your own machine")
@@ -155,7 +149,7 @@ These follow the agent-first principles of Bowerbird's `bwb` CLI, and share the 
   - `.deb` and `.rpm` packages;
   - GitHub Releases with checksums and signatures;
   - `oc self-update`.
-- **Repository:** a separate `opencompany-cli` repository with a Cargo workspace (`oc` binary,
+- **Repository:** a separate `opencompany-cli` repository, to be created, with a Cargo workspace (`oc` binary,
   `oc-api` generated client, `oc-host` daemon, `oc-tui`). The UI-free client core shared with the
   [native clients](native-client.md#shared-client-core) lives here too.
 - **License: Apache-2.0**, under the SDK and client boundary in pillar 8, so the CLI and its crates
@@ -164,19 +158,15 @@ These follow the agent-first principles of Bowerbird's `bwb` CLI, and share the 
   formatting, the schema and guide generator, and the agent-experience eval harness into shared crates
   usable by both `oc` and `bwb`. These crates live in Bowerbird's public client track under
   Apache-2.0, and `oc` consumes them as dependencies
-  ([OpenCompany and Bowerbird](bowerbird-boundary.md)). Grok-build-enhanced's `ratatui` experience is reusable for the TUI.
-- **Server work needed:**
-  - device-flow OAuth;
-  - personal access tokens and host tokens;
-  - the host WebSocket gateway;
-  - the realtime stream;
-  - complete OpenAPI coverage.
+  ([OpenCompany and Bowerbird](bowerbird-boundary.md)).
+- **Server:** personal access tokens, the realtime stream and the OpenAPI contract exist. Device sign-in and host
+  tokens have logic and tables, and still need HTTP routes. The host gateway is not built.
 
-## Phasing (proposed)
+## Phasing
 
 | Phase | Work |
 |---|---|
-| 0 | Reserve the API surface: device-flow auth, token types, OpenAPI generation |
+| 0 | Device sign-in and host token routes |
 | 1 | `oc` v0: login and contexts, home, approvals, ask/chat (TUI), issues, tables, docs, files, fs, runs, `--json` and schema, `oc mcp serve`, Homebrew and install script; `oc export` for objects ([Data sovereignty](data-sovereignty.md#phasing)) |
 | 2 | `oc host` v1: outbound daemon, computer capability (container sandbox), systemd service, Admin → Hosts, Raspberry Pi builds; SSH hosts over Tailscale or a direct address; `oc artifact dev`; `oc code run`; `oc admin export/import` and `oc admin backup/restore`; the ACP runner capability on hosts (granted per agent) |
 | 3 | Host local MCP bridge and event source; `oc mount` (FUSE); bwrap sandbox; agent-experience eval suite gating releases; `oc admin` for self-hosters, with `oc admin doctor` backup warnings |

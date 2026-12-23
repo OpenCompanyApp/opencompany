@@ -1,11 +1,8 @@
 # Data Sovereignty: Export, Backup and Portability
 
-Status: **Accepted** (owner, 2026-11-02). Nothing here is implemented. Binding summary: [Product Direction](../PRODUCT_DIRECTION.md) pillar 11 and the phase table.
-Owner requirement (2026-11-02): data must be easy to export, back up and download. Full data
-sovereignty, including on hosted versions.
-Direction: [Product Direction](../PRODUCT_DIRECTION.md) pillars 5 (governance), 8 (open source and
-hosting) and 10 (`oc` CLI). Related: [Versioned workspace](versioned-workspace-master-overview.md),
-[Connections, Events and Routines](connections-events-routines.md).
+Status: accepted design for pillar 11 of the [Product Direction](../PRODUCT_DIRECTION.md). Today you can
+download files and attachments, export a table as CSV or JSON and export a calendar. The rest of this document is
+not built.
 
 ## Promise
 
@@ -79,8 +76,7 @@ One portable archive, the **OpenCompany Workspace Archive** (`.ocarchive`, a zst
 ## 4. Live access and mirrors
 
 - **Always available:** the API, `oc`, `oc mount` (FUSE), `oc mcp serve` and webhooks.
-- **Continuous Git mirror** (optional, building on the
-  [versioned workspace](versioned-workspace-master-overview.md) plan): Docs as Markdown, Tables as
+- **Continuous Git mirror** (optional): Docs as Markdown, Tables as
   CSV, Issues as Markdown and JSON, artifacts as source, pushed on change or on a schedule to the
   customer's Git host (GitHub, GitLab, Gitea, Forgejo). The result is a human-readable, diffable copy
   that stays useful without OpenCompany.
@@ -111,8 +107,7 @@ One portable archive, the **OpenCompany Workspace Archive** (`.ocarchive`, a zst
 - **No phone-home.**
   - Self-hosted instances send no telemetry by default.
   - Any opt-in telemetry is documented and inspectable.
-  - There are no remotely flippable feature flags or egress switches. This is a lesson from the Grok
-    Build repository-upload incident in the landscape report.
+  - There are no remotely flippable feature flags or egress switches.
 - **Open formats everywhere.** Markdown, CSV and JSON are canonical where possible, and SKILL.md,
   MCP and app manifests are documented.
 
@@ -132,7 +127,7 @@ One portable archive, the **OpenCompany Workspace Archive** (`.ocarchive`, a zst
 
 | Phase | Work |
 |---|---|
-| 0 | Design the archive format alongside the squashed baseline schema; add a no-telemetry, no-remote-flags check to CI |
+| 0 | Design the archive format; add a no-telemetry, no-remote-flags check to CI |
 | 1 | Object downloads in the new client and `oc export` (Docs, Tables, Issues, Threads, Files) |
 | 2 | Workspace archive export and import (`oc admin export/import`), artifact and form exports, `oc admin backup/restore` for self-host |
 | 3 | Scheduled encrypted backups to customer-owned destinations; Git mirror; governance gates; GDPR member export; backup verification |

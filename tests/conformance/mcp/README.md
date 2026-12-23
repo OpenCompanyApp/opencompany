@@ -1,23 +1,11 @@
 # MCP conformance vectors
 
-The Laravel MCP adapters run these inputs in
-[the PHP conformance test](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/tests/Feature/Conformance/McpConformanceTest.php). They cover the
-three adapters that are pure functions of their input: schema translation, tool-result
-normalisation and configuration import. The network client, pinning and OAuth have no
-PHP counterpart to record from and are covered by the Rust integration tests in
-`crates/mcp/tests`.
-
-## Running and recording
-
-The PHP recording instructions here apply to the [pre-cutover revision](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/README.md).
-
-- Verify with `vendor/bin/phpunit tests/Feature/Conformance/McpConformanceTest.php`.
-- To record an intentional behavior change, set `RECORD_MCP=1` for the same command and
-  review the resulting JSON diff. Verification is the default.
-
-The PHP test owns the inputs. The Rust crate runs the committed JSON files unchanged from
-`crates/mcp/tests/conformance.rs`. No fixture contains a secret, a timestamp or a
-random value.
+Recorded from the MCP adapters of the earlier PHP application and replayed by
+`crates/mcp/tests/conformance.rs`. They cover the three adapters that are pure
+functions of their input: schema translation, tool-result normalisation and
+configuration import. The network client, pinning and OAuth are covered by the
+other tests in `crates/mcp/tests`. No fixture contains a secret, a timestamp or a
+random value. [How recordings are kept](../README.md#recorded-fixtures).
 
 ## How to compare
 

@@ -1,9 +1,8 @@
 # Discord wire conformance fixtures
 
-Recorded by `tests/Feature/Conformance/DiscordWireTest.php` from the Discord
-pieces of Chatogrator v1.2.0: `DiscordAdapter`, `DiscordCrypto`,
-`DiscordFormatConverter`, `DiscordCardRenderer` and the package's unqueued
-`Chat` dispatcher. Payloads follow the shapes of Discord's API reference. Every
+Recorded from the Discord adapter of the earlier PHP application (the
+Chatogrator package, v1.2.0) and replayed by `crates/channels/tests/discord.rs`.
+[How recordings are kept](../README.md#recorded-fixtures). Payloads follow the shapes of Discord's API reference. Every
 token, key, ID and signature is synthetic. The Ed25519 key pair is derived from
 a fixed seed and Ed25519 signatures are deterministic, so recording twice gives
 identical files.
@@ -18,7 +17,7 @@ identical files.
 ## Reading a case
 
 - `php` is what PHP produced.
-- Rust expectations for recorded PHP defects live in
+- The corrected results for recorded defects live in
   `crates/channels/tests/fixtures/discord/expected_fix.json`. Overrides
   are keyed by case name. Objects merge key by key and other values replace
   the corresponding recorded value.
@@ -52,12 +51,3 @@ parse list; PHP never set it. The `mention` case under `markdown` in
   secondary in Rust while the fixture only uses PHP's default style.
 - Autocomplete choices, history, pins and thread listing, which have no
   neutral operation.
-
-## Regenerating
-
-The PHP recording instructions here apply to the [pre-cutover revision](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/README.md).
-
-`RECORD_DISCORD_CONFORMANCE=1 vendor/bin/phpunit tests/Feature/Conformance/DiscordWireTest.php`
-
-The recorder stops at the wire boundary, before PHP receipt writes, agent
-dispatch, policy decisions, notification routing and VFS capture.

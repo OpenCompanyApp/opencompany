@@ -1,17 +1,14 @@
 # Licensing FAQ
 
-Status: Prospective licensing guidance for a future release distributed with the current root
-`LICENSE.md`; historical releases retain the license actually shipped with them.
-Last verified: 2026-11-02.
+This page explains the license of the current source tree, which ships with the root `LICENSE.md`. Earlier versions keep
+the license that was shipped with them. There is no packaged release yet.
 
 ## What license does OpenCompany use?
 
-A future OpenCompany release that includes the current [LICENSE.md](LICENSE.md) will distribute the
-complete self-hosted application under **GNU Affero General Public License v3.0 only**
-(`AGPL-3.0-only`). AGPL is an OSI-approved open-source license.
+The complete self-hosted application is distributed under the **GNU Affero General Public License v3.0 only**
+(`AGPL-3.0-only`), with the text in [LICENSE.md](LICENSE.md). AGPL is an OSI-approved open-source license.
 
-This working-tree decision is prospective until reviewed, committed, and released. A tag, archive,
-container, package, or binary remains governed by the license and notices shipped with that exact
+A tag, archive, container, package, or binary is governed by the license and notices shipped with that exact
 version. The license text controls; this FAQ does not replace or modify it.
 
 ## Can my company self-host OpenCompany?
@@ -65,21 +62,17 @@ A path is Apache-2.0 only if it carries its own notice. In this repository today
 
 The Apache-2.0 text is in [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt).
 
-Official clients and SDKs live outside this repository under Apache-2.0:
+Planned under Apache-2.0, and not published yet:
 
-| Repository | Contents | License |
-|---|---|---|
-| `opencompany-cli` | The Rust `oc` CLI: terminal client and connected-host daemon, using only the public versioned API and realtime stream ([plan](docs/planning/oc-cli-and-hosts.md)) | Apache-2.0, by that repository's own notices |
-
-Committed but not yet published:
-
+- **`opencompany-cli`**, a separate repository for the Rust `oc` CLI: terminal client and connected-host daemon, using
+  only the public versioned API and realtime stream ([design](docs/planning/oc-cli-and-hosts.md)).
 - **The `.ocarchive` workspace archive format specification** (Product Direction pillar 11,
   [data sovereignty](docs/planning/data-sovereignty.md)). It will be published under Apache-2.0 so anyone
-  can read, write or migrate archives without OpenCompany code. The exporter and importer that
-  implement it in this repository remain AGPL-3.0-only.
+  can read, write or migrate archives without OpenCompany code. The exporter and importer in this repository will be
+  AGPL-3.0-only.
+- **Protocol and schema packages and SDKs.** They will carry their own notices.
 
-Standalone protocol/schema packages and other SDKs do not exist yet; they will carry their own
-notices when published. The former `integrations` package repository is archived read-only and keeps
+The former `integrations` package repository is archived read-only and keeps
 the terms in its own notices; OpenCompany no longer depends on it.
 
 ## What remains proprietary?

@@ -1,9 +1,11 @@
-# OpenCompany realtime stream v1
+# Realtime stream protocol
 
-`opencompany.stream/v1` is the workspace-scoped realtime contract for the SPA, desktop,
-mobile and `oc`. The workspace event log is the durable source. The gateway lives in the app binary and serves
-WebSocket and SSE. It uses the API authorization engine and exposes recovery through the versioned
-events API. This specifies the gateway for GIN-1755. The wire crate in this change is framework-free.
+`opencompany.stream/v1` is the workspace-scoped realtime contract for every client. The workspace event log is
+the durable source. The gateway is part of the application binary and serves WebSocket and SSE. It uses the same
+authorization engine as the API, and clients recover missed events through the versioned events API.
+
+The wire types are in `crates/stream`. The gateway is in `apps/avok/src/domains/events` and the web adapter in
+`clients/web/src/realtime`. Host credentials are specified here but not built.
 
 ## Connection and authentication
 
@@ -32,8 +34,7 @@ Authenticate the request and authorize the path workspace before opening the str
 SPA uses the first-party session cookie from `/api/v1/auth/*`. Require a same-origin browser
 `Origin` for cookie-authenticated upgrades and control POSTs. Apply the API's CSRF controls to
 cookie-authenticated POSTs (`X-XSRF-TOKEN` from the `XSRF-TOKEN` cookie) and enforce same-origin or the API's explicit allowed-origin policy on
-stream and replay GETs. GIN-1754 adds bearer personal/device and approved host credentials.
-Native clients send `Authorization: Bearer …` at connection and on API calls. A browser without
+stream and replay GETs. Native clients send `Authorization: Bearer …` at connection and on API calls. A browser without
 a WebSocket header API can use the cookie or fetch-based SSE with bearer headers. Never put
 credentials or CSRF tokens in URLs or frame bodies. Bind control POSTs to the opening workspace,
 identity and session/token, even when the caller knows a valid connection ID. Paths to absent or
@@ -43,7 +44,7 @@ Keep the session/token effective for the connection's lifetime. Revalidate expir
 before delivery and when processing commands or heartbeats, and close on authentication loss.
 Personal bearer authority is the user's permissions intersected with token scopes. Host credentials
 can only access the approved host and capabilities. Agent on-behalf-of permissions remain the
-intersection enforced by the API engine. [Native auth and waitable operations](api-first-client-split.md#2-authentication-for-native-apps-and-oc)
+intersection enforced by the API engine. See [sign-in for native clients](api-first-client-split.md#sign-in-for-native-clients).
 
 ## Frames and typed topics
 
@@ -67,24 +68,23 @@ An omitted task or approval ID selects all readable events in its family. All ot
 match exactly. The matcher consumes concrete routes derived by the app from trusted domain
 metadata. An event can match multiple active subscriptions, once per lane.
 
-### Historical migration mapping
+### Topics
 
-The table maps the retired broadcast channel patterns to workspace stream
-topics. Avok uses the v1 topic selectors and frame formats below.
-
-| PHP channel | Broadcast event or presence callback | SPA topic and selectors in v1 | Delivery and client effect |
-|---|---|---|---|
-| `chat.{channelId}` | `MessageSent` | `chat.message.created` + `channel_id` | Durable `message.posted`. Patch from authorized summary or refresh the channel messages. |
-| `chat.{channelId}` | `typing` (`TypingIndicator`) | `chat.typing` + `channel_id` | Ephemeral `typing`. Replace the user's typing state. |
-| `chat.{channelId}` | `stream_start`, `text_start`, `text_delta`, `text_end`, `stream_end`, `stream_failed` | `chat.reply.stream` + `channel_id` | Ephemeral reply preview. The v1 kind `reasoning_delta` is an additional display-safe summary update. |
-| `workspace.{workspaceId}.online` | `App\Events\UserPresenceUpdated` and Echo `here`, `joining`, `leaving` | `workspace.presence` | Ephemeral `presence_snapshot`, `presence_upsert`, `presence_remove`. |
-| `workspace.{workspaceId}.tasks` | `TaskUpdated` | `task.updated` | Durable task lifecycle. Refresh the workspace's task queries. |
-| `task.{taskId}` | `TaskUpdated` | `task.updated` + `task_id` | The same lifecycle entries, filtered to the authorized task. |
-| `workspace.{workspaceId}.agents` | `AgentStatusUpdated` | `agent.status.updated` | Durable `agent.status.updated`. Update or refresh the agent summary. |
-| `workspace.{workspaceId}.approvals` | `App\Events\ApprovalCreated` | `approval.updated` with optional `approval_id` | Durable lifecycle including `approval.created` and `approval.resolved`. Refresh the queue or wait on one approval. |
-| `notifications.{userId}` | `notification.created` | `notification.created` | Durable `notification.created` for the authenticated recipient in this workspace. |
-| `App.Models.User.{id}` | Laravel convention `Illuminate\\Notifications\\Events\\BroadcastNotificationCreated` | `notification.created` | Same recipient-scoped mapping if an interim adapter uses framework notifications. |
-| `workspace.{workspaceId}.vfs` | `VfsObjectChanged` | `object.changed` | Durable committed object invalidations including VFS writes. Refresh readable objects from the API. |
+| Topic | Selectors | Delivery |
+|---|---|---|
+| `chat.message.created` | `channel_id` | Durable |
+| `chat.reply.stream` | `channel_id` | Ephemeral reply preview |
+| `chat.typing` | `channel_id` | Ephemeral |
+| `workspace.presence` | none | Ephemeral |
+| `task.updated` | optional `task_id` | Durable |
+| `run.updated` | `run_id` | Durable |
+| `agent.status.updated` | none | Durable |
+| `approval.updated` | optional `approval_id` | Durable |
+| `notification.created` | none; only the authenticated recipient's | Durable |
+| `object.changed` | none | Durable. Refresh the object through the API. |
+| `change_set.updated` | `change_set_id` | Durable |
+| `computer.frame` | `computer_id` | Ephemeral. Reserved for agent computers. |
+| `workspace.event` | `event_type` | Durable. Every readable event of exactly that type. |
 
 `object.changed` also routes committed native object changes and change-set items. Expose a
 readable object ID/version or canonical by-ID reference in the event projection when needed for
@@ -267,7 +267,7 @@ V1 caps client frames at 8 KiB and server frames at 64 KiB of UTF-8 JSON before 
 Apply inbound limits before or during buffering, including WebSocket fragmentation and the SSE
 POST body. Limit each connection to 128 active subscriptions and 20 commands per second with
 a burst of 40. Bounding outbound memory per connection to 1 MiB and 256 queued frames, whichever
-comes first, covers both transports. Reserve space or close the connection on overflow. Coalesce
+comes first, covers both transports. The gateway may use a smaller bound. Reserve space or close the connection on overflow. Coalesce
 or drop volatile updates before delaying durable ones. Sequence holes make such drops visible
 on the next update. If a durable frame cannot be queued or written in 10 seconds, signal
 `slow_consumer` if possible and close. A projected event that exceeds the frame cap must become a
@@ -302,20 +302,13 @@ fields and dispatch unknown domain event types as generic invalidations or advan
 New protocol frame variants, semantic changes to existing frames, changed enum values within a
 variant, and breaking envelope or cursor changes require a negotiated new version. Unsupported
 protocol frames are explicit failures because dropping one could corrupt resume state.
-The schema directory contains JSON Schema 2020-12 contracts for client commands, server frames
+[`tests/conformance/stream/schema`](../../tests/conformance/stream/schema) contains the JSON Schema 2020-12 contracts for client commands, server frames
 and event replay pages. Regenerate with `cargo run -p opencompany-stream --example export_schema`
-from `next/`. Gateway validation also depends on state and limits described here.
+from the repository root. Gateway validation also depends on state and limits described here.
 
-The SPA's `realtime` module retains one typed-topic interface and its TanStack Query handlers.
-Change the transport adapter file to encode selectors (including camelCase API arguments into
-snake_case wire fields), demultiplex frames by lane, and implement reconnect, replay and ephemeral
-state. Keep event payload normalization and the decision between patch and invalidate in that
-boundary, so components consume the same callback shape. The interim Echo/Pusher adapter
-already supports the subscription lifecycle, cache patch/invalidation, typing, presence roster and
-changes, and the reply preview lifecycle. Those behaviors carry over. Interim reconnect refreshes
-queries and resubscribes to presence and chat, covering missed current UI state. Durable replay,
-host/device bearer auth, new event families and waitable operation subscriptions arrive at the v1
-gateway and API, with GIN-1754 owning credentials.
+The SPA's `realtime` module gives components one typed subscribe call. It encodes selectors, demultiplexes frames
+by lane, and handles reconnect, replay and ephemeral state. Payload normalization and the choice between patching
+and invalidating a query stay inside that module.
 
 ## Worked exchange
 

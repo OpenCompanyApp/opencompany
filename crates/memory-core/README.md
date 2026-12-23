@@ -1,20 +1,18 @@
 # OpenCompany memory core
 
-`memory-core` is the framework-free port of the pure logic in
-`app/Services/Memory`: token estimates, chunking, context windows and budgets,
+`memory-core` holds the framework-free logic behind agent memory: token estimates, chunking, context windows and budgets,
 retry pruning and deduplication, output truncation, prompt frames, memory
 scope, conversation compaction, memory flush, hybrid search scoring and
 reranking. It performs no I/O, reads no clock and holds no model ids; the
 application supplies database rows, catalog data, model answers and storage.
 
 - Start from the crate docs (`cargo doc -p memory-core --open`). Every module
-  states which PHP service it ports and what the application must pass in.
-- [`php`] is public on purpose: the conformance vectors pin the PHP built-ins
-  the services depend on, and other ports of PHP code need the same results.
-- The shared vectors in [`tests/conformance/memory`](../../../tests/conformance/memory/README.md)
-  are recorded by the PHP services and run unchanged in
-  `tests/conformance.rs`. Floats are compared with a `1e-12` tolerance;
-  everything else is exact.
+  states what the application must pass in.
+- `tests/conformance.rs` runs the shared vectors in
+  [`tests/conformance/memory`](../../tests/conformance/memory/README.md), recorded
+  from the earlier PHP application. Floats are compared with a `1e-12`
+  tolerance; everything else is exact.
+- The `php` module reproduces the PHP built-ins that those vectors depend on.
 
 ## Agent runtime integration
 
@@ -25,18 +23,13 @@ provider request and `full_prompt` when estimating the system reserve. Call
 Use `budget::snapshot` when the caller has the catalog and admin overrides but
 still needs to resolve the window.
 
-Differences from the PHP services, all deliberate:
+The application supplies what the crate does not decide:
 
-- Zero and negative overlap start the next chunk at the new paragraph.
-  The fixtures retain the original PHP output alongside the corrected output.
-- `Str::limit` is not ported. PHP caps the stored compaction error at 4000
-  display columns; the application applies that when it persists the record.
-- Provider and model ids for the summary, embedding and reranking calls are
-  configuration of the application, so `CompactionConfig` and
-  `RerankingConfig` do not carry them.
-- `ModelContextRegistry` takes the catalog's context windows as data
-  ([`context_window::ContextCatalog`]) instead of reading the AI catalog.
-- Reranking takes the route (pass-through or pointwise) as an input; the
-  provider names that choose it in PHP belong to the application's catalog.
-- Numeric-string argument keys whose PHP comparison order is not transitive
-  may sort differently from PHP when an object has more than sixteen keys.
+- the provider and model ids for the summary, embedding and reranking calls
+  (`CompactionConfig` and `RerankingConfig` do not carry them);
+- the catalog's context windows, as `context_window::ContextCatalog`;
+- the reranking route, pass-through or pointwise;
+- the length limit on a stored compaction error.
+
+Zero and negative overlap start the next chunk at the new paragraph. The
+fixtures keep the original recording next to the corrected output.

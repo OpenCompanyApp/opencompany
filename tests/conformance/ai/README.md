@@ -78,20 +78,16 @@ source.
 
 ## Recording
 
-The PHP recording instructions here apply to the [pre-cutover revision](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/README.md).
-
-- **PHP parity**: `RECORD_AI_PARITY=1 vendor/bin/phpunit tests/Feature/Conformance/AiParityConformanceTest.php`
-  rewrites `php-parity/*.json`. Without the variable the same test verifies the
-  committed bytes, so a PHP change that moves the ledger or cache contract fails.
-  The cost matrix covers every registration name (canonical IDs and aliases),
+- **PHP parity**: `php-parity/*.json` was recorded from the earlier PHP application and is
+  frozen ([how recordings are kept](../README.md#recorded-fixtures)). The cost matrix covers every registration name (canonical IDs and aliases),
   every listed model plus unknown IDs, and usage vectors with cache reads, cache
   writes and rounding ties. The cache fixture records the provider options for
   every registration name, the instructions and options each provider's gateway
   receives for ten turns (system prompt bags, sampling options, tools, a long
   history, call-level overrides), and the Anthropic request body Laravel AI
-  builds for them. The `expected_fix` entries pin effective Anthropic block
-  markers because PHP writes the same option at the request root. Rust gates
-  these markers on the catalog's provider and model capability.
+  builds for them. The `expected_fix` entries pin the Anthropic block markers that
+  Rust sends, because PHP wrote the same option at the request root, where it had no
+  effect.
 - **GLM live**: with `GLM_API_KEY`, `GLM_URL` and `GLM_RECORD_DIR` set,
   `cargo test -p opencompany-ai --locked --test live_glm record_glm_tool_conversations -- --ignored --test-threads=1`
   drives two tool conversations through the crate against the Z.ai coding

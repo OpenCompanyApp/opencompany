@@ -1,22 +1,10 @@
 # VFS shell conformance vectors
 
-The Laravel VFS executor runs these commands against fresh in-memory storage in
-[the PHP conformance test](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/tests/Feature/Conformance/VfsShellConformanceTest.php).
-The vectors cover the shell and its facade calls. The VFS feature suite also
-exercises database-backed mounts and real policy decisions.
+Recorded from the VFS shell of the earlier PHP application against fresh in-memory
+storage. They cover the shell and its facade calls. Mounts and policy decisions are
+covered by the tests in `apps/avok`. [How recordings are kept](../README.md#recorded-fixtures).
 
-## Running and recording
-
-The PHP recording instructions here apply to the [pre-cutover revision](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/README.md).
-
-- Verify with `vendor/bin/phpunit tests/Feature/Conformance/VfsShellConformanceTest.php`.
-- To record an intentional behavior change, set `RECORD_VFS_SHELL=1` for the
-  same command and review the resulting JSON diff. Verification is the default.
-
-The PHP test owns the command inputs. Other implementations should run the
-committed JSON files and compare the results they produce.
-
-## Rust conformance ratchet
+## Running
 
 From the repository root, run `cargo test --locked -p vfs-shell --test execution
 shell_conformance_ratchet -- --nocapture` to see the pass and failure counts
@@ -86,17 +74,16 @@ tokens before treating their payloads as input.
 
 ## Reference file
 
-`reference.json` has format `opencompany.vfs-reference/v1`. It records the
+`reference.json` has format `opencompany.vfs-reference/v1`. It holds the
 shell command catalog, VFS operation descriptions and input schemas, guide
-text, Code Mode catalog and OpenAPI reference from their PHP generators.
+text, Code Mode catalog and OpenAPI reference. `crates/vfs-shell` compiles it in.
 
 ## Intentional fixes
 
 An optional `expected_fix` entry documents a deliberate divergence from
 the PHP baseline. Its `reason` is a short explanation and `expected` is an
 object replacing named result fields. It replaces whole values, so a change
-to `result` or `events` supplies the complete replacement. The PHP
-recorder preserves this annotation and verifies the original output. Rust
-compares against the annotated expectation when present and the PHP baseline
+to `result` or `events` supplies the complete replacement. The tests compare
+against the annotated expectation when present and the recorded result
 otherwise. See the short display-read case for a truncated marker that PHP
 records without setting the truncation flag.

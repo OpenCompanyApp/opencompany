@@ -1,8 +1,8 @@
 # OpenCompany authorization
 
-`opencompany-authz` is the pure decision engine. See the [governance model](../../../docs/architecture/governance-model.md)
-for product invariants and the [shared vectors](../../../tests/conformance/authorization/README.md)
-for the current PHP decision contract.
+`opencompany-authz` is the pure decision engine. See the [governance model](../../docs/architecture/governance-model.md)
+for product invariants and the [shared vectors](../../tests/conformance/authorization/README.md)
+for the decision contract.
 
 - Call `decide(&Request, &Facts)` with authenticated identities and one
   workspace-scoped snapshot. Build the matching `facts::Context` for operations
@@ -25,8 +25,7 @@ for the current PHP decision contract.
   intersection rules as point checks. The caller must enforce parent
   workspace scope while loading nested channel and document facts.
 
-Approval resolution preserves the PHP rule's historical check order for
-legacy rows. Ordinary requests check the workspace boundary before the
+Approval resolution keeps the check order that older rows were written with. Ordinary requests check the workspace boundary before the
 actor-kind gate. Tool invocation checks the explicit deny and floor before
 control-flow exemptions, and checks the human principal and trigger before
 grants. A preset supplies defaults only. An agent never approves, a trigger
@@ -34,15 +33,13 @@ never supplies consent, and ordinary actions on behalf of a human are
 checked against that human's access.
 
 `vectors::facts` decodes shared v1 vectors after applying overrides. Empty
-objects clear the corresponding map, matching the PHP runner's treatment
-of an empty decoded array. All original vector files are run unchanged.
+objects clear the corresponding map.
 
-The PHP fixture recorder pins the policy fingerprint and ledger byte format.
-Ledger details should use ordinary named keys and stable JSON values. PHP
-compares numeric-looking map keys numerically when both sides are numeric,
-which can yield inconsistent ordering when mixed with textual keys. Use
-lists for numeric collections, and avoid using floating-point values where
-an exact decimal or a historical database round trip matters. Unicode
-width tables can vary between runtimes for newly assigned characters.
-Verification hashes the stored redaction, so it does not depend on the
-Unicode table used when the entry was appended.
+`php-hashes.fixture`, recorded from the earlier PHP application, pins the policy
+fingerprint and the ledger byte format, so ledgers written before the move to Rust
+still verify. Ledger details should use ordinary named keys and stable JSON values.
+Numeric-looking map keys compare numerically when both sides are numeric, which can
+yield inconsistent ordering when mixed with textual keys. Use lists for numeric
+collections, and avoid floating-point values where an exact decimal or a database
+round trip matters. Verification hashes the stored redaction, so it does not depend
+on the Unicode width table used when the entry was appended.

@@ -1,4 +1,4 @@
-# OpenCompany on Laravel for Rust (GIN-2747, docs/planning/laravel-rust-rewrite.md).
+# OpenCompany on Laravel for Rust.
 #
 # One Cargo workspace for OpenCompany. `apps/` holds the Laravel for Rust application;
 # `crates/` holds framework-free crates (authorization engine, AI wire formats, VFS shell,

@@ -1,10 +1,9 @@
 # OpenCompany MCP client
 
-`mcp` is the rebuilt MCP client on the official [`rmcp`](https://docs.rs/rmcp) crate:
+`mcp` is OpenCompany's MCP client on the official [`rmcp`](https://docs.rs/rmcp) crate:
 Streamable HTTP, pinned tool definitions, OAuth 2.1, and every byte on the wire through
-the SSRF-safe `net::SafeClient`. See the [rewrite plan](../../../docs/planning/laravel-rust-rewrite.md#mcp)
-and [Connections, events and routines](../../../docs/planning/connections-events-routines.md#1-connections)
-for what it replaces and why.
+the SSRF-safe `net::SafeClient`. [Connections, events and routines](../../docs/planning/connections-events-routines.md#1-connections)
+describes the design around it.
 
 - Build one [`Client`] from the application's `SafeClient` and call `connect` per
   request or job; a `Connection` is one session and nothing is registered globally.
@@ -13,8 +12,7 @@ for what it replaces and why.
   as unchanged. Approvals are the application's; this crate never makes one.
 - `translate` and `parameters` narrow a tool's input schema to the JSON Schema the
   agent runtime uses; `result::normalize` reduces a result to success, text and raw
-  data. All three match the vectors recorded from PHP in
-  `tests/conformance/mcp`.
+  data. All three match the vectors in [`tests/conformance/mcp`](../../tests/conformance/mcp/README.md).
 - OAuth: implement `TokenStore` and `AuthorizationStateStore` on the vault, give the
   flow to the client with `with_oauth`, and drive it from the errors a connection
   returns: `AuthorizationRequired` carries the challenge to start with,

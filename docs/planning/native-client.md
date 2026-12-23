@@ -1,11 +1,11 @@
 # Native Clients: Rune Desktop on a Shared Rust Core
 
-Status: **Accepted** (owner, 2026-12-22). Nothing here is implemented.
+Status: accepted. Nothing here is implemented.
 Direction: [Product Direction](../PRODUCT_DIRECTION.md) pillar 4.
 Related: [API-first client split](../architecture/api-first-client-split.md),
 [realtime stream](../architecture/realtime-stream-protocol.md),
 [`oc` CLI and hosts](oc-cli-and-hosts.md), [Artifacts and Forms](artifacts-and-forms.md),
-[UI structure and agent editing](ui-structure-and-agent-editing.md). Tracked in GIN-5639.
+[UI structure and agent editing](ui-structure-and-agent-editing.md).
 
 This document owns the native client architecture: the desktop toolkit, the shared client core, how
 artifacts render outside a browser, and the order of work. It does not own the API contract, the
@@ -14,7 +14,7 @@ product UX or the artifact security model.
 ## Decision
 
 1. **Desktop is a native app built with [Rune](https://github.com/anomalyco/rune)**, a Rust UI
-   framework that draws with the GPU. This replaces the 2026-11-09 plan to wrap the SPA in Electron.
+   framework that draws with the GPU. It is not Electron.
 2. **Browsers keep the Vue SPA** in `clients/web`. It stays a complete client. Rune's web target is
    experimental and is not used.
 3. **All native clients share one Rust client core** with no UI code in it.
@@ -130,17 +130,15 @@ Rules for the embedded engine:
 
 ## What the server still needs
 
-Found by reading the code at `6050828a`; not exercised.
-
-| Need | State | Issue |
-|---|---|---|
-| Bearer tokens on `/api/v1/workspaces/*`, personal access tokens | Present | GIN-1754 |
-| Device sign-in | Logic and tests exist; no HTTP routes | GIN-1934 |
-| Live updates with cursors and replay | Present | GIN-1755 |
-| Filter and sort table rows on the server | Missing. Rows take only state, search and a cursor, up to 100 per page | GIN-5641 |
-| Version check when editing a row | Missing | GIN-5642 |
-| Push notifications and device registration | Missing | GIN-1756 |
-| User-content origin for artifacts | Missing | GIN-1911, GIN-1178 |
+| Need | State |
+|---|---|
+| Bearer tokens on `/api/v1/workspaces/*`, personal access tokens | Present |
+| Device sign-in | Logic and tests exist; no HTTP routes |
+| Live updates with cursors and replay | Present |
+| Filter and sort table rows on the server | Missing. Rows take only state, search and a cursor, up to 100 per page |
+| Version check when editing a row | Missing |
+| Push notifications and device registration | Missing |
+| User-content origin for artifacts | Missing |
 
 ## Risks
 
@@ -161,7 +159,7 @@ memory. Startup time, frame rate and the cost of an upgrade have not been measur
 
 Phase 0 security work still comes first.
 
-1. **First slice, on Linux (Omarchy)** (GIN-1758). Sign in, chat with an agent, watch it change a CRM table live,
+1. **First slice, on Linux (Omarchy)**. Sign in, chat with an agent, watch it change a CRM table live,
    then approve or undo. It also shows one interactive artifact inside the window.
 2. **Desktop v1.** Rail, Home, chats, approvals, run activity, notifications and tray. Tables and
    Issues follow in Phase 1b, with server-side filtering.

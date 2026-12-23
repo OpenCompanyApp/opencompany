@@ -4,10 +4,7 @@ Language-neutral cases for the Rust `render` crate (`crates/render`), replayed
 unchanged by `crates/render/tests/conformance.rs`. Each file is a JSON object with
 `format`, `description` and `cases`; cases are independent and their names are for humans.
 
-There is no PHP recording behind these files. PHP has no Typst, spreadsheet, chart or
-Word renderer to record from: its package renderers were deleted with the package
-system, and `render_svg` only passes agent-written SVG to `rsvg-convert`. The cases were
-written with the Rust implementation and state the behaviour every runtime must keep:
+The cases were written with the Rust implementation and state the behaviour to keep:
 what each format reads back from the file a consumer opens.
 
 ## Files
