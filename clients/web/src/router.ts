@@ -2,7 +2,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import AppShell from '@/shell/AppShell.vue'
 import { areaRoutes } from '@/shell/nav'
 import { configQuery, sessionQuery } from '@/session/queries'
-import { guardSession, sessionLanding } from '@/session/guards'
+import { guardSession, interrupt, sessionLanding } from '@/session/guards'
 import type { createRuntime } from '@/session/runtime'
 
 const routes: RouteRecordRaw[] = [
@@ -13,6 +13,7 @@ const routes: RouteRecordRaw[] = [
     { path: '/reset-password/:token', name: 'reset-password', meta: { guest: true, title: 'Reset Password' }, component: () => import('@/pages/auth/ResetPassword.vue') },
     { path: '/verify-email', name: 'verify-email', meta: { auth: true, title: 'Email Verification' }, component: () => import('@/pages/auth/VerifyEmail.vue') },
     { path: '/confirm-password', name: 'confirm-password', meta: { auth: true, title: 'Confirm Password' }, component: () => import('@/pages/auth/ConfirmPassword.vue') },
+    { path: '/device', name: 'device-sign-in', meta: { auth: true, title: 'Sign in a device' }, component: () => import('@/pages/auth/DeviceSignIn.vue') },
     { path: '/setup', name: 'setup', meta: { title: 'Setup' }, component: () => import('@/pages/workspace/Setup.vue') },
     { path: '/create-workspace', name: 'create-workspace', meta: { auth: true, title: 'Create Workspace' }, component: () => import('@/pages/workspace/Create.vue') },
     { path: '/invite/:token', name: 'invite', meta: { title: 'Invitation' }, component: () => import('@/pages/workspace/Invite.vue') },
@@ -56,7 +57,7 @@ export async function createAppRouter(runtime: ReturnType<typeof createRuntime>)
             if (to.name === 'home') return me ? sessionLanding(me) : { name: 'login' }
 
         } catch {
-            return { name: 'unavailable', query: { redirect: to.fullPath } }
+            return interrupt('unavailable', to)
         }
     })
     router.afterEach((to, _, failure) => {

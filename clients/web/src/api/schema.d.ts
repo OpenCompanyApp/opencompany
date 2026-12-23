@@ -595,6 +595,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/device-sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a sign-in from an app without a browser
+         * @description Device authorization request of RFC 8628, for a desktop app or a command-line client. Show user_code and verification_uri to the person, or open verification_uri_complete. Then poll /auth/device-sign-ins/token with device_code. The client does not name a workspace. The person chooses it when approving. This operation takes no session and no CSRF header. Each network can start 10 sign-ins per minute.
+         */
+        post: operations["startDeviceSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/device-sign-ins/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Poll for the person's answer and collect the token
+         * @description Device access token request of RFC 8628. Wait for interval seconds between requests. The 400 response carries the RFC error in code. On authorization_pending, keep polling. On slow_down, add 5 seconds to the interval and keep polling. On access_denied and expired_token, stop. A device code works once. Unknown, used and expired codes all give expired_token. If the approver lost the workspace or a requested right before the exchange, the answer is access_denied. This operation takes no session and no CSRF header.
+         */
+        post: operations["exchangeDeviceCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/device-sign-ins/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show what a user code asks for
+         * @description Requires a human browser session. The code travels in the body so that it stays out of request logs. Unknown, used and expired codes give the same 404. Looking up, approving and denying share a limit of 10 requests per minute for each person and 30 for each network.
+         */
+        post: operations["lookUpDeviceSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/device-sign-ins/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let a device act as the caller in this workspace
+         * @description Requires a human browser session. The requested scopes must fit the caller's role in the workspace, otherwise the answer is 403 and the request stays open. The approval is recorded in the audit log.
+         */
+        post: operations["approveDeviceSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/device-sign-ins/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refuse a device
+         * @description Requires a human browser session. The device stops asking, and the denial is recorded in the audit log of this workspace.
+         */
+        post: operations["denyDeviceSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspace}/chat-participants": {
         parameters: {
             query?: never;
@@ -5995,6 +6095,58 @@ export interface components {
         ConfirmInput: {
             password: components["schemas"]["PasswordInput"];
         };
+        /**
+         * @description One right of the person who approves. A token never exceeds that person's role.
+         * @enum {string}
+         */
+        DeviceScope: "me.read" | "workspace.read" | "workspace.write" | "audit.read";
+        DeviceSignInInput: {
+            /** @description Name of the app and the machine, for example "oc on pi-kitchen". The person sees it before approving and in the token list. Control and text-direction characters are refused. */
+            device_name: string;
+            scopes: components["schemas"]["DeviceScope"][];
+        };
+        DeviceSignIn: {
+            /** @description Secret of the client. Never show it. */
+            device_code: string;
+            /** @description Short code for the person. */
+            user_code: string;
+            /**
+             * Format: uri
+             * @description Page where the person enters the code.
+             */
+            verification_uri: string;
+            /**
+             * Format: uri
+             * @description The same page with the code filled in, for a link or a QR code. The person still has to approve.
+             */
+            verification_uri_complete: string;
+            /** @description Seconds until both codes expire. */
+            expires_in: number;
+            /** @description Seconds to wait between polls. */
+            interval: number;
+        };
+        DeviceCodeInput: {
+            device_code: string;
+        };
+        DeviceToken: {
+            access_token: string;
+            /** @constant */
+            token_type: "Bearer";
+            /** @description Lifetime of the token in seconds. */
+            expires_in: number;
+            scopes: components["schemas"]["DeviceScope"][];
+            workspace: components["schemas"]["WorkspaceSummary"];
+        };
+        UserCodeInput: {
+            /** @description The code as the person typed it. Case, spaces and dashes do not matter. */
+            user_code: string;
+        };
+        PendingDeviceSignIn: {
+            /** @description Name the client gave itself. It is not verified. */
+            device_name: string;
+            scopes: components["schemas"]["DeviceScope"][];
+            expires_at: components["schemas"]["Timestamp"];
+        };
         ChatParticipant: components["schemas"]["ActorFields"] & {
             agent_type: string | null;
             status: string | null;
@@ -8719,6 +8871,7 @@ export interface components {
         SessionCookies: string;
         /** @description Seconds before the caller can retry. */
         RetryAfter: number;
+        NoStore: "no-store";
         /** @description Strong entity tag carrying the document revision for conditional edits and version restores. */
         DocumentETag: components["schemas"]["DocumentEntityTag"];
         /** @description Strong entity tag with the row's version. */
@@ -9824,6 +9977,167 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    startDeviceSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceSignInInput"];
+            };
+        };
+        responses: {
+            /** @description Codes for this sign-in. Both are shown once. */
+            201: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceSignIn"];
+                };
+            };
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    exchangeDeviceCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceCodeInput"];
+            };
+        };
+        responses: {
+            /** @description A personal access token for the workspace the person chose. It appears in their token list under the device name, and they can revoke it there. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceToken"];
+                };
+            };
+            400: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    lookUpDeviceSignIn: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserCodeInput"];
+            };
+        };
+        responses: {
+            /** @description The device that asks and the access it wants. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingDeviceSignIn"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    approveDeviceSignIn: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserCodeInput"];
+            };
+        };
+        responses: {
+            /** @description Approved. The device receives its token on its next poll. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    denyDeviceSignIn: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserCodeInput"];
+            };
+        };
+        responses: {
+            /** @description Denied. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
         };

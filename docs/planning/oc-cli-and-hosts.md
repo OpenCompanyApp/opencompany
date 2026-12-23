@@ -159,14 +159,14 @@ These follow the agent-first principles of Bowerbird's `bwb` CLI, and share the 
   usable by both `oc` and `bwb`. These crates live in Bowerbird's public client track under
   Apache-2.0, and `oc` consumes them as dependencies
   ([OpenCompany and Bowerbird](bowerbird-boundary.md)).
-- **Server:** personal access tokens, the realtime stream and the OpenAPI contract exist. Device sign-in and host
-  tokens have logic and tables, and still need HTTP routes. The host gateway is not built.
+- **Server:** personal access tokens, device sign-in, the realtime stream and the OpenAPI contract exist. Host
+  tokens have logic and a table, and still need HTTP routes. The host gateway is not built.
 
 ## Phasing
 
 | Phase | Work |
 |---|---|
-| 0 | Device sign-in and host token routes |
+| 0 | Host token routes. Device sign-in is done |
 | 1 | `oc` v0: login and contexts, home, approvals, ask/chat (TUI), issues, tables, docs, files, fs, runs, `--json` and schema, `oc mcp serve`, Homebrew and install script; `oc export` for objects ([Data sovereignty](data-sovereignty.md#phasing)) |
 | 2 | `oc host` v1: outbound daemon, computer capability (container sandbox), systemd service, Admin → Hosts, Raspberry Pi builds; SSH hosts over Tailscale or a direct address; `oc artifact dev`; `oc code run`; `oc admin export/import` and `oc admin backup/restore`; the ACP runner capability on hosts (granted per agent) |
 | 3 | Host local MCP bridge and event source; `oc mount` (FUSE); bwrap sandbox; agent-experience eval suite gating releases; `oc admin` for self-hosters, with `oc admin doctor` backup warnings |

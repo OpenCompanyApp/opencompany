@@ -159,8 +159,236 @@ paths:
         '419': {$ref: '../shared.yaml#/components/responses/Error'}
         '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
         default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /auth/device-sign-ins:
+    post:
+      operationId: startDeviceSignIn
+      x-error-codes: [validation_failed, rate_limited]
+      summary: Start a sign-in from an app without a browser
+      description: >
+        Device authorization request of RFC 8628, for a desktop app or a command-line client. Show
+        user_code and verification_uri to the person, or open verification_uri_complete. Then poll
+        /auth/device-sign-ins/token with device_code. The client does not name a workspace. The
+        person chooses it when approving. This operation takes no session and no CSRF header.
+        Each network can start 10 sign-ins per minute.
+      tags: [Auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeviceSignInInput'}
+      responses:
+        '201':
+          description: Codes for this sign-in. Both are shown once.
+          headers:
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeviceSignIn'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /auth/device-sign-ins/token:
+    post:
+      operationId: exchangeDeviceCode
+      x-error-codes: [authorization_pending, slow_down, access_denied, expired_token, validation_failed, rate_limited]
+      summary: Poll for the person's answer and collect the token
+      description: >
+        Device access token request of RFC 8628. Wait for interval seconds between requests. The 400
+        response carries the RFC error in code. On authorization_pending, keep polling. On slow_down,
+        add 5 seconds to the interval and keep polling. On access_denied and expired_token, stop.
+        A device code works once. Unknown, used and expired codes all give expired_token. If the
+        approver lost the workspace or a requested right before the exchange, the answer is
+        access_denied. This operation takes no session and no CSRF header.
+      tags: [Auth]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeviceCodeInput'}
+      responses:
+        '200':
+          description: >
+            A personal access token for the workspace the person chose. It appears in their token list
+            under the device name, and they can revoke it there.
+          headers:
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DeviceToken'}
+        '400': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /auth/device-sign-ins/lookup:
+    post:
+      operationId: lookUpDeviceSignIn
+      summary: Show what a user code asks for
+      description: >
+        Requires a human browser session. The code travels in the body so that it stays out of request
+        logs. Unknown, used and expired codes give the same 404. Looking up, approving and denying
+        share a limit of 10 requests per minute for each person and 30 for each network.
+      tags: [Auth]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UserCodeInput'}
+      responses:
+        '200':
+          description: The device that asks and the access it wants.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PendingDeviceSignIn'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/device-sign-ins/approve:
+    post:
+      operationId: approveDeviceSignIn
+      x-viewer-allowed: true
+      summary: Let a device act as the caller in this workspace
+      description: >
+        Requires a human browser session. The requested scopes must fit the caller's role in the
+        workspace, otherwise the answer is 403 and the request stays open. The approval is recorded in
+        the audit log.
+      tags: [Auth]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UserCodeInput'}
+      responses:
+        '204': {description: Approved. The device receives its token on its next poll.}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/device-sign-ins/deny:
+    post:
+      operationId: denyDeviceSignIn
+      x-viewer-allowed: true
+      summary: Refuse a device
+      description: >
+        Requires a human browser session. The device stops asking, and the denial is recorded in the
+        audit log of this workspace.
+      tags: [Auth]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UserCodeInput'}
+      responses:
+        '204': {description: Denied.}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
 components:
+  headers:
+    NoStore:
+      required: true
+      schema: {type: string, const: no-store}
   schemas:
+    DeviceScope:
+      type: string
+      enum: [me.read, workspace.read, workspace.write, audit.read]
+      description: One right of the person who approves. A token never exceeds that person's role.
+    DeviceSignInInput:
+      type: object
+      additionalProperties: false
+      required: [device_name, scopes]
+      properties:
+        device_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: >
+            Name of the app and the machine, for example "oc on pi-kitchen". The person sees it before
+            approving and in the token list. Control and text-direction characters are refused.
+        scopes:
+          type: array
+          minItems: 1
+          maxItems: 4
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/DeviceScope'}
+    DeviceSignIn:
+      type: object
+      additionalProperties: false
+      required: [device_code, user_code, verification_uri, verification_uri_complete, expires_in, interval]
+      properties:
+        device_code:
+          type: string
+          pattern: '^oc_dev_[A-Za-z0-9]{48}$'
+          description: Secret of the client. Never show it.
+        user_code:
+          type: string
+          pattern: '^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$'
+          description: Short code for the person.
+        verification_uri: {type: string, format: uri, description: Page where the person enters the code.}
+        verification_uri_complete:
+          type: string
+          format: uri
+          description: The same page with the code filled in, for a link or a QR code. The person still has to approve.
+        expires_in: {type: integer, minimum: 1, description: Seconds until both codes expire.}
+        interval: {type: integer, minimum: 1, description: Seconds to wait between polls.}
+    DeviceCodeInput:
+      type: object
+      additionalProperties: false
+      required: [device_code]
+      properties:
+        device_code: {type: string, minLength: 1, maxLength: 255}
+    DeviceToken:
+      type: object
+      additionalProperties: false
+      required: [access_token, token_type, expires_in, scopes, workspace]
+      properties:
+        access_token: {type: string, pattern: '^oc_pat_[A-Za-z0-9]{48}$'}
+        token_type: {type: string, const: Bearer}
+        expires_in: {type: integer, minimum: 1, description: Lifetime of the token in seconds.}
+        scopes:
+          type: array
+          items: {$ref: '#/components/schemas/DeviceScope'}
+        workspace: {$ref: '../shared.yaml#/components/schemas/WorkspaceSummary'}
+    UserCodeInput:
+      type: object
+      additionalProperties: false
+      required: [user_code]
+      properties:
+        user_code:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The code as the person typed it. Case, spaces and dashes do not matter.
+    PendingDeviceSignIn:
+      type: object
+      additionalProperties: false
+      required: [device_name, scopes, expires_at]
+      properties:
+        device_name: {type: string, description: Name the client gave itself. It is not verified.}
+        scopes:
+          type: array
+          items: {$ref: '#/components/schemas/DeviceScope'}
+        expires_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
     LoginInput:
       type: object
       additionalProperties: false

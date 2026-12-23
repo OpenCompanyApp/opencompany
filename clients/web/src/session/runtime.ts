@@ -3,6 +3,7 @@ import { QueryClient, useQuery } from '@tanstack/vue-query'
 import type { Router } from 'vue-router'
 import { createApiClient } from '@/api/client'
 import { isUnavailableResource } from '@/api/errors'
+import { interrupt } from './guards'
 import { configQuery, sessionKey, sessionQuery } from './queries'
 
 export function createRuntime() {
@@ -33,7 +34,7 @@ export function createRuntime() {
             if (!hadSession && !route?.meta.auth) return
             clearSession()
             if (route?.meta.auth) {
-                void router?.replace({ name: 'login', query: { redirect: route.fullPath } })
+                void router?.replace(interrupt('login', route))
             }
         },
     })

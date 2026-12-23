@@ -10,7 +10,7 @@ use crate::{
     models::global_tables,
 };
 
-const PERSONAL_PREFIX: &str = "oc_pat_";
+pub(super) const PERSONAL_PREFIX: &str = "oc_pat_";
 const HOST_PREFIX: &str = "oc_host_";
 const SECRET_LENGTH: usize = 48;
 const HOST_CAPABILITIES: &[&str] = &[
@@ -252,21 +252,28 @@ pub(super) fn human_session(principal: &Principal) -> laravel::Result<&str> {
     ))
 }
 
+/// The workspace capability behind each scope a personal token can carry.
+pub(crate) fn personal_scope(scope: &str) -> Option<opencompany_authz::policy::Capability> {
+    use opencompany_authz::policy::Capability;
+    match scope {
+        "me.read" | "workspace.read" => Some(Capability::WorkspaceRead),
+        "workspace.write" => Some(Capability::WorkspaceWrite),
+        "audit.read" => Some(Capability::AuditRead),
+        _ => None,
+    }
+}
+
 /// Token issuers request only recognized capabilities of their effective role.
 pub(crate) fn validate_personal_scopes(
     workspace: &AuthorizedWorkspace,
     scopes: &[String],
 ) -> laravel::Result<()> {
-    use opencompany_authz::policy::{self, Capability};
+    use opencompany_authz::policy;
     let allowed = !scopes.is_empty()
         && scopes.len() <= 32
-        && scopes.iter().all(|scope| match scope.as_str() {
-            "me.read" | "workspace.read" => {
-                policy::has(workspace.role(), Capability::WorkspaceRead)
-            }
-            "workspace.write" => policy::has(workspace.role(), Capability::WorkspaceWrite),
-            "audit.read" => policy::has(workspace.role(), Capability::AuditRead),
-            _ => false,
+        && scopes.iter().all(|scope| {
+            personal_scope(scope)
+                .is_some_and(|capability| policy::has(workspace.role(), capability))
         });
     if allowed {
         Ok(())

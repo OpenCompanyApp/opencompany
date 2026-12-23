@@ -45,10 +45,13 @@ Personal access tokens (`oc_pat_…`) already work as bearer credentials on the 
 its owner in one workspace, has scopes and an expiry of at most a year, and can be listed and revoked. It is
 issued through the API; the web client has no screen for it yet.
 
+**Device sign-in** gives `oc` and native apps such a token without a password. The person approves the device in
+their browser, for one workspace ([how it works](api-v1-conventions.md#sessions-and-email-links)). Apps keep the
+token in the operating system's credential store.
+
 Still to build:
 
-- **Device sign-in** for `oc` and native apps: OAuth device authorization, and authorization code with PKCE
-  where a browser redirect works. Tokens live in the operating system's credential store.
+- **Authorization code with PKCE** where a browser redirect works.
 - **Device sessions** that the user and admins can list and revoke.
 - **Host tokens** for connected hosts. They are limited to the host's approved capabilities, are rotated, and
   can never act as a person or approve anything.
@@ -94,6 +97,6 @@ isolation is reduced.
 
 ## Open questions
 
-- Whether native apps use the device flow, authorization code with PKCE, or both.
+- Whether native apps also need authorization code with PKCE, next to device sign-in.
 - Whether the AI Gateway and the API share a version scheme.
 - How `oc` finds the right server for a workspace once both Cloud and self-hosted servers exist.
