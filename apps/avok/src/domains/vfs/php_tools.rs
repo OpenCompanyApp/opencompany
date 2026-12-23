@@ -25,17 +25,21 @@ use crate::{
 
 use super::{Binding, audit, lists as list_mount, tables as table_mount};
 
+/// The reviewed adapters. Each one also belongs in its area's [`Reach`](super::mounts::Reach),
+/// so that the agent's settings page lists it.
+pub(super) const NAMES: [&str; 7] = [
+    "list_tables",
+    "get_table_rows",
+    "search_table_rows",
+    "search_documents",
+    "list_projects",
+    "create_list_item",
+    "update_table_row",
+];
+
 /// Attach only the reviewed adapters. Discovery and execution share this registry.
 pub(super) fn register(registry: &mut ToolRegistry, events: EventLog) -> Result<()> {
-    for name in [
-        "list_tables",
-        "get_table_rows",
-        "search_table_rows",
-        "search_documents",
-        "list_projects",
-        "create_list_item",
-        "update_table_row",
-    ] {
+    for name in NAMES {
         let definition = php_definition(name)
             .ok_or_else(|| laravel::Error::msg("Missing Ruby capability descriptor."))?;
         registry.register(Arc::new(Adapter { definition, events }))?;

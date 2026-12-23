@@ -182,6 +182,7 @@ impl Mount for ApprovalsMount {
         Reach {
             label: "Approvals",
             scope: "Approval requests the agent made.",
+            reads: &[],
             writes: Vec::new(),
         }
     }

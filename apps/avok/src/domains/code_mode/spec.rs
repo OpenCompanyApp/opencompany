@@ -13,6 +13,8 @@ pub enum Operation {
 }
 
 impl Operation {
+    pub const ALL: [Self; 3] = [Self::Execute, Self::ReadDoc, Self::SearchDocs];
+
     /// Build the Laravel-compatible JSON Schema shown to the model.
     pub fn definition(self) -> ToolDefinition {
         let (name, description, required, properties) = match self {

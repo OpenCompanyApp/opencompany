@@ -6,15 +6,9 @@ use std::collections::BTreeMap;
 use serde_json::{Value, json};
 
 use crate::{
-    domains::{
-        chat::ChatAccess, docs::Documents, runtime::chat_tools::chat_tool_specs, vfs::agent_access,
-    },
+    domains::{chat::ChatAccess, docs::Documents},
     models::{
-        agents::{
-            Agent,
-            grants::{self, AgentGrant},
-            identity,
-        },
+        agents::{Agent, grants, identity},
         chat::membership,
         files::{self, WorkspaceFile},
         runtime::{overview_tasks, response_steps},
@@ -22,7 +16,7 @@ use crate::{
     },
 };
 
-use super::{AgentAccess, read, resources::created_at};
+use super::{AgentAccess, read, resources::created_at, tools::tool_settings};
 
 /// Collect the identity summary, reporting hierarchy and visible runtime state.
 pub(crate) async fn overview(access: &AgentAccess<'_>, id: &str) -> laravel::Result<Value> {
@@ -102,16 +96,10 @@ pub(crate) async fn overview(access: &AgentAccess<'_>, id: &str) -> laravel::Res
         }));
     }
 
-    let tools = tool_decisions(&rules);
-    let vfs_policy = agent_access(scope, id, &rules).await?;
+    let settings = tool_settings(scope, id, &rules).await?;
     Ok(json!({
         "identity": identity, "manager": manager, "direct_reports": direct_reports,
-        "tools": tools,
-        "tool_groups": [{
-            "name": "Chat", "description": "Read and reply in the current conversation.",
-            "icon": "ph:chat-circle", "is_integration": false, "logo_url": null,
-        }],
-        "vfs_policy": vfs_policy,
+        "tools": settings.tools, "tool_groups": settings.groups, "vfs_policy": settings.paths,
         "grants": {
             "integration_keys": allowed("integration"),
             "channel_ids": channel_grants,
@@ -156,20 +144,6 @@ fn participant_resource(person: Participant) -> Value {
         "agent_type": person.agent_type.map(|kind| kind.replace('-', "_")),
         "avatar_url": person.avatar, "status": person.status,
     })
-}
-
-fn tool_decisions(rules: &[AgentGrant]) -> Vec<Value> {
-    chat_tool_specs().into_iter().map(|spec| {
-        let tool = spec.definition;
-        let rule = rules.iter().find(|rule| rule.scope_type == "tool" && rule.scope_key == tool.name);
-        let enabled = rule.is_none_or(|rule| rule.permission == "allow");
-        let requires_approval = enabled && rule.is_some_and(|rule| rule.requires_approval);
-        json!({
-            "id": tool.name, "name": tool.name.replace('_', " "), "description": tool.description,
-            "type": "built_in", "icon": "ph:chat-circle", "app": "chat",
-            "is_integration": false, "enabled": enabled, "requires_approval": requires_approval,
-        })
-    }).collect()
 }
 
 /// Build the file picker from authorized rows. Removing children as they are

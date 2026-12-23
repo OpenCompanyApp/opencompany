@@ -39,6 +39,7 @@ impl Mount for TablesMount {
         Reach {
             label: "Tables",
             scope: "Tables with their rows and views. The agent changes rows, not columns.",
+            reads: &["list_tables", "get_table_rows", "search_table_rows"],
             writes: vec![
                 ReachWrite::edit("create", "add_table_row"),
                 ReachWrite::edit("edit", "update_table_row"),

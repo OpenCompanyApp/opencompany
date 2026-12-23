@@ -144,6 +144,7 @@ impl Mount for CatalogMount {
         Reach {
             label: "Tools",
             scope: "Help for the tools the agent can use.",
+            reads: &[],
             writes: Vec::new(),
         }
     }

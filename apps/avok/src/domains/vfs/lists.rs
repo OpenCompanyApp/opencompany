@@ -41,6 +41,7 @@ impl Mount for ListsMount {
         Reach {
             label: "Lists",
             scope: "List items.",
+            reads: &["list_projects"],
             writes: vec![
                 ReachWrite::edit("create", "create_list_item"),
                 ReachWrite::edit("edit", "update_list_item"),

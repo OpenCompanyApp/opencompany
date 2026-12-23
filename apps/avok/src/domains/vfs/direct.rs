@@ -40,21 +40,13 @@ pub(super) fn register(
     events: EventLog,
     encryption: &Encrypter,
 ) -> laravel::Result<()> {
-    let reference = vfs_shell::reference().map_err(|error| laravel::Error::msg(error.message))?;
-    let tools = reference
-        .tools
-        .as_object()
-        .ok_or_else(|| laravel::Error::msg("Missing VFS tool catalog."))?;
-    for (name, descriptor) in tools {
+    for (name, description, descriptor) in descriptors()? {
         if name == "vfs_exec" {
             continue;
         }
-        let description = descriptor["description"]
-            .as_str()
-            .ok_or_else(|| laravel::Error::msg("Missing VFS tool description."))?;
         registry.register(Arc::new(DirectTool {
             definition: ToolDefinition {
-                name: name.clone(),
+                name: name.into(),
                 description: description.into(),
                 parameters: descriptor["schema"].clone(),
             },
@@ -65,6 +57,37 @@ pub(super) fn register(
         }))?;
     }
     Ok(())
+}
+
+/// List the name, description and full descriptor of every shared tool. The
+/// shell `vfs_exec` is one of them, although it has its own adapter.
+pub(super) fn descriptors() -> laravel::Result<Vec<(&'static str, &'static str, &'static Value)>> {
+    let reference = vfs_shell::reference().map_err(|error| laravel::Error::msg(error.message))?;
+    let tools = reference
+        .tools
+        .as_object()
+        .ok_or_else(|| laravel::Error::msg("Missing VFS tool catalog."))?;
+    tools
+        .iter()
+        .map(|(name, descriptor)| {
+            let description = descriptor["description"]
+                .as_str()
+                .ok_or_else(|| laravel::Error::msg("Missing VFS tool description."))?;
+            Ok((name.as_str(), description, descriptor))
+        })
+        .collect()
+}
+
+/// Class of one shared tool, by name. The shell counts as a read here, because
+/// each write inside a script passes the `vfs_write` gate itself.
+pub(super) fn action_class(name: &str) -> ActionClass {
+    match name {
+        "vfs_rm" => ActionClass::Delete,
+        "vfs_write" | "vfs_edit" | "vfs_patch" | "vfs_mv" | "vfs_cp" | "vfs_mkdir" => {
+            ActionClass::ReversibleEdit
+        }
+        _ => ActionClass::Read,
+    }
 }
 
 struct DirectTool {
@@ -83,13 +106,7 @@ impl Tool for DirectTool {
             source: ToolSource::BuiltIn,
             model_visible: self.visible,
             definition_revision: None,
-            action_class: match self.definition.name.as_str() {
-                "vfs_rm" => ActionClass::Delete,
-                "vfs_write" | "vfs_edit" | "vfs_patch" | "vfs_mv" | "vfs_cp" | "vfs_mkdir" => {
-                    ActionClass::ReversibleEdit
-                }
-                _ => ActionClass::Read,
-            },
+            action_class: action_class(&self.definition.name),
         }
     }
 

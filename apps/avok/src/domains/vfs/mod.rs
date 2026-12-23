@@ -27,7 +27,7 @@ mod tasks;
 mod tools;
 mod workspace;
 
-pub(crate) use access::agent_access;
+pub(crate) use access::{agent_access, tool_areas};
 pub(crate) use code::CodeStage;
 pub use tools::register_tools;
 

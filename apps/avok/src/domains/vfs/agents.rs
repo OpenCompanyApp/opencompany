@@ -2,6 +2,7 @@
 //! check and preserve canonical paths under the target agent's stable ID.
 
 use async_trait::async_trait;
+use opencompany_authz::policy::ActionClass;
 use vfs_shell::{Content, Entry, FileKind, ShellError};
 
 use crate::{
@@ -78,6 +79,7 @@ impl Mount for AgentsMount {
             Reach {
                 label: "Own area",
                 scope: "The agent's profile, memory, notes and to-do list. It writes the notes and the to-do list.",
+                reads: &[],
                 writes: vec![
                     ReachWrite::edit("create", "vfs_write"),
                     ReachWrite::edit("edit", "vfs_write"),
@@ -87,8 +89,14 @@ impl Mount for AgentsMount {
         } else {
             Reach {
                 label: "Agents",
-                scope: "Profiles of the agents in this workspace.",
-                writes: Vec::new(),
+                scope: "Profiles of the agents in this workspace. The agent edits its own identity and memory, and those of the agents it manages.",
+                reads: &[],
+                writes: vec![ReachWrite {
+                    action: "edit",
+                    gate: "update_agent_identity_file",
+                    class: ActionClass::Governance,
+                    tool: "vfs_patch",
+                }],
             }
         }
     }

@@ -422,6 +422,7 @@ impl Mount for TasksMount {
         Reach {
             label: "Tasks",
             scope: "Agent tasks. The agent edits only tasks assigned to it.",
+            reads: &[],
             writes: vec![ReachWrite::edit("edit", "vfs_patch")],
         }
     }

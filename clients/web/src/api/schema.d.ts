@@ -5981,15 +5981,27 @@ export interface components {
             avatar_url: string | null;
             status: string | null;
         };
+        AgentToolRule: {
+            /** @enum {string} */
+            permission: "allow" | "deny";
+            requires_approval: boolean;
+        };
         AgentToolDecision: {
+            /** @description The tool's name in a rule, sent as `scope_key` in a tool grant. */
             id: string;
             name: string;
             description: string;
-            type: string;
+            /** @enum {string} */
+            type: "read" | "write";
             icon: string;
+            /** @description Name of the tool's group in `tool_groups`. */
             app: string;
             is_integration: boolean;
+            /** @description The rule stored for this agent. Null means that no rule exists, which differs from an explicit allow because an allow can lift an approval that the workspace asks for. */
+            rule: components["schemas"]["AgentToolRule"] | null;
+            /** @description Whether a call can run or be proposed now, under all the agent's rules and the workspace's approval policy. Another tool's rule can deny it too. */
             enabled: boolean;
+            /** @description Whether an enabled call asks for approval first. */
             requires_approval: boolean;
         };
         AgentToolGroup: {
@@ -6040,6 +6052,7 @@ export interface components {
             };
             manager: components["schemas"]["AgentParticipant"] | null;
             direct_reports: components["schemas"]["AgentParticipant"][];
+            /** @description Every built-in tool that a rule can apply to, and every other tool that has a stored rule. */
             tools: components["schemas"]["AgentToolDecision"][];
             tool_groups: components["schemas"]["AgentToolGroup"][];
             vfs_policy: components["schemas"]["AgentVfsPolicy"];
@@ -6086,7 +6099,7 @@ export interface components {
             requires_approval: boolean;
         };
         AgentToolGrantSet: {
-            /** @description One override per scope key. An empty set restores default tool decisions. */
+            /** @description One rule per tool. The set replaces every stored tool rule, so send back each rule from the agent overview that has to stay. A tool left out has no rule and follows the workspace's approval policy. */
             grants: components["schemas"]["AgentToolGrant"][];
         };
         AgentAccessGrantSet: {
