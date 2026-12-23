@@ -489,3 +489,52 @@ async fn invitation_never_switches_a_signed_in_account_or_replaces_membership_ro
     conforms(&response, "post", "/invitations/{token}/accept", 200)
         .assert_json_path("me.memberships.0.role", "admin");
 }
+
+/// Without mail, the server's operator can finish one account's setup. Every
+/// workspace of that account records it, and nobody else is verified.
+#[laravel::test]
+async fn an_operator_verifies_one_named_account(app: Application) {
+    let (first, second) = (uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
+    for workspace in [first, second] {
+        identity::actor_in_workspace("unmailed-owner", workspace, "admin")
+            .await
+            .unwrap();
+    }
+    identity::actor_in_workspace("unmailed-colleague", first, "member")
+        .await
+        .unwrap();
+    laravel::db::query!("UPDATE users SET email = id || '@example.test'")
+        .update()
+        .await
+        .unwrap();
+    let verified = async || {
+        laravel::db::query!(
+            "SELECT coalesce(string_agg(id, ','), '') FROM users WHERE email_verified_at IS NOT NULL"
+        )
+        .scalar::<String>()
+        .await
+        .unwrap()
+        .unwrap()
+    };
+
+    app.command("accounts:verify-email nobody@example.test")
+        .await
+        .assert_failed();
+    assert_eq!(verified().await, "");
+    // The second run changes nothing and records nothing.
+    for _ in 0..2 {
+        app.command("accounts:verify-email Unmailed-Owner@example.test")
+            .await
+            .assert_successful();
+        assert_eq!(verified().await, "unmailed-owner");
+        let recorded = laravel::db::query!(
+            "SELECT count(DISTINCT workspace_id) * 10 + count(*) FROM authorization_ledger_entries
+             WHERE action = 'account.verify_email' AND actor_type = 'system'
+                AND resource_id = 'unmailed-owner'"
+        )
+        .scalar::<i64>()
+        .await
+        .unwrap();
+        assert_eq!(recorded, Some(22));
+    }
+}

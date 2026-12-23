@@ -4,6 +4,7 @@
 pub(crate) mod credentials;
 mod inbox;
 pub(crate) mod search;
+pub(crate) mod verification;
 
 pub(crate) use inbox::{InboxItem, project};
 pub use inbox::{Notice, NoticeKind, publish};
