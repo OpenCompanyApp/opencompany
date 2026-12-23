@@ -96,9 +96,24 @@ impl ScratchDatabase {
     /// Drive Laravel's actual CLI so tests cover migration registration, history
     /// and transaction semantics in addition to the baseline's SQL.
     pub fn migrate(&self) -> Output {
+        Self::migrate_url(&self.url)
+    }
+
+    /// Run the same migration as another login role, such as an application role
+    /// without superuser rights.
+    #[allow(dead_code)]
+    pub fn migrate_as(&self, role: &str, password: &str) -> Output {
+        let mut url = self.url.clone();
+        url.set_username(role).expect("scratch role name");
+        url.set_password(Some(password))
+            .expect("scratch role password");
+        Self::migrate_url(&url)
+    }
+
+    fn migrate_url(url: &Url) -> Output {
         Command::new(env!("CARGO_BIN_EXE_avok"))
             .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")))
-            .env("DATABASE_URL", self.url.as_str())
+            .env("DATABASE_URL", url.as_str())
             .env("APP_ENV", "testing")
             .env("APP_URL", "http://localhost")
             .env("DB_WRITE_URL", "")

@@ -233,6 +233,69 @@ async fn empty_installs_full_schema_and_records_one_baseline() {
     .await;
 }
 
+/// Operators and dev tooling often create the baseline's extensions before the
+/// first migration, since `vector` needs superuser rights. Such a database is
+/// still empty and must receive the full schema instead of a baseline mismatch.
+#[tokio::test]
+async fn empty_database_with_preinstalled_extensions_installs_full_schema() {
+    ScratchDatabase::run(|db| async move {
+        sqlx::raw_sql("CREATE EXTENSION vector; CREATE EXTENSION pg_trgm;")
+            .execute(&db.pool)
+            .await
+            .unwrap();
+        assert_success(db.migrate());
+        assert_eq!(baseline_count(&db.pool).await, 1);
+        assert!(
+            scalar::<bool>(
+                &db.pool,
+                "SELECT to_regclass('public.web_sessions') IS NOT NULL"
+            )
+            .await
+        );
+    })
+    .await;
+}
+
+/// An operator installs the extensions as superuser and hands the database to an
+/// ordinary role. That role can neither create `vector` nor comment on extensions
+/// it does not own, and its first migration must still install the full schema.
+#[tokio::test]
+async fn ordinary_role_installs_schema_beside_extensions_it_does_not_own() {
+    ScratchDatabase::run(|db| async move {
+        let role = format!("avok_role_{}", uuid::Uuid::new_v4().simple());
+        // The identifier and password are wholly generated from a fixed prefix and hex.
+        let setup = format!(
+            "CREATE EXTENSION vector; CREATE EXTENSION pg_trgm;
+             CREATE ROLE {role} LOGIN PASSWORD '{role}';
+             DO $$ BEGIN EXECUTE format('ALTER DATABASE %I OWNER TO {role}', current_database()); END $$;"
+        );
+        sqlx::raw_sql(sqlx::AssertSqlSafe(setup))
+            .execute(&db.pool)
+            .await
+            .unwrap();
+
+        let migrated = db.migrate_as(&role, &role);
+        let extensions_kept = scalar::<i64>(
+            &db.pool,
+            "SELECT count(*) FROM pg_extension e JOIN pg_roles r ON r.oid = e.extowner
+             WHERE e.extname IN ('vector', 'pg_trgm') AND r.rolname = current_user",
+        )
+        .await;
+
+        // Roles are cluster-wide, so remove this one before any assertion can panic.
+        let cleanup = format!("REASSIGN OWNED BY {role} TO CURRENT_USER; DROP ROLE {role};");
+        sqlx::raw_sql(sqlx::AssertSqlSafe(cleanup))
+            .execute(&db.pool)
+            .await
+            .unwrap();
+
+        assert_success(migrated);
+        assert_eq!(extensions_kept, 2);
+        assert_eq!(baseline_count(&db.pool).await, 1);
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn exact_php_schema_is_adopted_without_replacing_business_tables_or_history() {
     ScratchDatabase::run(|db| async move {
