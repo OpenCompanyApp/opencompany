@@ -1,8 +1,9 @@
-# syntax=docker/dockerfile:1.6
+# syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
 ARG AVOK_BINARY=source-binary
 
-FROM node:22.23.4-alpine AS spa
+# Keep this version equal to .node-version, which CI reads.
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS spa
 WORKDIR /src
 COPY package.json package-lock.json ./
 COPY clients/web/package.json ./clients/web/package.json
@@ -12,7 +13,8 @@ COPY public ./public
 # The SPA and its assets share Avok's root URL.
 RUN VITE_SPA_BASE_PATH=/ npm run build --workspace @opencompany/web
 
-FROM rust:1.100.0-trixie AS rust-build
+# Keep this version equal to rust-toolchain.toml.
+FROM rust:1.100.0-trixie@sha256:e84068000361bf3d4a5ba2b7647f62893528b1eb9f847d7a23b493f5ce8ea254 AS rust-build
 WORKDIR /src
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY .cargo ./.cargo
@@ -32,7 +34,7 @@ COPY --from=rust-build /src/target/release/avok /avok
 # CI sets AVOK_BINARY=prebuilt and provides a named build context containing /avok.
 FROM ${AVOK_BINARY} AS selected-binary
 
-FROM debian:trixie-slim AS runtime-base
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS runtime-base
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl libgcc-s1 tini \
     && rm -rf /var/lib/apt/lists/*
