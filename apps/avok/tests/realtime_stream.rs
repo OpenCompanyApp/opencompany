@@ -104,7 +104,7 @@ impl Running {
         }
         let env = app::testing::environment(vars);
         let app = {
-            let builder = app::app::configure(env).unwrap();
+            let builder = app::configure(env).unwrap();
             if let Some(provider) = provider {
                 let client = provider.client.clone();
                 builder

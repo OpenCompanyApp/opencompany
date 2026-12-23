@@ -199,10 +199,7 @@ fn with_mail() -> Application {
         ("AVOK_MAIL_MAILER".into(), "resend".into()),
         ("SPA_BASE_PATH".into(), "/next".into()),
     ]);
-    app::app::configure(env)
-        .unwrap()
-        .refresh_database()
-        .create()
+    app::configure(env).unwrap().refresh_database().create()
 }
 
 #[laravel::test(app = with_mail)]

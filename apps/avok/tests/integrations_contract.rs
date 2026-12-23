@@ -539,10 +539,7 @@ fn integration_app(per_key: u32, auth_failures: u32) -> Application {
             Encrypter::generate_key(laravel::crypt::Cipher::Aes256Cbc),
         ),
     ]);
-    app::app::configure(env)
-        .unwrap()
-        .refresh_database()
-        .create()
+    app::configure(env).unwrap().refresh_database().create()
 }
 
 #[laravel::test(app = operator_app)]

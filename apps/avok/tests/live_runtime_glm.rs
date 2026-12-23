@@ -390,7 +390,7 @@ async fn verify_queued_dm(
             }),
             encrypter,
         };
-        let app = app::app::configure(env).unwrap()
+        let app = app::configure(env).unwrap()
             .with_services(move |services| { services.instance(worker); })
             .create();
         let scope = WorkspaceScope::new(workspace);

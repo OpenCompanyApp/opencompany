@@ -19,7 +19,7 @@ fn main() -> ExitCode {
         return restart_with_stack_floor();
     }
 
-    match app::app::configure(laravel::config::Env::from_process()) {
+    match app::configure(laravel::config::Env::from_process()) {
         Ok(builder) => builder.run(),
         Err(error) => {
             eprintln!("{error}");

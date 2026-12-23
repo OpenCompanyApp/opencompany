@@ -101,7 +101,7 @@ async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
         ),
         ("FORM_ORIGIN".into(), "https://forms.example.test".into()),
     ]);
-    let app = app::app::configure(env)
+    let app = app::configure(env)
         .unwrap()
         .with_routing(|routing, _| {
             routing.api(|router| {
@@ -188,7 +188,7 @@ async fn the_root_spa_serves_bookmark_redirects_and_avatar_assets() {
             fixture.to_string_lossy().into_owned(),
         ),
     ]);
-    let app = app::app::configure(env).unwrap().try_create().unwrap();
+    let app = app::configure(env).unwrap().try_create().unwrap();
 
     // Retired bookmarks preserve encoded and repeated query values. A
     // double slash belongs to the existing host, even if it looks like a URL.

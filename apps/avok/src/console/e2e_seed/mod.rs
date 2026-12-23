@@ -12,7 +12,10 @@ mod tables_lists;
 mod work;
 mod workspace_admin;
 
-use laravel::str::Uuid;
+use laravel::{
+    console::{Console, command},
+    str::Uuid,
+};
 
 use crate::{
     http::auth::AuthorizedWorkspace,
@@ -22,9 +25,23 @@ use crate::{
 const OWNER: &str = "owner@example.test";
 const SLUG: &str = "test-workspace";
 
+/// Seed browser fixtures only against an explicitly testing installation.
+#[command("e2e:seed")]
+async fn seed_e2e(console: &mut Console) -> u8 {
+    if laravel::config().app.env.as_str() != "testing" {
+        console.error("E2E fixtures require APP_ENV=testing.");
+        return 1;
+    }
+    if run().await.is_err() {
+        console.error("The E2E fixture workspace could not be seeded.");
+        return 1;
+    }
+    0
+}
+
 /// Resolve the existing base fixture or bootstrap it on the empty E2E database.
 /// Area seeders only receive the resulting authorized fixture workspace.
-pub(super) async fn run() -> laravel::Result<()> {
+async fn run() -> laravel::Result<()> {
     let (owner, workspace) = match global_tables::account_by_email(OWNER).await? {
         Some(owner) => {
             let membership = global_tables::memberships(&owner.id)

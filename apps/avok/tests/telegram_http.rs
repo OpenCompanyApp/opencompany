@@ -461,7 +461,7 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
             ("TELEGRAM_TEXT_BATCH_WINDOW_SECONDS","3"),
         ]);
         let worker = RuntimeWorker { host: Arc::new(EchoHost), encrypter };
-        let app = app::app::configure(env).unwrap().with_services(move |services| {
+        let app = app::configure(env).unwrap().with_services(move |services| {
             services.instance(worker);
         }).create();
 
