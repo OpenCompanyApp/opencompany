@@ -14,8 +14,8 @@ use super::{
 use crate::{
     http::auth::{Authentication, Identity, Principal},
     models::{
-        accounts::{Account, User},
         global_tables,
+        user::{Account, User},
     },
 };
 

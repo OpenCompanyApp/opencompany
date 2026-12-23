@@ -15,8 +15,8 @@ use super::{
 use crate::{
     http::api_v1::{ErrorCode, problem},
     models::{
-        accounts::Account,
         global_tables::{self, NewWorkspace},
+        user::Account,
     },
 };
 

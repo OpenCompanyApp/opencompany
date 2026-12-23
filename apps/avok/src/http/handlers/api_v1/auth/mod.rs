@@ -24,7 +24,7 @@ use crate::{
         auth::browser::ClientIp,
         handlers::spa::Spa,
     },
-    models::{accounts::Account, global_tables},
+    models::{global_tables, user::Account},
 };
 
 /// Initialize the framework session and issue its XSRF cookie in middleware.
