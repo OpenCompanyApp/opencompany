@@ -253,6 +253,7 @@ async fn tree_search_comments_and_batch_restore(app: Application) {
 #[laravel::test]
 async fn attachment_download_rechecks_the_document_and_file_placement(app: Application) {
     // A grant can be used without the session, but cannot outlive document access.
+    let _disk = laravel::storage::fake("local").unwrap();
     let (base, cookies) = setup(&app).await;
     let xsrf = cookies.cookie("XSRF-TOKEN").unwrap();
     let created = app
