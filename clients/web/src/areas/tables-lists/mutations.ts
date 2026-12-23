@@ -6,7 +6,8 @@ import { useToast } from '@/composables/useToast'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import { useRuntime } from '@/session/runtime'
 import { listKey, tableKey } from './queries'
-import type { Schema } from './types'
+import { readRowConflict, RowConflict } from './tables/rowConflict'
+import type { DataTableRow, Schema } from './types'
 
 /** Capture the initiating workspace so a late response cannot refresh another tenant. */
 function useAreaActions(key: typeof tableKey) {
@@ -16,7 +17,11 @@ function useAreaActions(key: typeof tableKey) {
   const action = useMutation({
     mutationFn: ({ run }: { run: () => Promise<unknown>; queryKey: string[] }) => run(),
     onSuccess: (_, { queryKey }) => queries.invalidateQueries({ queryKey }),
-    onError: (error) => toast.error(error.message),
+    onError: (error, { queryKey }) => {
+      // The table page shows both values of a row conflict.
+      if (error instanceof RowConflict) return queries.invalidateQueries({ queryKey })
+      toast.error(error.message)
+    },
   })
 
   async function run<T>(operation: (workspace: string) => Promise<T>, segments: string[] = []): Promise<T> {
@@ -80,9 +85,14 @@ export function useTableActions(tableId?: MaybeRefOrGetter<string>) {
     createRow: (body: Schema['TableRowCreate']) => inTable(async path => requireData(await api.POST(
       '/workspaces/{workspace}/tables/{table}/rows', { params: { path, header: intentHeaders() }, body },
     )), 'rows'),
-    updateRow: (row: string, body: Schema['TableRowUpdate']) => inTable(async path => requireData(await api.PATCH(
-      '/workspaces/{workspace}/tables/{table}/rows/{row}', { params: { path: { ...path, row } }, body },
-    )), 'rows'),
+    /** Rejects with a RowConflict when another person changed a cell of this edit after `version`. */
+    updateRow: (row: DataTableRow, version: string, body: Schema['TableRowUpdate']) => run(async workspace => requireData(await api.PATCH(
+      '/workspaces/{workspace}/tables/{table}/rows/{row}', {
+        params: { path: { workspace, table: row.table_id, row: row.id }, header: { 'If-Match': `"${version}"` } },
+        body,
+        middleware: [readRowConflict],
+      },
+    )), [row.table_id, 'rows']),
     deleteRow: (row: string) => inTable(async path => {
       const result = await api.DELETE('/workspaces/{workspace}/tables/{table}/rows/{row}', {
         params: { path: { ...path, row }, header: intentHeaders() },

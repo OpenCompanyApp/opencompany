@@ -3790,12 +3790,15 @@ export interface paths {
         post?: never;
         /**
          * Delete a table row
-         * @description Move the row to trash. Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
+         * @description Move the row to trash. Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval. The row keeps its cells, so this needs no If-Match. Trash and restore each give the row a new version.
          */
         delete: operations["deleteTableRow"];
         options?: never;
         head?: never;
-        /** Update a table row */
+        /**
+         * Update a table row
+         * @description Send the version the edit is based on in If-Match. The version is checked per cell. An edit is saved when every cell it changes still holds the value from that version, so edits to different cells are merged. If another person changed one of those cells, nothing is saved and the 412 response has the current row. A person's edit replaces a value that only agents changed since that version. An agent's edit never replaces a value it has not read. With replace, the edit covers every cell of the row. Sending an edit again after it was saved returns the row unchanged.
+         */
         patch: operations["updateTableRow"];
         trace?: never;
     };
@@ -7565,9 +7568,15 @@ export interface components {
                 position: number;
             }[];
         };
+        /**
+         * Format: uuid
+         * @description Opaque revision token of the row, shared with the VFS. Every change to the row replaces it.
+         */
+        TableRowVersion: string;
         TableRow: {
             id: components["schemas"]["Id"];
             table_id: components["schemas"]["Id"];
+            version: components["schemas"]["TableRowVersion"];
             /** @description Cell values keyed by column ID. Each cell is JSON. */
             data: {
                 [key: string]: unknown;
@@ -7587,6 +7596,7 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        TableRowEntityTag: string;
         TableRowUpdate: {
             /** @description Cell values keyed by column ID. Each cell is JSON. */
             data: {
@@ -7594,6 +7604,14 @@ export interface components {
             };
             /** @default false */
             replace: boolean;
+        };
+        TableRowConflict: {
+            message: string;
+            /** @constant */
+            code: "precondition_failed";
+            current: components["schemas"]["TableRow"];
+            /** @description IDs of the columns whose cells changed. Send the edit again with the version of the current row to replace them. */
+            conflicts: components["schemas"]["Id"][];
         };
         TableRowsCreate: {
             rows: components["schemas"]["TableRowCreate"][];
@@ -8678,6 +8696,8 @@ export interface components {
         AttachmentId: components["schemas"]["Id"];
         AttachmentGrantExpires: number;
         AttachmentGrantSignature: string;
+        /** @description The strong ETag, or the quoted version, of the row this edit is based on. */
+        TableRowIfMatch: components["schemas"]["TableRowEntityTag"];
     };
     requestBodies: never;
     headers: {
@@ -8687,6 +8707,8 @@ export interface components {
         RetryAfter: number;
         /** @description Strong entity tag carrying the document revision for conditional edits and version restores. */
         DocumentETag: components["schemas"]["DocumentEntityTag"];
+        /** @description Strong entity tag with the row's version. */
+        TableRowETag: components["schemas"]["TableRowEntityTag"];
     };
     pathItems: never;
 }
@@ -16778,6 +16800,7 @@ export interface operations {
             /** @description Create a table row. */
             201: {
                 headers: {
+                    ETag: components["headers"]["TableRowETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16811,6 +16834,7 @@ export interface operations {
             /** @description Read a table row. */
             200: {
                 headers: {
+                    ETag: components["headers"]["TableRowETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16875,6 +16899,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description The strong ETag, or the quoted version, of the row this edit is based on. */
+                "If-Match": components["parameters"]["TableRowIfMatch"];
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */
@@ -16890,9 +16916,10 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Update a table row. */
+            /** @description The row with the saved cells and its new version. */
             200: {
                 headers: {
+                    ETag: components["headers"]["TableRowETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -16902,8 +16929,27 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            /** @description A cell in this edit was changed after the version in If-Match. Nothing was saved. */
+            412: {
+                headers: {
+                    ETag: components["headers"]["TableRowETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableRowConflict"];
+                };
+            };
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
+            /** @description The If-Match header is missing. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
         };
@@ -16928,6 +16974,7 @@ export interface operations {
             /** @description Restore a table row from trash. */
             200: {
                 headers: {
+                    ETag: components["headers"]["TableRowETag"];
                     [name: string]: unknown;
                 };
                 content: {

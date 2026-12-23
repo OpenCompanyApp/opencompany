@@ -8659,6 +8659,9 @@ paths:
       responses:
         '201':
           description: Create a table row.
+          headers:
+            ETag:
+              $ref: '#/components/headers/TableRowETag'
           content:
             application/json:
               schema:
@@ -8700,6 +8703,9 @@ paths:
       responses:
         '200':
           description: Read a table row.
+          headers:
+            ETag:
+              $ref: '#/components/headers/TableRowETag'
           content:
             application/json:
               schema:
@@ -8716,11 +8722,18 @@ paths:
           $ref: '#/components/responses/Error'
     patch:
       operationId: updateTableRow
+      x-error-codes:
+        - role_read_only
+        - precondition_failed
+        - precondition_required
       summary: Update a table row
       tags:
         - Tables
+      description: |
+        Send the version the edit is based on in If-Match. The version is checked per cell. An edit is saved when every cell it changes still holds the value from that version, so edits to different cells are merged. If another person changed one of those cells, nothing is saved and the 412 response has the current row. A person's edit replaces a value that only agents changed since that version. An agent's edit never replaces a value it has not read. With replace, the edit covers every cell of the row. Sending an edit again after it was saved returns the row unchanged.
       parameters:
         - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/TableRowIfMatch'
       requestBody:
         required: true
         content:
@@ -8729,7 +8742,10 @@ paths:
               $ref: '#/components/schemas/TableRowUpdate'
       responses:
         '200':
-          description: Update a table row.
+          description: The row with the saved cells and its new version.
+          headers:
+            ETag:
+              $ref: '#/components/headers/TableRowETag'
           content:
             application/json:
               schema:
@@ -8740,10 +8756,25 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '412':
+          description: A cell in this edit was changed after the version in If-Match. Nothing was saved.
+          headers:
+            ETag:
+              $ref: '#/components/headers/TableRowETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableRowConflict'
         '419':
           $ref: '#/components/responses/Error'
         '422':
           $ref: '#/components/responses/Error'
+        '428':
+          description: The If-Match header is missing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
         default:
@@ -8753,7 +8784,8 @@ paths:
       summary: Delete a table row
       tags:
         - Tables
-      description: Move the row to trash. Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
+      description: |
+        Move the row to trash. Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval. The row keeps its cells, so this needs no If-Match. Trash and restore each give the row a new version.
       parameters:
         - $ref: '#/components/parameters/Csrf'
         - $ref: '#/components/parameters/OptionalIdempotencyKey'
@@ -8805,6 +8837,9 @@ paths:
       responses:
         '200':
           description: Restore a table row from trash.
+          headers:
+            ETag:
+              $ref: '#/components/headers/TableRowETag'
           content:
             application/json:
               schema:
@@ -12011,6 +12046,13 @@ components:
       schema:
         type: string
         minLength: 1
+    TableRowIfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: The strong ETag, or the quoted version, of the row this edit is based on.
+      schema:
+        $ref: '#/components/schemas/TableRowEntityTag'
   headers:
     SessionCookies:
       required: true
@@ -12028,6 +12070,11 @@ components:
       description: Strong entity tag carrying the document revision for conditional edits and version restores.
       schema:
         $ref: '#/components/schemas/DocumentEntityTag'
+    TableRowETag:
+      required: true
+      description: Strong entity tag with the row's version.
+      schema:
+        $ref: '#/components/schemas/TableRowEntityTag'
   responses:
     Error:
       description: The request failed. Use the machine-readable code to select client behavior.
@@ -19770,12 +19817,17 @@ components:
                 maximum: 2147483647
           minItems: 1
           maxItems: 100
+    TableRowVersion:
+      type: string
+      format: uuid
+      description: Opaque revision token of the row, shared with the VFS. Every change to the row replaces it.
     TableRow:
       type: object
       additionalProperties: false
       required:
         - id
         - table_id
+        - version
         - data
         - created_by
         - created_at
@@ -19786,6 +19838,8 @@ components:
           $ref: '#/components/schemas/Id'
         table_id:
           $ref: '#/components/schemas/Id'
+        version:
+          $ref: '#/components/schemas/TableRowVersion'
         data:
           type: object
           additionalProperties: true
@@ -19829,6 +19883,9 @@ components:
           type: object
           additionalProperties: true
           description: Cell values keyed by column ID. Each cell is JSON.
+    TableRowEntityTag:
+      type: string
+      pattern: ^"[0-9a-f-]{36}"$
     TableRowUpdate:
       type: object
       additionalProperties: false
@@ -19842,6 +19899,29 @@ components:
         replace:
           type: boolean
           default: false
+    TableRowConflict:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - code
+        - current
+        - conflicts
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          const: precondition_failed
+        current:
+          $ref: '#/components/schemas/TableRow'
+        conflicts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          minItems: 1
+          uniqueItems: true
+          description: IDs of the columns whose cells changed. Send the edit again with the version of the current row to replace them.
     TableRowsCreate:
       type: object
       additionalProperties: false

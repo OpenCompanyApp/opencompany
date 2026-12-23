@@ -57,7 +57,8 @@ checked like a direct tool call. The [Ruby engine guide](../guides/ruby-engine.m
 3. If it needs a person, the change set is frozen and bound to one approval. After approval exactly that set is
    applied; the command or script does not run again.
 4. Applying commits the changes, their history and their events in one transaction. If something was changed in
-   the meantime, the write stops with a `conflict` and does not overwrite.
+   the meantime, the write stops with a `conflict` and does not overwrite. An edited table row is compared cell by
+   cell, so a change to another cell of the row is not a conflict.
 5. A delete moves the object to the trash.
 
 A new agent writes documents in the workspace's **Shared** folder, unless an admin gives it other folders or the

@@ -19,7 +19,7 @@ pub(crate) fn php_metadata() -> &'static Value {
 }
 
 const PHP_UNKNOWN_COLUMN_PROMISE: &str = "New columns are auto-created for unknown keys.";
-const AVOK_UNKNOWN_COLUMN_RULE: &str = "Unknown keys require a separate table schema change.";
+const AVOK_ROW_EDIT_RULES: &str = "Unknown keys require a separate table schema change. Get the row with get_rows or search_rows in the same script first.";
 
 /// Build the registry descriptor from the recorded PHP schema. An update
 /// cannot implicitly acquire the authority to change a table schema.
@@ -28,9 +28,8 @@ pub(crate) fn php_definition(name: &str) -> Option<ToolDefinition> {
     let mut parameters = descriptor["schema"].clone();
     if name == "update_table_row" {
         let description = parameters["properties"]["data"]["description"].as_str()?;
-        parameters["properties"]["data"]["description"] = Value::String(
-            description.replace(PHP_UNKNOWN_COLUMN_PROMISE, AVOK_UNKNOWN_COLUMN_RULE),
-        );
+        parameters["properties"]["data"]["description"] =
+            Value::String(description.replace(PHP_UNKNOWN_COLUMN_PROMISE, AVOK_ROW_EDIT_RULES));
     }
     Some(ToolDefinition {
         name: name.into(),
@@ -567,7 +566,7 @@ mod tests {
             );
             let expected = item["doc"].as_str().unwrap().replace(
                 super::PHP_UNKNOWN_COLUMN_PROMISE,
-                super::AVOK_UNKNOWN_COLUMN_RULE,
+                super::AVOK_ROW_EDIT_RULES,
             );
             assert_eq!(read(&catalog, &path), expected, "{slug}");
         }

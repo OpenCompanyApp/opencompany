@@ -365,6 +365,8 @@ paths:
       responses:
         "201":
           description: Create a table row.
+          headers:
+            ETag: {"$ref": "#/components/headers/TableRowETag"}
           content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRow"}}}
         "401": {"$ref": "../shared.yaml#/components/responses/Error"}
         "403": {"$ref": "../shared.yaml#/components/responses/Error"}
@@ -386,6 +388,8 @@ paths:
       responses:
         "200":
           description: Read a table row.
+          headers:
+            ETag: {"$ref": "#/components/headers/TableRowETag"}
           content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRow"}}}
         "401": {"$ref": "../shared.yaml#/components/responses/Error"}
         "403": {"$ref": "../shared.yaml#/components/responses/Error"}
@@ -394,29 +398,50 @@ paths:
         default: {"$ref": "../shared.yaml#/components/responses/Error"}
     patch:
       operationId: updateTableRow
+      x-error-codes: [role_read_only, precondition_failed, precondition_required]
       summary: Update a table row
       tags: [Tables]
+      description: >
+        Send the version the edit is based on in If-Match. The version is checked per cell. An edit is saved when
+        every cell it changes still holds the value from that version, so edits to different cells are merged. If
+        another person changed one of those cells, nothing is saved and the 412 response has the current row.
+        A person's edit replaces a value that only agents changed since that version. An agent's edit never
+        replaces a value it has not read. With replace, the edit covers every cell of the row. Sending an edit
+        again after it was saved returns the row unchanged.
       parameters:
         - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+        - {"$ref": "#/components/parameters/TableRowIfMatch"}
       requestBody:
         required: true
         content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRowUpdate"}}}
       responses:
         "200":
-          description: Update a table row.
+          description: The row with the saved cells and its new version.
+          headers:
+            ETag: {"$ref": "#/components/headers/TableRowETag"}
           content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRow"}}}
         "401": {"$ref": "../shared.yaml#/components/responses/Error"}
         "403": {"$ref": "../shared.yaml#/components/responses/Error"}
         "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "412":
+          description: A cell in this edit was changed after the version in If-Match. Nothing was saved.
+          headers:
+            ETag: {"$ref": "#/components/headers/TableRowETag"}
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRowConflict"}}}
         "419": {"$ref": "../shared.yaml#/components/responses/Error"}
         "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "428":
+          description: The If-Match header is missing.
+          content: {"application/json": {schema: {"$ref": "../shared.yaml#/components/schemas/Error"}}}
         "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
         default: {"$ref": "../shared.yaml#/components/responses/Error"}
     delete:
       operationId: deleteTableRow
       summary: Delete a table row
       tags: [Tables]
-      description: Move the row to trash. Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
+      description: >
+        Move the row to trash. Personal and Team apply immediately. Company creates a Work trash proposal requiring
+        one approval. The row keeps its cells, so this needs no If-Match. Trash and restore each give the row a new version.
       parameters:
         - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
         - {$ref: '../shared.yaml#/components/parameters/OptionalIdempotencyKey'}
@@ -449,6 +474,8 @@ paths:
       responses:
         "200":
           description: Restore a table row from trash.
+          headers:
+            ETag: {"$ref": "#/components/headers/TableRowETag"}
           content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRow"}}}
         "401": {"$ref": "../shared.yaml#/components/responses/Error"}
         "403": {"$ref": "../shared.yaml#/components/responses/Error"}
@@ -1217,6 +1244,18 @@ paths:
         "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
         default: {"$ref": "../shared.yaml#/components/responses/Error"}
 components:
+  parameters:
+    TableRowIfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: The strong ETag, or the quoted version, of the row this edit is based on.
+      schema: {"$ref": "#/components/schemas/TableRowEntityTag"}
+  headers:
+    TableRowETag:
+      required: true
+      description: Strong entity tag with the row's version.
+      schema: {"$ref": "#/components/schemas/TableRowEntityTag"}
   schemas:
     Table:
       type: object
@@ -1256,10 +1295,11 @@ components:
     TableRow:
       type: object
       additionalProperties: false
-      required: [id, table_id, data, created_by, created_at, updated_at, deleted_at]
+      required: [id, table_id, version, data, created_by, created_at, updated_at, deleted_at]
       properties:
         id: {"$ref": "../shared.yaml#/components/schemas/Id"}
         table_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        version: {"$ref": "#/components/schemas/TableRowVersion"}
         data:
           type: object
           additionalProperties: true
@@ -1268,6 +1308,27 @@ components:
         created_at: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
         updated_at: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
         deleted_at: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+    TableRowVersion:
+      type: string
+      format: uuid
+      description: Opaque revision token of the row, shared with the VFS. Every change to the row replaces it.
+    TableRowEntityTag:
+      type: string
+      pattern: '^"[0-9a-f-]{36}"$'
+    TableRowConflict:
+      type: object
+      additionalProperties: false
+      required: [message, code, current, conflicts]
+      properties:
+        message: {type: string}
+        code: {type: string, const: precondition_failed}
+        current: {"$ref": "#/components/schemas/TableRow"}
+        conflicts:
+          type: array
+          items: {"$ref": "../shared.yaml#/components/schemas/Id"}
+          minItems: 1
+          uniqueItems: true
+          description: IDs of the columns whose cells changed. Send the edit again with the version of the current row to replace them.
     TableView:
       type: object
       additionalProperties: false

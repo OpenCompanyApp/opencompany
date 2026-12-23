@@ -136,7 +136,7 @@ Rules for the embedded engine:
 | Device sign-in | Logic and tests exist; no HTTP routes |
 | Live updates with cursors and replay | Present |
 | Filter and sort table rows on the server | Missing. Rows take only state, search and a cursor, up to 100 per page |
-| Version check when editing a row | Missing |
+| Version check when editing a row | Present, [per cell](../architecture/api-v1-conventions.md#mutation-retries-and-record-versions) |
 | Push notifications and device registration | Missing |
 | User-content origin for artifacts | Missing |
 

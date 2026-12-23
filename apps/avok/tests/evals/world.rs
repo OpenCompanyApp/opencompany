@@ -248,14 +248,7 @@ impl World {
     pub async fn row(&self, table: &str, id: Uuid, values: Value) -> Result<Uuid> {
         let key = Uuid::now_v7();
         let human = &self.human;
-        let data = Value::Object(
-            values
-                .as_object()
-                .expect("fixture row")
-                .iter()
-                .map(|(name, value)| (self.columns[table][name].to_string(), value.clone()))
-                .collect(),
-        );
+        let data = Value::Object(self.cells(table, &values));
         laravel::db::query!(
             "INSERT INTO data_table_rows (id, table_id, data, created_by)
              VALUES ({key}, {id}, {data}, {human})"
@@ -263,6 +256,55 @@ impl World {
         .statement()
         .await?;
         Ok(key)
+    }
+
+    /// Key named values by column ID.
+    fn cells(&self, table: &str, values: &Value) -> serde_json::Map<String, Value> {
+        values
+            .as_object()
+            .expect("fixture row")
+            .iter()
+            .map(|(name, value)| (self.columns[table][name].to_string(), value.clone()))
+            .collect()
+    }
+
+    /// Change cells of a fixture row as the workspace's person.
+    pub async fn human_edit(&self, table: &str, alias: &str, values: Value) -> Result<()> {
+        use app::{
+            domains::tables_lists::{
+                Editor,
+                rows::{CellEdit, RowBase, update_row},
+            },
+            http::auth::AuthorizedWorkspace,
+        };
+        let id: Uuid = self.ids[alias].parse().expect("fixture row ID");
+        let row =
+            laravel::db::query!("SELECT table_id, version FROM data_table_rows WHERE id = {id}")
+                .select_one()
+                .await?
+                .expect("fixture row");
+        let access = AuthorizedWorkspace::read_for_human(&self.human, self.scope.id()).await?;
+        let log = EventLog::default();
+        update_row(
+            &Editor::human(&access, &self.human, &log),
+            row.try_get("table_id")?,
+            id,
+            self.cells(table, &values),
+            CellEdit::Merge,
+            RowBase::Version(row.try_get("version")?),
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// Read a fixture row by column name, without the VFS.
+    pub async fn saved_row(&self, table: &str, alias: &str) -> Result<Value> {
+        let id: Uuid = self.ids[alias].parse().expect("fixture row ID");
+        let data = laravel::db::query!("SELECT data::text FROM data_table_rows WHERE id = {id}")
+            .scalar::<String>()
+            .await?
+            .expect("fixture row");
+        Ok(self.named_row(table, &serde_json::from_str(&data)?))
     }
 
     /// Decode fixture state independently of the model-facing VFS.

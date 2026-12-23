@@ -1,6 +1,8 @@
 //! Table names, schema and row exports. All records enter through the Tables
 //! and Lists domain with the same authorized workspace capability.
 
+use std::collections::BTreeSet;
+
 use async_trait::async_trait;
 use laravel::str::Uuid;
 use opencompany_authz::policy::ActionClass;
@@ -21,7 +23,7 @@ use super::{
         Changed, Mount, ReadChunk, Write, WriteMode, content, domain_error, entry, not_found,
         not_readable, not_writable, slug, suffix,
     },
-    records::{draft_row_version, staged_read_limit},
+    records::{Journal, draft_row_version, staged_read_limit},
 };
 
 /// Read projections of active tables and their explicitly addressed trash.
@@ -215,7 +217,7 @@ impl Mount for TablesMount {
                 let columns = views::columns(&view, &table)
                     .await
                     .map_err(|error| domain_error(path, error))?;
-                payload(actor, &view, &table, &row, &columns, path).await?
+                payload(actor, &table, &row, &columns).await
             }
         };
         let version = value["version"].as_str().map(str::to_owned);
@@ -261,6 +263,11 @@ impl Mount for TablesMount {
             .map_err(|error| domain_error(path, error))?;
         let facts = actor.editor_facts(path).await?;
         let editor = actor.mount_editor(&facts);
+        // Every table write is staged. Publication takes the table locks.
+        let journal = actor
+            .record_drafts
+            .as_ref()
+            .ok_or_else(|| not_writable(path))?;
         if rest == "rows/new.json" {
             let bytes = match write {
                 Write::Content {
@@ -280,20 +287,14 @@ impl Mount for TablesMount {
                 return Err(invalid_row());
             }
             let cells = resolve_cells(&columns, payload.data)?;
-            if let Some(journal) = &actor.record_drafts {
-                editor
-                    .authorize(table.id.to_string(), ActionClass::ReversibleEdit)
-                    .map_err(|error| domain_error(path, error))?;
-                let row = journal
-                    .lock()
-                    .await
-                    .create_row(table.id, cells, actor.agent)?;
-                return Ok(drafted_row(&table, &row, path, "created"));
-            }
-            let row = rows::create_row(&editor, table.id, cells)
-                .await
+            editor
+                .authorize(table.id.to_string(), ActionClass::ReversibleEdit)
                 .map_err(|error| domain_error(path, error))?;
-            return changed_row(&view, &table, row.id, path, "created").await;
+            let row = journal
+                .lock()
+                .await
+                .create_row(table.id, cells, actor.agent)?;
+            return Ok(drafted_row(&table, &row, path, "created"));
         }
         let (id, trashed) = row_id(rest).ok_or_else(|| not_writable(path))?;
         match (write, trashed) {
@@ -303,7 +304,7 @@ impl Mount for TablesMount {
                         serde_json::from_str(source).map_err(|_| invalid_row())?,
                         version.as_deref(),
                     ),
-                    Write::Overwrite { bytes, version } if actor.record_drafts.is_some() => (
+                    Write::Overwrite { bytes, version } => (
                         serde_json::from_slice(bytes).map_err(|_| invalid_row())?,
                         version.as_deref(),
                     ),
@@ -315,75 +316,33 @@ impl Mount for TablesMount {
                 }
                 let base = resolve_cells(&columns, patch.base)?;
                 let changes = resolve_cells(&columns, patch.data)?;
-                // Direct tools already own a transaction. Shell drafts use
-                // the observed version and acquire table locks only at publish.
-                if actor.record_drafts.is_none() {
-                    views::lock_table(&view, table.id)
-                        .await
-                        .map_err(|error| domain_error(path, error))?;
-                }
                 let row = read_row(actor, &view, &table, id, false, path).await?;
-                if base
-                    .iter()
-                    .any(|(key, value)| row.data.get(key).unwrap_or(&Value::Null) != value)
-                {
-                    return Err(ShellError::new(
-                        "conflict",
-                        "Some of the row's base cells changed.",
-                        json!({"path": path}),
-                    ));
-                }
-                if let Some(journal) = &actor.record_drafts {
-                    editor
-                        .authorize(id.to_string(), ActionClass::ReversibleEdit)
-                        .map_err(|error| domain_error(path, error))?;
-                    if let Some(expected) = version {
-                        let current = payload(actor, &view, &table, &row, &columns, path).await?;
-                        if current["version"].as_str() != Some(expected) {
-                            return Err(ShellError::new(
-                                "conflict",
-                                "The row has changed.",
-                                json!({
-                                    "path": path, "diff": {"version": {"base": expected, "current": current["version"]}}
-                                }),
-                            ));
-                        }
-                    }
-                    if changes
-                        .iter()
-                        .all(|(key, value)| row.data.get(key) == Some(value))
-                    {
-                        return Ok(drafted_row(&table, &row, path, "unchanged"));
-                    }
-                    let row = journal.lock().await.edit_row(row, changes)?;
-                    return Ok(drafted_row(&table, &row, path, "updated"));
-                }
-                rows::update_row(
-                    &editor,
-                    table.id,
-                    id,
-                    changes,
-                    rows::CellEdit::Merge,
+                editor
+                    .authorize(id.to_string(), ActionClass::ReversibleEdit)
+                    .map_err(|error| domain_error(path, error))?;
+                let edit = Edit {
+                    base: &base,
+                    changes: &changes,
                     version,
-                )
-                .await
-                .map_err(|error| domain_error(path, error))?;
-                changed_row(&view, &table, id, path, "updated").await
+                };
+                check_read(actor, journal, &columns, &row, path, edit).await?;
+                if changes
+                    .iter()
+                    .all(|(key, value)| row.data.get(key) == Some(value))
+                {
+                    return Ok(drafted_row(&table, &row, path, "unchanged"));
+                }
+                let row = journal.lock().await.edit_row(row, changes)?;
+                Ok(drafted_row(&table, &row, path, "updated"))
             }
             (Write::Remove { .. }, false) => {
                 actor.require_domain_tool("delete_table_row", path).await?;
-                if let Some(journal) = &actor.record_drafts {
-                    editor
-                        .authorize(id.to_string(), ActionClass::Delete)
-                        .map_err(|error| domain_error(path, error))?;
-                    let row = read_row(actor, &view, &table, id, false, path).await?;
-                    let row = journal.lock().await.trash_row(row, true, actor.agent)?;
-                    return Ok(drafted_row(&table, &row, path, "trashed"));
-                }
-                rows::trash_row(&editor, table.id, id, None)
-                    .await
+                editor
+                    .authorize(id.to_string(), ActionClass::Delete)
                     .map_err(|error| domain_error(path, error))?;
-                changed_row(&view, &table, id, path, "trashed").await
+                let row = read_row(actor, &view, &table, id, false, path).await?;
+                let row = journal.lock().await.trash_row(row, true, actor.agent)?;
+                Ok(drafted_row(&table, &row, path, "trashed"))
             }
             (Write::Move { destination, .. }, true) => {
                 actor.require_domain_tool("delete_table_row", path).await?;
@@ -396,22 +355,91 @@ impl Mount for TablesMount {
                 {
                     return Err(not_writable(destination));
                 }
-                if let Some(journal) = &actor.record_drafts {
-                    editor
-                        .authorize(id.to_string(), ActionClass::ReversibleEdit)
-                        .map_err(|error| domain_error(path, error))?;
-                    let row = read_row(actor, &view, &table, id, true, path).await?;
-                    let row = journal.lock().await.trash_row(row, false, actor.agent)?;
-                    return Ok(drafted_row(&table, &row, destination, "restored"));
-                }
-                rows::restore_row(&editor, table.id, id, None)
-                    .await
+                editor
+                    .authorize(id.to_string(), ActionClass::ReversibleEdit)
                     .map_err(|error| domain_error(path, error))?;
-                changed_row(&view, &table, id, destination, "restored").await
+                let row = read_row(actor, &view, &table, id, true, path).await?;
+                let row = journal.lock().await.trash_row(row, false, actor.agent)?;
+                Ok(drafted_row(&table, &row, destination, "restored"))
             }
             _ => Err(not_writable(path)),
         }
     }
+}
+
+/// One row edit and the ways an agent can show what it read.
+struct Edit<'a> {
+    base: &'a rows::Cells,
+    changes: &'a rows::Cells,
+    version: Option<&'a str>,
+}
+
+/// Let an agent change only cells whose current value it has read. The old
+/// value in `base`, the row's version and an earlier step of the same script
+/// each show that. An agent that shows nothing could overwrite a person's edit
+/// without knowing, so the edit is refused.
+async fn check_read(
+    actor: &Binding<'_>,
+    journal: &tokio::sync::Mutex<Journal>,
+    columns: &[DataTableColumn],
+    row: &DataTableRow,
+    path: &str,
+    edit: Edit<'_>,
+) -> Result<(), ShellError> {
+    let readable = readable_version(actor, row).await;
+    let conflict = |fields: BTreeSet<String>| {
+        let names: Vec<_> = columns
+            .iter()
+            .filter(|column| fields.contains(&column.id.to_string()))
+            .map(|column| &column.name)
+            .collect();
+        ShellError::new(
+            "conflict",
+            "The row changed since you read it. Read it again before writing.",
+            json!({"path": path, "current_version": readable, "changed_fields": names}),
+        )
+    };
+    let current = rows::cells(&row.data);
+    let outdated: BTreeSet<_> = edit
+        .base
+        .iter()
+        .filter(|(column, value)| rows::cell(&current, column) != *value)
+        .map(|(column, _)| column.clone())
+        .collect();
+    if !outdated.is_empty() {
+        return Err(conflict(outdated));
+    }
+    let mut next = current;
+    next.extend(edit.changes.clone());
+    let mut unread = journal.lock().await.unseen_columns(row, &next);
+    unread.retain(|column| !edit.base.contains_key(column));
+    if unread.is_empty() {
+        return Ok(());
+    }
+    let Some(version) = edit.version else {
+        return Err(unread_row(path));
+    };
+    if let Ok(version) = Uuid::parse_str(version) {
+        let stale = rows::stale_columns(actor.scope(), row, &next, version, true)
+            .await
+            .map_err(|error| domain_error(path, error))?;
+        unread.retain(|column| stale.contains(column));
+    } else if version == draft_row_version(row) {
+        unread.clear();
+    }
+    if unread.is_empty() {
+        Ok(())
+    } else {
+        Err(conflict(unread))
+    }
+}
+
+pub(super) fn unread_row(path: &str) -> ShellError {
+    ShellError::new(
+        "invalid_request",
+        "Read the row before you change it.",
+        json!({"path": path, "hint": "Pass the version you read, or the old values of the changed columns in base."}),
+    )
 }
 
 /// Point reads remain exact across friendly names and canonical IDs.
@@ -437,27 +465,23 @@ async fn read_row(
     Ok(row)
 }
 
+/// The version a reader gets: the saved row's, or a token for staged cells.
+async fn readable_version(actor: &Binding<'_>, row: &DataTableRow) -> String {
+    if let Some(journal) = &actor.record_drafts
+        && journal.lock().await.row_is_staged((row.table_id, row.id))
+    {
+        return draft_row_version(row);
+    }
+    row.version.to_string()
+}
+
 async fn payload(
     actor: &Binding<'_>,
-    view: &WorkspaceView,
     table: &DataTable,
     row: &DataTableRow,
     columns: &[DataTableColumn],
-    path: &str,
-) -> Result<Value, ShellError> {
-    if let Some(journal) = &actor.record_drafts
-        && journal.lock().await.row_is_staged((table.id, row.id))
-    {
-        return Ok(views::render_row(
-            table,
-            row,
-            columns,
-            Some(draft_row_version(row)),
-        ));
-    }
-    views::row_payload(view, table, row, columns)
-        .await
-        .map_err(|error| domain_error(path, error))
+) -> Value {
+    views::render_row(table, row, columns, &readable_version(actor, row).await)
 }
 
 /// Merge a bounded complete collection. Reusing the persisted keyset or
@@ -535,7 +559,7 @@ async fn export(
         }
         let returned = rows.len();
         for row in rows {
-            let data = payload(actor, view, table, &row, &columns, path).await?;
+            let data = payload(actor, table, &row, &columns).await;
             let record = row_record(csv, &row, &columns, data)?;
             if bytes.len().saturating_add(record.len()) > limits.bytes {
                 return Err(staged_read_limit(path));
@@ -561,7 +585,7 @@ async fn export(
             cursor = None;
             break;
         };
-        let data = payload(actor, view, table, row, &columns, path).await?;
+        let data = payload(actor, table, row, &columns).await;
         let record = row_record(csv, row, &columns, data)?;
         if bytes.len().saturating_add(record.len()) > limits.bytes {
             if returned == 0 {
@@ -792,29 +816,7 @@ pub(super) fn drafted_row(
     path: &str,
     status: &'static str,
 ) -> Changed {
-    row_change(table, row.id, path, status, Some(draft_row_version(row)))
-}
-
-async fn changed_row(
-    view: &WorkspaceView,
-    table: &DataTable,
-    id: Uuid,
-    path: &str,
-    status: &'static str,
-) -> Result<Changed, ShellError> {
-    let version = rows::version_token(view.scope(), table.id, id, status == "trashed")
-        .await
-        .map_err(|error| domain_error(path, error))?;
-    Ok(row_change(table, id, path, status, version))
-}
-
-fn row_change(
-    table: &DataTable,
-    id: Uuid,
-    path: &str,
-    status: &'static str,
-    version: Option<String>,
-) -> Changed {
+    let id = row.id;
     let rest = if status == "trashed" {
         format!("rows/.trash/{id}.json")
     } else {
@@ -825,7 +827,7 @@ fn row_change(
         .metadata
         .insert("backend_type".into(), json!("data_table_row"));
     entry.metadata.insert("backend_id".into(), json!(id));
-    entry.version = version;
+    entry.version = Some(draft_row_version(row));
     Changed {
         entry,
         status,

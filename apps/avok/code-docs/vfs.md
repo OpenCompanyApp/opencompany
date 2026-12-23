@@ -97,8 +97,11 @@ app.vfs.patch(path: "/tables/customers/rows/by-id/ROW_ID.json",
 `edit` applies every edit or none; `old_text` must match exactly once unless
 `replace_all: true`. A stale `version` still applies when each `old_text`
 still matches exactly once (`stale_base: true`); otherwise it raises
-`conflict`. For table rows send only changed columns; `base` holds the values
-you read.
+`conflict`. For table rows send only changed columns and show what you read:
+`base` holds the old values of those columns, or pass the row's `version`.
+A change to another column in the meantime is kept. A change to the same
+column raises `conflict`, and an edit without `base` or `version` raises
+`invalid_request`.
 
 Use `write` where raw file writes are valid (`/files`):
 

@@ -125,7 +125,7 @@
         v-model:sort="rowSort"
         :columns="visibleColumns"
         :rows="filteredRows"
-        @update-cell="handleUpdateCell"
+        @update-cell="edits.update"
         @delete-row="handleDeleteRow"
         @update-column="handleUpdateColumn"
         @delete-column="handleDeleteColumn"
@@ -140,7 +140,7 @@
         :columns="visibleColumns"
         :rows="filteredRows"
         :config="activeView.config ?? undefined"
-        @update-cell="handleUpdateCell"
+        @update-cell="edits.update"
         @delete-row="handleDeleteRow"
         @add-row="handleAddRow"
         @config-change="(config: DataTableViewConfig) => handleViewConfigChange(activeView!.id, config)"
@@ -151,7 +151,7 @@
         :columns="visibleColumns"
         :rows="filteredRows"
         :config="activeView.config ?? undefined"
-        @update-cell="handleUpdateCell"
+        @update-cell="edits.update"
         @delete-row="handleDeleteRow"
         @add-row="handleAddRow"
         @config-change="(config: DataTableViewConfig) => handleViewConfigChange(activeView!.id, config)"
@@ -162,7 +162,6 @@
         :columns="visibleColumns"
         :rows="filteredRows"
         :config="activeView.config ?? undefined"
-        @update-cell="handleUpdateCell"
         @delete-row="handleDeleteRow"
         @add-row="handleAddRow"
         @config-change="(config: DataTableViewConfig) => handleViewConfigChange(activeView!.id, config)"
@@ -193,6 +192,13 @@
       :column="columnToEdit"
       @close="showEditColumnModal = false; columnToEdit = null"
       @save="handleSaveColumnEdit"
+    />
+
+    <CellConflictDialog
+      v-if="conflict"
+      :conflict="conflict"
+      :column="columns.find(column => column.id === conflict?.edit.column)"
+      @resolve="edits.resolve"
     />
 
     <!-- Bulk Delete Confirmation -->
@@ -235,9 +241,11 @@ import TableKanban from './TableKanban.vue'
 import TableGallery from './TableGallery.vue'
 import TableCalendar from './TableCalendar.vue'
 import ColumnTypeModal from './ColumnTypeModal.vue'
+import CellConflictDialog from './CellConflictDialog.vue'
 import { useTableRows, useTableSchema } from '../queries'
 import { useTableActions } from '../mutations'
 import { sortRows, type RowSort } from './sortRows'
+import { useCellEdits } from './useCellEdits'
 import type { DataTableColumn, DataTableRow, DataTableView, DataTableViewConfig, DataTableViewType, Schema } from '../types'
 
 const props = defineProps<{ tableId: string }>()
@@ -246,6 +254,8 @@ const router = useRouter()
 const toast = useToast()
 const schema = useTableSchema(() => props.tableId)
 const actions = useTableActions(() => props.tableId)
+const edits = useCellEdits(actions.updateRow)
+const conflict = computed(() => edits.conflicts.value[0])
 const table = schema.table.data
 const columns = computed(() => schema.columns.data.value ?? [])
 const views = computed(() => schema.views.data.value ?? [])
@@ -271,9 +281,9 @@ const sortedRows = computed(() => {
   const column = sort && columns.value.find(column => sort.column === column.id)
   return sort && column ? sortRows(values, column, sort.direction) : values
 })
-const filteredRows = computed(() => sorting.value
+const filteredRows = computed(() => edits.withPending(sorting.value
   ? sortedRows.value.slice(sortedPage.value * pageSize, (sortedPage.value + 1) * pageSize)
-  : sortedRows.value)
+  : sortedRows.value))
 const meta = computed(() => rows.data.value?.meta)
 const hasPrevious = computed(() => sorting.value ? sortedPage.value > 0 : !!meta.value?.prev_cursor)
 const hasNext = computed(() => sorting.value ? sortedRows.value.length > (sortedPage.value + 1) * pageSize : !!meta.value?.next_cursor)
@@ -413,8 +423,6 @@ async function handleAddRow() {
   if (await actions.createRow({ data }).catch(() => undefined)) cursor.value = undefined
 }
 
-const handleUpdateCell = (rowId: string, columnId: string, value: unknown) =>
-  actions.updateRow(rowId, { data: { [columnId]: value }, replace: false }).catch(() => undefined)
 const handleDeleteRow = (rowId: string) => actions.deleteRow(rowId).catch(() => undefined)
 const restoreRow = (rowId: string) => actions.restoreRow(rowId).catch(() => undefined)
 

@@ -68,6 +68,10 @@ impl OwnedThrough<DataTable> for DataTableColumn {
 pub struct DataTableRow {
     pub id: Uuid,
     pub table_id: Uuid,
+    /// Opaque token of this state of the row. Every write replaces it.
+    /// A change set frozen before the column existed reads as the nil version.
+    #[serde(default)]
+    pub version: Uuid,
     pub data: Value,
     pub created_by: Option<String>,
     #[column("created_at")]
@@ -90,6 +94,7 @@ pub(crate) fn draft_row(
         __connection: Default::default(),
         id,
         table_id,
+        version: Uuid::nil(),
         data,
         created_by: Some(actor.to_owned()),
         created_on: Some(at),

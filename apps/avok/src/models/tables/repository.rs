@@ -480,6 +480,7 @@ pub(crate) async fn insert_row_at(
             id,
             table,
             ScopedChanges::default()
+                .set(DataTableRow::version, Uuid::new_v4())?
                 .set(DataTableRow::data, data)?
                 .set(DataTableRow::created_by, creator.map(str::to_owned))?
                 .set(DataTableRow::created_on, Some(now))?
@@ -500,6 +501,7 @@ pub(crate) async fn replace_cells(
         scope,
         row.id,
         ScopedChanges::default()
+            .set(DataTableRow::version, Uuid::new_v4())?
             .set(DataTableRow::data, data)?
             .set(DataTableRow::updated_on, Some(now))?,
     )
@@ -519,6 +521,7 @@ pub(crate) async fn set_row_trash(
         scope,
         row.id,
         ScopedChanges::default()
+            .set(DataTableRow::version, Uuid::new_v4())?
             .set(DataTableRow::deleted_at, trashed.then_some(now))?
             .set(
                 DataTableRow::deleted_by,
@@ -530,21 +533,35 @@ pub(crate) async fn set_row_trash(
     self::row(scope, row.table_id, row.id, trashed).await
 }
 
-/// The current version token is the last history entry's after token.
-/// Storing tokens remains independent of the legacy row timestamp precision.
-pub(crate) async fn latest_version(
+/// Read what happened to a row since `version`, oldest first. Each entry holds
+/// the cells from before its change, so the first one holds the cells of
+/// `version`. Empty when the history has no such version.
+pub(crate) async fn versions_since(
     scope: &WorkspaceScope,
     row: Uuid,
-) -> Result<Option<DataTableRowVersion>> {
-    scope
-        .query::<DataTableRowVersion>()
-        .filter(DataTableRowVersion::row_id.eq(row))
-        .order_by(DataTableRowVersion::version_number.desc())
+    version: Uuid,
+) -> Result<Vec<DataTableRowVersion>> {
+    let history = || {
+        scope
+            .query::<DataTableRowVersion>()
+            .filter(DataTableRowVersion::row_id.eq(row))
+    };
+    let Some(first) = history()
+        .filter(DataTableRowVersion::before_version.eq(Some(version.to_string())))
         .first()
+        .await?
+    else {
+        return Ok(Vec::new());
+    };
+    history()
+        .filter(DataTableRowVersion::version_number.ge(first.version_number))
+        .order_by(DataTableRowVersion::version_number.asc())
+        .get()
         .await
 }
 
-/// Append a snapshot while the table lock serializes version allocation.
+/// Record the change that produced `row` while the table lock serializes
+/// numbering. The entry keeps the previous cells and links both versions.
 pub(crate) async fn append_version(
     scope: &WorkspaceScope,
     row: &DataTableRow,
@@ -554,16 +571,20 @@ pub(crate) async fn append_version(
     description: &str,
     now: DateTime,
 ) -> Result<()> {
-    let latest = latest_version(scope, row.id).await?;
-    let last = latest.as_ref().map_or(0, |version| version.version_number);
+    let last = scope
+        .query::<DataTableRowVersion>()
+        .filter(DataTableRowVersion::row_id.eq(row.id))
+        .order_by(DataTableRowVersion::version_number.desc())
+        .first()
+        .await?
+        .map_or(0, |version| version.version_number);
     let next = last
         .checked_add(1)
         .ok_or_else(|| laravel::Error::msg("Row history limit reached."))?;
-    let token = Uuid::new_v4();
     found(
         WorkspaceScope::create(
             scope,
-            token,
+            row.version,
             row.id,
             ScopedChanges::default()
                 .set(DataTableRowVersion::workspace_id, scope.id().to_string())?
@@ -577,9 +598,12 @@ pub(crate) async fn append_version(
                 .set(DataTableRowVersion::run_id, run.map(|id| id.to_string()))?
                 .set(
                     DataTableRowVersion::before_version,
-                    latest.and_then(|version| version.after_version),
+                    previous.map(|old| old.version.to_string()),
                 )?
-                .set(DataTableRowVersion::after_version, Some(token.to_string()))?
+                .set(
+                    DataTableRowVersion::after_version,
+                    Some(row.version.to_string()),
+                )?
                 .set(
                     DataTableRowVersion::change_description,
                     Some(description.to_owned()),

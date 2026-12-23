@@ -1639,7 +1639,8 @@ mod loop_tests {
                 ]
             } else {
                 let path = format!("/tables/inventory/rows/by-id/{}.json", self.row);
-                let patch = json!({"data": {"Label": "agent overlay"}});
+                let patch =
+                    json!({"data": {"Label": "agent overlay"}, "base": {"Label": "original"}});
                 let command =
                     format!("printf '%s' '{patch}' > {path}; test_concurrent_writer; cat {path}");
                 vec![
