@@ -787,7 +787,7 @@ async fn a_server_that_is_down_is_a_transport_error_naming_no_url() {
 async fn a_server_that_accepts_and_never_answers_is_cut_off_by_the_client_total_timeout() {
     // The network policy's total timeout is the backstop for a server that holds
     // a connection open without answering; nothing in this crate waits forever.
-    let router = axum::Router::new().fallback(axum::routing::any(|| std::future::pending::<Response<Body>>()));
+    let router = axum::Router::new().fallback(axum::routing::any(std::future::pending::<Response<Body>>));
     let server = common::TestServer::start(router).await;
     let mut policy = common::loopback_policy();
     policy.total_timeout(Duration::from_millis(500));
