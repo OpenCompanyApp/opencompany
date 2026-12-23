@@ -77,7 +77,7 @@ async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
 
     // Exercise the configured prefix on a disposable directory with only built
     // asset fixtures. Nothing should serve the SPA shell for missing API or asset paths.
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spa");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/site/public");
     // Laravel skips host checks in local and testing environments.
     let env = app::testing::environment(vec![
         ("APP_ENV".into(), "staging".into()),
@@ -167,7 +167,9 @@ async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
 
 #[tokio::test]
 async fn the_root_spa_serves_bookmark_redirects_and_avatar_assets() {
-    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spa");
+    // The client is built into `public/` here, as it is by default. The framework sends the files in
+    // that folder itself, before the fallback, unless a route answers first.
+    let site = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/site");
     let env = app::testing::environment(vec![
         ("APP_ENV".into(), "testing".into()),
         ("DATABASE_URL".into(), "postgres://test@localhost/avok_test".into()),
@@ -175,9 +177,26 @@ async fn the_root_spa_serves_bookmark_redirects_and_avatar_assets() {
         ("SESSION_DRIVER".into(), "memory".into()),
         ("APP_URL".into(), "http://localhost".into()),
         ("SPA_BASE_PATH".into(), "/".into()),
-        ("SPA_DIST_DIR".into(), fixture.to_string_lossy().into_owned()),
+        ("APP_BASE_PATH".into(), site.to_string_lossy().into_owned()),
     ]);
     let app = app::configure(env).unwrap().try_create().unwrap();
+
+    for (path, text) in [
+        ("/", "Avok fixture"),
+        ("/index.html", "Avok fixture"),
+        ("/settings/account", "Avok fixture"),
+        ("/telegram.html", "Avok Telegram fixture"),
+        ("/telegram/mini-app", "Avok Telegram fixture"),
+    ] {
+        let page = app.get(path).await;
+        page.assert_ok()
+            .assert_see(text)
+            .assert_header("cache-control", "no-cache");
+    }
+    app.get("/assets/app.js")
+        .await
+        .assert_ok()
+        .assert_header_missing("cache-control");
 
     // Retired bookmarks preserve encoded and repeated query values. A
     // double slash belongs to the existing host, even if it looks like a URL.
