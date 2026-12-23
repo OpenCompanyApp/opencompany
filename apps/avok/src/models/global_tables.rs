@@ -808,6 +808,23 @@ pub(crate) async fn revoke_personal_token(
         == 1)
 }
 
+/// End every personal token a departing member holds in the selected workspace.
+/// A later invitation then starts without the old credentials.
+pub(crate) async fn revoke_member_tokens(
+    scope: &WorkspaceScope,
+    user: &str,
+) -> laravel::Result<()> {
+    let workspace = scope.id();
+    db::query!(
+        "UPDATE public.identity_tokens SET revoked_at = now()
+        WHERE workspace_id = {workspace} AND user_id = {user} AND kind = 'personal'
+          AND revoked_at IS NULL"
+    )
+    .update()
+    .await?;
+    Ok(())
+}
+
 /// Swap the live credential for that exact approved host. If insertion fails,
 /// rollback preserves the old credential for a retry.
 pub(crate) async fn rotate_host_token(

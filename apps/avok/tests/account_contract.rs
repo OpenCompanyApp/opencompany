@@ -273,6 +273,62 @@ const SESSION: &str = "/me/sessions/{session}";
 const TOKENS: &str = "/workspaces/{workspace}/personal-access-tokens";
 const TOKEN: &str = "/workspaces/{workspace}/personal-access-tokens/{token}";
 
+/// An invitation sent after the removal starts a new membership. It must not
+/// bring back what the old one could do.
+#[laravel::test]
+async fn removing_a_member_ends_their_tokens_in_that_workspace(app: Application) {
+    let workspace = Uuid::new_v4();
+    let other_workspace = Uuid::new_v4();
+    for (actor, workspace, role) in [
+        ("ada", workspace, "member"),
+        ("ben", workspace, "admin"),
+        ("ada", other_workspace, "member"),
+    ] {
+        actor_in_workspace(actor, workspace, role).await.unwrap();
+    }
+    let mut secrets = Vec::new();
+    for workspace in [workspace, other_workspace] {
+        let issued = acting(
+            app.post(format!(
+                "/api/v1/workspaces/{workspace}/personal-access-tokens"
+            )),
+            "ada",
+        )
+        .header("idempotency-key", "issue-cli")
+        .json(json!({"name": "CLI", "scopes": ["workspace.read"], "expires_in_seconds": 3600}))
+        .await;
+        assert_response(&issued, "post", TOKENS, 201);
+        secrets.push(issued.json()["secret"].as_str().unwrap().to_owned());
+    }
+    let inbox = async |workspace: Uuid, secret: &str, status: u16| {
+        app.get(format!("/api/v1/workspaces/{workspace}/notifications"))
+            .header("Authorization", format!("Bearer {secret}"))
+            .await
+            .assert_status(status);
+    };
+    inbox(workspace, &secrets[0], 200).await;
+
+    let member = laravel::db::query!(
+        "SELECT id FROM public.workspace_members WHERE workspace_id = {workspace} AND user_id = 'ada'"
+    )
+    .scalar::<Uuid>()
+    .await
+    .unwrap()
+    .unwrap();
+    acting(
+        app.delete(format!("/api/v1/workspaces/{workspace}/members/{member}")),
+        "ben",
+    )
+    .await
+    .assert_status(204);
+    inbox(workspace, &secrets[0], 401).await;
+    actor_in_workspace("ada", workspace, "member")
+        .await
+        .unwrap();
+    inbox(workspace, &secrets[0], 401).await;
+    inbox(other_workspace, &secrets[1], 200).await;
+}
+
 #[laravel::test]
 async fn personal_access_tokens_reuse_identity_and_never_repeat_the_secret(app: Application) {
     let workspace = Uuid::new_v4();
