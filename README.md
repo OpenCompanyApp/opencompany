@@ -70,7 +70,14 @@ docker compose up -d --wait
 ```
 
 Open `http://127.0.0.1:8000` on the Docker host and complete setup to create the
-first owner and workspace. For remote access, configure your HTTPS reverse proxy,
+first owner and workspace. The owner confirms their email address before they can
+use it. Without a mail provider, confirm the address on the server instead:
+
+```sh
+docker compose exec avok avok accounts:verify-email owner@example.com
+```
+
+For remote access, configure your HTTPS reverse proxy,
 set `APP_URL` to the external origin, set `SESSION_SECURE_COOKIE=true`, and list
 the proxy peers in `TRUSTED_PROXIES`. Preserve the request's host and forwarded
 scheme, and allow streaming responses. Keep port 8000 private to the proxy.
@@ -135,7 +142,7 @@ whole workspace yet, so this paired backup is how you recover an installation.
 | `TRUSTED_HOSTS` | Comma-separated additional allowed hosts. Compose also trusts the `APP_URL` hostname and the loopback health probe. |
 | `TRUSTED_PROXIES` | Comma-separated IPs or CIDRs of your directly connected proxy peers. Empty by default. |
 | `VAULT_KEY` | Optional separate encryption key. An unset value uses `APP_KEY`. Preserve a previously configured vault key. |
-| `AVOK_MAIL_MAILER`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `RESEND_API_KEY` | Optional mail delivery. The default `log` driver sends nothing and redacts links, so nobody can reset a password or verify an address, and creating a second workspace needs a verified address. To send mail, select `resend` and configure your verified sender and API key. |
+| `AVOK_MAIL_MAILER`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `RESEND_API_KEY` | Optional mail delivery. The default `log` driver sends nothing and redacts links, so nobody can reset a password by mail. Creating a second workspace needs a verified address; without mail, use `avok accounts:verify-email` (above). To send mail, select `resend` and configure your verified sender and API key. |
 | `AVOK_IMAGE` | Image tag used by Compose. Defaults to `opencompany/avok:self-host`. |
 
 ## License

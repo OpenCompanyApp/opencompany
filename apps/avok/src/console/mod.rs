@@ -3,6 +3,7 @@
 use laravel::console::{Console, command};
 
 mod e2e_seed;
+mod verify_email;
 
 /// Seed browser fixtures only against an explicitly testing installation.
 #[command("e2e:seed")]

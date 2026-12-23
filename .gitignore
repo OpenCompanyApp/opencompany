@@ -49,6 +49,7 @@ public/telegram.html
 /public/assets/
 /target/
 /storage/
+/apps/avok/storage/
 .env.testing
 *.pg.dump
 avok-storage.tar.gz
