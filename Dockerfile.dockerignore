@@ -35,3 +35,4 @@
 **/storage
 **/playwright-report
 **/test-results
+**/config.local.toml

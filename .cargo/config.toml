@@ -1,3 +1,6 @@
+# Settings for one machine, such as a target folder, go in this ignored file.
+include = [{ path = "config.local.toml", optional = true }]
+
 [env]
 # Give Avok's test executors the same stack margin as its process workers.
 RUST_MIN_STACK = "8388608"
