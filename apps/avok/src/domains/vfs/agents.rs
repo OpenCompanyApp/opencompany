@@ -14,8 +14,8 @@ use crate::{
 use super::{
     Binding,
     mounts::{
-        Changed, Mount, Write, WriteMode, content, domain_error, entry, not_found, not_readable,
-        not_writable, slug, suffix,
+        Changed, Mount, Reach, ReachWrite, Write, WriteMode, content, domain_error, entry,
+        not_found, not_readable, not_writable, slug, suffix,
     },
 };
 
@@ -70,6 +70,26 @@ impl Mount for AgentsMount {
             "Your identity and memory."
         } else {
             "Agent identity and memory (relationship gated)."
+        }
+    }
+
+    fn reach(&self) -> Reach {
+        if self.home {
+            Reach {
+                label: "Own area",
+                scope: "The agent's profile, memory, notes and to-do list. It writes the notes and the to-do list.",
+                writes: vec![
+                    ReachWrite::edit("create", "vfs_write"),
+                    ReachWrite::edit("edit", "vfs_write"),
+                    ReachWrite::trash("vfs_write"),
+                ],
+            }
+        } else {
+            Reach {
+                label: "Agents",
+                scope: "Profiles of the agents in this workspace.",
+                writes: Vec::new(),
+            }
         }
     }
 

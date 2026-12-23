@@ -20,8 +20,8 @@ use crate::{
 use super::{
     Binding,
     mounts::{
-        Changed, Mount, ReadChunk, Write, WriteMode, content, domain_error, entry, not_found,
-        not_readable, not_writable, slug, suffix,
+        Changed, Mount, Reach, ReachWrite, ReadChunk, Write, WriteMode, content, domain_error,
+        entry, not_found, not_readable, not_writable, slug, suffix,
     },
     records::{Journal, draft_row_version, staged_read_limit},
 };
@@ -33,6 +33,18 @@ pub(super) struct TablesMount;
 impl Mount for TablesMount {
     fn description(&self) -> &'static str {
         "Data tables and schema, rows and views."
+    }
+
+    fn reach(&self) -> Reach {
+        Reach {
+            label: "Tables",
+            scope: "Tables with their rows and views. The agent changes rows, not columns.",
+            writes: vec![
+                ReachWrite::edit("create", "add_table_row"),
+                ReachWrite::edit("edit", "update_table_row"),
+                ReachWrite::trash("delete_table_row"),
+            ],
+        }
     }
 
     async fn stat(

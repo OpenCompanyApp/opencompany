@@ -37,7 +37,11 @@ pub(crate) async fn show(
     let expires = row.as_ref().map(|row| row.expires_at);
     let provider = provider(&ai)?;
     let saved = providers::selected(workspace.scope(), &provider.id, None).await?;
-    let resource = providers::resource(&providers::definition(provider), saved.as_ref())?;
+    let resource = providers::resource(
+        &providers::definition(provider),
+        saved.as_ref(),
+        Default::default(),
+    )?;
     Ok(Json(json!({
         "authenticated": row.is_some(), "email": row.as_ref().and_then(|row| row.email.as_ref()),
         "account_id": row.as_ref().and_then(|row| row.account_id.as_ref()),

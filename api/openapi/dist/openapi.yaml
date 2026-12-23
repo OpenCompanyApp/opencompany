@@ -17443,6 +17443,7 @@ components:
         - models
         - enabled
         - configured
+        - installation_key
         - fields
         - config
         - credentials
@@ -17469,8 +17470,13 @@ components:
             type: string
         enabled:
           type: boolean
+          description: Without saved settings, whether the installation's defaults already make this provider usable.
         configured:
           type: boolean
+          description: A saved or installation credential is available.
+        installation_key:
+          type: boolean
+          description: The installation has its own key and this account may use it. The key itself is never returned.
         fields:
           type: array
           items:
@@ -22017,6 +22023,14 @@ components:
         messages_today:
           type: integer
           minimum: 0
+    UsageCost:
+      type:
+        - number
+        - 'null'
+      minimum: 0
+      description: |
+        Cost of the records in US dollars. Each record counts the amount the provider reported, or the catalog
+        estimate when the provider reported none. Null when no record has a known cost.
     WorkUsageMetrics:
       type: object
       additionalProperties: false
@@ -22031,6 +22045,7 @@ components:
         - avg_tokens_per_second
         - estimated_cost_usd
         - actual_cost_usd
+        - cost_usd
       properties:
         count:
           type: integer
@@ -22073,6 +22088,8 @@ components:
           type:
             - number
             - 'null'
+        cost_usd:
+          $ref: '#/components/schemas/UsageCost'
     WorkTokenUsage:
       type: object
       additionalProperties: false
@@ -22102,6 +22119,7 @@ components:
               - avg_tokens_per_second
               - estimated_cost_usd
               - actual_cost_usd
+              - cost_usd
             properties:
               date:
                 type: string
@@ -22147,6 +22165,8 @@ components:
                 type:
                   - number
                   - 'null'
+              cost_usd:
+                $ref: '#/components/schemas/UsageCost'
         agents:
           type: array
           items:
@@ -22167,6 +22187,7 @@ components:
               - avg_tokens_per_second
               - estimated_cost_usd
               - actual_cost_usd
+              - cost_usd
             properties:
               agent_id:
                 $ref: '#/components/schemas/Id'
@@ -22221,6 +22242,8 @@ components:
                 type:
                   - number
                   - 'null'
+              cost_usd:
+                $ref: '#/components/schemas/UsageCost'
         models:
           type: array
           items:
@@ -22239,6 +22262,7 @@ components:
               - avg_tokens_per_second
               - estimated_cost_usd
               - actual_cost_usd
+              - cost_usd
             properties:
               model:
                 type:
@@ -22289,6 +22313,8 @@ components:
                 type:
                   - number
                   - 'null'
+              cost_usd:
+                $ref: '#/components/schemas/UsageCost'
         sources:
           type: array
           items:
@@ -22306,6 +22332,7 @@ components:
               - avg_tokens_per_second
               - estimated_cost_usd
               - actual_cost_usd
+              - cost_usd
             properties:
               source:
                 type: string
@@ -22350,6 +22377,8 @@ components:
                 type:
                   - number
                   - 'null'
+              cost_usd:
+                $ref: '#/components/schemas/UsageCost'
     WorkspaceActionPolicy:
       type: object
       additionalProperties: false

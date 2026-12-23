@@ -23,8 +23,8 @@
       <!-- Icon only -->
       <Icon v-if="iconOnly && !loading" :name="iconLeft || iconRight || ''" :class="iconSizeClasses[size]" />
 
-      <!-- Label -->
-      <span v-if="!iconOnly">
+      <!-- Label. Icons are block elements, so the slot lays its content out in a row. -->
+      <span v-if="!iconOnly" class="inline-flex items-center">
         <slot>{{ loading && loadingText ? loadingText : undefined }}</slot>
       </span>
 
@@ -54,8 +54,8 @@
     <!-- Icon only -->
     <Icon v-if="iconOnly && !loading" :name="iconLeft || iconRight || ''" :class="iconSizeClasses[size]" />
 
-    <!-- Label -->
-    <span v-if="!iconOnly">
+    <!-- Label. Icons are block elements, so the slot lays its content out in a row. -->
+    <span v-if="!iconOnly" class="inline-flex items-center">
       <slot>{{ loading && loadingText ? loadingText : undefined }}</slot>
     </span>
 

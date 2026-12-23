@@ -33,6 +33,7 @@
             <button
               type="button"
               role="switch"
+              aria-label="AI Gateway"
               :aria-checked="config.enabled"
               :disabled="loadingConfig"
               :class="[

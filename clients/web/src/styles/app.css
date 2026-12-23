@@ -387,6 +387,11 @@ body {
   margin-top: 0.25rem;
 }
 
+/* The item is a flex row, so the paragraph margin would push the text below its box. */
+.tiptap-editor .tiptap ul[data-type="taskList"] li > div > p {
+  margin: 0;
+}
+
 .tiptap-editor .tiptap ul[data-type="taskList"] li > label input[type="checkbox"] {
   appearance: none;
   width: 1rem;

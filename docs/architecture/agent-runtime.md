@@ -93,6 +93,8 @@ xAI, OpenRouter, Perplexity, Cohere, Z.ai, Kimi, MiniMax, Mimo, StepFun, Alibaba
   back to the installation.
 - An installation key is only sent to the installation's own endpoint, never to an endpoint a workspace chose.
   All provider traffic goes through the outbound network policy in `crates/net`, without redirects.
+- Ollama needs no key, so nothing shows whether a server is running. Its models are offered once an admin saves
+  Ollama in Integrations or the installation sets `OLLAMA_URL`.
 - OpenAI Codex signs in with OAuth. The tokens are stored encrypted per workspace.
 - A model without streaming support returns its reply in one piece.
 

@@ -1678,7 +1678,7 @@ components:
     ProviderSettings:
       type: object
       additionalProperties: false
-      required: [id, name, description, icon, api_format, api_key_url, models, enabled, configured, fields, config, credentials]
+      required: [id, name, description, icon, api_format, api_key_url, models, enabled, configured, installation_key, fields, config, credentials]
       properties:
         id: {$ref: "../shared.yaml#/components/schemas/Id"}
         name: {type: string}
@@ -1687,8 +1687,9 @@ components:
         api_format: {type: [string, "null"]}
         api_key_url: {type: [string, "null"]}
         models: {type: object, additionalProperties: {type: string}}
-        enabled: {type: boolean}
-        configured: {type: boolean}
+        enabled: {type: boolean, description: "Without saved settings, whether the installation's defaults already make this provider usable."}
+        configured: {type: boolean, description: A saved or installation credential is available.}
+        installation_key: {type: boolean, description: "The installation has its own key and this account may use it. The key itself is never returned."}
         fields: {type: array, items: {$ref: "#/components/schemas/ProviderField"}}
         config: {type: object, additionalProperties: {$ref: "#/components/schemas/ProviderFieldValue"}}
         credentials: {type: object, additionalProperties: {type: boolean}}

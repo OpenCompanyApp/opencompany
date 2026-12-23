@@ -69,6 +69,7 @@ struct Metrics {
     measured: u64,
     estimated: f64,
     actual: f64,
+    cost: Option<f64>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -86,7 +87,6 @@ impl Metrics {
         let int = |v| u64::try_from(v).unwrap_or_default();
         let money = |v: Option<&laravel::numeric::Decimal>| {
             v.and_then(|value| value.to_string().parse::<f64>().ok())
-                .unwrap_or_default()
         };
         self.count += 1;
         self.prompt = self.prompt.saturating_add(int(row.prompt_tokens));
@@ -98,8 +98,15 @@ impl Metrics {
             self.measured += 1;
             self.elapsed = self.elapsed.saturating_add(int(elapsed));
         }
-        self.estimated += money(row.estimated_cost_usd.as_ref());
-        self.actual += money(row.actual_cost_usd.as_ref());
+        let estimated = money(row.estimated_cost_usd.as_ref());
+        let actual = money(row.actual_cost_usd.as_ref());
+        self.estimated += estimated.unwrap_or_default();
+        self.actual += actual.unwrap_or_default();
+        // Some providers bill an amount and have no catalog price, others are
+        // the reverse. Count each record once, and keep "unknown" apart from free.
+        if let Some(cost) = actual.or(estimated) {
+            *self.cost.get_or_insert_default() += cost;
+        }
     }
 
     fn tokens(&self) -> u64 {
@@ -126,6 +133,7 @@ impl Metrics {
         keys["avg_tokens_per_second"] = json!(speed.then_some(0.0));
         keys["estimated_cost_usd"] = json!(self.estimated);
         keys["actual_cost_usd"] = json!(self.actual);
+        keys["cost_usd"] = json!(self.cost);
         keys
     }
 }

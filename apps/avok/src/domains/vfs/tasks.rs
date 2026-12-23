@@ -15,8 +15,8 @@ use crate::{
 use super::{
     Binding,
     mounts::{
-        Changed, Mount, Write, content, domain_error, entry, not_found, not_readable, not_writable,
-        slug,
+        Changed, Mount, Reach, ReachWrite, Write, content, domain_error, entry, not_found,
+        not_readable, not_writable, slug,
     },
 };
 
@@ -416,6 +416,14 @@ fn root_entry(parent: &str, name: &str, capabilities: &[&str]) -> Entry {
 impl Mount for TasksMount {
     fn description(&self) -> &'static str {
         "Task records by ID, status and assigned agent."
+    }
+
+    fn reach(&self) -> Reach {
+        Reach {
+            label: "Tasks",
+            scope: "Agent tasks. The agent edits only tasks assigned to it.",
+            writes: vec![ReachWrite::edit("edit", "vfs_patch")],
+        }
     }
 
     async fn stat(

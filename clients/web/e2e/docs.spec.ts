@@ -72,6 +72,24 @@ test('searches, creates, and autosaves a document', async ({ page }, testInfo) =
   await expect(editor).toContainText('An autosaved document.')
 })
 
+test('asks for a name before it creates a folder', async ({ page }) => {
+  await openDocs(page)
+  const tree = page.getByRole('complementary', { name: 'Document list' })
+  // A new folder goes next to the selected document.
+  await tree.getByText('Docs Fixture', { exact: true }).click()
+  await page.getByRole('button', { name: 'Create document or folder' }).click()
+  await page.getByRole('menuitem', { name: 'New Folder' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'New folder' })
+  const create = dialog.getByRole('button', { name: 'Create folder' })
+  await expect(create).toBeDisabled()
+  const title = `Folder ${randomUUID().slice(0, 8)}`
+  await dialog.getByLabel('Name').fill(title)
+  await create.click()
+  await expect(dialog).toBeHidden()
+  await expect(tree.getByText(title, { exact: true })).toBeVisible()
+})
+
 test('resolves a comment, downloads an attachment, and trashes a document', async ({ page }) => {
   await openDocs(page)
   const { writeHeaders, collection } = await docsApi(page)

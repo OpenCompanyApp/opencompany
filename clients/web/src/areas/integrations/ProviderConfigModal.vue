@@ -15,7 +15,7 @@
         <div class="relative">
           <input
             v-model="apiKey"
-            :placeholder="hasStoredKey ? 'Credential saved' : 'Enter API key'"
+            :placeholder="hasStoredKey ? 'Credential saved' : usesInstallationKey ? 'Using the installation key' : 'Enter API key'"
             :type="showApiKey ? 'text' : 'password'"
             class="w-full px-4 py-2.5 pr-10 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors font-mono text-sm"
           />
@@ -27,6 +27,9 @@
             <Icon :name="showApiKey ? 'ph:eye-slash' : 'ph:eye'" class="w-4 h-4" />
           </button>
         </div>
+        <p v-if="usesInstallationKey && !hasStoredKey" class="text-xs text-olympus-text-muted">
+          This installation already has a key for {{ providerMeta.name }}. Enter one here only if this workspace should use its own.
+        </p>
         <p v-if="providerMeta.apiKeyUrl" class="text-xs text-olympus-text-muted">
           Get your API key from
           <a :href="providerMeta.apiKeyUrl" target="_blank" class="underline hover:text-olympus-text">
@@ -60,7 +63,7 @@
           <button
             type="button"
             class="flex items-center gap-1.5 text-xs text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200 transition-colors"
-            :disabled="isFetchingModels || (!apiKey && !hasStoredKey && providerMeta.apiFormat !== 'ollama')"
+            :disabled="isFetchingModels || !hasCredential"
             @click="refreshModels"
           >
             <Icon name="ph:arrow-clockwise" :class="['w-3.5 h-3.5', isFetchingModels && 'animate-spin']" />
@@ -92,7 +95,7 @@
           type="button"
           variant="secondary"
           :loading="isTesting"
-          :disabled="!apiKey && !hasStoredKey && providerMeta.apiFormat !== 'ollama'"
+          :disabled="!hasCredential"
           icon-left="ph:plugs-connected"
           @click="testConnection"
         >
@@ -120,13 +123,17 @@
       <!-- Enable/Disable Toggle -->
       <div class="flex items-center justify-between p-4 bg-olympus-bg rounded-lg">
         <div>
-          <p class="font-medium text-olympus-text">Enable Integration</p>
-          <p class="text-xs text-olympus-text-muted mt-0.5">
+          <p :id="`${id}-enable`" class="font-medium text-olympus-text">Enable Integration</p>
+          <p :id="`${id}-enable-hint`" class="text-xs text-olympus-text-muted mt-0.5">
             Allow agents to use {{ providerMeta.name }} models
           </p>
         </div>
         <button
           type="button"
+          role="switch"
+          :aria-checked="enabled"
+          :aria-labelledby="`${id}-enable`"
+          :aria-describedby="`${id}-enable-hint`"
           :class="[
             'relative w-11 h-6 rounded-full transition-colors',
             enabled ? 'bg-green-500' : 'bg-neutral-300 dark:bg-neutral-600',
@@ -151,7 +158,7 @@
         <Button
           variant="primary"
           :loading="isSaving"
-          :disabled="!apiKey && !hasStoredKey && providerMeta.apiFormat !== 'ollama'"
+          :disabled="!hasCredential"
           @click="handleSave"
         >
           Save Configuration
@@ -162,7 +169,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue'
+import { ref, watch, computed, useId } from 'vue'
 import Modal from '@/components/shared/Modal.vue'
 import Button from '@/components/shared/Button.vue'
 import Icon from '@/components/shared/Icon.vue'
@@ -172,6 +179,7 @@ import { useIntegrationMutations } from './mutations'
 
 const queries = useIntegrationQueries()
 const mutations = useIntegrationMutations()
+const id = useId()
 
 const props = defineProps<{
   integrationId: string
@@ -214,10 +222,17 @@ const fetchResult = ref<{ success: boolean; message: string } | null>(null)
 // Form state
 const apiKey = ref('')
 const hasStoredKey = ref(false)
+const hasInstallationKey = ref(false)
 const apiUrl = ref('')
 const defaultModel = ref('')
 const enabled = ref(false)
 const showApiKey = ref(false)
+
+const urlChanged = computed(() => apiUrl.value !== providerMeta.value.defaultUrl)
+// The server never sends the installation key to an endpoint the workspace chose.
+const usesInstallationKey = computed(() => hasInstallationKey.value && !urlChanged.value)
+const hasCredential = computed(() =>
+  Boolean(apiKey.value) || hasStoredKey.value || usesInstallationKey.value || providerMeta.value.apiFormat === 'ollama')
 
 // UI state
 const isTesting = ref(false)
@@ -236,6 +251,7 @@ watch([isOpen, () => props.integrationId], async ([open]) => {
 const loadConfig = async () => {
   apiKey.value = ''
   hasStoredKey.value = false
+  hasInstallationKey.value = false
   apiUrl.value = ''
   defaultModel.value = ''
   availableModels.value = null
@@ -254,6 +270,7 @@ const loadConfig = async () => {
       apiKeyUrl: data.api_key_url,
     }
     hasStoredKey.value = data.credentials.api_key ?? false
+    hasInstallationKey.value = data.installation_key
     apiUrl.value = typeof data.config.url === 'string' ? data.config.url : ''
     enabled.value = data.enabled
     availableModels.value = data.models
@@ -286,7 +303,8 @@ function providerInput(): components['schemas']['ProviderSettingsInput'] {
     enabled: enabled.value,
     config: {
       ...(apiKey.value ? { api_key: apiKey.value } : {}),
-      ...(apiUrl.value ? { url: apiUrl.value } : {}),
+      // Saving the shown endpoint would detach the workspace from the installation's own URL and key.
+      ...(urlChanged.value ? { url: apiUrl.value || null } : {}),
       ...(defaultModel.value ? { default_model: defaultModel.value } : {}),
     },
   }

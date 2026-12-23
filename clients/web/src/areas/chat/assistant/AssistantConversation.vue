@@ -34,89 +34,92 @@
 
     <p v-if="linkError" role="alert" class="px-4 pt-3 text-sm text-red-600 dark:text-red-400">{{ linkError }}</p>
     <div ref="scrollContainer" class="flex-1 overflow-y-auto">
-      <p v-if="historyLoading" role="status" class="px-4 py-6 text-sm text-neutral-500 dark:text-neutral-400">Loading messages…</p>
-      <div v-else-if="historyError" class="space-y-3 px-4 py-6 text-sm">
-        <p role="alert" class="text-red-600 dark:text-red-400">{{ historyError }}</p>
-        <Button size="sm" variant="secondary" @click="$emit('refresh')">Retry</Button>
-      </div>
-      <div v-else-if="!channel" class="mx-auto flex min-h-full max-w-3xl flex-col justify-center px-4 py-10">
-        <EmptyState
-          :agents="agents"
-          :selected-agent-id="selectedAgentId"
-          :notice="emptyStateNotice"
-          @update:selected-agent-id="$emit('update:selectedAgentId', $event)"
-          @prompt="prefillSuggestedPrompt"
-        />
-      </div>
-
-      <template v-else>
-        <div v-if="hasEarlier" class="flex justify-center p-3">
-          <Button size="sm" variant="ghost" :loading="loadingEarlier" @click="loadEarlier">Load earlier messages</Button>
+      <!-- The empty state fills the view, so its wrapper needs a real height. -->
+      <div ref="scrollContent" :class="{ 'h-full': !channel }">
+        <p v-if="historyLoading" role="status" class="px-4 py-6 text-sm text-neutral-500 dark:text-neutral-400">Loading messages…</p>
+        <div v-else-if="historyError" class="space-y-3 px-4 py-6 text-sm">
+          <p role="alert" class="text-red-600 dark:text-red-400">{{ historyError }}</p>
+          <Button size="sm" variant="secondary" @click="$emit('refresh')">Retry</Button>
         </div>
-        <div v-if="messages.length === 0 && !hasRuntimeActivity && isAssistantChannel" class="mx-auto flex min-h-[calc(100vh-18rem)] max-w-3xl flex-col justify-center px-4 py-10">
+        <div v-else-if="!channel" class="mx-auto flex min-h-full max-w-3xl flex-col justify-center px-4 py-10">
           <EmptyState
             :agents="agents"
-            :selected-agent-id="agent?.id ?? selectedAgentId"
+            :selected-agent-id="selectedAgentId"
             :notice="emptyStateNotice"
             @update:selected-agent-id="$emit('update:selectedAgentId', $event)"
             @prompt="prefillSuggestedPrompt"
           />
         </div>
-        <div v-else-if="messages.length === 0 && !hasRuntimeActivity" class="mx-auto flex min-h-[calc(100vh-18rem)] max-w-3xl flex-col items-center justify-center px-4 py-10 text-center">
-          <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-100 text-neutral-500 dark:bg-neutral-900 dark:text-neutral-300">
-            <Icon :name="channelIcon ?? 'ph:chat-circle'" class="h-6 w-6" />
-          </div>
-          <h2 class="text-2xl font-semibold tracking-normal text-neutral-950 dark:text-white">Start the conversation</h2>
-          <p class="mt-2 max-w-md text-sm leading-6 text-neutral-500 dark:text-neutral-400">
-            Messages, files, and replies stay in this same OpenCompany chat surface.
-          </p>
-        </div>
-        <div v-else-if="messages.length === 0" class="mx-auto w-full max-w-3xl px-4 py-6">
-          <div class="flex items-center gap-3 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900/70">
-            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-neutral-500 shadow-sm dark:bg-neutral-950 dark:text-neutral-300">
-              <Icon name="ph:sparkle" class="h-5 w-5" />
-            </div>
-            <div class="min-w-0">
-              <p class="text-sm font-semibold text-neutral-950 dark:text-white">Runtime activity</p>
-              <p class="text-sm text-neutral-600 dark:text-neutral-300">
-                {{ agent?.name ?? 'The assistant' }} is working before the first visible chat response.
-              </p>
-            </div>
-          </div>
-        </div>
 
         <template v-else>
-          <template v-for="item in conversationItems" :key="item.key">
-            <AssistantMessage
-              v-if="item.type === 'message'"
-              :message="item.message"
-              :data-message-id="item.message.id"
-              :class="{ 'bg-neutral-100 dark:bg-neutral-900': item.message.id === linkedMessageId }"
-              :current-user-id="currentUserId"
-              @retry="$emit('retry', item.message)"
-            />
-            <ThinkingPanel
-              v-else
-              :task="item.task"
-            />
-          </template>
-        </template>
-
-        <div v-if="approvals.length" class="mx-auto w-full max-w-3xl space-y-3 px-4 py-4">
-          <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-            <Icon name="ph:shield-check" class="h-4 w-4" />
-            Approval queue
+          <div v-if="hasEarlier" class="flex justify-center p-3">
+            <Button size="sm" variant="ghost" :loading="loadingEarlier" @click="loadEarlier">Load earlier messages</Button>
           </div>
-          <ChatApprovalCard
-            v-for="approval in approvals"
-            :key="approval.id"
-            :request="approval"
-            :author="approval.requester ?? agent ?? fallbackAgent"
-          />
-        </div>
+          <div v-if="messages.length === 0 && !hasRuntimeActivity && isAssistantChannel" class="mx-auto flex min-h-[calc(100vh-18rem)] max-w-3xl flex-col justify-center px-4 py-10">
+            <EmptyState
+              :agents="agents"
+              :selected-agent-id="agent?.id ?? selectedAgentId"
+              :notice="emptyStateNotice"
+              @update:selected-agent-id="$emit('update:selectedAgentId', $event)"
+              @prompt="prefillSuggestedPrompt"
+            />
+          </div>
+          <div v-else-if="messages.length === 0 && !hasRuntimeActivity" class="mx-auto flex min-h-[calc(100vh-18rem)] max-w-3xl flex-col items-center justify-center px-4 py-10 text-center">
+            <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-100 text-neutral-500 dark:bg-neutral-900 dark:text-neutral-300">
+              <Icon :name="channelIcon ?? 'ph:chat-circle'" class="h-6 w-6" />
+            </div>
+            <h2 class="text-2xl font-semibold tracking-normal text-neutral-950 dark:text-white">Start the conversation</h2>
+            <p class="mt-2 max-w-md text-sm leading-6 text-neutral-500 dark:text-neutral-400">
+              Messages, files, and replies stay in this same OpenCompany chat surface.
+            </p>
+          </div>
+          <div v-else-if="messages.length === 0" class="mx-auto w-full max-w-3xl px-4 py-6">
+            <div class="flex items-center gap-3 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900/70">
+              <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-neutral-500 shadow-sm dark:bg-neutral-950 dark:text-neutral-300">
+                <Icon name="ph:sparkle" class="h-5 w-5" />
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-neutral-950 dark:text-white">Runtime activity</p>
+                <p class="text-sm text-neutral-600 dark:text-neutral-300">
+                  {{ agent?.name ?? 'The assistant' }} is working before the first visible chat response.
+                </p>
+              </div>
+            </div>
+          </div>
 
-        <ThinkingPanel v-if="messages.length === 0" :tasks="tasks" />
-      </template>
+          <template v-else>
+            <template v-for="item in conversationItems" :key="item.key">
+              <AssistantMessage
+                v-if="item.type === 'message'"
+                :message="item.message"
+                :data-message-id="item.message.id"
+                :class="{ 'bg-neutral-100 dark:bg-neutral-900': item.message.id === linkedMessageId }"
+                :current-user-id="currentUserId"
+                @retry="$emit('retry', item.message)"
+              />
+              <ThinkingPanel
+                v-else
+                :task="item.task"
+              />
+            </template>
+          </template>
+
+          <div v-if="approvals.length" class="mx-auto w-full max-w-3xl space-y-3 px-4 py-4">
+            <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+              <Icon name="ph:shield-check" class="h-4 w-4" />
+              Approval queue
+            </div>
+            <ChatApprovalCard
+              v-for="approval in approvals"
+              :key="approval.id"
+              :request="approval"
+              :author="approval.requester ?? agent ?? fallbackAgent"
+            />
+          </div>
+
+          <ThinkingPanel v-if="messages.length === 0" :tasks="tasks" />
+        </template>
+      </div>
     </div>
 
     <AssistantStatusPanel
@@ -169,6 +172,7 @@ import AssistantStatusPanel from '@/areas/chat/assistant/AssistantStatusPanel.vu
 import PromptComposer, { type ComposerAttachment } from '@/areas/chat/assistant/PromptComposer.vue'
 import ThinkingPanel from '@/areas/chat/assistant/ThinkingPanel.vue'
 import EmptyState from '@/areas/chat/assistant/EmptyState.vue'
+import { useFollowNewest } from '@/areas/chat/useFollowNewest'
 import type { AgentTask, ApprovalRequest, Channel, Message, User, WorkspaceStatus } from '@/areas/chat/types'
 
 const props = defineProps<{
@@ -217,6 +221,8 @@ const emit = defineEmits<{
 }>()
 
 const scrollContainer = ref<HTMLElement | null>(null)
+const scrollContent = ref<HTMLElement | null>(null)
+const newest = useFollowNewest(scrollContainer, scrollContent)
 
 const agent = computed(() => {
   const channelAgent = props.channel?.members?.find(member => member.type === 'agent') ?? null
@@ -334,7 +340,9 @@ watch(() => props.loadingEarlier, loading => {
 // must not pull the reader back to the newest message.
 watch(() => !props.historyLoading && props.linkedMessageId && props.messages.some(message => message.id === props.linkedMessageId)
   ? props.linkedMessageId : undefined, id => {
-  if (id) scrollContainer.value?.querySelector(`[data-message-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' })
+  if (!id) return
+  newest.release()
+  scrollContainer.value?.querySelector(`[data-message-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' })
 }, { flush: 'post', immediate: true })
 
 watch(() => [props.channel?.id, props.messages.at(-1)?.id, props.messages.at(-1)?.content, props.messages.length], () => {
@@ -343,8 +351,8 @@ watch(() => [props.channel?.id, props.messages.at(-1)?.id, props.messages.at(-1)
   const anchor = earlierAnchor
   if (anchor) earlierAnchor = null
   nextTick(() => {
-    if (props.linkedMessageId && !anchor) return
-    view.scrollTop = anchor ? anchor.top + view.scrollHeight - anchor.height : view.scrollHeight
+    if (anchor) view.scrollTop = anchor.top + view.scrollHeight - anchor.height
+    else if (!props.linkedMessageId) newest.follow()
   })
 })
 

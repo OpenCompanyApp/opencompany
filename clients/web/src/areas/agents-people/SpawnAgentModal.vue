@@ -88,11 +88,15 @@
         <!-- Ephemeral Agent Toggle -->
         <div class="flex items-center justify-between p-4 bg-neutral-50 dark:bg-neutral-800 rounded-xl">
           <div>
-            <p class="font-medium text-neutral-900 dark:text-white">Ephemeral Agent</p>
-            <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">Agent forgets everything after completing a task</p>
+            <p :id="`${fieldId}-ephemeral`" class="font-medium text-neutral-900 dark:text-white">Ephemeral Agent</p>
+            <p :id="`${fieldId}-ephemeral-hint`" class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">Agent forgets everything after completing a task</p>
           </div>
           <button
             type="button"
+            role="switch"
+            :aria-checked="isEphemeral"
+            :aria-labelledby="`${fieldId}-ephemeral`"
+            :aria-describedby="`${fieldId}-ephemeral-hint`"
             :class="[
               'relative w-11 h-6 rounded-full transition-colors',
               isEphemeral ? 'bg-neutral-900 dark:bg-white' : 'bg-neutral-200 dark:bg-neutral-600',
@@ -284,7 +288,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, useId } from 'vue'
 import Modal from '@/components/shared/Modal.vue'
 import Button from '@/components/shared/Button.vue'
 import Icon from '@/components/shared/Icon.vue'
@@ -296,6 +300,7 @@ import type { components } from '@/api/schema'
 
 const { integrationsUrl } = useAreaLinks()
 const { id, isAdmin } = useCurrentWorkspace()
+const fieldId = useId()
 type AgentCreate = components['schemas']['AgentCreate']
 
 const isOpen = defineModel<boolean>('open', { default: false })

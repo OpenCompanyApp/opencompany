@@ -1349,11 +1349,17 @@ components:
         pending_approvals: {type: integer, minimum: 0}
         messages_total: {type: integer, minimum: 0}
         messages_today: {type: integer, minimum: 0}
+    UsageCost:
+      type: [number, 'null']
+      minimum: 0
+      description: |
+        Cost of the records in US dollars. Each record counts the amount the provider reported, or the catalog
+        estimate when the provider reported none. Null when no record has a known cost.
     WorkUsageMetrics:
       type: object
       additionalProperties: false
       required: [count, prompt_tokens, completion_tokens, cache_read_tokens, cache_write_tokens, tool_calls, avg_generation_time_ms,
-        avg_tokens_per_second, estimated_cost_usd, actual_cost_usd]
+        avg_tokens_per_second, estimated_cost_usd, actual_cost_usd, cost_usd]
       properties:
         count: {type: integer, minimum: 0}
         prompt_tokens: {type: integer, minimum: 0}
@@ -1365,6 +1371,7 @@ components:
         avg_tokens_per_second: {type: [number, 'null']}
         estimated_cost_usd: {type: [number, 'null']}
         actual_cost_usd: {type: [number, 'null']}
+        cost_usd: {$ref: '#/components/schemas/UsageCost'}
     WorkTokenUsage:
       type: object
       additionalProperties: false
@@ -1378,7 +1385,7 @@ components:
             type: object
             additionalProperties: false
             required: [date, count, prompt_tokens, completion_tokens, cache_read_tokens, cache_write_tokens, tool_calls,
-              avg_generation_time_ms, avg_tokens_per_second, estimated_cost_usd, actual_cost_usd]
+              avg_generation_time_ms, avg_tokens_per_second, estimated_cost_usd, actual_cost_usd, cost_usd]
             properties:
               date: {type: string, format: date}
               count: {type: integer, minimum: 0}
@@ -1391,13 +1398,14 @@ components:
               avg_tokens_per_second: {type: [number, 'null']}
               estimated_cost_usd: {type: [number, 'null']}
               actual_cost_usd: {type: [number, 'null']}
+              cost_usd: {$ref: '#/components/schemas/UsageCost'}
         agents:
           type: array
           items:
             type: object
             additionalProperties: false
             required: [agent_id, agent_name, agent_avatar, agent_type, count, prompt_tokens, completion_tokens, cache_read_tokens,
-              cache_write_tokens, tool_calls, avg_generation_time_ms, avg_tokens_per_second, estimated_cost_usd, actual_cost_usd]
+              cache_write_tokens, tool_calls, avg_generation_time_ms, avg_tokens_per_second, estimated_cost_usd, actual_cost_usd, cost_usd]
             properties:
               agent_id:
                 $ref: ../shared.yaml#/components/schemas/Id
@@ -1414,13 +1422,14 @@ components:
               avg_tokens_per_second: {type: [number, 'null']}
               estimated_cost_usd: {type: [number, 'null']}
               actual_cost_usd: {type: [number, 'null']}
+              cost_usd: {$ref: '#/components/schemas/UsageCost'}
         models:
           type: array
           items:
             type: object
             additionalProperties: false
             required: [model, provider, count, prompt_tokens, completion_tokens, cache_read_tokens, cache_write_tokens,
-              tool_calls, avg_generation_time_ms, avg_tokens_per_second, estimated_cost_usd, actual_cost_usd]
+              tool_calls, avg_generation_time_ms, avg_tokens_per_second, estimated_cost_usd, actual_cost_usd, cost_usd]
             properties:
               model: {type: [string, 'null']}
               provider: {type: [string, 'null']}
@@ -1434,13 +1443,14 @@ components:
               avg_tokens_per_second: {type: [number, 'null']}
               estimated_cost_usd: {type: [number, 'null']}
               actual_cost_usd: {type: [number, 'null']}
+              cost_usd: {$ref: '#/components/schemas/UsageCost'}
         sources:
           type: array
           items:
             type: object
             additionalProperties: false
             required: [source, count, prompt_tokens, completion_tokens, cache_read_tokens, cache_write_tokens, tool_calls,
-              avg_generation_time_ms, avg_tokens_per_second, estimated_cost_usd, actual_cost_usd]
+              avg_generation_time_ms, avg_tokens_per_second, estimated_cost_usd, actual_cost_usd, cost_usd]
             properties:
               source: {type: string}
               count: {type: integer, minimum: 0}
@@ -1453,6 +1463,7 @@ components:
               avg_tokens_per_second: {type: [number, 'null']}
               estimated_cost_usd: {type: [number, 'null']}
               actual_cost_usd: {type: [number, 'null']}
+              cost_usd: {$ref: '#/components/schemas/UsageCost'}
     WorkTaskCreate:
       type: object
       additionalProperties: false

@@ -15,8 +15,8 @@ use crate::{
 use super::{
     Binding,
     mounts::{
-        ListChunk, Mount, content, domain_error, entry, generated_entry, not_found, not_readable,
-        pretty_json, slug_or_empty, suffix,
+        ListChunk, Mount, Reach, content, domain_error, entry, generated_entry, not_found,
+        not_readable, pretty_json, slug_or_empty, suffix,
     },
 };
 
@@ -132,6 +132,14 @@ async fn access(actor: &Binding<'_>, path: &str) -> Result<WorkspaceView> {
 impl Mount for RoutinesMount {
     fn description(&self) -> &'static str {
         "Routines (read-only)."
+    }
+
+    fn reach(&self) -> Reach {
+        Reach {
+            label: "Routines",
+            scope: "Routine definitions and results.",
+            writes: Vec::new(),
+        }
     }
 
     async fn stat(&self, actor: &Binding<'_>, path: &str, relative: &str) -> Result<Entry> {

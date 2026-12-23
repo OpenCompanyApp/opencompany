@@ -8,7 +8,7 @@ use vfs_shell::{Content, Entry, FileKind, ShellError};
 
 use super::{
     Binding,
-    mounts::{Mount, content, entry, not_found, not_readable},
+    mounts::{Mount, Reach, content, entry, not_found, not_readable},
 };
 
 /// Snapshots are scoped to one invocation. They contain only definitions the
@@ -138,6 +138,14 @@ fn pretty(value: &Value) -> Result<String, ShellError> {
 impl Mount for CatalogMount {
     fn description(&self) -> &'static str {
         "Registered tool documentation and VFS reference."
+    }
+
+    fn reach(&self) -> Reach {
+        Reach {
+            label: "Tools",
+            scope: "Help for the tools the agent can use.",
+            writes: Vec::new(),
+        }
     }
 
     async fn stat(&self, _: &Binding<'_>, path: &str, relative: &str) -> Result<Entry, ShellError> {

@@ -28,6 +28,7 @@
             type="button"
             role="switch"
             :aria-checked="localMustWait"
+            aria-label="Must wait for approvals"
             :class="[
               'relative inline-flex h-5 w-9 items-center rounded-full transition-colors',
               localMustWait
@@ -114,6 +115,7 @@
               type="button"
               role="switch"
               :aria-checked="isIntegrationEnabled(group.name)"
+              :aria-label="`Use ${group.name}`"
               :class="[
                 'relative inline-flex h-5 w-9 items-center rounded-full transition-colors shrink-0 mr-4',
                 isIntegrationEnabled(group.name)
@@ -197,6 +199,7 @@
                     type="button"
                     role="switch"
                     :aria-checked="tool.requires_approval"
+                    :aria-label="`Require approval for ${tool.name}`"
                     :class="[
                       'relative inline-flex h-5 w-9 items-center rounded-full transition-colors',
                       tool.requires_approval
@@ -222,6 +225,7 @@
                   type="button"
                   role="switch"
                   :aria-checked="tool.enabled"
+                  :aria-label="`Allow ${tool.name}`"
                   :class="[
                     'relative inline-flex h-5 w-9 items-center rounded-full transition-colors',
                     tool.enabled
@@ -326,7 +330,9 @@
                 {{ action }}
               </span>
             </div>
-            <p class="text-sm text-neutral-700 dark:text-neutral-300">{{ row.approval }}</p>
+            <p class="text-sm text-neutral-700 dark:text-neutral-300">
+              <span class="sm:hidden">Approval: </span>{{ row.approval }}
+            </p>
           </div>
         </div>
       </div>
@@ -506,6 +512,7 @@
             type="button"
             role="switch"
             :aria-checked="isFileFolderUnrestricted"
+            aria-label="Unrestricted access to file folders"
             :class="[
               'relative inline-flex h-5 w-9 items-center rounded-full transition-colors',
               isFileFolderUnrestricted

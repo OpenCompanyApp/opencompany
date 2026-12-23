@@ -27,7 +27,8 @@ use super::{
     Binding,
     file_worker::{self, InputKind},
     mounts::{
-        Changed, Mount, Write, content, domain_error, entry, not_found, not_readable, not_writable,
+        Changed, Mount, Reach, ReachWrite, Write, content, domain_error, entry, not_found,
+        not_readable, not_writable,
     },
     tables,
 };
@@ -513,6 +514,18 @@ async fn sheet(
 impl Mount for FilesMount {
     fn description(&self) -> &'static str {
         "Workspace Files, extracted text and rendered documents."
+    }
+
+    fn reach(&self) -> Reach {
+        Reach {
+            label: "Files",
+            scope: "The file folders the agent has access to, and its own folder.",
+            writes: vec![
+                ReachWrite::edit("create", "vfs_write"),
+                ReachWrite::edit("edit", "vfs_write"),
+                ReachWrite::trash("delete_file"),
+            ],
+        }
     }
 
     async fn stat(

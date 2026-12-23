@@ -6786,8 +6786,12 @@ export interface components {
             models: {
                 [key: string]: string;
             };
+            /** @description Without saved settings, whether the installation's defaults already make this provider usable. */
             enabled: boolean;
+            /** @description A saved or installation credential is available. */
             configured: boolean;
+            /** @description The installation has its own key and this account may use it. The key itself is never returned. */
+            installation_key: boolean;
             fields: components["schemas"]["ProviderField"][];
             config: {
                 [key: string]: components["schemas"]["ProviderFieldValue"];
@@ -8195,6 +8199,11 @@ export interface components {
             messages_total: number;
             messages_today: number;
         };
+        /**
+         * @description Cost of the records in US dollars. Each record counts the amount the provider reported, or the catalog
+         *     estimate when the provider reported none. Null when no record has a known cost.
+         */
+        UsageCost: number | null;
         WorkUsageMetrics: {
             count: number;
             prompt_tokens: number;
@@ -8206,6 +8215,7 @@ export interface components {
             avg_tokens_per_second: number | null;
             estimated_cost_usd: number | null;
             actual_cost_usd: number | null;
+            cost_usd: components["schemas"]["UsageCost"];
         };
         WorkTokenUsage: {
             summary: components["schemas"]["WorkUsageMetrics"];
@@ -8222,6 +8232,7 @@ export interface components {
                 avg_tokens_per_second: number | null;
                 estimated_cost_usd: number | null;
                 actual_cost_usd: number | null;
+                cost_usd: components["schemas"]["UsageCost"];
             }[];
             agents: {
                 agent_id: components["schemas"]["Id"];
@@ -8238,6 +8249,7 @@ export interface components {
                 avg_tokens_per_second: number | null;
                 estimated_cost_usd: number | null;
                 actual_cost_usd: number | null;
+                cost_usd: components["schemas"]["UsageCost"];
             }[];
             models: {
                 model: string | null;
@@ -8252,6 +8264,7 @@ export interface components {
                 avg_tokens_per_second: number | null;
                 estimated_cost_usd: number | null;
                 actual_cost_usd: number | null;
+                cost_usd: components["schemas"]["UsageCost"];
             }[];
             sources: {
                 source: string;
@@ -8265,6 +8278,7 @@ export interface components {
                 avg_tokens_per_second: number | null;
                 estimated_cost_usd: number | null;
                 actual_cost_usd: number | null;
+                cost_usd: components["schemas"]["UsageCost"];
             }[];
         };
         WorkspaceActionPolicy: {

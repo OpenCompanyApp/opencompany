@@ -224,13 +224,17 @@
       <!-- Enable Toggle -->
       <div v-if="isEditing" class="flex items-center justify-between p-4 bg-olympus-bg rounded-lg">
         <div>
-          <p class="font-medium text-olympus-text">Enable Server</p>
-          <p class="text-xs text-olympus-text-muted mt-0.5">
+          <p :id="`${id}-enable`" class="font-medium text-olympus-text">Enable Server</p>
+          <p :id="`${id}-enable-hint`" class="text-xs text-olympus-text-muted mt-0.5">
             Allow agents to use tools from this server
           </p>
         </div>
         <button
           type="button"
+          role="switch"
+          :aria-checked="form.enabled"
+          :aria-labelledby="`${id}-enable`"
+          :aria-describedby="`${id}-enable-hint`"
           :class="[
             'relative w-11 h-6 rounded-full transition-colors',
             form.enabled ? 'bg-green-500' : 'bg-neutral-300 dark:bg-neutral-600',
@@ -281,7 +285,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, computed } from 'vue'
+import { ref, reactive, watch, computed, useId } from 'vue'
 import Modal from '@/components/shared/Modal.vue'
 import Button from '@/components/shared/Button.vue'
 import Icon from '@/components/shared/Icon.vue'
@@ -293,6 +297,7 @@ import { useIntegrationMutations } from './mutations'
 const toasts = useToast()
 const queries = useIntegrationQueries()
 const mutations = useIntegrationMutations()
+const id = useId()
 
 interface McpTool {
   name: string

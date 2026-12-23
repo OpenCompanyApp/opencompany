@@ -48,6 +48,24 @@ pub fn register_tools(
     let description = descriptor["description"]
         .as_str()
         .ok_or_else(|| laravel::Error::msg("Missing shell description."))?;
+    let mounts = data_mounts()?;
+    super::direct::register(registry, &mounts, events, &encryption)?;
+    super::php_tools::register(registry, events)?;
+    registry.register(Arc::new(ShellTool {
+        events,
+        encryption,
+        mounts,
+        definition: ToolDefinition {
+            name: "vfs_exec".into(),
+            description: description.into(),
+            parameters: schema,
+        },
+    }))
+}
+
+/// Mount every kind of company data. Runs and the agent's settings page share
+/// this registry, so the page cannot list a path that a run does not have.
+pub(super) fn data_mounts() -> laravel::Result<MountRegistry> {
     let mut mounts = MountRegistry::default();
     mounts
         .register("/docs", DocsMount)
@@ -86,18 +104,7 @@ pub fn register_tools(
     mounts
         .register("/workspace", workspace)
         .map_err(|error| laravel::Error::msg(error.message))?;
-    super::direct::register(registry, &mounts, events, &encryption)?;
-    super::php_tools::register(registry, events)?;
-    registry.register(Arc::new(ShellTool {
-        events,
-        encryption,
-        mounts,
-        definition: ToolDefinition {
-            name: "vfs_exec".into(),
-            description: description.into(),
-            parameters: schema,
-        },
-    }))
+    Ok(mounts)
 }
 
 struct ShellTool {

@@ -4,6 +4,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use async_trait::async_trait;
+use opencompany_authz::policy::ActionClass;
 use serde_json::{Value, json};
 use vfs_shell::{Content, Entry, FileKind, LiteralSearch, PageLimits, ShellError};
 
@@ -15,6 +16,9 @@ use crate::http::api_v1::{ApiError, ErrorCode, ErrorEnvelope};
 #[async_trait]
 pub(super) trait Mount: Send + Sync {
     fn description(&self) -> &'static str;
+
+    /// Tell people what agents can do here. Keep it in step with `write`.
+    fn reach(&self) -> Reach;
 
     async fn stat(
         &self,
@@ -82,6 +86,42 @@ pub(super) trait Mount: Send + Sync {
         _: &Write,
     ) -> Result<Changed, ShellError> {
         Err(not_writable(path))
+    }
+}
+
+/// The outer limits of a mount, written for people. Grants, folder rules and
+/// the represented person narrow them for each call.
+pub(super) struct Reach {
+    pub label: &'static str,
+    pub scope: &'static str,
+    /// Empty for a read-only mount.
+    pub writes: Vec<ReachWrite>,
+}
+
+/// One kind of write that a mount supports.
+pub(super) struct ReachWrite {
+    pub action: &'static str,
+    pub class: ActionClass,
+    /// Domain tool whose grant also applies, next to the shared `vfs_write` gate.
+    pub tool: &'static str,
+}
+
+impl ReachWrite {
+    pub(super) fn edit(action: &'static str, tool: &'static str) -> Self {
+        Self {
+            action,
+            class: ActionClass::ReversibleEdit,
+            tool,
+        }
+    }
+
+    /// A delete moves the item to the trash.
+    pub(super) fn trash(tool: &'static str) -> Self {
+        Self {
+            action: "delete",
+            class: ActionClass::Delete,
+            tool,
+        }
     }
 }
 
@@ -306,6 +346,14 @@ impl MountRegistry {
                     .insert("description".into(), json!(mount.description()));
                 Some(entry)
             })
+    }
+
+    /// List the reach of each top-level mount, in path order.
+    pub(super) fn reaches(&self) -> impl Iterator<Item = (&'static str, Reach)> + '_ {
+        self.0
+            .iter()
+            .filter(|(path, _)| !path[1..].contains('/'))
+            .map(|(path, mount)| (*path, mount.reach()))
     }
 
     pub(super) async fn literal_candidates(

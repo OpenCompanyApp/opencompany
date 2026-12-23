@@ -18,8 +18,8 @@ use crate::{
 use super::{
     Binding,
     mounts::{
-        Changed, Mount, Write, WriteMode, content, domain_error, entry, not_found, not_readable,
-        not_writable, slug, suffix,
+        Changed, Mount, Reach, ReachWrite, Write, WriteMode, content, domain_error, entry,
+        not_found, not_readable, not_writable, slug, suffix,
     },
     records::staged_read_limit,
     tables::{count, workspace},
@@ -35,6 +35,18 @@ const DISCOVERY_LIMIT: u32 = 10_001;
 impl Mount for ListsMount {
     fn description(&self) -> &'static str {
         "List items as markdown with front matter."
+    }
+
+    fn reach(&self) -> Reach {
+        Reach {
+            label: "Lists",
+            scope: "List items.",
+            writes: vec![
+                ReachWrite::edit("create", "create_list_item"),
+                ReachWrite::edit("edit", "update_list_item"),
+                ReachWrite::trash("delete_list_item"),
+            ],
+        }
     }
 
     async fn stat(
