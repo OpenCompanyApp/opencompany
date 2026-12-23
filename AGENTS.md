@@ -112,10 +112,11 @@ let views = scope.query::<DataTableView>()
 - Use `dev wt up` for a new worktree and `dev up` to initialize the root registration.
   `dev run --bg` starts Avok, the queue worker and the scheduler. Use `dev url` to find the
   checkout's URL. The SPA build publishes to `public/` and Avok serves it there by default.
-- Run Cargo from the repository root. On rz use `CARGO_TARGET_DIR=$HOME/.cache/oc-next-target`,
-  `CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0` and prefix heavy commands with `nice -n 10`.
-  Run one Cargo command at a time and leave the shared cache intact. Put Ruby and Rake on PATH
-  and run `bash scripts/prepare-ruby-engine.sh` before the first build.
+- Run Cargo from the repository root. Give every checkout its own target folder. Cargo recognizes
+  workspace crates by their path inside the workspace, so two checkouts that share a
+  `CARGO_TARGET_DIR` reuse each other's compiled code and test the wrong version. On a shared dev
+  box prefix heavy commands with `nice -n 10` and run one Cargo command at a time. Put Ruby and
+  Rake on PATH and run `bash scripts/prepare-ruby-engine.sh` before the first build.
 - CI runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`
   and `cargo test --workspace --all-targets --locked`. Tests read the process `DATABASE_URL`
   first, then `.env.testing` and `.env` in `apps/avok`. Use a separate test database ending in
@@ -124,6 +125,30 @@ let views = scope.query::<DataTableView>()
   `avok schedule:work` process. The native worker commands handle queue restart, retries and
   shutdown. The scheduler launches `schedule:run` subprocesses. See
   [Self-hosting Avok](README.md#self-hosting-avok).
+
+## Skills
+
+Load the matching skill from `.agents/skills/` before you work on one of these areas:
+
+- `writing-laravel-rust-apps`: finds the framework docs for the installed version. Read them before
+  you use an API; never guess it from Laravel PHP.
+- `database-and-models`, `validation-and-input`, `auth-and-authorization`, `queues-and-workflows`
+  and `testing-laravel-rust-apps`: the framework's own way of working in these areas.
+- `upgrading-laravel-rust`: for a framework upgrade.
+- `video` and `mobile-pdf`: a product video, or a narrow PDF for a phone.
+
+The Laravel skills are unchanged copies from the [official starter](https://github.com/laravel/rust).
+Update them together with the framework and don't edit them. Avok differs from the starter, and this
+file wins where they disagree:
+
+| The starter | Avok |
+|---|---|
+| Handlers and actions query models directly | Area repositories in `src/models` take a `WorkspaceScope` |
+| `#[policy]` structs | One policy engine in `crates/authz` |
+| `src/actions` | Domain services in `src/domains` |
+| Routes and typed bodies come first | The OpenAPI contract comes first |
+| Inertia and React pages | A separate Vue client that uses only the API |
+| Sparse comments | Rustdoc for ownership, contracts and invariants |
 
 ## Workspace events and realtime
 
