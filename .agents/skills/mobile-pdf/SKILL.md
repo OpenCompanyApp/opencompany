@@ -1,5 +1,6 @@
 ---
-description: Generate a beautifully styled narrow PDF document using Typst
+name: mobile-pdf
+description: Generate a styled narrow PDF for reading on a phone, using Typst. Use when asked for a mobile or narrow PDF.
 argument-hint: <topic or instruction>
 ---
 

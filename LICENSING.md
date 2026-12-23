@@ -62,7 +62,19 @@ A path is Apache-2.0 only if it carries its own notice. In this repository today
 
 The Apache-2.0 text is in [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt).
 
-Planned under Apache-2.0, and not published yet:
+### Third-party files under the MIT license
+
+These agent skills are copied unchanged from the official
+[Laravel for Rust starter](https://github.com/laravel/rust), copyright Laravel Holdings Inc. Their
+license text is in [`LICENSES/MIT-laravel.txt`](LICENSES/MIT-laravel.txt):
+
+`auth-and-authorization`, `database-and-models`, `queues-and-workflows`,
+`testing-laravel-rust-apps`, `upgrading-laravel-rust`, `validation-and-input` and
+`writing-laravel-rust-apps`, all under `.agents/skills/`.
+
+### Planned under Apache-2.0
+
+Not published yet:
 
 - **`opencompany-cli`**, a separate repository for the Rust `oc` CLI: terminal client and connected-host daemon, using
   only the public versioned API and realtime stream ([design](docs/planning/oc-cli-and-hosts.md)).
