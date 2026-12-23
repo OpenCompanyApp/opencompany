@@ -159,7 +159,9 @@ pub fn version_token(document: &Document) -> String {
     })
 }
 
-fn new_token() -> String {
+/// A fresh version token in the form the API contract promises. Every writer of
+/// `documents.content_token` uses it, including identity and memory files.
+pub(crate) fn new_token() -> String {
     hex::encode(Sha256::digest(Uuid::new_v4().as_bytes()))
 }
 

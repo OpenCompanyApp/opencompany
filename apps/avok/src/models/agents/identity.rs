@@ -9,6 +9,7 @@ use super::{
     },
     Agent,
 };
+use crate::domains::docs::new_token;
 
 pub(crate) use super::super::docs::Document as IdentityDoc;
 
@@ -131,7 +132,7 @@ async fn insert_item(
         ScopedChanges::default()
             .set(IdentityDoc::title, title)?
             .set(IdentityDoc::content, content)?
-            .set(IdentityDoc::content_token, Uuid::new_v4().to_string())?
+            .set(IdentityDoc::content_token, new_token())?
             .set(IdentityDoc::author_id, author)?
             .set(IdentityDoc::parent_id, parent.map(str::to_owned))?
             .set(IdentityDoc::is_folder, folder)?
@@ -217,7 +218,7 @@ pub(crate) async fn replace_file(
             id.clone(),
             ScopedChanges::default()
                 .set(IdentityDoc::content, content)?
-                .set(IdentityDoc::content_token, Uuid::new_v4().to_string())?
+                .set(IdentityDoc::content_token, new_token())?
                 .set(IdentityDoc::updated_at, Timestamp::now())?,
         )
         .await?;
