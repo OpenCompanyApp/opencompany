@@ -1707,6 +1707,14 @@ mod loop_tests {
                     ({outside_grant},{other},'runtime-agent','needs_approval','always',NULL,now()),
                     ({wrong_pin},{owner},'runtime-agent','needs_approval','always',{digest},now())"
         ).insert().await?;
+        // These once allowed the same call, but neither is in force any more.
+        let revoked = Uuid::new_v4();
+        let expired = Uuid::new_v4();
+        laravel::db::query!(
+            "INSERT INTO policy_grants (id,workspace_id,agent_id,tool_slug,scope,created_at,revoked_at,expires_at)
+             VALUES ({revoked},{owner},'runtime-agent','needs_approval','always',now(),now(),NULL),
+                    ({expired},{owner},'runtime-agent','needs_approval','always',now(),NULL,now() - interval '1 day')"
+        ).insert().await?;
         let gated = Arc::new(FakeTool {
             name: "needs_approval",
             class: ActionClass::ExternalSend,
@@ -2334,6 +2342,10 @@ async fn delegation_rejects_cycles_depth_and_foreign_targets(
     .await?;
     let child_id = runtime::ensure_run(&scope, next, RunKind::Subagent, Uuid::new_v4()).await?;
     let child_run = runtime::find_run(&scope, child_id).await?.unwrap();
+    assert_eq!(
+        child_run.on_behalf_of_user_id.as_deref(),
+        Some("runtime-human")
+    );
     assert!(
         runtime::check_delegation(&scope, &child_run, "runtime-agent", 2)
             .await
@@ -2384,34 +2396,45 @@ async fn identity_prompt_cannot_follow_a_foreign_folder(_app: Application) -> la
     Ok(())
 }
 
+/// OAuth is not under test here, so no workspace has a Codex sign-in.
+struct Disconnected;
+
+#[async_trait::async_trait]
+impl app::domains::runtime::providers::CodexCredentials for Disconnected {
+    async fn credentials(
+        &self,
+        _: &WorkspaceScope,
+    ) -> laravel::Result<Option<opencompany_ai::Credentials>> {
+        Ok(None)
+    }
+}
+
+/// Encrypt provider settings with a key that only the calling test knows.
+fn test_encrypter() -> laravel::Result<laravel::crypt::Encrypter> {
+    use laravel::{
+        config::app::App,
+        crypt::{Cipher, Encrypter},
+    };
+    Ok(Encrypter::from_config(&App {
+        key: Some(Encrypter::generate_key(Cipher::Aes256Cbc)),
+        ..App::default()
+    })?)
+}
+
 #[laravel::test]
 async fn provider_settings_never_fall_back_to_another_workspace(
     _app: Application,
 ) -> laravel::Result<()> {
-    use app::domains::runtime::providers::{CodexCredentials, ProviderDefaults, ProviderResolver};
-    use laravel::{
-        config::{Env, app::App},
-        crypt::{Cipher, Encrypter},
-    };
+    use app::domains::runtime::providers::{ProviderDefaults, ProviderResolver};
+    use laravel::config::Env;
     use net::{NetPolicy, SafeClient};
-    use opencompany_ai::{Catalog, Credentials};
+    use opencompany_ai::Catalog;
     use serde_json::json;
-
-    struct Disconnected;
-    #[async_trait::async_trait]
-    impl CodexCredentials for Disconnected {
-        async fn credentials(&self, _: &WorkspaceScope) -> laravel::Result<Option<Credentials>> {
-            Ok(None)
-        }
-    }
 
     let (scope, foreign, _, _) = fixtures().await?;
     let owner = scope.id();
     let outside = foreign.id();
-    let encrypter = Encrypter::from_config(&App {
-        key: Some(Encrypter::generate_key(Cipher::Aes256Cbc)),
-        ..App::default()
-    })?;
+    let encrypter = test_encrypter()?;
     let config = encrypter.encrypt_string(
         &json!({
             "api_key": "test-provider-key",
@@ -2441,6 +2464,83 @@ async fn provider_settings_never_fall_back_to_another_workspace(
     };
     assert_eq!(resolver.resolve(&scope, None).await?.model, "local-custom");
     assert!(resolver.resolve(&foreign, None).await.is_err());
+    Ok(())
+}
+
+/// One resolver serves both workspaces, as in a queue worker. Alternate between
+/// them to show that neither keeps the other's key or endpoint.
+#[laravel::test]
+async fn each_workspace_calls_its_own_provider_account(_app: Application) -> laravel::Result<()> {
+    use app::domains::runtime::providers::{ProviderDefaults, ProviderResolver};
+    use axum::{Json, Router, extract::Path, http::HeaderMap, routing::post};
+    use laravel::config::Env;
+    use net::{NetPolicy, SafeClient};
+    use opencompany_ai::{Catalog, ChatRequest, Message};
+    use serde_json::{Value, json};
+
+    /// Answer with the account and the credential that the request used.
+    async fn echo(Path(account): Path<String>, headers: HeaderMap) -> Json<Value> {
+        let credential = headers["authorization"].to_str().unwrap();
+        Json(json!({
+            "choices": [{
+                "index": 0,
+                "message": {"role": "assistant", "content": format!("{account}: {credential}")},
+                "finish_reason": "stop"
+            }],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
+        }))
+    }
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let address = listener.local_addr()?;
+    let router = Router::new().route("/{account}/chat/completions", post(echo));
+    let server = tokio::spawn(async move { axum::serve(listener, router).await });
+
+    let (first, second, _, _) = fixtures().await?;
+    let encrypter = test_encrypter()?;
+    for (scope, account) in [(&first, "first"), (&second, "second")] {
+        let workspace = scope.id();
+        let config = encrypter.encrypt_string(
+            &json!({
+                "api_key": format!("key-{account}"),
+                "url": format!("http://{address}/{account}"),
+                "default_model": "local-custom",
+            })
+            .to_string(),
+        )?;
+        laravel::db::query!(
+            "INSERT INTO integration_settings (id, workspace_id, integration_id, config, enabled)
+             VALUES ({account}, {workspace}, 'z', {config}, true)"
+        )
+        .statement()
+        .await?;
+    }
+
+    let mut policy = NetPolicy::new();
+    policy
+        .allow_private_hosts(["127.0.0.1"])
+        .unwrap()
+        .ports([address.port()]);
+    let catalog = Catalog::bundled()?;
+    let defaults = ProviderDefaults::from_env(&Env::from_iter([("AI_DEFAULT_FOR_AGENTS", "z")]));
+    let network = SafeClient::new(policy)?;
+    let resolver = ProviderResolver {
+        catalog: &catalog,
+        defaults: &defaults,
+        encrypter: &encrypter,
+        network: &network,
+        codex: &Disconnected,
+    };
+    for (scope, expected) in [
+        (&first, "first: Bearer key-first"),
+        (&second, "second: Bearer key-second"),
+        (&first, "first: Bearer key-first"),
+    ] {
+        let provider = resolver.resolve(scope, None).await?;
+        let turn = ChatRequest::new(provider.model, vec![Message::user("Which account?")]);
+        assert_eq!(provider.client.generate(&turn).await?.text(), expected);
+    }
+    server.abort();
     Ok(())
 }
 

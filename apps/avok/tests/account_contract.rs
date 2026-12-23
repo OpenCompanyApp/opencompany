@@ -268,6 +268,60 @@ async fn search_filters_literal_queries_and_visibility_before_pagination(app: Ap
     assert_response(&foreign, "get", SEARCH, 404);
 }
 
+/// Search and activity read the current membership, not the one at post time.
+#[laravel::test]
+async fn leaving_a_channel_hides_its_content_from_search_and_activity(app: Application) {
+    let workspace = Uuid::new_v4();
+    for actor in ["ada", "ben"] {
+        actor_in_workspace(actor, workspace, "member")
+            .await
+            .unwrap();
+    }
+    let base = format!("/api/v1/workspaces/{workspace}");
+    let channel = acting(app.post(format!("{base}/channels")), "ada")
+        .json(json!({"name": "Harbour plan", "type": "private", "member_ids": ["ben"]}))
+        .await;
+    channel.assert_status(201);
+    let channel = channel.json()["id"].as_str().unwrap().to_owned();
+    acting(
+        app.post(format!("{base}/channels/{channel}/messages")),
+        "ada",
+    )
+    .json(json!({"content": "The harbour opens in May."}))
+    .await
+    .assert_status(201);
+    laravel::db::query!(
+        "INSERT INTO public.tasks (id, workspace_id, title, priority, requester_id, channel_id)
+         VALUES (gen_random_uuid(), {workspace}, 'Harbour permit', 'medium', 'ada', {channel})"
+    )
+    .insert()
+    .await
+    .unwrap();
+
+    let counts = async || {
+        let mut counts = Vec::new();
+        for path in [
+            "search?q=harbour&type=channels",
+            "search?q=harbour&type=messages",
+            "search?q=harbour&type=tasks",
+            "activity?type=message",
+        ] {
+            let page = acting(app.get(format!("{base}/{path}")), "ben").await;
+            page.assert_status(200);
+            counts.push(page.json()["data"].as_array().unwrap().len());
+        }
+        counts
+    };
+    assert_eq!(counts().await, [1, 1, 1, 1]);
+    acting(
+        app.delete(format!("{base}/channels/{channel}/members/ben")),
+        "ada",
+    )
+    .await
+    .assert_status(204);
+    assert_eq!(counts().await, [0, 0, 0, 0]);
+}
+
 const SESSIONS: &str = "/me/sessions";
 const SESSION: &str = "/me/sessions/{session}";
 const TOKENS: &str = "/workspaces/{workspace}/personal-access-tokens";

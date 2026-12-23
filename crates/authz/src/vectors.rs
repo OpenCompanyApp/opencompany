@@ -54,6 +54,8 @@ fn decode_context(action: &str, value: Value) -> serde_json::Result<Context> {
         role: Option<MemberRole>,
         #[serde(default)]
         operation: GatewayOperation,
+        allowed_folders: Option<Vec<String>>,
+        denied_folders: Option<Vec<String>>,
     }
 
     let value = if value.is_null() {
@@ -77,6 +79,14 @@ fn decode_context(action: &str, value: Value) -> serde_json::Result<Context> {
         "ai_gateway.invoke" => Context::Gateway {
             operation: fields.operation,
         },
+        _ if action.starts_with("document.")
+            && (fields.allowed_folders.is_some() || fields.denied_folders.is_some()) =>
+        {
+            Context::DocumentRuntime {
+                allowed_folders: fields.allowed_folders.unwrap_or_default(),
+                denied_folders: fields.denied_folders.unwrap_or_default(),
+            }
+        }
         _ => Context::None,
     })
 }

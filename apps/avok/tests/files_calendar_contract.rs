@@ -129,6 +129,29 @@ async fn calendar_window_replays_create_and_conceals_foreign_events(app: Applica
 
     let attendees = format!("{this_event}/attendees");
     let collection = format!("{event_path}/attendees");
+    // People from another workspace cannot be invited, and the session names the creator.
+    identity::actor_in_workspace(MEMBER, foreign, "member")
+        .await
+        .unwrap();
+    let refused = acting(app.post(&attendees))
+        .json(json!({"user_id": MEMBER}))
+        .await;
+    contract(&refused, "post", &collection, 404);
+    let mut forged = draft.clone();
+    forged["attendee_ids"] = json!([MEMBER]);
+    let refused = acting(app.post(&events))
+        .header("Idempotency-Key", "foreign-attendee")
+        .json(forged.clone())
+        .await;
+    contract(&refused, "post", &format!("{CALENDAR}/events"), 404);
+    forged["attendee_ids"] = json!([]);
+    forged["creator_id"] = json!(MEMBER);
+    let created = acting(app.post(&events))
+        .header("Idempotency-Key", "forged-creator")
+        .json(forged)
+        .await;
+    let created = contract(&created, "post", &format!("{CALENDAR}/events"), 201);
+    assert_eq!(created["creator_id"], OWNER);
     let response = acting(app.post(&attendees))
         .json(json!({"user_id": OWNER}))
         .await;

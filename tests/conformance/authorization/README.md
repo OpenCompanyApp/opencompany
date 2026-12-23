@@ -64,6 +64,7 @@ Context keys:
 - `channel.manage_members`: `target_in_workspace` (bool).
 - `agent.create`: `manager_id` (requested manager or `null`).
 - `member.update_role`: `role` (the new role).
+- `document.*` for an agent: `allowed_folders`, `denied_folders` (document ids from the agent's folder grants). Without these keys the actions are human-only.
 - `ai_gateway.invoke`: `operation` (`models.list`, `chat.completions`, `embeddings`).
 
 ## Decision order

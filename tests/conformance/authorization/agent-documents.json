@@ -1,0 +1,499 @@
+{
+  "format": "opencompany.authz.vectors/v1",
+  "description": "Documents used by agents. Folder grants limit what an agent reads and are required for every write, sharing rows apply to the agent as to a person, and the represented human must have the same access.",
+  "facts": {
+    "now": "2026-11-23T00:00:00Z",
+    "workspace": {
+      "id": "ws1",
+      "owner_id": "u-owner",
+      "preset": "team"
+    },
+    "actors": {
+      "u-owner": {
+        "kind": "human",
+        "workspace_role": "admin",
+        "platform_operator": false,
+        "name": "Olive"
+      },
+      "u-member": {
+        "kind": "human",
+        "workspace_role": "member",
+        "platform_operator": false,
+        "name": "Mia"
+      },
+      "u-viewer": {
+        "kind": "human",
+        "workspace_role": "viewer",
+        "platform_operator": false,
+        "name": "Vic"
+      },
+      "u-outsider": {
+        "kind": "human",
+        "workspace_role": null,
+        "platform_operator": false,
+        "name": "Otto"
+      },
+      "a-ada": {
+        "kind": "agent",
+        "workspace_id": "ws1",
+        "manager_id": "u-member",
+        "channel_grants": null,
+        "contact_rules": {},
+        "name": "Ada"
+      }
+    },
+    "resource": {
+      "type": "document",
+      "id": "d1",
+      "workspace_id": "ws1",
+      "is_folder": false,
+      "is_system": false,
+      "author_id": "u-member",
+      "chain": [
+        {
+          "id": "d1",
+          "author_id": "u-member",
+          "shares": {}
+        },
+        {
+          "id": "f1",
+          "author_id": "u-owner",
+          "shares": {}
+        }
+      ]
+    },
+    "context": {
+      "allowed_folders": [
+        "f1"
+      ],
+      "denied_folders": []
+    }
+  },
+  "cases": [
+    {
+      "name": "agent without folder grants reads",
+      "facts": {
+        "context": {
+          "allowed_folders": [],
+          "denied_folders": []
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.read"
+      },
+      "expect": {
+        "effect": "allow",
+        "reason": "document_readable"
+      }
+    },
+    {
+      "name": "agent without folder grants cannot write",
+      "facts": {
+        "context": {
+          "allowed_folders": [],
+          "denied_folders": []
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.write"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "document_folder_grant_required"
+      }
+    },
+    {
+      "name": "agent reads inside a granted folder",
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.read"
+      },
+      "expect": {
+        "effect": "allow",
+        "reason": "document_readable"
+      }
+    },
+    {
+      "name": "agent writes inside a granted folder",
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.write"
+      },
+      "expect": {
+        "effect": "allow",
+        "reason": "document_writable"
+      }
+    },
+    {
+      "name": "agent deletes inside a granted folder",
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.delete"
+      },
+      "expect": {
+        "effect": "allow",
+        "reason": "document_writable"
+      }
+    },
+    {
+      "name": "agent comments inside a granted folder",
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.comment"
+      },
+      "expect": {
+        "effect": "allow",
+        "reason": "document_commentable"
+      }
+    },
+    {
+      "name": "grant on one folder hides the others",
+      "facts": {
+        "context": {
+          "allowed_folders": [
+            "f2"
+          ],
+          "denied_folders": []
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.read"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "document_folder_denied"
+      }
+    },
+    {
+      "name": "denied folder wins over a granted parent",
+      "facts": {
+        "context": {
+          "allowed_folders": [
+            "f1"
+          ],
+          "denied_folders": [
+            "d1"
+          ]
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.read"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "document_folder_denied"
+      }
+    },
+    {
+      "name": "denied folder hides its subtree",
+      "facts": {
+        "context": {
+          "allowed_folders": [],
+          "denied_folders": [
+            "f1"
+          ]
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.read"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "document_folder_denied"
+      }
+    },
+    {
+      "name": "grant on a document that is not a folder has no effect",
+      "facts": {
+        "context": {
+          "allowed_folders": [
+            "d1"
+          ],
+          "denied_folders": []
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.read"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "document_folder_denied"
+      }
+    },
+    {
+      "name": "agent creates in a granted folder",
+      "facts": {
+        "resource": {
+          "type": "document",
+          "id": "f1",
+          "workspace_id": "ws1",
+          "is_folder": true,
+          "is_system": false,
+          "author_id": "u-owner",
+          "chain": [
+            {
+              "id": "f1",
+              "author_id": "u-owner",
+              "shares": {}
+            }
+          ]
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.create"
+      },
+      "expect": {
+        "effect": "allow",
+        "reason": "document_writable"
+      }
+    },
+    {
+      "name": "agent cannot create inside a document",
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.create"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "document_parent_not_folder"
+      }
+    },
+    {
+      "name": "agent cannot create at the root",
+      "facts": {
+        "resource": {
+          "type": "workspace",
+          "id": "ws1",
+          "workspace_id": "ws1"
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.create"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "document_folder_grant_required"
+      }
+    },
+    {
+      "name": "agent cannot open a system document",
+      "facts": {
+        "resource": {
+          "type": "document",
+          "id": "d1",
+          "workspace_id": "ws1",
+          "is_folder": false,
+          "is_system": true,
+          "author_id": "u-member",
+          "chain": [
+            {
+              "id": "d1",
+              "author_id": "u-member",
+              "shares": {}
+            },
+            {
+              "id": "f1",
+              "author_id": "u-owner",
+              "shares": {}
+            }
+          ]
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.read"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "system_document"
+      }
+    },
+    {
+      "name": "document sharing also restricts the agent",
+      "facts": {
+        "resource": {
+          "type": "document",
+          "id": "d1",
+          "workspace_id": "ws1",
+          "is_folder": false,
+          "is_system": false,
+          "author_id": "u-owner",
+          "chain": [
+            {
+              "id": "d1",
+              "author_id": "u-owner",
+              "shares": {
+                "u-member": "editor"
+              }
+            },
+            {
+              "id": "f1",
+              "author_id": "u-owner",
+              "shares": {}
+            }
+          ]
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.read"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "document_not_shared"
+      }
+    },
+    {
+      "name": "agent shared as viewer cannot edit",
+      "facts": {
+        "resource": {
+          "type": "document",
+          "id": "d1",
+          "workspace_id": "ws1",
+          "is_folder": false,
+          "is_system": false,
+          "author_id": "u-owner",
+          "chain": [
+            {
+              "id": "d1",
+              "author_id": "u-owner",
+              "shares": {
+                "a-ada": "viewer",
+                "u-member": "editor"
+              }
+            },
+            {
+              "id": "f1",
+              "author_id": "u-owner",
+              "shares": {}
+            }
+          ]
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.write"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "document_editor_required"
+      }
+    },
+    {
+      "name": "agent cannot read what its human cannot read",
+      "facts": {
+        "resource": {
+          "type": "document",
+          "id": "d1",
+          "workspace_id": "ws1",
+          "is_folder": false,
+          "is_system": false,
+          "author_id": "u-owner",
+          "chain": [
+            {
+              "id": "d1",
+              "author_id": "u-owner",
+              "shares": {
+                "a-ada": "editor"
+              }
+            },
+            {
+              "id": "f1",
+              "author_id": "u-owner",
+              "shares": {}
+            }
+          ]
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.read"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "on_behalf_of_denied"
+      }
+    },
+    {
+      "name": "agent cannot write for a human who only reads",
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-viewer",
+        "action": "document.write"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "on_behalf_of_denied"
+      }
+    },
+    {
+      "name": "agent reads for a human who only reads",
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-viewer",
+        "action": "document.read"
+      },
+      "expect": {
+        "effect": "allow",
+        "reason": "document_readable"
+      }
+    },
+    {
+      "name": "agent loses access when its human leaves",
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-outsider",
+        "action": "document.read"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "on_behalf_of_not_member"
+      }
+    }
+  ]
+}

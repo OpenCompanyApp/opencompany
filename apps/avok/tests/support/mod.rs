@@ -14,6 +14,7 @@ use uuid::Uuid;
 /// application transaction around it. The URL stays private to this process.
 #[derive(Clone)]
 pub struct ScratchDatabase {
+    #[allow(dead_code)]
     pub pool: PgPool,
     url: Url,
 }
@@ -91,6 +92,35 @@ impl ScratchDatabase {
     #[allow(dead_code)]
     pub fn url(&self) -> &str {
         self.url.as_str()
+    }
+
+    /// Migrate this database and build the application on it. Its requests commit
+    /// on separate connections, so tests can race them.
+    #[allow(dead_code)]
+    pub fn application(&self) -> laravel::foundation::Application {
+        use laravel::crypt::{Cipher, Encrypter};
+
+        let migration = self.migrate();
+        assert!(
+            migration.status.success(),
+            "{}",
+            String::from_utf8_lossy(&migration.stderr)
+        );
+        let mut env = app::testing::environment();
+        env.set(vec![
+            ("APP_ENV".into(), "testing".into()),
+            ("APP_URL".into(), "http://localhost".into()),
+            ("DATABASE_URL".into(), self.url().into()),
+            ("DB_WRITE_URL".into(), String::new()),
+            ("DB_READ_HOSTS".into(), String::new()),
+            ("SESSION_DRIVER".into(), "memory".into()),
+            ("CACHE_STORE".into(), "memory".into()),
+            ("QUEUE_CONNECTION".into(), "sync".into()),
+            ("APP_KEY".into(), Encrypter::generate_key(Cipher::Aes256Cbc)),
+        ]);
+        app::app::configure(env)
+            .expect("scratch application")
+            .create()
     }
 
     /// Drive Laravel's actual CLI so tests cover migration registration, history
