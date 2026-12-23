@@ -344,6 +344,57 @@ async fn tick_records_each_slot_once_even_if_the_same_slot_is_encountered_again(
     );
 }
 
+/// A schedule has no authority of its own. Every slot needs an owner who may
+/// still write here, and a routine that keeps failing stops.
+#[laravel::test]
+async fn schedule_starts_no_run_after_its_owner_loses_access(app: Application) {
+    let workspace = Uuid::new_v4();
+    actor_in_workspace(OWNER, workspace, "admin").await.unwrap();
+    let agent = insert_agent(workspace, "offline").await;
+    let base = format!("/api/v1/workspaces/{workspace}");
+    let routine = id(&create(&app, &base, "orphaned", input(&agent, "Orphaned")).await);
+
+    for slot in 1..=5 {
+        if slot == 1 {
+            laravel::db::query!(
+                "UPDATE public.workspace_members SET role = 'viewer'
+                 WHERE workspace_id = {workspace} AND user_id = {OWNER}"
+            )
+            .update()
+            .await
+            .unwrap();
+        } else if slot == 2 {
+            laravel::db::query!(
+                "DELETE FROM public.workspace_members
+                 WHERE workspace_id = {workspace} AND user_id = {OWNER}"
+            )
+            .delete()
+            .await
+            .unwrap();
+        }
+        laravel::db::query!(
+            "UPDATE public.routines SET next_run_at = make_timestamp(2026, 1, {slot}, 9, 0, 0)
+             WHERE workspace_id = {workspace} AND id = {routine}"
+        )
+        .update()
+        .await
+        .unwrap();
+        app.command("routines:tick").await.assert_successful();
+        let state = laravel::db::query!(
+            "SELECT is_active, consecutive_failures,
+                    (SELECT count(*) FROM public.agent_runs WHERE workspace_id = {workspace}) AS runs
+             FROM public.routines WHERE workspace_id = {workspace} AND id = {routine}"
+        )
+        .select_one()
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(state.try_get::<i64>("runs").unwrap(), 0);
+        assert_eq!(state.try_get::<i32>("consecutive_failures").unwrap(), slot);
+        assert_eq!(state.try_get::<bool>("is_active").unwrap(), slot < 5);
+    }
+}
+
 #[laravel::test]
 async fn cron_and_developer_diagnostics_follow_the_contract(app: Application) {
     let workspace = Uuid::new_v4();

@@ -75,6 +75,40 @@ async fn approval_decisions_are_scoped_and_claimed_once(app: Application) {
     openapi::assert_response(&response, "post", PATH, 409);
 }
 
+#[laravel::test]
+async fn an_expired_approval_cannot_be_decided(app: Application) {
+    let workspace = Uuid::new_v4();
+    identity::actor_in_workspace("requester", workspace, "member")
+        .await
+        .unwrap();
+    identity::actor_in_workspace("approver", workspace, "approver")
+        .await
+        .unwrap();
+    let id = Uuid::new_v4().to_string();
+    laravel::db::query!(
+        "INSERT INTO approval_requests (id, workspace_id, title, description, type, status, requester_id, created_at, expires_at)
+         VALUES ({id}, {workspace}, 'Review', '', 'access', 'pending', 'requester',
+                 CURRENT_TIMESTAMP - INTERVAL '2 days', CURRENT_TIMESTAMP - INTERVAL '1 day')"
+    ).insert().await.unwrap();
+
+    let record = format!("/api/v1/workspaces/{workspace}/approvals/{id}");
+    for decision in ["approved", "rejected"] {
+        let response = acting(app.post(format!("{record}/decide")), "approver")
+            .json(json!({"decision":decision}))
+            .await;
+        assert_work(&response, "post", "/approvals/{approval}/decide", 409);
+    }
+    let shown = acting(app.get(&record), "approver").await;
+    assert_work(&shown, "get", "/approvals/{approval}", 200);
+    assert_eq!(shown.json()["status"], "expired");
+    let decisions =
+        laravel::db::query!("SELECT count(*) FROM approval_decisions WHERE approval_id = {id}")
+            .scalar::<i64>()
+            .await
+            .unwrap();
+    assert_eq!(decisions, Some(0));
+}
+
 /// One language-neutral decision case, as consumed by the PHP contract test.
 #[derive(Deserialize)]
 struct ApprovalDecisionCase {
@@ -1018,21 +1052,7 @@ async fn concurrent_humans_settle_a_company_purge_once() {
     // Use real transactions rather than the test wrapper's shared rollback
     // transaction to exercise the workspace lock across two connections.
     support::ScratchDatabase::run(|db| async move {
-        let migration = db.migrate();
-        assert!(migration.status.success(), "{}", String::from_utf8_lossy(&migration.stderr));
-        let mut env = app::testing::environment();
-        env.set(vec![
-            ("APP_ENV".into(), "testing".into()),
-            ("APP_URL".into(), "http://localhost".into()),
-            ("DATABASE_URL".into(), db.url().into()),
-            ("DB_WRITE_URL".into(), String::new()),
-            ("DB_READ_HOSTS".into(), String::new()),
-            ("SESSION_DRIVER".into(), "memory".into()),
-            ("CACHE_STORE".into(), "memory".into()),
-            ("QUEUE_CONNECTION".into(), "sync".into()),
-            ("APP_KEY".into(), laravel::crypt::Encrypter::generate_key(laravel::crypt::Cipher::Aes256Cbc)),
-        ]);
-        let app = app::app::configure(env).unwrap().create();
+        let app = db.application();
         app.scope(async || {
             let workspace = company_fixture().await;
             let (item, pending) = company_purge(&app, workspace).await;

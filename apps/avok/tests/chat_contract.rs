@@ -3,6 +3,7 @@
 
 use laravel::{
     foundation::Application,
+    http::client::Attachment,
     testing::{MakesHttpRequests, TestRequest, TestResponse},
 };
 use serde_json::json;
@@ -12,6 +13,7 @@ use uuid::Uuid;
 mod identity;
 #[path = "support/openapi.rs"]
 mod openapi;
+mod support;
 
 use identity::actor_in_workspace;
 fn assert_response(path: &str, method: &str, status: u16, actual: &TestResponse) {
@@ -27,6 +29,9 @@ const MEMBERS: &str = "/workspaces/{workspace}/channels/{channel}/members/{parti
 const MESSAGES: &str = "/workspaces/{workspace}/channels/{channel}/messages";
 const MESSAGE: &str = "/workspaces/{workspace}/channels/{channel}/messages/{message}";
 const COMPACT: &str = "/workspaces/{workspace}/channels/{channel}/compact";
+const ATTACHMENTS: &str = "/workspaces/{workspace}/channels/{channel}/attachments";
+const REACTION: &str =
+    "/workspaces/{workspace}/channels/{channel}/messages/{message}/reactions/{reaction}";
 
 fn acting(request: TestRequest, id: &str) -> TestRequest {
     request
@@ -174,6 +179,28 @@ async fn direct_open_is_canonical_and_conceals_foreign_targets(app: Application)
 }
 
 #[laravel::test]
+async fn a_channel_with_a_foreign_member_is_not_created(app: Application) {
+    let workspace = Uuid::new_v4();
+    actor_in_workspace("ada", workspace, "member")
+        .await
+        .unwrap();
+    actor_in_workspace("foreign", Uuid::new_v4(), "member")
+        .await
+        .unwrap();
+    let channels = format!("/api/v1/workspaces/{workspace}/channels");
+    let refused = acting(app.post(&channels), "ada")
+        .json(json!({"name":"Mixed", "type":"private", "member_ids":["foreign"]}))
+        .await;
+    assert_response(CHANNELS, "post", 404, &refused);
+    let stored =
+        laravel::db::query!("SELECT count(*) FROM channels WHERE workspace_id = {workspace}")
+            .scalar::<i64>()
+            .await
+            .unwrap();
+    assert_eq!(stored, Some(0));
+}
+
+#[laravel::test]
 async fn human_posts_queue_dm_replies_and_visible_mentions(app: Application) {
     use app::domains::runtime::worker::ProcessAgentRun;
 
@@ -230,6 +257,72 @@ async fn human_posts_queue_dm_replies_and_visible_mentions(app: Application) {
         .await;
     assert_response(MESSAGES, "post", 201, &mentioned);
     queue.assert_pushed_times::<ProcessAgentRun>(2);
+}
+
+/// Two people in one channel share the agent but not each other's access.
+#[laravel::test]
+async fn each_mention_runs_for_its_own_author(app: Application) {
+    use app::{
+        domains::{docs::Documents, runtime::worker::ProcessAgentRun},
+        models::workspace_scope::WorkspaceScope,
+    };
+
+    let workspace = Uuid::new_v4();
+    for actor in ["ada", "ben"] {
+        actor_in_workspace(actor, workspace, "member")
+            .await
+            .unwrap();
+    }
+    laravel::db::query!(
+        "INSERT INTO users (id, name, type, status, workspace_id)
+         VALUES ('shared-agent', 'Shared Agent', 'agent', 'idle', {workspace})"
+    )
+    .statement()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO documents (id, workspace_id, title, content, author_id)
+         VALUES ('salaries', {workspace}, 'Salaries', 'Private figures', 'ada')"
+    )
+    .statement()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO document_permissions (id, document_id, user_id, role)
+         VALUES ('salaries-agent', 'salaries', 'shared-agent', 'viewer')"
+    )
+    .statement()
+    .await
+    .unwrap();
+
+    let _queue = laravel::queue::fake().only::<ProcessAgentRun>();
+    let base = format!("/api/v1/workspaces/{workspace}/channels");
+    let channel = acting(app.post(&base), "ada")
+        .json(json!({"name":"Team", "type":"private", "member_ids":["ben", "shared-agent"]}))
+        .await;
+    let messages = format!("{base}/{}/messages", id(&channel));
+    let scope = WorkspaceScope::new(workspace);
+    for (author, readable) in [("ada", true), ("ben", false)] {
+        let post = acting(app.post(&messages), author)
+            .json(json!({"content":"@Shared Agent read the salaries document."}))
+            .await;
+        assert_response(MESSAGES, "post", 201, &post);
+        let trigger = id(&post);
+        let runs = laravel::db::query!(
+            "SELECT on_behalf_of_user_id FROM agent_runs
+             WHERE workspace_id = {workspace} AND trigger_message_id = {trigger}"
+        )
+        .select()
+        .await
+        .unwrap();
+        assert_eq!(runs.len(), 1);
+        let principal: String = runs[0].try_get("on_behalf_of_user_id").unwrap();
+        assert_eq!(principal, author);
+        let documents = Documents::for_agent(&scope, "shared-agent", Some(&principal))
+            .await
+            .unwrap();
+        assert_eq!(documents.read("salaries").await.is_ok(), readable);
+    }
 }
 
 fn app_with_summary_provider() -> Application {
@@ -615,6 +708,212 @@ async fn staged_upload_and_signed_download_keep_the_channel_boundary(app: Applic
         .await
         .assert_status(204);
     app.get(url).await.assert_status(404);
+}
+
+/// Count the rows an upload or a post leaves in one workspace.
+async fn chat_rows(workspace: Uuid) -> (i64, i64) {
+    let files = laravel::db::query!(
+        "SELECT count(*) FROM workspace_files WHERE workspace_id = {workspace}"
+    )
+    .scalar::<i64>()
+    .await
+    .unwrap()
+    .unwrap();
+    let messages = laravel::db::query!(
+        "SELECT count(*) FROM messages m JOIN channels c ON c.id = m.channel_id
+         WHERE c.workspace_id = {workspace}"
+    )
+    .scalar::<i64>()
+    .await
+    .unwrap()
+    .unwrap();
+    (files, messages)
+}
+
+/// Production routes with an upload limit small enough to exceed in a test.
+fn small_uploads() -> Application {
+    app::testing::configure()
+        .with_services(|services| {
+            services.instance(app::config::files::FileSettings {
+                max_upload_bytes: 16,
+                workspace_quota_bytes: 1024,
+                s3_endpoints: Vec::new(),
+            });
+        })
+        .refresh_database()
+        .create()
+}
+
+#[laravel::test(app = small_uploads)]
+async fn refused_uploads_store_neither_rows_nor_bytes(app: Application) {
+    let disk = laravel::storage::fake("local").unwrap();
+    let workspace = Uuid::new_v4();
+    let other = Uuid::new_v4();
+    for (actor, workspace, role) in [
+        ("ada", workspace, "member"),
+        ("cora", workspace, "member"),
+        ("viewer", workspace, "viewer"),
+        ("foreign", other, "member"),
+    ] {
+        actor_in_workspace(actor, workspace, role).await.unwrap();
+    }
+    let base = format!("/api/v1/workspaces/{workspace}/channels");
+    let private = acting(app.post(&base), "ada")
+        .json(json!({"name":"Private", "type":"private"}))
+        .await;
+    let private = format!("{base}/{}/attachments", id(&private));
+    let public = acting(app.post(&base), "ada")
+        .json(json!({"name":"Public", "type":"public"}))
+        .await;
+    let public = id(&public);
+    let elsewhere = format!("/api/v1/workspaces/{other}/channels/{public}/attachments");
+    let public = format!("{base}/{public}/attachments");
+
+    let small = || Attachment::from_data(b"hello".to_vec(), "notes.txt");
+    let large = Attachment::from_data(vec![b'a'; 17], "large.txt");
+    for (url, actor, file, status) in [
+        (&private, "cora", small(), 404),
+        (&public, "viewer", small(), 403),
+        (&public, "foreign", small(), 404),
+        // The channel ID is valid, but it belongs to the first workspace.
+        (&elsewhere, "foreign", small(), 404),
+        (&public, "ada", large, 422),
+    ] {
+        let refused = acting(app.post(url), actor).attach("file", file).await;
+        assert_response(ATTACHMENTS, "post", status, &refused);
+    }
+    let missing = acting(app.post(&public), "ada")
+        .attach("other", small())
+        .await;
+    assert_response(ATTACHMENTS, "post", 422, &missing);
+
+    assert_eq!(chat_rows(workspace).await, (0, 0));
+    assert_eq!(chat_rows(other).await, (0, 0));
+    assert!(!disk.directory_exists(&workspace.to_string()).await.unwrap());
+    assert!(!disk.directory_exists(&other.to_string()).await.unwrap());
+
+    // The same channel accepts a file within the limit.
+    let accepted = acting(app.post(&public), "ada")
+        .attach("file", small())
+        .await;
+    assert_response(ATTACHMENTS, "post", 201, &accepted);
+    assert!(disk.directory_exists(&workspace.to_string()).await.unwrap());
+}
+
+#[laravel::test]
+async fn posts_claim_only_unused_files_from_their_own_channel(app: Application) {
+    let _disk = laravel::storage::fake("local").unwrap();
+    let workspace = Uuid::new_v4();
+    actor_in_workspace("ada", workspace, "member")
+        .await
+        .unwrap();
+    let base = format!("/api/v1/workspaces/{workspace}/channels");
+    let mut channels = Vec::new();
+    for name in ["First", "Second"] {
+        let channel = acting(app.post(&base), "ada")
+            .json(json!({"name":name, "type":"private"}))
+            .await;
+        channels.push(format!("{base}/{}", id(&channel)));
+    }
+    let uploaded = acting(app.post(format!("{}/attachments", channels[0])), "ada")
+        .attach(
+            "file",
+            Attachment::from_data(b"hello".to_vec(), "notes.txt"),
+        )
+        .await;
+    let draft = json!({"content":"See the notes", "attachment_ids":[id(&uploaded)]});
+    let post = async |channel: &str, status| {
+        let response = acting(app.post(format!("{channel}/messages")), "ada")
+            .json(&draft)
+            .await;
+        assert_response(MESSAGES, "post", status, &response);
+    };
+
+    post(&channels[1], 404).await;
+    assert_eq!(chat_rows(workspace).await, (1, 0));
+    post(&channels[0], 201).await;
+    // A linked file cannot move to a second message.
+    post(&channels[0], 404).await;
+    assert_eq!(chat_rows(workspace).await, (1, 1));
+}
+
+#[tokio::test]
+async fn concurrent_posts_claim_an_attachment_once() {
+    support::ScratchDatabase::run(|db| async move {
+        let app = db.application();
+        app.scope(async || {
+            let _disk = laravel::storage::fake("local").unwrap();
+            let workspace = Uuid::new_v4();
+            actor_in_workspace("ada", workspace, "member")
+                .await
+                .unwrap();
+            let base = format!("/api/v1/workspaces/{workspace}/channels");
+            let channel = acting(app.post(&base), "ada")
+                .json(json!({"name":"Uploads", "type":"private"}))
+                .await;
+            let channel = format!("{base}/{}", id(&channel));
+            let uploaded = acting(app.post(format!("{channel}/attachments")), "ada")
+                .attach(
+                    "file",
+                    Attachment::from_data(b"hello".to_vec(), "notes.txt"),
+                )
+                .await;
+            let draft = json!({"content":"See the notes", "attachment_ids":[id(&uploaded)]});
+            let post = || {
+                acting(app.post(format!("{channel}/messages")), "ada")
+                    .json(&draft)
+                    .into_future()
+            };
+            let (first, second) = tokio::join!(post(), post());
+            let mut statuses = [first.status(), second.status()].map(|status| status.as_u16());
+            statuses.sort_unstable();
+            assert_eq!(statuses, [201, 404]);
+            // The losing post rolls back instead of losing its file silently.
+            assert_eq!(chat_rows(workspace).await, (1, 1));
+        })
+        .await;
+    })
+    .await;
+}
+
+#[laravel::test]
+async fn reactions_are_removed_by_their_author_or_a_moderator(app: Application) {
+    let workspace = Uuid::new_v4();
+    for actor in ["ada", "ben", "cora", "dan"] {
+        actor_in_workspace(actor, workspace, "member")
+            .await
+            .unwrap();
+    }
+    let base = format!("/api/v1/workspaces/{workspace}/channels");
+    let channel = acting(app.post(&base), "ada")
+        .json(json!({"name":"Chat", "type":"private", "member_ids":["ben", "cora"]}))
+        .await;
+    let messages = format!("{base}/{}/messages", id(&channel));
+    let mut posts = Vec::new();
+    for content in ["First", "Second"] {
+        let post = acting(app.post(&messages), "ada")
+            .json(json!({"content":content}))
+            .await;
+        posts.push(format!("{messages}/{}", id(&post)));
+    }
+    let reaction = acting(app.post(format!("{}/reactions", posts[0])), "ben")
+        .json(json!({"emoji":"👍"}))
+        .await;
+    let reaction = id(&reaction);
+
+    for (message, actor, status) in [
+        (&posts[0], "cora", 403),
+        // Someone outside the channel cannot tell that the reaction exists.
+        (&posts[0], "dan", 404),
+        // The reaction ID is valid, but it belongs to the other message.
+        (&posts[1], "ben", 404),
+        // The channel admin may moderate another member's reaction.
+        (&posts[0], "ada", 204),
+        (&posts[0], "ben", 404),
+    ] {
+        let response = acting(app.delete(format!("{message}/reactions/{reaction}")), actor).await;
+        assert_response(REACTION, "delete", status, &response);
+    }
 }
 
 #[laravel::test]

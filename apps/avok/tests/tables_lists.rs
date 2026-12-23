@@ -10,6 +10,8 @@ use laravel::{
 };
 use serde_json::{Value, json};
 
+#[path = "support/identity.rs"]
+mod identity;
 #[path = "support/openapi.rs"]
 mod openapi;
 use openapi::assert_response as conforms;
@@ -599,6 +601,126 @@ async fn list_projects_statuses_comments_and_templates(app: Application) {
     );
     api.simple("get", "/list-assignees", 200, json!(null)).await;
     api.simple("get", "/list-channels", 200, json!(null)).await;
+}
+
+/// The server sets the author from the session, and every person or channel in
+/// an input must belong to the workspace of the route.
+#[laravel::test]
+async fn attribution_and_references_stay_inside_the_workspace(app: Application) {
+    let api = Browser::owner(app).await;
+    let workspace: Uuid = api.tenant.parse().unwrap();
+    let foreign = Uuid::new_v4();
+    identity::actor_in_workspace("colleague", workspace, "member")
+        .await
+        .unwrap();
+    identity::actor_in_workspace("outsider", foreign, "member")
+        .await
+        .unwrap();
+    laravel::db::query!(
+        "INSERT INTO channels (id, name, type, workspace_id)
+         VALUES ('foreign-channel', 'Foreign', 'public', {foreign})"
+    )
+    .insert()
+    .await
+    .unwrap();
+
+    let table = api
+        .simple(
+            "post",
+            "/tables",
+            201,
+            json!({"name":"Inventory", "columns":[{"name":"Asset"}], "created_by":"colleague"}),
+        )
+        .await;
+    assert_eq!(table["created_by"], api.actor);
+    let rows = format!("/tables/{}/rows", text(&table, "id"));
+    let row = api
+        .call(
+            "post",
+            &rows,
+            "/tables/{table}/rows",
+            201,
+            json!({"data":{}, "created_by":"colleague"}),
+        )
+        .await;
+    assert_eq!(row["created_by"], api.actor);
+    let batch = api
+        .call(
+            "post",
+            &format!("{rows}/bulk-create"),
+            "/tables/{table}/rows/bulk-create",
+            201,
+            json!({"rows":[{"data":{}, "created_by":"colleague"}], "created_by":"colleague"}),
+        )
+        .await;
+    assert_eq!(batch["rows"][0]["created_by"], api.actor);
+
+    let project = api
+        .simple(
+            "post",
+            "/list-items",
+            201,
+            json!({"title":"Launch", "is_folder":true, "creator_id":"colleague"}),
+        )
+        .await;
+    assert_eq!(project["creator_id"], api.actor);
+    let project = text(&project, "id");
+    let comment = api
+        .call(
+            "post",
+            &format!("/list-items/{project}/comments"),
+            "/list-items/{item}/comments",
+            201,
+            json!({"content":"Reviewed", "author_id":"colleague"}),
+        )
+        .await;
+    assert_eq!(comment["author_id"], api.actor);
+    let template = api
+        .simple(
+            "post",
+            "/list-templates",
+            201,
+            json!({"name":"Review", "default_title":"Review copy",
+                "created_by":"colleague", "created_by_id":"colleague"}),
+        )
+        .await;
+    assert_eq!(template["created_by"], api.actor);
+
+    for reference in [
+        json!({"assignee_id":"outsider"}),
+        json!({"collaborator_ids":["colleague", "outsider"]}),
+        json!({"channel_id":"foreign-channel"}),
+    ] {
+        let mut draft = json!({"title":"Review", "parent_id":project});
+        draft
+            .as_object_mut()
+            .unwrap()
+            .extend(reference.as_object().unwrap().clone());
+        api.simple("post", "/list-items", 404, draft).await;
+        api.call(
+            "patch",
+            &format!("/list-items/{project}"),
+            "/list-items/{item}",
+            404,
+            reference,
+        )
+        .await;
+    }
+    api.simple(
+        "post",
+        "/list-templates",
+        404,
+        json!({"name":"Second", "default_title":"Review copy", "default_assignee_id":"outsider"}),
+    )
+    .await;
+    for (collection, count) in [("/list-items", 1), ("/list-templates", 1)] {
+        let page = api.simple("get", collection, 200, json!(null)).await;
+        assert_eq!(
+            page["data"].as_array().unwrap().len(),
+            count,
+            "{collection}"
+        );
+    }
 }
 
 #[laravel::test]
