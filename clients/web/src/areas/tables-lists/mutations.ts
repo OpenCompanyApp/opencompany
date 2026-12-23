@@ -70,12 +70,13 @@ export function useTableActions(tableId?: MaybeRefOrGetter<string>) {
     createColumn: (body: Schema['TableColumnCreate']) => inTable(async path => requireData(await api.POST(
       '/workspaces/{workspace}/tables/{table}/columns', { params: { path, header: intentHeaders() }, body },
     )), 'columns'),
+    // A column change can also change the rows, and the filters and sorts of the views.
     updateColumn: (column: string, body: Schema['TableColumnUpdate']) => inTable(async path => requireData(await api.PATCH(
       '/workspaces/{workspace}/tables/{table}/columns/{column}', { params: { path: { ...path, column } }, body },
-    )), 'columns'),
+    ))),
     deleteColumn: (column: string) => inTable(path => api.DELETE(
       '/workspaces/{workspace}/tables/{table}/columns/{column}', { params: { path: { ...path, column } } },
-    ), 'columns'),
+    )),
     createView: (body: Schema['TableViewCreate']) => inTable(async path => requireData(await api.POST(
       '/workspaces/{workspace}/tables/{table}/views', { params: { path, header: intentHeaders() }, body },
     )), 'views'),

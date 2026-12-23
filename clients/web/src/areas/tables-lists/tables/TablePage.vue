@@ -110,9 +110,9 @@
       </div>
 
       <div v-else-if="showTrash" class="p-6">
-        <p v-if="!filteredRows.length" class="text-neutral-500 dark:text-neutral-400">No trashed rows</p>
+        <p v-if="!shownRows.length" class="text-neutral-500 dark:text-neutral-400">No trashed rows</p>
         <ul v-else class="divide-y divide-neutral-200 dark:divide-neutral-700">
-          <li v-for="row in filteredRows" :key="row.id" class="flex items-center justify-between gap-3 py-2">
+          <li v-for="row in shownRows" :key="row.id" class="flex items-center justify-between gap-3 py-2">
             <span class="truncate text-sm text-neutral-700 dark:text-neutral-200">{{ rowLabel(row) }}</span>
             <Button size="sm" variant="outline" :disabled="actions.pending.value" @click="restoreRow(row.id)">Restore</Button>
           </li>
@@ -122,9 +122,10 @@
       <TableGrid
         v-else-if="!activeView || activeView.type === 'grid'"
         ref="tableGridRef"
-        v-model:sort="rowSort"
+        :sort="rowSort ?? activeView?.sorts?.[0] ?? null"
         :columns="visibleColumns"
-        :rows="filteredRows"
+        :rows="shownRows"
+        @update:sort="rowSort = $event"
         @update-cell="edits.update"
         @delete-row="handleDeleteRow"
         @update-column="handleUpdateColumn"
@@ -138,7 +139,7 @@
       <TableKanban
         v-else-if="activeView.type === 'kanban'"
         :columns="visibleColumns"
-        :rows="filteredRows"
+        :rows="shownRows"
         :config="activeView.config ?? undefined"
         @update-cell="edits.update"
         @delete-row="handleDeleteRow"
@@ -149,7 +150,7 @@
       <TableGallery
         v-else-if="activeView.type === 'gallery'"
         :columns="visibleColumns"
-        :rows="filteredRows"
+        :rows="shownRows"
         :config="activeView.config ?? undefined"
         @update-cell="edits.update"
         @delete-row="handleDeleteRow"
@@ -160,7 +161,7 @@
       <TableCalendar
         v-else-if="activeView.type === 'calendar'"
         :columns="visibleColumns"
-        :rows="filteredRows"
+        :rows="shownRows"
         :config="activeView.config ?? undefined"
         @delete-row="handleDeleteRow"
         @add-row="handleAddRow"
@@ -171,7 +172,7 @@
     <!-- Footer with row count -->
     <div v-if="table && !loading" class="shrink-0 flex items-center justify-between gap-2 px-6 py-2 border-t border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800/50">
       <span class="text-xs text-neutral-500 dark:text-neutral-400">
-        {{ filteredRows.length }} {{ filteredRows.length === 1 ? 'row' : 'rows' }}
+        {{ rowCount }} {{ rowCount === 1 ? 'row' : 'rows' }}
       </span>
       <div v-if="hasPrevious || hasNext" class="flex items-center gap-2">
         <Button size="sm" variant="ghost" :disabled="!hasPrevious" @click="changePage(-1)">Previous</Button>
@@ -226,7 +227,7 @@
 </template>
 
 <script setup lang="ts">
-import { isUnavailableResource } from '@/api/errors'
+import { ApiError, isUnavailableResource } from '@/api/errors'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'
@@ -242,11 +243,10 @@ import TableGallery from './TableGallery.vue'
 import TableCalendar from './TableCalendar.vue'
 import ColumnTypeModal from './ColumnTypeModal.vue'
 import CellConflictDialog from './CellConflictDialog.vue'
-import { useTableRows, useTableSchema } from '../queries'
+import { useTableRows, useTableSchema, type RowSelection } from '../queries'
 import { useTableActions } from '../mutations'
-import { sortRows, type RowSort } from './sortRows'
 import { useCellEdits } from './useCellEdits'
-import type { DataTableColumn, DataTableRow, DataTableView, DataTableViewConfig, DataTableViewType, Schema } from '../types'
+import type { DataTableColumn, DataTableRow, DataTableView, DataTableViewConfig, DataTableViewType, RowSort, Schema } from '../types'
 
 const props = defineProps<{ tableId: string }>()
 const route = useRoute()
@@ -266,27 +266,24 @@ const search = ref('')
 const cursor = ref<string>()
 const showTrash = ref(false)
 const rowSort = ref<RowSort | null>(null)
-const sortedPage = ref(0)
-const sorting = computed(() => !showTrash.value && (!activeView.value || activeView.value.type === 'grid') && !!rowSort.value)
-const pageSize = 50
-const rows = useTableRows(() => props.tableId, () => ({
-  cursor: cursor.value,
-  search: search.value || undefined,
-  state: showTrash.value ? 'trashed' : 'live',
-  all: sorting.value || (!showTrash.value && !!activeView.value && activeView.value.type !== 'grid'),
-}))
-const sortedRows = computed(() => {
-  const values = rows.data.value?.data ?? []
-  const sort = sorting.value ? rowSort.value : null
-  const column = sort && columns.value.find(column => sort.column === column.id)
-  return sort && column ? sortRows(values, column, sort.direction) : values
+const isGrid = computed(() => !activeView.value || activeView.value.type === 'grid')
+const selection = computed((): RowSelection => {
+  const query: RowSelection = { state: showTrash.value ? 'trashed' : 'live', search: search.value || undefined }
+  if (showTrash.value) return query
+  const sort = rowSort.value
+  // Another person can delete the sorted column.
+  const sorted = isGrid.value && sort && columns.value.some(column => column.id === sort.column_id)
+  return { ...query, view: activeView.value?.id, sort: sorted ? [sort] : undefined }
 })
-const filteredRows = computed(() => edits.withPending(sorting.value
-  ? sortedRows.value.slice(sortedPage.value * pageSize, (sortedPage.value + 1) * pageSize)
-  : sortedRows.value))
+const { rows, count } = useTableRows(() => props.tableId, selection, () => ({
+  cursor: cursor.value,
+  all: !showTrash.value && !isGrid.value,
+}))
+const shownRows = computed(() => edits.withPending(rows.data.value?.data ?? []))
 const meta = computed(() => rows.data.value?.meta)
-const hasPrevious = computed(() => sorting.value ? sortedPage.value > 0 : !!meta.value?.prev_cursor)
-const hasNext = computed(() => sorting.value ? sortedRows.value.length > (sortedPage.value + 1) * pageSize : !!meta.value?.next_cursor)
+const hasPrevious = computed(() => !!meta.value?.prev_cursor)
+const hasNext = computed(() => !!meta.value?.next_cursor)
+const rowCount = computed(() => (hasPrevious.value || hasNext.value) && count.data.value?.count || shownRows.value.length)
 const visibleColumns = computed(() => columns.value.filter(col => !activeView.value?.hidden_columns?.includes(col.id)))
 const loading = computed(() => [schema.table, schema.columns, schema.views, rows].some(query => query.isPending.value))
 const loadError = computed(() => schema.table.error.value ?? schema.columns.error.value ?? schema.views.error.value ?? rows.error.value)
@@ -321,17 +318,16 @@ watch(searchQuery, (value, _, onCleanup) => {
 })
 watch([search, showTrash, activeViewId, rowSort], () => {
   cursor.value = undefined
-  sortedPage.value = 0
   clearSelection()
 })
-watch([cursor, sortedPage], clearSelection)
-watch(sortedRows, (values) => {
-  if (sorting.value && sortedPage.value * pageSize >= values.length) {
-    sortedPage.value = Math.max(0, Math.ceil(values.length / pageSize) - 1)
-  } else if (!loading.value && cursor.value && !values.length && meta.value?.prev_cursor == null) {
-    // Deleting the last row of the last server page can leave an empty cursor.
-    cursor.value = undefined
-  }
+watch(cursor, clearSelection)
+watch(shownRows, (values) => {
+  // Deleting the last row of the last server page can leave an empty cursor.
+  if (!loading.value && cursor.value && !values.length && !hasPrevious.value) cursor.value = undefined
+})
+watch(rows.error, (error) => {
+  // The cursor ends when someone changes the filters or sorts of the view.
+  if (cursor.value && error instanceof ApiError && error.errors.cursor) cursor.value = undefined
 })
 watch([() => route.params.ws, () => props.tableId], () => {
   activeViewId.value = null
@@ -345,8 +341,7 @@ watch([() => route.params.ws, () => props.tableId], () => {
 })
 
 function changePage(direction: -1 | 1) {
-  if (sorting.value) sortedPage.value += direction
-  else cursor.value = (direction === -1 ? meta.value?.prev_cursor : meta.value?.next_cursor) ?? undefined
+  cursor.value = (direction === -1 ? meta.value?.prev_cursor : meta.value?.next_cursor) ?? undefined
 }
 
 function toggleTrash() {

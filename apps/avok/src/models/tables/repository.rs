@@ -1,6 +1,6 @@
 //! Queries and persistence for table schemas, live rows, trash and version history.
 
-use laravel::{Result, str::Uuid, time::civil::DateTime};
+use laravel::{Result, str::Uuid, time::civil::DateTime, validation::InvalidInput};
 use serde_json::Value;
 
 use super::{DataTable, DataTableColumn, DataTableRow, DataTableRowVersion, DataTableView};
@@ -116,7 +116,12 @@ pub(crate) async fn row(
     )
 }
 
-fn row_query(scope: &WorkspaceScope, table: Uuid, trashed: bool) -> ScopedQuery<DataTableRow> {
+/// All rows of one table in one trash state.
+pub(super) fn row_query(
+    scope: &WorkspaceScope,
+    table: Uuid,
+    trashed: bool,
+) -> ScopedQuery<DataTableRow> {
     let state = if trashed {
         DataTableRow::deleted_at.is_not_null()
     } else {
@@ -273,28 +278,6 @@ pub(crate) async fn view_page(
         DataTableView::created_on.expr(),
         DataTableView::id.expr(),
         false,
-        |row| (row.created_on, row.id),
-    )
-    .await
-}
-
-pub(crate) async fn row_page(
-    scope: &WorkspaceScope,
-    table: Uuid,
-    trashed: bool,
-    search: Option<&str>,
-    request: PageRequest<DateTime, Uuid>,
-) -> Result<Page<DataTableRow>> {
-    let mut query = row_query(scope, table, trashed);
-    if let Some(search) = search {
-        query = query.filter(DataTableRow::data.expr().contains(search));
-    }
-    page_by(
-        query,
-        request,
-        DataTableRow::created_on.expr(),
-        DataTableRow::id.expr(),
-        true,
         |row| (row.created_on, row.id),
     )
     .await
@@ -465,6 +448,27 @@ pub(crate) async fn insert_row(
     insert_row_at(scope, table, Uuid::new_v4(), data, creator, now).await
 }
 
+/// Refuse a NUL character. PostgreSQL stores it in JSON but cannot read any
+/// cell of such a row, so one row would break every filter and sort.
+fn check_readable(data: &Value) -> Result<()> {
+    fn holds_nul(value: &Value) -> bool {
+        match value {
+            Value::String(text) => text.contains('\0'),
+            Value::Array(items) => items.iter().any(holds_nul),
+            Value::Object(fields) => fields
+                .iter()
+                .any(|(key, value)| key.contains('\0') || holds_nul(value)),
+            _ => false,
+        }
+    }
+    if holds_nul(data) {
+        return Err(InvalidInput::new()
+            .with("data", "A cell cannot hold a NUL character.")
+            .into());
+    }
+    Ok(())
+}
+
 /// Insert a row under the ID allocated by a workspace-bound draft.
 pub(crate) async fn insert_row_at(
     scope: &WorkspaceScope,
@@ -474,6 +478,7 @@ pub(crate) async fn insert_row_at(
     creator: Option<&str>,
     now: DateTime,
 ) -> Result<DataTableRow> {
+    check_readable(&data)?;
     found(
         WorkspaceScope::create(
             scope,
@@ -497,6 +502,7 @@ pub(crate) async fn replace_cells(
     data: Value,
     now: DateTime,
 ) -> Result<DataTableRow> {
+    check_readable(&data)?;
     WorkspaceScope::update(
         scope,
         row.id,

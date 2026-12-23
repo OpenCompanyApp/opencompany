@@ -276,6 +276,7 @@ paths:
     patch:
       operationId: updateTableColumn
       summary: Update a table column
+      description: When the type changes, saved views lose the filters and sorts that no longer fit the column.
       tags: [Tables]
       parameters:
         - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
@@ -296,6 +297,7 @@ paths:
     delete:
       operationId: deleteTableColumn
       summary: Delete a table column
+      description: Saved views lose their filters and sorts on the column.
       tags: [Tables]
       parameters:
         - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
@@ -336,10 +338,19 @@ paths:
     get:
       operationId: listTableRows
       summary: List table rows
+      description: >-
+        Without a sort the newest rows come first. Rows with equal sorted cells
+        keep that order, and then follow their ID, so the order is always
+        complete. Empty cells come last in both directions. A cursor belongs to
+        the state, search, filter and sort it was made with. Use with others is
+        a validation error on `cursor`.
       tags: [Tables]
       parameters:
-        - {name: state, in: query, schema: {type: string, enum: [live, trashed], default: live}, description: Whether to list active records or trash.}
-        - {name: search, in: query, schema: {type: string, minLength: 1, maxLength: 255}, description: Case-insensitive literal search over serialized cell data.}
+        - {"$ref": "#/components/parameters/TableRowState"}
+        - {"$ref": "#/components/parameters/TableRowSearch"}
+        - {"$ref": "#/components/parameters/TableRowView"}
+        - {"$ref": "#/components/parameters/TableRowFilters"}
+        - {"$ref": "#/components/parameters/TableRowSorts"}
         - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
         - {"$ref": "../shared.yaml#/components/parameters/Limit"}
       responses:
@@ -481,6 +492,31 @@ paths:
         "403": {"$ref": "../shared.yaml#/components/responses/Error"}
         "404": {"$ref": "../shared.yaml#/components/responses/Error"}
         "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/rows/count:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: countTableRows
+      summary: Count table rows
+      description: Count every row that `listTableRows` returns for the same parameters.
+      tags: [Tables]
+      parameters:
+        - {"$ref": "#/components/parameters/TableRowState"}
+        - {"$ref": "#/components/parameters/TableRowSearch"}
+        - {"$ref": "#/components/parameters/TableRowView"}
+        - {"$ref": "#/components/parameters/TableRowFilters"}
+        - {"$ref": "#/components/parameters/TableRowSorts"}
+      responses:
+        "200":
+          description: Count table rows.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRowCount"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
         "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
         default: {"$ref": "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/tables/{table}/rows/bulk-create:
@@ -1245,6 +1281,23 @@ paths:
         default: {"$ref": "../shared.yaml#/components/responses/Error"}
 components:
   parameters:
+    TableRowState: {name: state, in: query, schema: {type: string, enum: [live, trashed], default: live}, description: Whether to list active records or trash.}
+    TableRowSearch: {name: search, in: query, schema: {type: string, minLength: 1, maxLength: 255}, description: Case-insensitive literal search over serialized cell data.}
+    TableRowView:
+      name: view
+      in: query
+      description: ID of a saved view of this table. Its filters and its sorts apply.
+      schema: {"$ref": "../shared.yaml#/components/schemas/Id"}
+    TableRowFilters:
+      name: filter
+      in: query
+      description: Filters as JSON. A row must pass all of them, and all filters of the view.
+      content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRowFilters"}}}
+    TableRowSorts:
+      name: sort
+      in: query
+      description: Sorted columns as JSON, the most important first. It replaces the sorts of the view.
+      content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRowSorts"}}}
     TableRowIfMatch:
       name: If-Match
       in: header
@@ -1308,6 +1361,99 @@ components:
         created_at: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
         updated_at: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
         deleted_at: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+    TableRowCount:
+      type: object
+      additionalProperties: false
+      required: [count]
+      properties:
+        count: {type: integer, minimum: 0}
+    TableRowFilters:
+      type: array
+      maxItems: 20
+      items: {"$ref": "#/components/schemas/TableRowFilter"}
+    TableRowFilter:
+      description: >-
+        One test of one column. An operator or a value that the column's type
+        does not support is a validation error. An empty cell has no value, null,
+        empty text or an empty list. The negative operators also match empty
+        cells. The other comparisons never do.
+      anyOf:
+        - {"$ref": "#/components/schemas/TableRowEmptyFilter"}
+        - {"$ref": "#/components/schemas/TableRowTextFilter"}
+        - {"$ref": "#/components/schemas/TableRowNumberFilter"}
+        - {"$ref": "#/components/schemas/TableRowDateFilter"}
+        - {"$ref": "#/components/schemas/TableRowCheckboxFilter"}
+        - {"$ref": "#/components/schemas/TableRowOptionFilter"}
+    TableRowEmptyFilter:
+      type: object
+      description: For every column type except checkbox.
+      additionalProperties: false
+      required: [column_id, operator]
+      properties:
+        column_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        operator: {type: string, enum: [is_empty, is_not_empty]}
+    TableRowTextFilter:
+      type: object
+      description: For text, url and email columns. It ignores case.
+      additionalProperties: false
+      required: [column_id, operator, value]
+      properties:
+        column_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        operator: {type: string, enum: [equals, not_equals, contains, not_contains]}
+        value: {type: string, minLength: 1, maxLength: 255}
+    TableRowNumberFilter:
+      type: object
+      description: For number columns. A cell that holds no number, or one of more than 75 characters, does not compare.
+      additionalProperties: false
+      required: [column_id, operator, value]
+      properties:
+        column_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        operator: {type: string, enum: [equals, not_equals, less_than, at_most, greater_than, at_least]}
+        value: {type: number}
+    TableRowDateFilter:
+      type: object
+      description: For date columns. It compares days. A cell that holds no ISO date does not compare.
+      additionalProperties: false
+      required: [column_id, operator, value]
+      properties:
+        column_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        operator: {type: string, enum: [equals, not_equals, less_than, at_most, greater_than, at_least]}
+        value: {type: string, format: date}
+    TableRowCheckboxFilter:
+      type: object
+      description: For checkbox columns. An empty cell is an unchecked box.
+      additionalProperties: false
+      required: [column_id, operator, value]
+      properties:
+        column_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        operator: {type: string, const: equals}
+        value: {type: boolean}
+    TableRowOptionFilter:
+      type: object
+      description: For select, user and multiselect columns. Only multiselect supports `all_of`. Options match exactly.
+      additionalProperties: false
+      required: [column_id, operator, value]
+      properties:
+        column_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        operator: {type: string, enum: [any_of, all_of, none_of]}
+        value: {type: array, minItems: 1, maxItems: 50, items: {type: string, minLength: 1, maxLength: 255}}
+    TableRowSorts:
+      type: array
+      maxItems: 3
+      items: {"$ref": "#/components/schemas/TableRowSort"}
+    TableRowSort:
+      type: object
+      description: >-
+        Order by one column, at most once each. Numbers and dates sort by value,
+        a checked box after an unchecked one, and other types by their first 75
+        characters without regard to case. A list sorts by its first option. A
+        number or date column sorts a cell it cannot read with the empty cells.
+        Attachments have no order.
+      additionalProperties: false
+      required: [column_id, direction]
+      properties:
+        column_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        direction: {type: string, enum: [asc, desc]}
     TableRowVersion:
       type: string
       format: uuid
@@ -1339,16 +1485,8 @@ components:
         name: {type: string, minLength: 1, maxLength: 255}
         type: {type: string, enum: [grid, kanban, gallery, calendar]}
         hidden_columns: {type: [array, "null"], items: {"$ref": "../shared.yaml#/components/schemas/Id"}, uniqueItems: true}
-        filters: {type: [array, "null"], items: {type: object, additionalProperties: true}}
-        sorts:
-          type: [array, "null"]
-          items:
-            type: object
-            additionalProperties: false
-            required: [column_id, direction]
-            properties:
-              column_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
-              direction: {type: string, enum: [asc, desc]}
+        filters: {anyOf: [{"$ref": "#/components/schemas/TableRowFilters"}, {type: "null"}]}
+        sorts: {anyOf: [{"$ref": "#/components/schemas/TableRowSorts"}, {type: "null"}]}
         config:
           type: [object, "null"]
           additionalProperties: false
@@ -1437,16 +1575,8 @@ components:
         name: {type: string, minLength: 1, maxLength: 255}
         type: {type: string, enum: [grid, kanban, gallery, calendar]}
         hidden_columns: {type: [array, "null"], items: {"$ref": "../shared.yaml#/components/schemas/Id"}, uniqueItems: true}
-        filters: {type: [array, "null"], items: {type: object, additionalProperties: true}}
-        sorts:
-          type: [array, "null"]
-          items:
-            type: object
-            additionalProperties: false
-            required: [column_id, direction]
-            properties:
-              column_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
-              direction: {type: string, enum: [asc, desc]}
+        filters: {anyOf: [{"$ref": "#/components/schemas/TableRowFilters"}, {type: "null"}]}
+        sorts: {anyOf: [{"$ref": "#/components/schemas/TableRowSorts"}, {type: "null"}]}
         config:
           type: [object, "null"]
           additionalProperties: false
@@ -1461,16 +1591,8 @@ components:
         name: {type: string, minLength: 1, maxLength: 255}
         type: {type: string, enum: [grid, kanban, gallery, calendar]}
         hidden_columns: {type: [array, "null"], items: {"$ref": "../shared.yaml#/components/schemas/Id"}, uniqueItems: true}
-        filters: {type: [array, "null"], items: {type: object, additionalProperties: true}}
-        sorts:
-          type: [array, "null"]
-          items:
-            type: object
-            additionalProperties: false
-            required: [column_id, direction]
-            properties:
-              column_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
-              direction: {type: string, enum: [asc, desc]}
+        filters: {anyOf: [{"$ref": "#/components/schemas/TableRowFilters"}, {type: "null"}]}
+        sorts: {anyOf: [{"$ref": "#/components/schemas/TableRowSorts"}, {type: "null"}]}
         config:
           type: [object, "null"]
           additionalProperties: false

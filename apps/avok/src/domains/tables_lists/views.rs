@@ -8,8 +8,10 @@ use crate::{
     domains::workspace_view::WorkspaceView,
     models::{
         lists::{ListItem, repository as lists},
-        tables::{DataTable, DataTableColumn, DataTableRow, repository as tables},
-        tables_lists_page::{Page, PageRequest},
+        tables::{
+            DataTable, DataTableColumn, DataTableRow, repository as tables, row_query::RowQuery,
+        },
+        tables_lists_page::{Page, PageRequest, decode_cursor},
         workspaces,
     },
 };
@@ -53,13 +55,12 @@ pub(crate) async fn row_page(
     limit: u32,
     cursor: Option<&str>,
 ) -> Result<Page<DataTableRow>> {
-    tables::row_page(
-        view.scope(),
-        table.id,
+    let cursor = cursor.map(decode_cursor).transpose()?;
+    RowQuery {
         trashed,
-        None,
-        PageRequest::parse(limit, cursor)?,
-    )
+        ..RowQuery::default()
+    }
+    .page(view.scope(), table.id, cursor, limit)
     .await
 }
 

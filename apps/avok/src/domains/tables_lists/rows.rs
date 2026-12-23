@@ -129,6 +129,23 @@ pub(crate) fn cells(data: &Value) -> Cells {
     }
 }
 
+/// Read stored view settings, whose keys are in camel case, as API fields.
+pub(crate) fn snake_keys(value: &Value) -> Cells {
+    cells(value)
+        .into_iter()
+        .map(|(key, value)| {
+            let mut snake = String::new();
+            for c in key.chars() {
+                if c.is_ascii_uppercase() {
+                    snake.push('_');
+                }
+                snake.push(c.to_ascii_lowercase());
+            }
+            (snake, value)
+        })
+        .collect()
+}
+
 pub(crate) async fn validate_cells(
     scope: &WorkspaceScope,
     table: Uuid,

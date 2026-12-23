@@ -168,8 +168,7 @@ import Checkbox from '@/components/shared/Checkbox.vue'
 import DropdownMenu from '@/components/shared/DropdownMenu.vue'
 import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
 import TableCell from './TableCell.vue'
-import type { DataTableColumn, DataTableRow } from '../types'
-import type { RowSort } from './sortRows'
+import type { DataTableColumn, DataTableRow, RowSort } from '../types'
 import type { CellEdit } from './useCellEdits'
 
 const props = defineProps<{
@@ -193,7 +192,7 @@ const selectedRows = ref(new Set<string>())
 
 // Sorting state
 const sort = defineModel<RowSort | null>('sort', { required: true })
-const sortColumn = computed(() => sort.value?.column)
+const sortColumn = computed(() => sort.value?.column_id)
 const sortDirection = computed(() => sort.value?.direction)
 
 // Delete confirmation state
@@ -222,22 +221,23 @@ const getColumnIcon = (type: string): string => {
 }
 
 const getColumnMenuItems = (column: DataTableColumn) => [
-  [
+  // Attachments have no order.
+  ...(column.type === 'attachment' ? [] : [[
     {
       label: 'Sort Ascending',
       icon: 'ph:sort-ascending',
       click: () => {
-        sort.value = { column: column.id, direction: 'asc' }
+        sort.value = { column_id: column.id, direction: 'asc' }
       },
     },
     {
       label: 'Sort Descending',
       icon: 'ph:sort-descending',
       click: () => {
-        sort.value = { column: column.id, direction: 'desc' }
+        sort.value = { column_id: column.id, direction: 'desc' }
       },
     },
-  ],
+  ]]),
   [
     {
       label: 'Edit Column',

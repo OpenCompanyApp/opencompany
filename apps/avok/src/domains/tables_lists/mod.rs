@@ -25,6 +25,7 @@ use crate::{
 pub mod items;
 pub(crate) mod list_settings;
 pub mod revert;
+pub(crate) mod row_rules;
 pub mod rows;
 pub(crate) mod schema;
 pub(crate) mod transfer;

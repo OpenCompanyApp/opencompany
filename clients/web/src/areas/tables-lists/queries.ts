@@ -5,7 +5,7 @@ import { requireData } from '@/api/client'
 import { workspaceKey } from '@/session/queries'
 import { useRuntime } from '@/session/runtime'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
-import type { Schema } from './types'
+import type { RowSort, Schema } from './types'
 
 export const tableKey = (workspace: string, ...segments: string[]) => [...workspaceKey(workspace), 'tables', ...segments]
 export const listKey = (workspace: string, ...segments: string[]) => [...workspaceKey(workspace), 'lists', ...segments]
@@ -80,26 +80,39 @@ export function useTableSchema(tableId: MaybeRefOrGetter<string>) {
   return { table, columns, views }
 }
 
-/** Use one server page for the grid. The selection and its bulk mutations are page-scoped. */
-export function useTableRows(tableId: MaybeRefOrGetter<string>, filters: MaybeRefOrGetter<{
-  cursor?: string
-  search?: string
+/** What the server applies to the rows of a table. */
+export interface RowSelection {
   state: 'live' | 'trashed'
-  all: boolean
-}>) {
+  search?: string
+  /** Applies the filters and sorts of this saved view. */
+  view?: string
+  /** Replaces the sorts of the view. */
+  sort?: RowSort[]
+}
+
+/** The API takes `sort` as JSON. */
+const rowQuery = ({ sort, ...query }: RowSelection) => ({ ...query, sort: sort && JSON.stringify(sort) })
+
+/** Use one server page for the grid. The selection and its bulk mutations are page-scoped. */
+export function useTableRows(
+  tableId: MaybeRefOrGetter<string>,
+  selection: MaybeRefOrGetter<RowSelection>,
+  pages: MaybeRefOrGetter<{ cursor?: string; all: boolean }>,
+) {
   const { api } = useRuntime()
   const { id } = useCurrentWorkspace()
-  return useQuery(computed(() => {
+  const rows = useQuery(computed(() => {
     const workspace = id.value ?? ''
     const table = toValue(tableId)
-    const { cursor, search, state, all } = toValue(filters)
+    const query = rowQuery(toValue(selection))
+    const { cursor, all } = toValue(pages)
     return {
       enabled: !!workspace && !!table,
-      queryKey: tableKey(workspace, table, 'rows', state, search ?? '', all ? 'all' : cursor ?? ''),
+      queryKey: tableKey(workspace, table, 'rows', JSON.stringify(query), all ? 'all' : cursor ?? ''),
       queryFn: async ({ signal }: { signal: AbortSignal }): Promise<CursorPage<Schema['TableRow']>> => {
         const load = async (after?: string) => requireData(await api.GET(
           '/workspaces/{workspace}/tables/{table}/rows', {
-            params: { path: { workspace, table }, query: { cursor: after, search, state, limit: all ? 100 : 50 } },
+            params: { path: { workspace, table }, query: { ...query, cursor: after, limit: all ? 100 : 50 } },
             signal,
           },
         ))
@@ -110,6 +123,23 @@ export function useTableRows(tableId: MaybeRefOrGetter<string>, filters: MaybeRe
       },
     }
   }))
+  const count = useQuery(computed(() => {
+    const workspace = id.value ?? ''
+    const table = toValue(tableId)
+    const query = rowQuery(toValue(selection))
+    const meta = rows.data.value?.meta
+    return {
+      // A single page already shows how many rows there are.
+      enabled: !!workspace && !!table && !!(meta?.next_cursor || meta?.prev_cursor),
+      queryKey: tableKey(workspace, table, 'rows', JSON.stringify(query), 'count'),
+      queryFn: async ({ signal }: { signal: AbortSignal }) => requireData(await api.GET(
+        '/workspaces/{workspace}/tables/{table}/rows/count', {
+          params: { path: { workspace, table }, query }, signal,
+        },
+      )),
+    }
+  }))
+  return { rows, count }
 }
 
 export function useLists(itemId: MaybeRefOrGetter<string | null>) {

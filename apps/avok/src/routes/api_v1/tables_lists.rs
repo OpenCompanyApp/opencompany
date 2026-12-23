@@ -34,6 +34,7 @@ pub(super) fn register(router: &mut Router) {
                 router.on(&[Method::DELETE], "/columns/{column}", tables::column_destroy);
                 router.get("/rows", tables::rows_index);
                 router.post("/rows", tables::row_store);
+                router.get("/rows/count", tables::rows_count);
                 router.post("/rows/bulk-create", tables::bulk_create);
                 router.post("/rows/bulk-trash", tables::bulk_trash);
                 router.get("/rows/{row}", tables::row_show);

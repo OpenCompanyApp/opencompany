@@ -7,6 +7,7 @@ export type DataTable = Schema['Table']
 export type DataTableColumn = Schema['TableColumn']
 export type DataTableRow = Schema['TableRow']
 export type DataTableView = Schema['TableView']
+export type RowSort = Schema['TableRowSort']
 export type DataTableViewType = DataTableView['type']
 export type DataTableViewConfig = NonNullable<DataTableView['config']>
 export type Priority = Schema['ListItem']['priority']
