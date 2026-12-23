@@ -10955,7 +10955,7 @@ paths:
         - Work
       security:
         - sessionCookie: []
-      description: Each recorded change is undone only when the affected value still matches the value the run left. Intervening edits are returned as conflicts.
+      description: Each recorded change is undone only when the affected value still matches the value the run left. Intervening edits are returned as conflicts. Only the person the run acted for, the owner and admins may undo a run. Others receive 403 forbidden.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
@@ -21265,6 +21265,7 @@ components:
         - finished_at
         - cancel_requested_at
         - heartbeat_at
+        - undoable_changes
       properties:
         id:
           $ref: '#/components/schemas/Id'
@@ -21314,6 +21315,10 @@ components:
           $ref: '#/components/schemas/NullableTimestamp'
         heartbeat_at:
           $ref: '#/components/schemas/NullableTimestamp'
+        undoable_changes:
+          description: Recorded changes of this run that are not undone yet. Zero when the caller may not undo the run.
+          type: integer
+          minimum: 0
     WorkTaskDetail:
       type: object
       additionalProperties: false
@@ -21832,6 +21837,8 @@ components:
               - subject_type
               - subject_id
               - operation
+              - title
+              - table_id
             properties:
               subject_type:
                 type: string
@@ -21844,6 +21851,16 @@ components:
                   - updated
                   - deleted
                   - restored
+              title:
+                description: Name of the document or list item, or of the table that holds the row. Null when the subject is gone or the caller cannot read it.
+                type:
+                  - string
+                  - 'null'
+              table_id:
+                description: Table that holds the row. Null for other subjects and when the table is gone.
+                anyOf:
+                  - $ref: '#/components/schemas/Id'
+                  - type: 'null'
     WorkActorPage:
       type: object
       additionalProperties: false

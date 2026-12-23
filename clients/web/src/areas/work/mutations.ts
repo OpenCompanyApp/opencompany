@@ -25,6 +25,26 @@ export function useTaskTransition() {
   })
 }
 
+/** An undo can touch any document, table or list, so refresh the whole workspace. */
+export function useUndoRun() {
+  const { api, queries } = useRuntime()
+  const { id } = useCurrentWorkspace()
+  return useMutation({
+    mutationFn: (run: string) => {
+      const workspace = id.value
+      if (!workspace) throw new Error('No workspace selected.')
+      return api.POST('/workspaces/{workspace}/agent-runs/{run}/revert', {
+        params: { path: { workspace, run }, header: intentHeaders() },
+      }).then(response => ({ workspace, ...requireData(response) }))
+    },
+    onSuccess: ({ workspace }) => {
+      // Show the result at once. The refreshed views follow.
+      void queries.invalidateQueries({ queryKey: workspaceKey(workspace) })
+      void queries.invalidateQueries({ queryKey: trashKey(workspace) })
+    },
+  })
+}
+
 export function useApprovalDecision() {
   const { api, queries } = useRuntime()
   const { id } = useCurrentWorkspace()

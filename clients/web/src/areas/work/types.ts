@@ -5,6 +5,8 @@ type Schemas = components['schemas']
 
 export type Task = Schemas['WorkTask']
 export type TaskStep = Schemas['WorkTaskStep']
+export type AgentRun = Schemas['WorkAgentRun']
+export type SkippedChange = Schemas['WorkRunReversion']['conflicts'][number]
 export type WorkActor = Schemas['WorkActor']
 export type Approval = Schemas['WorkApproval']
 export type Activity = Schemas['WorkActivity']

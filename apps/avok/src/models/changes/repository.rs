@@ -54,6 +54,15 @@ pub(crate) async fn pending(
         .await
 }
 
+/// Count the recorded changes of a run that nobody has undone yet.
+pub(crate) async fn pending_count(scope: &WorkspaceScope, run: Uuid) -> Result<u64> {
+    scope
+        .query::<ChangeRecord>()
+        .filter(ChangeRecord::run_id.eq(Some(run)) & ChangeRecord::reverted_at.is_null())
+        .count()
+        .await
+}
+
 pub(crate) async fn lock(scope: &WorkspaceScope, id: Uuid) -> Result<Option<ChangeRecord>> {
     scope.lock(id).await
 }

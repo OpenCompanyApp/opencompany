@@ -1,6 +1,6 @@
 //! Work views of durable runs and safely reversible agent changes.
 
-use super::WorkAccess;
+use super::{WorkAccess, timestamp};
 use crate::{
     domains::{
         chat::not_found,
@@ -8,13 +8,17 @@ use crate::{
         events::{Actor, ActorType, Causality, EventAudience, EventEnvelope, EventLog, EventRoute},
         tables_lists::{self, Editor},
     },
+    http::api_v1::{ErrorCode, problem},
     models::{
         changes::{ChangeRecord, repository as changes},
         docs,
         runtime::{self, AgentRun},
+        tables::repository as tables,
+        work::tasks::list_item,
     },
 };
 use laravel::{http::StatusCode, str::Uuid};
+use opencompany_authz::policy::{Capability, Role, has};
 use serde_json::{Value, json};
 
 /// Resolve a run through both its workspace and its governing conversation.
@@ -26,6 +30,46 @@ pub(crate) async fn visible(access: &WorkAccess<'_>, id: Uuid) -> laravel::Resul
     // Historical relationships can disagree; do not reveal a newer private task.
     super::tasks::visible(access, run.task_id).await?;
     Ok(run)
+}
+
+/// Resolve a run its caller may undo. Everyone who can see the run may read it,
+/// but only the human it acted for, the owner and admins may take its work back.
+pub(crate) async fn revertible(access: &WorkAccess<'_>, id: Uuid) -> laravel::Result<AgentRun> {
+    let run = visible(access, id).await?;
+    if may_revert(access, &run) {
+        return Ok(run);
+    }
+    Err(problem(
+        StatusCode::FORBIDDEN,
+        ErrorCode::Forbidden,
+        "Only the person this run acted for, the owner or an admin can undo it.",
+    ))
+}
+
+fn may_revert(access: &WorkAccess<'_>, run: &AgentRun) -> bool {
+    let role = access.workspace.role();
+    has(role, Capability::WorkspaceWrite)
+        && access.principal.require_scope("workspace.write").is_ok()
+        && (role.is_some_and(Role::is_admin)
+            || run.on_behalf_of_user_id.as_deref() == Some(access.principal.id()))
+}
+
+/// Public run status excludes lease state, journal and represented principal.
+/// The change count tells this caller whether there is anything to undo.
+pub(crate) async fn resource(access: &WorkAccess<'_>, run: &AgentRun) -> laravel::Result<Value> {
+    let undoable = if may_revert(access, run) {
+        changes::pending_count(access.scope(), run.id).await?
+    } else {
+        0
+    };
+    Ok(json!({
+        "id": run.id, "task_id": run.task_id, "agent_id": run.agent_id, "channel_id": run.channel_id,
+        "kind": run.kind, "status": run.status, "attempt_count": run.attempt_count, "max_attempts": run.max_attempts,
+        "created_at": timestamp(run.created_at), "updated_at": timestamp(run.updated_at),
+        "started_at": timestamp(run.started_at), "finished_at": timestamp(run.finished_at),
+        "cancel_requested_at": timestamp(run.cancel_requested_at), "heartbeat_at": timestamp(run.heartbeat_at),
+        "undoable_changes": undoable,
+    }))
 }
 
 /// Undo supported change records newest first under the same lock as content
@@ -45,11 +89,19 @@ async fn revert_locked(access: &WorkAccess<'_>, run: AgentRun) -> laravel::Resul
     tables_lists::revert::lock_run_tables(scope, run.id).await?;
     let list_table = tables_lists::revert::revert_records(&editor, run.id).await?;
     let mut reverted = list_table.reverted;
-    let mut conflicts = list_table
-        .conflicts
-        .into_iter()
-        .map(|conflict| json!(conflict))
-        .collect::<Vec<_>>();
+    let mut conflicts = Vec::new();
+    for left in list_table.conflicts {
+        conflicts.push(
+            conflict(
+                access,
+                &service,
+                left.subject_type,
+                &left.subject_id,
+                &left.operation,
+            )
+            .await?,
+        );
+    }
     let mut inverse_chain = run_changes::InverseChain::default();
     for candidate in changes::pending(
         scope,
@@ -95,9 +147,16 @@ async fn revert_locked(access: &WorkAccess<'_>, run: AgentRun) -> laravel::Resul
             change.operation.as_str(),
             "created" | "updated" | "deleted" | "restored"
         ) {
-            conflicts.push(json!({
-                "subject_type": subject, "subject_id": change.subject_id, "operation": change.operation,
-            }));
+            conflicts.push(
+                conflict(
+                    access,
+                    &service,
+                    subject,
+                    &change.subject_id,
+                    &change.operation,
+                )
+                .await?,
+            );
         }
     }
     let audience = match run.channel_id.as_deref() {
@@ -126,6 +185,63 @@ async fn revert_locked(access: &WorkAccess<'_>, run: AgentRun) -> laravel::Resul
     event.public_payload = event.payload.clone();
     log.append_current(scope, event).await?;
     Ok(json!({"reverted":reverted,"conflicts":conflicts}))
+}
+
+/// Name a change that stays in place, so a person can find it. The name is null
+/// when the subject is gone or the caller may not read it.
+async fn conflict(
+    access: &WorkAccess<'_>,
+    service: &Documents,
+    subject: &str,
+    id: &str,
+    operation: &str,
+) -> laravel::Result<Value> {
+    let scope = access.scope();
+    let mut table = None;
+    let title = match subject {
+        "Document" => readable(Box::pin(service.read(id)).await)?.map(|row| row.title),
+        "ListItem" => match list_item(scope, id).await? {
+            Some(item) => readable(access.require_visible(item.channel_id.as_deref()).await)?
+                .map(|()| item.title),
+            None => None,
+        },
+        "DataTableRow" => {
+            let row = match Uuid::parse_str(id) {
+                Ok(id) => tables::revert_target(scope, id).await?,
+                Err(_) => None,
+            };
+            match row {
+                Some(row) => {
+                    readable(tables::live_table(scope, row.table_id).await)?.map(|found| {
+                        table = Some(found.id);
+                        found.name
+                    })
+                }
+                None => None,
+            }
+        }
+        _ => None,
+    };
+    Ok(json!({
+        "subject_type": subject, "subject_id": id, "operation": operation,
+        "title": title, "table_id": table,
+    }))
+}
+
+/// Treat a missing or forbidden subject as unnamed and keep other failures.
+fn readable<T>(result: laravel::Result<T>) -> laravel::Result<Option<T>> {
+    match result {
+        Ok(value) => Ok(Some(value)),
+        Err(error)
+            if matches!(
+                error.status(),
+                StatusCode::NOT_FOUND | StatusCode::FORBIDDEN
+            ) =>
+        {
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
 }
 
 async fn undo_for_subject(

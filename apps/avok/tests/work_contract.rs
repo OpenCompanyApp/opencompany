@@ -730,6 +730,7 @@ async fn runtime_views_and_reports_use_durable_records(app: Application) {
     let shown = acting(app.get(&path), actor).await;
     assert_work(&shown, "get", "/agent-runs/{run}", 200);
     assert_eq!(shown.json()["task_id"], task.to_string());
+    assert_eq!(shown.json()["undoable_changes"], 0);
     let details = acting(app.get(format!("{base}/tasks/{task}")), actor).await;
     assert_eq!(details.json()["run"]["id"], run.to_string());
     acting(
@@ -767,12 +768,22 @@ async fn runtime_views_and_reports_use_durable_records(app: Application) {
                  CAST({before} AS JSON), CAST({after} AS JSON))"
         ).insert().await.unwrap();
     }
+    let shown = acting(app.get(&path), actor).await;
+    assert_eq!(shown.json()["undoable_changes"], 2);
     let undo = acting(app.post(format!("{path}/revert")), actor)
         .header("Idempotency-Key", "undo-changes")
         .await;
     assert_work(&undo, "post", "/agent-runs/{run}/revert", 200);
     assert_eq!(undo.json()["reverted"], 1);
-    assert_eq!(undo.json()["conflicts"][0]["subject_id"], "human-edited");
+    assert_eq!(
+        undo.json()["conflicts"],
+        json!([{
+            "subject_type": "Document", "subject_id": "human-edited", "operation": "updated",
+            "title": "Human title", "table_id": null,
+        }])
+    );
+    let details = acting(app.get(format!("{base}/tasks/{task}")), actor).await;
+    assert_eq!(details.json()["run"]["undoable_changes"], 1);
 
     let people = acting(app.get(format!("{base}/work-participants")), actor).await;
     assert_work(&people, "get", "/work-participants", 200);
@@ -789,6 +800,94 @@ async fn runtime_views_and_reports_use_durable_records(app: Application) {
     )
     .await
     .assert_status(422);
+}
+
+#[laravel::test]
+async fn only_the_represented_person_and_admins_may_undo_a_run(app: Application) {
+    // Every member can see this run. The change count and the command must
+    // agree on who may undo it, and a skipped row must name its table.
+    let workspace = Uuid::new_v4();
+    for (actor, role) in [
+        ("undo-requester", "member"),
+        ("undo-colleague", "member"),
+        ("undo-approver", "approver"),
+        ("undo-viewer", "viewer"),
+        ("undo-admin", "admin"),
+    ] {
+        identity::actor_in_workspace(actor, workspace, role)
+            .await
+            .unwrap();
+    }
+    let task = Uuid::new_v4();
+    let run = Uuid::new_v4();
+    laravel::db::query!(
+        "INSERT INTO tasks (id, workspace_id, title, requester_id, created_at)
+         VALUES ({task}, {workspace}, 'Tidy the leads', 'undo-requester', CURRENT_TIMESTAMP)"
+    )
+    .insert()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO agent_runs (id, workspace_id, task_id, kind, status, on_behalf_of_user_id, created_at)
+         VALUES ({run}, {workspace}, {task}, 'assigned_task', 'completed', 'undo-requester', CURRENT_TIMESTAMP)"
+    )
+    .insert()
+    .await
+    .unwrap();
+    let table = Uuid::new_v4();
+    let row = Uuid::new_v4();
+    laravel::db::query!(
+        "INSERT INTO data_tables (id, workspace_id, name) VALUES ({table}, {workspace}, 'Leads')"
+    )
+    .insert()
+    .await
+    .unwrap();
+    let cells = json!({"name":"Human"}).to_string();
+    laravel::db::query!(
+        "INSERT INTO data_table_rows (id, table_id, data) VALUES ({row}, {table}, CAST({cells} AS JSON))"
+    )
+    .insert()
+    .await
+    .unwrap();
+    let change = Uuid::new_v4();
+    let subject = r"App\Models\DataTableRow";
+    let subject_id = row.to_string();
+    let before = json!({"data":{"name":"Original"}}).to_string();
+    let after = json!({"data":{"name":"Agent"}}).to_string();
+    laravel::db::query!(
+        "INSERT INTO change_records (id, workspace_id, run_id, subject_type, subject_id, operation, before, after)
+         VALUES ({change}, {workspace}, {run}, {subject}, {subject_id}, 'updated',
+             CAST({before} AS JSON), CAST({after} AS JSON))"
+    )
+    .insert()
+    .await
+    .unwrap();
+
+    let path = format!("/api/v1/workspaces/{workspace}/agent-runs/{run}");
+    for (actor, changes, status) in [
+        ("undo-colleague", 0, 403),
+        ("undo-approver", 0, 403),
+        ("undo-viewer", 0, 403),
+        ("undo-requester", 1, 200),
+        ("undo-admin", 1, 200),
+    ] {
+        let shown = acting(app.get(&path), actor).await;
+        assert_work(&shown, "get", "/agent-runs/{run}", 200);
+        assert_eq!(shown.json()["undoable_changes"], changes, "{actor}");
+        let undo = acting(app.post(format!("{path}/revert")), actor)
+            .header("Idempotency-Key", "undo")
+            .await;
+        assert_work(&undo, "post", "/agent-runs/{run}/revert", status);
+        if status == 200 {
+            assert_eq!(
+                undo.json(),
+                json!({"reverted": 0, "conflicts": [{
+                    "subject_type": "DataTableRow", "subject_id": subject_id, "operation": "updated",
+                    "title": "Leads", "table_id": table,
+                }]})
+            );
+        }
+    }
 }
 
 const DECIDE_PATH: &str = "/workspaces/{workspace}/approvals/{approval}/decide";
