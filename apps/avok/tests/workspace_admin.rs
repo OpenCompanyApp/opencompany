@@ -152,6 +152,70 @@ fn concrete(path: &str, workspace: &str, target: &str) -> String {
         .replace("{disk}", target)
 }
 
+/// A preset only changes defaults. What someone allowed, denied or revoked by
+/// hand stays as it was, whichever way the workspace switches.
+#[laravel::test]
+async fn every_preset_switch_keeps_explicit_grants(app: Application) {
+    let api = Browser::owner(app).await;
+    let workspace = Uuid::parse_str(&api.workspace).unwrap();
+    laravel::db::query!(
+        "INSERT INTO users (id, name, type, status, workspace_id)
+         VALUES ('scribe', 'Scribe', 'agent', 'idle', {workspace})"
+    )
+    .insert()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO agent_permissions (id, agent_id, scope_type, scope_key, permission, requires_approval)
+         VALUES ('allowed', 'scribe', 'tool', 'web_search', 'allow', false),
+                ('asks', 'scribe', 'tool', 'update_document', 'allow', true),
+                ('denied', 'scribe', 'tool', 'send_message', 'deny', false)"
+    )
+    .insert()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO policy_grants (id, workspace_id, agent_id, tool_slug, scope, created_at, expires_at, revoked_at)
+         VALUES (gen_random_uuid(), {workspace}, 'scribe', 'web_search', 'always', now(), NULL, NULL),
+                (gen_random_uuid(), {workspace}, 'scribe', 'update_document', 'always', now(), now() + interval '1 day', NULL),
+                (gen_random_uuid(), {workspace}, 'scribe', 'send_message', 'always', now(), NULL, now())"
+    )
+    .insert()
+    .await
+    .unwrap();
+    let explicit = async || {
+        laravel::db::query!(
+            "SELECT concat(
+                (SELECT json_agg(p ORDER BY p.id) FROM agent_permissions p WHERE p.agent_id = 'scribe'),
+                (SELECT json_agg(g ORDER BY g.id) FROM policy_grants g WHERE g.workspace_id = {workspace}))"
+        )
+        .scalar::<String>()
+        .await
+        .unwrap()
+        .unwrap()
+    };
+    let before = explicit().await;
+
+    // This path takes each of the six directions once.
+    let settings = "/settings/workspace";
+    for preset in [
+        "personal", "team", "company", "personal", "company", "team", "personal",
+    ] {
+        let saved = api
+            .call(
+                "patch",
+                settings,
+                settings,
+                200,
+                json!({"governance_preset":preset}),
+                "",
+            )
+            .await;
+        assert_eq!(saved["preset"], preset);
+        assert_eq!(explicit().await, before, "{preset}");
+    }
+}
+
 #[laravel::test]
 async fn roster_invitation_preset_and_audit_follow_the_workspace_contract(app: Application) {
     let api = Browser::owner(app).await;
