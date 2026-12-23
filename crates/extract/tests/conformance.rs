@@ -9,17 +9,12 @@
 //! in how text is rendered (bump `EXTRACTOR_VERSION` first, so cached projections are
 //! recomputed), then read the diff before committing it.
 
-use opencompany_extract::{
-    DocumentError, DocumentKind, ExtractError, Extraction, Extractor, cache_key,
-};
+use opencompany_extract::{DocumentError, DocumentKind, ExtractError, Extraction, Extractor, cache_key};
 use opencompany_sandbox::{Limits, Worker};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-const FIXTURES: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../tests/conformance/extract"
-);
+const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/conformance/extract");
 const WORKER: &str = env!("CARGO_BIN_EXE_oc-extract-worker");
 
 /// What a recorded file holds.
@@ -41,10 +36,9 @@ fn documents() -> Vec<PathBuf> {
 }
 
 fn expected_path(document: &Path) -> PathBuf {
-    Path::new(FIXTURES).join("expected").join(format!(
-        "{}.json",
-        document.file_name().unwrap().to_string_lossy()
-    ))
+    Path::new(FIXTURES)
+        .join("expected")
+        .join(format!("{}.json", document.file_name().unwrap().to_string_lossy()))
 }
 
 fn extract(path: &Path) -> Result<Extraction, ExtractError> {
@@ -66,11 +60,7 @@ fn pretty(expected: &Expected) -> String {
 fn documents_match_their_recorded_projections() {
     let record = std::env::var_os("OC_RECORD_EXPECTED").is_some();
     let documents = documents();
-    assert!(
-        documents.len() >= 15,
-        "fixtures are missing: found {}",
-        documents.len()
-    );
+    assert!(documents.len() >= 15, "fixtures are missing: found {}", documents.len());
     for document in &documents {
         let name = document.file_name().unwrap().to_string_lossy();
         let actual = extract(document);
@@ -82,17 +72,11 @@ fn documents_match_their_recorded_projections() {
                 "{name}"
             );
             assert_ne!(extraction.kind, DocumentKind::Auto, "{name}");
-            assert_eq!(
-                extraction.content_hash.len(),
-                64,
-                "{name}: content hash is hex SHA-256"
-            );
+            assert_eq!(extraction.content_hash.len(), 64, "{name}: content hash is hex SHA-256");
         }
         let actual = match &actual {
             Ok(extraction) => Expected::Ok(extraction.clone()),
-            Err(ExtractError::Document(error)) => Expected::Error {
-                error: error.clone(),
-            },
+            Err(ExtractError::Document(error)) => Expected::Error { error: error.clone() },
             Err(other) => panic!("{name}: a sandbox failure, not a document result: {other}"),
         };
         if record {
@@ -125,9 +109,6 @@ fn every_recorded_projection_belongs_to_a_document() {
         .map(|path| path.file_name().unwrap().to_string_lossy().into_owned())
         .collect();
     for name in expected {
-        assert!(
-            documents.contains(&name),
-            "expected/{name}.json has no document"
-        );
+        assert!(documents.contains(&name), "expected/{name}.json has no document");
     }
 }

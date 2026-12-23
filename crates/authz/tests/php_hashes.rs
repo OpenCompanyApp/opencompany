@@ -45,23 +45,14 @@ fn matches_php_hash_chain() -> Result<(), Box<dyn std::error::Error>> {
         let mut entry = sample.entry;
         let redacted = ledger::redact_details(&entry.details);
         assert_eq!(redacted, sample.redacted_details);
-        assert_eq!(
-            ledger::entry_hash(&entry, previous.as_deref())?,
-            sample.hash
-        );
+        assert_eq!(ledger::entry_hash(&entry, previous.as_deref())?, sample.hash);
 
         // Verification must hash stored details as-is, so tampering with a
         // redacted field is detectable and long strings aren't truncated twice.
         entry.details = redacted;
-        assert_eq!(
-            ledger::stored_entry_hash(&entry, previous.as_deref())?,
-            sample.hash
-        );
+        assert_eq!(ledger::stored_entry_hash(&entry, previous.as_deref())?, sample.hash);
         entry.details = Value::Null;
-        assert_ne!(
-            ledger::stored_entry_hash(&entry, previous.as_deref())?,
-            sample.hash
-        );
+        assert_ne!(ledger::stored_entry_hash(&entry, previous.as_deref())?, sample.hash);
         previous = Some(sample.hash);
     }
     Ok(())

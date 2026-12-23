@@ -40,15 +40,9 @@ pub(crate) async fn index(
         &request,
         rows::list(workspace.scope()).await?,
         |row| (row.name.clone(), row.id.clone()),
-        |(name, id)| {
-            name.chars().count() <= 255 && !name.contains('\0') && Uuid::parse_str(id).is_ok()
-        },
+        |(name, id)| name.chars().count() <= 255 && !name.contains('\0') && Uuid::parse_str(id).is_ok(),
     )?;
-    let data = result
-        .data
-        .iter()
-        .map(mcp::resource)
-        .collect::<laravel::Result<_>>()?;
+    let data = result.data.iter().map(mcp::resource).collect::<laravel::Result<_>>()?;
     Ok(Json(CursorPage {
         data,
         meta: result.meta,
@@ -155,14 +149,7 @@ pub(crate) async fn approvals(
     authorize(&workspace, &principal, "settings.update")?;
     let pins = parse(input(&request, false)?)?;
     Ok(Json(
-        mcp::save_approvals(
-            workspace.scope(),
-            &target.server,
-            principal.id(),
-            &events,
-            pins,
-        )
-        .await?,
+        mcp::save_approvals(workspace.scope(), &target.server, principal.id(), &events, pins).await?,
     ))
 }
 
@@ -177,9 +164,7 @@ pub(crate) async fn oauth_start(
 ) -> laravel::Result<Response> {
     authorize(&workspace, &principal, "settings.update")?;
     let browser = oauth_browser(&principal, &request)?;
-    let url = service
-        .oauth_start(workspace.scope(), &target.server, browser)
-        .await?;
+    let url = service.oauth_start(workspace.scope(), &target.server, browser).await?;
     Ok(super::created_secret(json!({"authorization_url":url})))
 }
 
@@ -197,8 +182,7 @@ pub(crate) async fn oauth_callback(
         .query()
         .filter(|query| query.len() <= 8192)
         .ok_or_else(not_found)?;
-    let mut states =
-        url::form_urlencoded::parse(query.as_bytes()).filter(|(name, _)| name == "state");
+    let mut states = url::form_urlencoded::parse(query.as_bytes()).filter(|(name, _)| name == "state");
     let (_, state) = states
         .next()
         .filter(|(_, state)| !state.is_empty() && state.len() <= 256)
@@ -207,10 +191,9 @@ pub(crate) async fn oauth_callback(
         return Err(not_found());
     }
     let digest = mcp::oauth_digest(&state);
-    let (id, server) =
-        global_tables::mcp_callback_target(&digest, &browser.session, &browser.actor)
-            .await?
-            .ok_or_else(not_found)?;
+    let (id, server) = global_tables::mcp_callback_target(&digest, &browser.session, &browser.actor)
+        .await?
+        .ok_or_else(not_found)?;
     let workspace = AuthorizedWorkspace::read(&principal, id).await?;
     authorize(&workspace, &principal, "settings.update")?;
     service

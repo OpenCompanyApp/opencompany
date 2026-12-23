@@ -153,12 +153,9 @@ impl Pricing {
         // rounding tie a total lands on, for example 3 tokens at $0.075.
         let input_cost = uncached as f64 * input / 1_000_000.0;
         let output_cost = usage.output as f64 * output / 1_000_000.0;
-        let cache_read_cost = usage.cache_read as f64
-            * self.cache_read_usd_per_million.unwrap_or(input)
-            / 1_000_000.0;
-        let cache_write_cost = usage.cache_write as f64
-            * self.cache_write_usd_per_million.unwrap_or(input)
-            / 1_000_000.0;
+        let cache_read_cost = usage.cache_read as f64 * self.cache_read_usd_per_million.unwrap_or(input) / 1_000_000.0;
+        let cache_write_cost =
+            usage.cache_write as f64 * self.cache_write_usd_per_million.unwrap_or(input) / 1_000_000.0;
         Some(php_round(
             ((input_cost + output_cost) + cache_read_cost) + cache_write_cost,
         ))
@@ -185,11 +182,7 @@ fn php_round(value: f64) -> f64 {
         return value;
     }
     let half = (integral + 0.5) / EXPONENT;
-    let rounded = if value >= half {
-        integral + 1.0
-    } else {
-        integral
-    };
+    let rounded = if value >= half { integral + 1.0 } else { integral };
     rounded / EXPONENT
 }
 
@@ -212,12 +205,8 @@ impl Catalog {
     pub fn provider(&self, name: &str) -> Option<&ProviderInfo> {
         let name = name.trim().to_ascii_lowercase();
         self.0.get(&name).or_else(|| {
-            self.providers().find(|provider| {
-                provider
-                    .aliases
-                    .iter()
-                    .any(|alias| alias.eq_ignore_ascii_case(&name))
-            })
+            self.providers()
+                .find(|provider| provider.aliases.iter().any(|alias| alias.eq_ignore_ascii_case(&name)))
         })
     }
 
@@ -239,11 +228,7 @@ impl Catalog {
     }
 
     /// Resolve a provider and apply alias-scoped model upgrades before lookup.
-    pub fn resolve<'a>(
-        &'a self,
-        provider: &str,
-        model: &str,
-    ) -> Option<(&'a ProviderInfo, String, ModelInfo)> {
+    pub fn resolve<'a>(&'a self, provider: &str, model: &str) -> Option<(&'a ProviderInfo, String, ModelInfo)> {
         let info = self.provider(provider)?;
         let model = info.replacement_for_alias(provider, model).unwrap_or(model);
         Some((info, model.to_owned(), info.model(model)))
@@ -256,28 +241,22 @@ impl ProviderInfo {
         self.alias_model_replacements
             .get(&alias.trim().to_ascii_lowercase())?
             .iter()
-            .find_map(|(prefix, replacement)| {
-                model.starts_with(prefix).then_some(replacement.as_str())
-            })
+            .find_map(|(prefix, replacement)| model.starts_with(prefix).then_some(replacement.as_str()))
     }
 
     /// Resolve model metadata. An unlisted model inherits this provider's defaults.
     pub fn model(&self, model: &str) -> ModelInfo {
-        let mut info = self
-            .models
-            .get(model)
-            .cloned()
-            .unwrap_or_else(|| ModelInfo {
-                label: String::new(),
-                context_window: self.default_context_window,
-                max_output_tokens: self.default_max_output_tokens,
-                pricing: self.default_pricing.clone(),
-                supports_tools: self.supports_tools_by_default,
-                supports_streaming: self.supports_streaming_by_default,
-                supports_prompt_cache: self.supports_prompt_cache_by_default,
-                supports_reasoning: false,
-                status: "unknown".into(),
-            });
+        let mut info = self.models.get(model).cloned().unwrap_or_else(|| ModelInfo {
+            label: String::new(),
+            context_window: self.default_context_window,
+            max_output_tokens: self.default_max_output_tokens,
+            pricing: self.default_pricing.clone(),
+            supports_tools: self.supports_tools_by_default,
+            supports_streaming: self.supports_streaming_by_default,
+            supports_prompt_cache: self.supports_prompt_cache_by_default,
+            supports_reasoning: false,
+            status: "unknown".into(),
+        });
         if info.label.is_empty() {
             info.label = model_label(model);
         }

@@ -7,8 +7,7 @@ pub(crate) mod ruby;
 pub(crate) mod schedule;
 
 pub(crate) use definitions::{
-    Change, TrashAction, editable, finish_purge, locked, mutate_trash, purge_expired, purge_root,
-    save,
+    Change, TrashAction, editable, finish_purge, locked, mutate_trash, purge_expired, purge_root, save,
 };
 pub(crate) use execution::{dispatch, tick};
 
@@ -33,11 +32,7 @@ pub(crate) fn invalid(field: &str, message: impl Into<String>) -> laravel::Error
 }
 
 /// Resolve a definition in the selected workspace and lifecycle state.
-pub(crate) async fn definition(
-    scope: &WorkspaceScope,
-    id: &str,
-    trashed: bool,
-) -> laravel::Result<Routine> {
+pub(crate) async fn definition(scope: &WorkspaceScope, id: &str, trashed: bool) -> laravel::Result<Routine> {
     routines::definition(scope, id, false)
         .await?
         .filter(|row| row.deleted_at.is_some() == trashed)
@@ -45,10 +40,7 @@ pub(crate) async fn definition(
 }
 
 /// Resolve all selections before applying any changes or preparing dispatches.
-pub(crate) async fn selection(
-    scope: &WorkspaceScope,
-    ids: &[String],
-) -> laravel::Result<Vec<Routine>> {
+pub(crate) async fn selection(scope: &WorkspaceScope, ids: &[String]) -> laravel::Result<Vec<Routine>> {
     let mut rows = Vec::with_capacity(ids.len());
     for id in ids {
         rows.push(definition(scope, id, false).await?);
@@ -66,12 +58,7 @@ pub(crate) async fn inventory(
     routines::vfs_page(view.scope(), prefix, limit, cursor).await
 }
 
-async fn event(
-    scope: &WorkspaceScope,
-    kind: &str,
-    actor: Option<&str>,
-    routine: &str,
-) -> laravel::Result<()> {
+async fn event(scope: &WorkspaceScope, kind: &str, actor: Option<&str>, routine: &str) -> laravel::Result<()> {
     let id = Uuid::new_v4();
     let mut event = EventEnvelope::new(
         kind.parse()?,

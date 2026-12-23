@@ -8,8 +8,8 @@ mod settings;
 pub(crate) use grants::{grant, grants, issue_grant, revoke_grant};
 pub(crate) use ledger::{ledger, verify};
 pub(crate) use membership::{
-    invitations, issue_invitation, member, members, profile, remove_member, revoke_invitation,
-    update_member, update_profile,
+    invitations, issue_invitation, member, members, profile, remove_member, revoke_invitation, update_member,
+    update_profile,
 };
 pub(crate) use settings::{command, diagnostics, disk_configuration, settings, update_settings};
 
@@ -48,9 +48,7 @@ fn cursor(request: &Request) -> Result<(CursorQuery, Map<String, Value>)> {
         cursor: None,
     };
     let mut filters = Map::new();
-    for (name, value) in
-        url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
-    {
+    for (name, value) in url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes()) {
         match name.as_ref() {
             "cursor" => options.cursor = Some(value.into_owned()),
             "limit" => {
@@ -81,11 +79,7 @@ fn paged<T: Serialize, M>(page: Page<M>, data: Vec<T>) -> Json<CursorPage<T>> {
 }
 
 /// Check an action on the workspace itself.
-async fn authorize(
-    workspace: &AuthorizedWorkspace,
-    principal: &Principal,
-    action: &str,
-) -> Result<()> {
+async fn authorize(workspace: &AuthorizedWorkspace, principal: &Principal, action: &str) -> Result<()> {
     admin::authorize(workspace, principal, action, workspace.facts()).await
 }
 

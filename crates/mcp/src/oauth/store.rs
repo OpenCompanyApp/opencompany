@@ -30,13 +30,10 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use oauth2::basic::BasicTokenType;
-use oauth2::{
-    AccessToken, CsrfToken, PkceCodeVerifier, RefreshToken, Scope, StandardTokenResponse,
-    TokenResponse,
-};
+use oauth2::{AccessToken, CsrfToken, PkceCodeVerifier, RefreshToken, Scope, StandardTokenResponse, TokenResponse};
 use rmcp::transport::auth::{
-    AuthError, CredentialRefreshGuard, CredentialStore, StateStore, StoredAuthorizationState,
-    StoredCredentials, VendorExtraTokenFields,
+    AuthError, CredentialRefreshGuard, CredentialStore, StateStore, StoredAuthorizationState, StoredCredentials,
+    VendorExtraTokenFields,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -89,18 +86,9 @@ impl std::fmt::Debug for StoredToken {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("StoredToken")
             .field("client_id", &self.client_id)
-            .field(
-                "client_secret",
-                &self.client_secret.as_ref().map(|_| "<redacted>"),
-            )
-            .field(
-                "access_token",
-                &self.access_token.as_ref().map(|_| "<redacted>"),
-            )
-            .field(
-                "refresh_token",
-                &self.refresh_token.as_ref().map(|_| "<redacted>"),
-            )
+            .field("client_secret", &self.client_secret.as_ref().map(|_| "<redacted>"))
+            .field("access_token", &self.access_token.as_ref().map(|_| "<redacted>"))
+            .field("refresh_token", &self.refresh_token.as_ref().map(|_| "<redacted>"))
             .field("expires_in", &self.expires_in)
             .field("received_at", &self.received_at)
             .field("scopes", &self.scopes)
@@ -141,11 +129,8 @@ impl StoredToken {
             Some(access_token) => {
                 let mut extra = VendorExtraTokenFields::default();
                 extra.0 = self.extra.clone().into_iter().collect();
-                let mut response = StandardTokenResponse::new(
-                    AccessToken::new(access_token.clone()),
-                    BasicTokenType::Bearer,
-                    extra,
-                );
+                let mut response =
+                    StandardTokenResponse::new(AccessToken::new(access_token.clone()), BasicTokenType::Bearer, extra);
                 response.set_refresh_token(self.refresh_token.clone().map(RefreshToken::new));
                 // `oauth2` keeps whole seconds.
                 response.set_expires_in(self.expires_in.map(Duration::from_secs).as_ref());
@@ -407,10 +392,7 @@ impl InMemoryAuthorizationStateStore {
 #[async_trait]
 impl AuthorizationStateStore for InMemoryAuthorizationStateStore {
     async fn save(&self, state: &str, pending: &PendingAuthorization) -> Result<(), Error> {
-        self.pending
-            .lock()
-            .await
-            .insert(state.to_owned(), pending.clone());
+        self.pending.lock().await.insert(state.to_owned(), pending.clone());
         Ok(())
     }
 
@@ -439,11 +421,7 @@ pub(crate) struct CredentialStoreAdapter {
 }
 
 impl CredentialStoreAdapter {
-    pub(crate) fn new(
-        store: Arc<dyn TokenStore>,
-        server: &Url,
-        client_secret: Option<&str>,
-    ) -> Self {
+    pub(crate) fn new(store: Arc<dyn TokenStore>, server: &Url, client_secret: Option<&str>) -> Self {
         Self {
             store,
             server: server.clone(),
@@ -455,11 +433,7 @@ impl CredentialStoreAdapter {
 #[async_trait]
 impl CredentialStore for CredentialStoreAdapter {
     async fn load(&self) -> Result<Option<StoredCredentials>, AuthError> {
-        let token = self
-            .store
-            .load(&self.server)
-            .await
-            .map_err(|_| store_failed())?;
+        let token = self.store.load(&self.server).await.map_err(|_| store_failed())?;
         token
             .map(|token| token.to_credentials())
             .transpose()
@@ -481,24 +455,15 @@ impl CredentialStore for CredentialStoreAdapter {
                 .map_err(|_| store_failed())?
                 .and_then(|existing| existing.client_secret),
         };
-        self.store
-            .save(&self.server, &token)
-            .await
-            .map_err(|_| store_failed())
+        self.store.save(&self.server, &token).await.map_err(|_| store_failed())
     }
 
     async fn clear(&self) -> Result<(), AuthError> {
-        self.store
-            .clear(&self.server)
-            .await
-            .map_err(|_| store_failed())
+        self.store.clear(&self.server).await.map_err(|_| store_failed())
     }
 
     async fn acquire_refresh_guard(&self) -> Result<Option<CredentialRefreshGuard>, AuthError> {
-        self.store
-            .refresh_guard(&self.server)
-            .await
-            .map_err(|_| store_failed())
+        self.store.refresh_guard(&self.server).await.map_err(|_| store_failed())
     }
 }
 
@@ -562,10 +527,7 @@ impl StateStoreAdapter {
     }
 
     /// An adapter for finishing the authorization `pending`.
-    pub(crate) fn replaying(
-        store: Arc<dyn AuthorizationStateStore>,
-        pending: PendingAuthorization,
-    ) -> Self {
+    pub(crate) fn replaying(store: Arc<dyn AuthorizationStateStore>, pending: PendingAuthorization) -> Self {
         Self {
             store,
             recording: None,
@@ -576,11 +538,7 @@ impl StateStoreAdapter {
 
 #[async_trait]
 impl StateStore for StateStoreAdapter {
-    async fn save(
-        &self,
-        csrf_token: &str,
-        state: StoredAuthorizationState,
-    ) -> Result<(), AuthError> {
+    async fn save(&self, csrf_token: &str, state: StoredAuthorizationState) -> Result<(), AuthError> {
         let Some(context) = &self.recording else {
             return Err(store_failed());
         };
@@ -614,10 +572,7 @@ impl StateStore for StateStoreAdapter {
     }
 
     async fn delete(&self, csrf_token: &str) -> Result<(), AuthError> {
-        self.store
-            .delete(csrf_token)
-            .await
-            .map_err(|_| store_failed())
+        self.store.delete(csrf_token).await.map_err(|_| store_failed())
     }
 }
 
@@ -655,10 +610,7 @@ mod tests {
         assert_eq!(token.access_token.as_deref(), Some("access-1"));
         assert_eq!(token.refresh_token.as_deref(), Some("refresh-1"));
         assert_eq!(token.expires_in, Some(3600));
-        assert_eq!(
-            token.extra.get("tenant"),
-            Some(&Value::String("acme".to_owned()))
-        );
+        assert_eq!(token.extra.get("tenant"), Some(&Value::String("acme".to_owned())));
         assert!(token.is_authorized());
 
         let back = token.to_credentials().expect("a bearer token");
@@ -700,13 +652,7 @@ mod tests {
         };
         let text = format!("{token:?} {pending:?}");
 
-        for secret in [
-            "access-1",
-            "refresh-1",
-            "secret-1",
-            "verifier-secret",
-            "server-secret",
-        ] {
+        for secret in ["access-1", "refresh-1", "secret-1", "verifier-secret", "server-secret"] {
             assert!(!text.contains(secret), "{secret} leaked: {text}");
         }
     }
@@ -726,13 +672,7 @@ mod tests {
         .with_redirect_uri("https://app.example/callback");
         state.created_at = 1_000;
         let server = Url::parse("https://mcp.example/mcp").expect("a URL");
-        let pending = PendingAuthorization::new(
-            &server,
-            "client-1",
-            None,
-            "https://app.example/callback",
-            &state,
-        );
+        let pending = PendingAuthorization::new(&server, "client-1", None, "https://app.example/callback", &state);
 
         let stored = serde_json::to_string(&pending).expect("JSON");
         let loaded: PendingAuthorization = serde_json::from_str(&stored).expect("JSON");

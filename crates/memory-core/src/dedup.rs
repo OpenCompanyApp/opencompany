@@ -51,9 +51,7 @@ pub(crate) fn signature(result: &ToolResult) -> String {
 }
 
 fn is_superseded(result: &Value) -> bool {
-    result
-        .as_str()
-        .is_some_and(|text| text.starts_with("[Superseded"))
+    result.as_str().is_some_and(|text| text.starts_with("[Superseded"))
 }
 
 /// Replaces every repeated read result but the latest with a marker.
@@ -78,8 +76,7 @@ pub fn deduplicate<T>(mut messages: Vec<Message<T>>, tools: &dyn ToolTypes) -> D
                 .unwrap_or_default()
                 .iter()
                 .map(|result| {
-                    (!is_superseded(&result.result) && is_read(tools, &result.name))
-                        .then(|| signature(result))
+                    (!is_superseded(&result.result) && is_read(tools, &result.name)).then(|| signature(result))
                 })
                 .collect()
         })
@@ -104,20 +101,14 @@ pub fn deduplicate<T>(mut messages: Vec<Message<T>>, tools: &dyn ToolTypes) -> D
             let Some(signature) = signatures[index][position].as_deref() else {
                 continue;
             };
-            if latest
-                .get(signature)
-                .is_some_and(|owner| *owner != (index, position))
-            {
+            if latest.get(signature).is_some_and(|owner| *owner != (index, position)) {
                 result.result = Value::String(EXACT_SUPERSEDE.to_owned());
                 deduplicated += 1;
             }
         }
     }
 
-    Deduplicated {
-        messages,
-        deduplicated,
-    }
+    Deduplicated { messages, deduplicated }
 }
 
 #[cfg(test)]
@@ -148,25 +139,10 @@ mod tests {
     #[test]
     fn identical_reads_keep_only_the_latest() {
         let messages = vec![
-            result(
-                "c1",
-                "read_file",
-                json!({"path": "/a", "limit": 5}),
-                "hello",
-            ),
+            result("c1", "read_file", json!({"path": "/a", "limit": 5}), "hello"),
             Message::Other(()),
-            result(
-                "c2",
-                "read_file",
-                json!({"limit": 5, "path": "/a"}),
-                "hello",
-            ),
-            result(
-                "c3",
-                "read_file",
-                json!({"path": "/a", "limit": 5}),
-                "hello",
-            ),
+            result("c2", "read_file", json!({"limit": 5, "path": "/a"}), "hello"),
+            result("c3", "read_file", json!({"path": "/a", "limit": 5}), "hello"),
         ];
         let deduplicated = deduplicate(messages, &tools());
         assert_eq!(deduplicated.deduplicated, 2);

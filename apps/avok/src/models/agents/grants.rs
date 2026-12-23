@@ -55,10 +55,7 @@ impl AgentGrant {
 }
 
 /// List the agent's grants in stable order for the ledger and settings view.
-pub(crate) async fn grants(
-    scope: &WorkspaceScope,
-    agent_id: &str,
-) -> laravel::Result<Vec<AgentGrant>> {
+pub(crate) async fn grants(scope: &WorkspaceScope, agent_id: &str) -> laravel::Result<Vec<AgentGrant>> {
     scope
         .query::<AgentGrant>()
         .filter(AgentGrant::agent_id.eq(agent_id))
@@ -97,11 +94,7 @@ pub(crate) async fn replace(
         .into_iter()
         .filter(|row| row.scope_type == kind)
     {
-        before.push(snapshot(
-            &row.scope_key,
-            &row.permission,
-            row.requires_approval,
-        ));
+        before.push(snapshot(&row.scope_key, &row.permission, row.requires_approval));
         WorkspaceScope::delete::<AgentGrant>(scope, row.id).await?;
     }
     let now = Timestamp::now();

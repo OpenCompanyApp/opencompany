@@ -93,14 +93,9 @@ struct Audit<'a> {
 
 impl Audit<'_> {
     fn check_path(&mut self, path: &[String]) {
-        let segments: Vec<_> = path
-            .iter()
-            .map(|name| name.trim_start_matches("r#"))
-            .collect();
+        let segments: Vec<_> = path.iter().map(|name| name.trim_start_matches("r#")).collect();
         let symbol = segments.last().copied().unwrap_or_default();
-        let namespace = segments
-            .iter()
-            .position(|name| matches!(*name, "db" | "model"));
+        let namespace = segments.iter().position(|name| matches!(*name, "db" | "model"));
         let safe_descriptor = namespace.is_some_and(|index| {
             let names = if segments[index] == "db" {
                 QUERY_DESCRIPTORS
@@ -109,26 +104,18 @@ impl Audit<'_> {
             };
             self.inside_models && segments.len() == index + 2 && names.contains(&symbol)
         });
-        let db_path = namespace.is_some_and(|i| {
-            segments[i] == "db"
-                || i.checked_sub(1)
-                    .is_some_and(|prev| segments[prev] == "laravel")
-        });
-        let workspace_helper =
-            segments.contains(&"WorkspaceScope") || segments.contains(&"ScopedQuery");
+        let db_path = namespace
+            .is_some_and(|i| segments[i] == "db" || i.checked_sub(1).is_some_and(|prev| segments[prev] == "laravel"));
+        let workspace_helper = segments.contains(&"WorkspaceScope") || segments.contains(&"ScopedQuery");
         let scoped_entry_point = workspace_helper && self.inside_models;
-        let associated_io =
-            segments.len() > 1 && (UNASSOCIATED.contains(&symbol) || INSTANCE_IO.contains(&symbol));
+        let associated_io = segments.len() > 1 && (UNASSOCIATED.contains(&symbol) || INSTANCE_IO.contains(&symbol));
         // File cleanup is a storage operation. Require its exact fully
         // qualified type so this cannot exempt an ORM delete.
         let storage_delete = segments == ["laravel", "storage", "Disk", "delete"];
         if (db_path && !safe_descriptor)
-            || segments.iter().any(|name| {
-                matches!(
-                    *name,
-                    "tokio_postgres" | "laravel_database" | "laravel_rust_database"
-                )
-            })
+            || segments
+                .iter()
+                .any(|name| matches!(*name, "tokio_postgres" | "laravel_database" | "laravel_rust_database"))
             || segments == ["laravel"]
             || (!self.inside_models && matches!(symbol, "model" | "ScopedQuery" | "ScopedChanges"))
             || (associated_io && !scoped_entry_point && !storage_delete)
@@ -173,13 +160,7 @@ impl<'ast> Visit<'ast> for Audit<'_> {
     }
 
     fn visit_path(&mut self, path: &'ast syn::Path) {
-        self.check_path(
-            &path
-                .segments
-                .iter()
-                .map(|p| p.ident.to_string())
-                .collect::<Vec<_>>(),
-        );
+        self.check_path(&path.segments.iter().map(|p| p.ident.to_string()).collect::<Vec<_>>());
         syn::visit::visit_path(self, path);
     }
 
@@ -223,9 +204,10 @@ impl<'ast> Visit<'ast> for Audit<'_> {
         ]
         .iter()
         .any(|path| tokens.contains(path))
-            || UNASSOCIATED.iter().chain(INSTANCE_IO).any(|name| {
-                tokens.contains(&format!(":: {name}")) || tokens.contains(&format!(". {name} ("))
-            })
+            || UNASSOCIATED
+                .iter()
+                .chain(INSTANCE_IO)
+                .any(|name| tokens.contains(&format!(":: {name}")) || tokens.contains(&format!(". {name} (")))
             || self
                 .relations
                 .iter()
@@ -261,9 +243,7 @@ fn relation_names(files: &[(String, syn::File)]) -> BTreeSet<String> {
             if field.attrs.iter().any(|attr| {
                 attr.path().get_ident().is_some_and(|ident| {
                     let name = ident.to_string();
-                    name.starts_with("belongs_to")
-                        || name.starts_with("has_")
-                        || name.starts_with("morph_")
+                    name.starts_with("belongs_to") || name.starts_with("has_") || name.starts_with("morph_")
                 })
             }) && let Some(name) = &field.ident
             {
@@ -299,13 +279,9 @@ fn runtime_database_access_is_confined_to_scoped_repositories() {
     let files: Vec<_> = sources(&src)
         .into_iter()
         .map(|path| {
-            let name = path
-                .strip_prefix(&src)
-                .unwrap()
-                .to_string_lossy()
-                .into_owned();
-            let ast = syn::parse_file(&fs::read_to_string(path).unwrap())
-                .unwrap_or_else(|error| panic!("{name}: {error}"));
+            let name = path.strip_prefix(&src).unwrap().to_string_lossy().into_owned();
+            let ast =
+                syn::parse_file(&fs::read_to_string(path).unwrap()).unwrap_or_else(|error| panic!("{name}: {error}"));
             (name, ast)
         })
         .collect();
@@ -414,7 +390,6 @@ fn allows_collection_and_configuration_methods_without_opening_raw_access() {
     )
     .unwrap();
     assert!(audit(&safe, "config/mod.rs", &relations).is_empty());
-    let unsafe_query =
-        syn::parse_file("fn bypass() { laravel::db::table(\"workspace_disks\"); }").unwrap();
+    let unsafe_query = syn::parse_file("fn bypass() { laravel::db::table(\"workspace_disks\"); }").unwrap();
     assert!(!audit(&unsafe_query, "config/mod.rs", &relations).is_empty());
 }

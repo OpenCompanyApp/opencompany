@@ -24,9 +24,7 @@ pub struct OpenIdKeys(CachedKeys);
 impl OpenIdKeys {
     /// Build a cache scoped to trusted Microsoft endpoints. No I/O until used.
     pub fn new() -> Result<Self, Error> {
-        Ok(Self(CachedKeys::new(OpenIdDiscovery(
-            connector_http::client()?,
-        ))))
+        Ok(Self(CachedKeys::new(OpenIdDiscovery(connector_http::client()?))))
     }
 }
 
@@ -133,10 +131,7 @@ impl TokenSource for ClientCredentials {
         let token: Token = connector_http::send(
             self.client
                 .post(&self.endpoint)
-                .header(
-                    http::header::CONTENT_TYPE,
-                    "application/x-www-form-urlencoded",
-                )
+                .header(http::header::CONTENT_TYPE, "application/x-www-form-urlencoded")
                 .body(body),
         )
         .await?
@@ -168,9 +163,7 @@ impl TokenCache {
             return Ok(token.clone());
         }
         let token = source.fetch().await?;
-        let expires_at = now
-            .checked_add(token.expires_in)
-            .ok_or(Error::InvalidResponse)?;
+        let expires_at = now.checked_add(token.expires_in).ok_or(Error::InvalidResponse)?;
         if token.value.is_empty() || expires_at <= Instant::now() {
             return Err(Error::InvalidResponse);
         }

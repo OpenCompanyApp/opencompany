@@ -4,9 +4,7 @@
 use std::time::Duration;
 
 use laravel::str::Uuid;
-use opencompany_channels::{
-    Adapter, ConversationKind, Destination, Outbound, RichText, StreamPhase, Streaming,
-};
+use opencompany_channels::{Adapter, ConversationKind, Destination, Outbound, RichText, StreamPhase, Streaming};
 use tokio::{
     sync::mpsc,
     time::{Instant, sleep_until},
@@ -44,10 +42,7 @@ pub(crate) struct DraftPreview {
 impl DraftPreview {
     /// Resolve drafts only for a currently valid private Telegram trigger.
     /// No configured Telegram origin means the runtime sends no preview.
-    pub(crate) async fn open(
-        scope: &WorkspaceScope,
-        run: &AgentRun,
-    ) -> laravel::Result<Option<(DraftSink, Self)>> {
+    pub(crate) async fn open(scope: &WorkspaceScope, run: &AgentRun) -> laravel::Result<Option<(DraftSink, Self)>> {
         let settings = laravel::resolve::<TelegramSettings>().await?;
         if !settings.drafts {
             return Ok(None);
@@ -79,9 +74,7 @@ impl DraftPreview {
         if to.kind != ConversationKind::Direct
             || &to.channel != external
             || global_tables::telegram_identity(external).await?.as_deref() != Some(human)
-            || AuthorizedWorkspace::read_for_human(human, scope.id())
-                .await
-                .is_err()
+            || AuthorizedWorkspace::read_for_human(human, scope.id()).await.is_err()
         {
             return Ok(None);
         }

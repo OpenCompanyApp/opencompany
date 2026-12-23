@@ -28,10 +28,7 @@ async fn php_ciphertext_and_password_are_readable_by_rust() {
     ]);
     let app = Encrypter::from_config(&App::from_env(&env)).unwrap();
     let vault = Vault::from_env(&env).encrypter().unwrap();
-    assert_eq!(
-        app.decrypt_string(&fixture.app_ciphertext).unwrap(),
-        fixture.plaintext
-    );
+    assert_eq!(app.decrypt_string(&fixture.app_ciphertext).unwrap(), fixture.plaintext);
     assert_eq!(
         vault.decrypt_string(&fixture.vault_ciphertext).unwrap(),
         fixture.plaintext

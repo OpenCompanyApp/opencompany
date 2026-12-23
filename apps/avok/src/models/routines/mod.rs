@@ -112,9 +112,7 @@ pub(crate) async fn vfs_page(
     limit: u64,
     cursor: Option<&str>,
 ) -> laravel::Result<CursorPaginator<Routine>> {
-    let mut query = scope
-        .query::<Routine>()
-        .filter(Routine::deleted_at.is_null());
+    let mut query = scope.query::<Routine>().filter(Routine::deleted_at.is_null());
     if let Some(prefix) = prefix {
         query = query.filter(Routine::id.like(format!("{prefix}%")));
     }
@@ -131,11 +129,7 @@ pub(crate) async fn vfs_page(
 pub async fn due(scope: &WorkspaceScope, now: Timestamp) -> laravel::Result<Vec<Routine>> {
     scope
         .query::<Routine>()
-        .filter(
-            Routine::deleted_at.is_null()
-                & Routine::is_active.eq(true)
-                & Routine::next_run_at.le(now),
-        )
+        .filter(Routine::deleted_at.is_null() & Routine::is_active.eq(true) & Routine::next_run_at.le(now))
         .order_by(Routine::next_run_at.asc())
         .order_by(Routine::id.asc())
         .get()
@@ -175,11 +169,7 @@ pub(crate) struct RoutineWrite {
 }
 
 /// Attach one Work approval to the currently locked routine trash visit.
-pub(crate) async fn attach_purge(
-    scope: &WorkspaceScope,
-    id: &str,
-    approval: &str,
-) -> laravel::Result<()> {
+pub(crate) async fn attach_purge(scope: &WorkspaceScope, id: &str, approval: &str) -> laravel::Result<()> {
     WorkspaceScope::update::<Routine>(
         scope,
         id.to_owned(),
@@ -239,20 +229,12 @@ pub(crate) async fn save(
         deleted_at,
     );
     if creating {
-        return WorkspaceScope::create(
-            scope,
-            id.to_owned(),
-            (),
-            changes.set(Routine::created_at, now)?,
-        )
-        .await?
-        .ok_or_else(|| laravel::Error::msg("Routine creation failed."));
+        return WorkspaceScope::create(scope, id.to_owned(), (), changes.set(Routine::created_at, now)?)
+            .await?
+            .ok_or_else(|| laravel::Error::msg("Routine creation failed."));
     }
     WorkspaceScope::update(scope, id.to_owned(), changes).await?;
-    scope
-        .find(id.to_owned())
-        .await?
-        .ok_or_else(|| laravel::abort(404))
+    scope.find(id.to_owned()).await?.ok_or_else(|| laravel::abort(404))
 }
 
 /// Record a source once for each historical digest/runtime/engine identity.
@@ -281,10 +263,7 @@ pub async fn archive_source(scope: &WorkspaceScope, routine: &Routine) -> larave
             .set(ScriptRevision::source, source)?
             .set(ScriptRevision::source_digest, digest)?
             .set(ScriptRevision::runtime, routine.script_runtime.clone())?
-            .set(
-                ScriptRevision::engine_digest,
-                routine.script_engine_digest.clone(),
-            )?
+            .set(ScriptRevision::engine_digest, routine.script_engine_digest.clone())?
             .set(
                 ScriptRevision::status,
                 if routine.script_runtime.as_deref() == Some(crate::config::code::RUNTIME) {
@@ -407,15 +386,8 @@ pub async fn create_task(
     causality: Causality,
     context: Value,
 ) -> laravel::Result<Uuid> {
-    let kind = if routine.kind == "script" {
-        "Script"
-    } else {
-        "Routine"
-    };
-    let title: String = format!("{kind}: {}", routine.name)
-        .chars()
-        .take(255)
-        .collect();
+    let kind = if routine.kind == "script" { "Script" } else { "Routine" };
+    let title: String = format!("{kind}: {}", routine.name).chars().take(255).collect();
     let now = Timestamp::now();
     let depth = i16::try_from(causality.depth()).map_err(laravel::Error::from)?;
     let id = Uuid::new_v4();
@@ -449,11 +421,7 @@ pub async fn create_task(
 
 /// Resolve a scoped definition, optionally taking its update lock in the
 /// current transaction.
-pub async fn definition(
-    scope: &WorkspaceScope,
-    id: &str,
-    lock: bool,
-) -> laravel::Result<Option<Routine>> {
+pub async fn definition(scope: &WorkspaceScope, id: &str, lock: bool) -> laravel::Result<Option<Routine>> {
     if lock {
         scope.lock(id.to_owned()).await
     } else {
@@ -462,26 +430,13 @@ pub async fn definition(
 }
 
 /// Persist a script's outcome under the runtime's active lease transaction.
-pub(crate) async fn save_result(
-    scope: &WorkspaceScope,
-    task: Uuid,
-    result: Value,
-) -> laravel::Result<()> {
-    WorkspaceScope::update(
-        scope,
-        task,
-        ScopedChanges::default().set(RunTask::result, result)?,
-    )
-    .await?;
+pub(crate) async fn save_result(scope: &WorkspaceScope, task: Uuid, result: Value) -> laravel::Result<()> {
+    WorkspaceScope::update(scope, task, ScopedChanges::default().set(RunTask::result, result)?).await?;
     Ok(())
 }
 
 /// Fetch this identifier only under the caller's already scoped routine.
-pub async fn revision(
-    scope: &WorkspaceScope,
-    routine: &str,
-    id: Uuid,
-) -> laravel::Result<Option<ScriptRevision>> {
+pub async fn revision(scope: &WorkspaceScope, routine: &str, id: Uuid) -> laravel::Result<Option<ScriptRevision>> {
     scope
         .query::<ScriptRevision>()
         .filter(ScriptRevision::routine_id.eq(routine))
@@ -491,10 +446,7 @@ pub async fn revision(
 }
 
 /// Bound each maintenance pass to a batch per tenant.
-pub(crate) async fn expired(
-    scope: &WorkspaceScope,
-    cutoff: Timestamp,
-) -> laravel::Result<Vec<String>> {
+pub(crate) async fn expired(scope: &WorkspaceScope, cutoff: Timestamp) -> laravel::Result<Vec<String>> {
     Ok(scope
         .query::<Routine>()
         .filter(Routine::deleted_at.le(cutoff))

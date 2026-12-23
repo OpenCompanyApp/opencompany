@@ -75,11 +75,9 @@ pub use diag::{Diagnostic, Location, Severity, TracePoint};
 pub use limits::{LimitError, Limits};
 
 /// Media type of an `.xlsx` file.
-pub const XLSX_MEDIA_TYPE: &str =
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+pub const XLSX_MEDIA_TYPE: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 /// Media type of a `.docx` file.
-pub const DOCX_MEDIA_TYPE: &str =
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+pub const DOCX_MEDIA_TYPE: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 /// Media type of an SVG image.
 pub const SVG_MEDIA_TYPE: &str = "image/svg+xml";
 /// Media type of a PNG image.
@@ -365,10 +363,7 @@ pub mod error_as_string {
     use serde::{Serialize, Serializer};
 
     /// Write the error's message.
-    pub fn serialize<S: Serializer>(
-        value: &impl Display,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
+    pub fn serialize<S: Serializer>(value: &impl Display, serializer: S) -> Result<S::Ok, S::Error> {
         value.to_string().serialize(serializer)
     }
 }
@@ -405,8 +400,7 @@ mod tests {
         let back: RenderJob = serde_json::from_value(json).unwrap();
         assert_eq!(back, job);
 
-        let bare: RenderJob =
-            serde_json::from_str(r#"{"input": {"format": "pdf", "source": "x"}}"#).unwrap();
+        let bare: RenderJob = serde_json::from_str(r#"{"input": {"format": "pdf", "source": "x"}}"#).unwrap();
         assert_eq!(bare.limits, Limits::DEFAULT);
         assert!(
             serde_json::from_str::<RenderJob>(
@@ -414,10 +408,7 @@ mod tests {
             )
             .is_err()
         );
-        assert!(
-            serde_json::from_str::<RenderJob>(r#"{"limits": {}, "input": {"format": "epub"}}"#)
-                .is_err()
-        );
+        assert!(serde_json::from_str::<RenderJob>(r#"{"limits": {}, "input": {"format": "epub"}}"#).is_err());
     }
 
     // The sandbox consumes JSON text. Decimal fields must survive its format

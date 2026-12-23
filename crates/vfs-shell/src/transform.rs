@@ -48,9 +48,7 @@ impl<'a> Meter<'a> {
     pub(crate) fn allocate(&mut self, bytes: usize) -> Result<()> {
         self.allocation = self.allocation.saturating_add(bytes);
         if self.allocation > self.ceiling.saturating_mul(8).max(64 * 1024) {
-            return Err(ShellError::invalid(
-                "VFS transform exceeded its allocation budget.",
-            ));
+            return Err(ShellError::invalid("VFS transform exceeded its allocation budget."));
         }
         self.budget.check_time()
     }
@@ -101,12 +99,7 @@ pub(crate) fn matches<'a>(
 
 /// Return the byte length of a decimal prefix, including a complete exponent.
 pub(crate) fn decimal_prefix(bytes: &[u8]) -> usize {
-    let digits = |from: usize| {
-        from + bytes[from..]
-            .iter()
-            .take_while(|b| b.is_ascii_digit())
-            .count()
-    };
+    let digits = |from: usize| from + bytes[from..].iter().take_while(|b| b.is_ascii_digit()).count();
     let mut end = digits(0);
     if bytes.get(end) == Some(&b'.') {
         end = digits(end + 1);
@@ -140,8 +133,8 @@ mod tests {
         // Mix valid prefixes and arbitrary UTF-8 fragments with grammar
         // punctuation to exercise lexer boundaries and recursive parsers.
         let alphabet = [
-            "a", "1", ".", "_", "\0", "é", "🥝", " ", "\n", "#", "'", "\"", "\\", "(", ")", "[",
-            "]", "{", "}", "$", "/", "%", "*", "?", "+", "-", ":", ";", ",", "|", ">",
+            "a", "1", ".", "_", "\0", "é", "🥝", " ", "\n", "#", "'", "\"", "\\", "(", ")", "[", "]", "{", "}", "$",
+            "/", "%", "*", "?", "+", "-", ":", ";", ",", "|", ">",
         ];
         let mut state = 0x1234_5678_u32;
         for len in 0..100 {

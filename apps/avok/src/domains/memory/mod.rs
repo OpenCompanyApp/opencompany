@@ -44,16 +44,10 @@ pub(crate) struct Defaults {
 impl Defaults {
     pub(crate) fn from_env(env: &Env) -> Self {
         Self {
-            embedding: pair(
-                env.get("MEMORY_EMBEDDING_PROVIDER"),
-                env.get("MEMORY_EMBEDDING_MODEL"),
-            ),
+            embedding: pair(env.get("MEMORY_EMBEDDING_PROVIDER"), env.get("MEMORY_EMBEDDING_MODEL")),
             dimensions: env.get("MEMORY_EMBEDDING_DIMENSIONS"),
             embeddings_enabled: env.get("MEMORY_EMBEDDINGS_ENABLED").unwrap_or(true),
-            reranking: pair(
-                env.get("MEMORY_RERANKING_PROVIDER"),
-                env.get("MEMORY_RERANKING_MODEL"),
-            ),
+            reranking: pair(env.get("MEMORY_RERANKING_PROVIDER"), env.get("MEMORY_RERANKING_MODEL")),
             reranking_enabled: env.get("MEMORY_RERANKING_ENABLED").unwrap_or(true),
             scope: env
                 .get::<String>("MEMORY_SCOPE_DEFAULT")

@@ -15,13 +15,11 @@ pub fn string_cast(value: &Value) -> Option<String> {
         Value::String(text) => Some(text.clone()),
         Value::Bool(true) => Some("1".to_owned()),
         Value::Bool(false) => Some(String::new()),
-        Value::Number(number) => Some(
-            if let Some(float) = number.as_f64().filter(|_| number.is_f64()) {
-                float::float_to_string(float)
-            } else {
-                number.to_string()
-            },
-        ),
+        Value::Number(number) => Some(if let Some(float) = number.as_f64().filter(|_| number.is_f64()) {
+            float::float_to_string(float)
+        } else {
+            number.to_string()
+        }),
         Value::Null | Value::Array(_) | Value::Object(_) => None,
     }
 }
@@ -119,11 +117,7 @@ fn int_from_string(text: &str) -> i64 {
         return 0;
     }
     let magnitude = digits[..length].parse::<i64>().unwrap_or(i64::MAX);
-    if body.starts_with('-') {
-        -magnitude
-    } else {
-        magnitude
-    }
+    if body.starts_with('-') { -magnitude } else { magnitude }
 }
 
 /// PHP `filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE)`:
@@ -256,10 +250,7 @@ mod tests {
         assert_eq!(validate_bool(&json!(" off ")), Some(false));
         assert_eq!(validate_bool(&json!("maybe")), None);
         assert_eq!(slugify("Ünicode — Ünicode"), "nicode-nicode");
-        assert_eq!(
-            slugify("---dashes--- and __underscores__"),
-            "dashes-and-underscores"
-        );
+        assert_eq!(slugify("---dashes--- and __underscores__"), "dashes-and-underscores");
         assert_eq!(slugify("!!!"), "");
         assert_eq!(slugify("İstanbul"), "istanbul");
     }

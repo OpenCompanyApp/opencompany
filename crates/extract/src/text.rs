@@ -14,8 +14,7 @@ use std::borrow::Cow;
 pub(crate) fn decode_text(bytes: &[u8]) -> (String, Option<String>) {
     if let Some((encoding, bom)) = encoding_rs::Encoding::for_bom(bytes) {
         let (text, _, _) = encoding.decode(&bytes[bom..]);
-        let transcoded =
-            (encoding != encoding_rs::UTF_8).then(|| encoding.name().to_ascii_lowercase());
+        let transcoded = (encoding != encoding_rs::UTF_8).then(|| encoding.name().to_ascii_lowercase());
         return (text.into_owned(), transcoded);
     }
     match std::str::from_utf8(bytes) {
@@ -147,8 +146,7 @@ pub(crate) struct Xml<'a> {
 
 impl<'a> Xml<'a> {
     pub(crate) fn new(bytes: &'a [u8]) -> Result<Self, DocumentError> {
-        let text = std::str::from_utf8(bytes)
-            .map_err(|error| xml_error("the XML part is not UTF-8", error))?;
+        let text = std::str::from_utf8(bytes).map_err(|error| xml_error("the XML part is not UTF-8", error))?;
         let mut reader = NsReader::from_str(text);
         let config = reader.config_mut();
         // Whitespace inside `<w:t>` is significant (`xml:space="preserve"`), so nothing
@@ -178,12 +176,8 @@ impl<'a> Xml<'a> {
         local: &str,
     ) -> Result<Option<Cow<'e, str>>, DocumentError> {
         for attribute in start.attributes() {
-            let attribute =
-                attribute.map_err(|error| xml_error("an XML attribute is malformed", error))?;
-            if self
-                .namespaces()
-                .is_attribute(attribute.key, namespace, local)
-            {
+            let attribute = attribute.map_err(|error| xml_error("an XML attribute is malformed", error))?;
+            if self.namespaces().is_attribute(attribute.key, namespace, local) {
                 return attribute
                     .normalized_value(XmlVersion::Implicit1_0)
                     .map(Some)
@@ -258,11 +252,7 @@ mod tests {
     // A cell must never break out of its column or row, whatever the document holds.
     #[test]
     fn markdown_table_escapes_pipes_and_newlines_and_pads_short_rows() {
-        let table = markdown_table(&[
-            vec!["name".into(), "a|b".into()],
-            vec!["line\nbreak".into()],
-            vec![],
-        ]);
+        let table = markdown_table(&[vec!["name".into(), "a|b".into()], vec!["line\nbreak".into()], vec![]]);
         assert_eq!(
             table,
             "| name | a\\|b |\n| --- | --- |\n| line<br>break |  |\n|  |  |\n"
@@ -289,24 +279,16 @@ mod tests {
         };
         assert!(xml.namespaces().is(text.name(), "urn:one", "t"));
         assert!(!xml.namespaces().is(text.name(), "urn:zero", "t"));
-        assert_eq!(
-            xml.attribute(&text, "", "a").unwrap().as_deref(),
-            Some("x&y")
-        );
+        assert_eq!(xml.attribute(&text, "", "a").unwrap().as_deref(), Some("x&y"));
         assert_eq!(xml.attribute(&text, "", "missing").unwrap(), None);
         assert_eq!(
-            xml.attribute_in(&text, &["urn:nope", ""], "a")
-                .unwrap()
-                .as_deref(),
+            xml.attribute_in(&text, &["urn:nope", ""], "a").unwrap().as_deref(),
             Some("x&y")
         );
         assert_eq!(xml.attribute_in(&text, &["urn:nope"], "a").unwrap(), None);
         // A prefixed attribute resolves through its prefix; an unprefixed one is in no
         // namespace, even though its element has a default namespace.
-        assert_eq!(
-            xml.attribute(&text, "urn:one", "c").unwrap().as_deref(),
-            Some("p&q")
-        );
+        assert_eq!(xml.attribute(&text, "urn:one", "c").unwrap().as_deref(), Some("p&q"));
         assert_eq!(xml.attribute(&text, "urn:zero", "a").unwrap(), None);
         let Event::Text(raw) = xml.read().unwrap() else {
             panic!("content")
@@ -339,10 +321,7 @@ mod tests {
                 break;
             }
         }
-        assert!(
-            matches!(outcome, Err(DocumentError::Malformed { .. })),
-            "{outcome:?}"
-        );
+        assert!(matches!(outcome, Err(DocumentError::Malformed { .. })), "{outcome:?}");
         assert!(matches!(
             Xml::new(b"<a>\xff</a>").err(),
             Some(DocumentError::Malformed { .. })

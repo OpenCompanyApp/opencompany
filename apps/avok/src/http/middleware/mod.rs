@@ -25,16 +25,12 @@ impl Ingress {
         let app_url = env
             .get::<String>("APP_URL")
             .unwrap_or_else(|| "http://localhost".into());
-        let mut hosts =
-            vec![origin_host(&app_url, false).ok_or("APP_URL must be an HTTP(S) URL.")?];
+        let mut hosts = vec![origin_host(&app_url, false).ok_or("APP_URL must be an HTTP(S) URL.")?];
         for host in list(env, "TRUSTED_HOSTS") {
             if host.parse::<IpAddr>().is_err()
-                && !host.split('.').all(|label| {
-                    !label.is_empty()
-                        && label
-                            .bytes()
-                            .all(|c| c.is_ascii_alphanumeric() || c == b'-')
-                })
+                && !host
+                    .split('.')
+                    .all(|label| !label.is_empty() && label.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-'))
             {
                 return Err("TRUSTED_HOSTS must contain exact hostnames or IP addresses.".into());
             }
@@ -42,17 +38,15 @@ impl Ingress {
         }
         for key in ["ARTIFACT_ORIGIN", "FORM_ORIGIN"] {
             if let Some(origin) = env.get::<String>(key) {
-                hosts.push(
-                    origin_host(&origin, true)
-                        .ok_or("Artifact and form origins must be HTTP(S) origins.")?,
-                );
+                hosts.push(origin_host(&origin, true).ok_or("Artifact and form origins must be HTTP(S) origins.")?);
             }
         }
         let proxies = list(env, "TRUSTED_PROXIES");
         // Validate now so startup never silently falls back to trusting a wider set.
-        if !proxies.iter().all(|proxy| {
-            proxy == "*" || proxy.parse::<IpAddr>().is_ok() || proxy.parse::<ipnet::IpNet>().is_ok()
-        }) {
+        if !proxies
+            .iter()
+            .all(|proxy| proxy == "*" || proxy.parse::<IpAddr>().is_ok() || proxy.parse::<ipnet::IpNet>().is_ok())
+        {
             return Err("TRUSTED_PROXIES must contain IP addresses, CIDRs, or *.".into());
         }
         Ok(Self { hosts, proxies })

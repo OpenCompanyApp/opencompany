@@ -246,10 +246,7 @@ async fn a_rule_that_does_not_fit_the_column_is_refused(app: Application) {
     let sort = |column: &str| json!({"column_id":column, "direction":"asc"});
     for (parameters, field) in [
         (json!({"filter":"[{}]"}), "filter"),
-        (
-            json!({"filter":[filter("name", "like", json!("a"))]}),
-            "filter",
-        ),
+        (json!({"filter":[filter("name", "like", json!("a"))]}), "filter"),
         (json!({"sort":"name"}), "sort"),
         (json!({"sort":[sort("file")]}), "sort.0.column_id"),
         (json!({"sort":[sort(&other)]}), "sort.0.column_id"),
@@ -261,10 +258,7 @@ async fn a_rule_that_does_not_fit_the_column_is_refused(app: Application) {
         (json!({"view":"mine"}), "view"),
     ] {
         let refused = sheet.page(&parameters, 422).await;
-        assert!(
-            refused["errors"][field].is_array(),
-            "{parameters}: {refused}"
-        );
+        assert!(refused["errors"][field].is_array(), "{parameters}: {refused}");
     }
 
     // A saved view takes the same rules.
@@ -353,17 +347,13 @@ async fn pages_follow_the_sort_in_both_directions(app: Application) {
 #[laravel::test]
 async fn equal_cells_keep_a_complete_order_and_a_cursor_keeps_its_query(app: Application) {
     let sheet = Sheet::new(app).await;
-    let rows: Vec<_> = (0..9)
-        .map(|n| json!({"name":n.to_string(), "stage":"Won"}))
-        .collect();
+    let rows: Vec<_> = (0..9).map(|n| json!({"name":n.to_string(), "stage":"Won"})).collect();
     sheet.add(json!(rows)).await;
     let table: Uuid = sheet.table.parse().unwrap();
-    laravel::db::query!(
-        "UPDATE data_table_rows SET created_at = '2026-01-01' WHERE table_id = {table}"
-    )
-    .statement()
-    .await
-    .unwrap();
+    laravel::db::query!("UPDATE data_table_rows SET created_at = '2026-01-01' WHERE table_id = {table}")
+        .statement()
+        .await
+        .unwrap();
     let sort = json!([{"column_id":"stage", "direction":"desc"}]);
     let expected = sheet.list(json!({"sort":sort})).await;
     let mut query = json!({"sort":sort, "limit":4});
@@ -416,19 +406,10 @@ async fn a_saved_view_applies_by_its_id(app: Application) {
 
     // A filter narrows the view. A sort replaces the order of the view.
     let large = json!([filter("amount", "at_least", json!(2))]);
-    assert_eq!(
-        sheet.list(json!({"view":id, "filter":large})).await,
-        ["d", "a"]
-    );
+    assert_eq!(sheet.list(json!({"view":id, "filter":large})).await, ["d", "a"]);
     let names = json!([{"column_id":"name", "direction":"asc"}]);
-    assert_eq!(
-        sheet.list(json!({"view":id, "sort":names})).await,
-        ["a", "b", "d"]
-    );
-    assert_eq!(
-        sheet.list(json!({"view":id, "sort":[]})).await,
-        ["d", "b", "a"]
-    );
+    assert_eq!(sheet.list(json!({"view":id, "sort":names})).await, ["a", "b", "d"]);
+    assert_eq!(sheet.list(json!({"view":id, "sort":[]})).await, ["d", "b", "a"]);
 
     // The copy of a table has its own columns, and its view follows them.
     let copy = sheet.call("post", "duplicate", 201, Value::Null).await;
@@ -448,16 +429,12 @@ async fn a_saved_view_applies_by_its_id(app: Application) {
         ..copied
     };
     let amount = format!("columns/{}", sheet.columns["amount"]);
-    sheet
-        .call("patch", &amount, 200, json!({"type":"attachment"}))
-        .await;
+    sheet.call("patch", &amount, 200, json!({"type":"attachment"})).await;
     assert_eq!(sheet.list(json!({"view":id})).await, ["d", "b", "a"]);
     let stage = format!("columns/{}", sheet.columns["stage"]);
     sheet.call("delete", &stage, 204, Value::Null).await;
     assert_eq!(sheet.list(json!({"view":id})).await, ["d", "c", "b", "a"]);
-    let view = sheet
-        .call("get", &format!("views/{id}"), 200, Value::Null)
-        .await;
+    let view = sheet.call("get", &format!("views/{id}"), 200, Value::Null).await;
     assert_eq!((&view["filters"], &view["sorts"]), (&json!([]), &json!([])));
 }
 
@@ -482,15 +459,13 @@ async fn rules_stay_inside_their_table_and_workspace(app: Application) {
         .await;
     let filters = |sheet: &Sheet| sheet.rules(&json!([filter("stage", "any_of", json!(["Won"]))]));
     let sorts = |sheet: &Sheet| sheet.rules(&json!([{"column_id":"stage", "direction":"asc"}]));
-    let body =
-        json!({"name":"Won", "type":"grid", "filters":filters(&foreign), "sorts":sorts(&foreign)});
+    let body = json!({"name":"Won", "type":"grid", "filters":filters(&foreign), "sorts":sorts(&foreign)});
     let view = foreign.call("post", "views", 201, body).await;
     assert_eq!(foreign.list(json!({"view":view["id"]})).await.len(), 2);
 
     // Each workspace reads only its own rows, also with the same rule.
     assert_eq!(
-        own.list(json!({"filter":filters(&own), "sort":sorts(&own)}))
-            .await,
+        own.list(json!({"filter":filters(&own), "sort":sorts(&own)})).await,
         ["own"]
     );
     // A view or a column of the other workspace does not exist here.

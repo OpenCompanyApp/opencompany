@@ -38,17 +38,10 @@ pub trait Embedder: Send + Sync {
     fn space(&self) -> &Space;
 
     /// Embed the ordered inputs for the given workspace, or fail the batch.
-    async fn embed(
-        &self,
-        scope: &WorkspaceScope,
-        texts: &[String],
-    ) -> laravel::Result<Vec<Vec<f32>>>;
+    async fn embed(&self, scope: &WorkspaceScope, texts: &[String]) -> laravel::Result<Vec<Vec<f32>>>;
 }
 
-pub(super) async fn embedding_model(
-    scope: &WorkspaceScope,
-    settings: &super::Settings,
-) -> Option<Arc<dyn Embedder>> {
+pub(super) async fn embedding_model(scope: &WorkspaceScope, settings: &super::Settings) -> Option<Arc<dyn Embedder>> {
     if !settings.embeddings_enabled() {
         return None;
     }
@@ -56,9 +49,7 @@ pub(super) async fn embedding_model(
         return Some(embedder.into());
     }
     let (brain, dimensions) = settings.embedding()?;
-    Some(Arc::new(
-        EmbeddingClient::resolve(scope, brain, dimensions).await?,
-    ))
+    Some(Arc::new(EmbeddingClient::resolve(scope, brain, dimensions).await?))
 }
 
 struct EmbeddingClient {
@@ -69,17 +60,9 @@ struct EmbeddingClient {
 
 impl EmbeddingClient {
     /// An absent or disabled provider leaves a working text-only index.
-    pub async fn resolve(
-        scope: &WorkspaceScope,
-        brain: &str,
-        dimensions: Option<u32>,
-    ) -> Option<Self> {
+    pub async fn resolve(scope: &WorkspaceScope, brain: &str, dimensions: Option<u32>) -> Option<Self> {
         let host = laravel::resolve::<AppHost>().await.ok()?;
-        let provider = host
-            .provider_resolver()
-            .resolve_memory_model(scope, brain)
-            .await
-            .ok()?;
+        let provider = host.provider_resolver().resolve_memory_model(scope, brain).await.ok()?;
         let info = provider.client.provider().info();
         if info.supports_embeddings == Some(false) {
             return None;
@@ -126,11 +109,7 @@ pub(super) async fn rerank(
     documents: &[String],
 ) -> Option<Vec<RankedDocument>> {
     let host = laravel::resolve::<AppHost>().await.ok()?;
-    let provider = host
-        .provider_resolver()
-        .resolve_memory_model(scope, brain)
-        .await
-        .ok()?;
+    let provider = host.provider_resolver().resolve_memory_model(scope, brain).await.ok()?;
     if provider.client.provider().info().api_format == ApiFormat::Cohere {
         let rows = provider
             .client
@@ -165,8 +144,7 @@ pub(super) async fn rerank(
         request.options.max_output_tokens = Some(16);
         let answer = provider.client.generate(&request).await.ok()?;
         let text = answer.text();
-        if answer.stop_reason != StopReason::Stop
-            || !matches!(text.trim().to_ascii_lowercase().as_str(), "yes" | "no")
+        if answer.stop_reason != StopReason::Stop || !matches!(text.trim().to_ascii_lowercase().as_str(), "yes" | "no")
         {
             return None;
         }

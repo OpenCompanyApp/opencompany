@@ -17,12 +17,7 @@ use super::invalid;
 /// grants it permission to send or to act for a human.
 #[async_trait]
 pub(crate) trait BuiltinRoutine: Send + Sync {
-    async fn stage(
-        &self,
-        scope: &WorkspaceScope,
-        routine: &Routine,
-        causality: Causality,
-    ) -> laravel::Result<()>;
+    async fn stage(&self, scope: &WorkspaceScope, routine: &Routine, causality: Causality) -> laravel::Result<()>;
 }
 
 /// Trusted app bindings populate this registry at boot. An imported row with
@@ -32,9 +27,7 @@ pub(crate) struct BuiltinRegistry(BTreeMap<&'static str, Arc<dyn BuiltinRoutine>
 
 impl BuiltinRegistry {
     /// Build the app-owned registry from configured adapters.
-    pub(crate) fn new(
-        adapters: impl IntoIterator<Item = (&'static str, Arc<dyn BuiltinRoutine>)>,
-    ) -> Self {
+    pub(crate) fn new(adapters: impl IntoIterator<Item = (&'static str, Arc<dyn BuiltinRoutine>)>) -> Self {
         Self(adapters.into_iter().collect())
     }
 
@@ -49,12 +42,7 @@ impl BuiltinRegistry {
             .built_in_key
             .as_deref()
             .and_then(|key| self.0.get(key))
-            .ok_or_else(|| {
-                invalid(
-                    "routine",
-                    "This built-in routine has no registered adapter.",
-                )
-            })?;
+            .ok_or_else(|| invalid("routine", "This built-in routine has no registered adapter."))?;
         adapter.stage(scope, routine, causality).await
     }
 }

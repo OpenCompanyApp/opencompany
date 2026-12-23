@@ -8,9 +8,7 @@ use laravel::{
 };
 use opencompany_ai::{ResponseMetadata, Usage};
 
-use crate::models::workspace_scope::{
-    Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope,
-};
+use crate::models::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
 
 use super::{AgentRun, Lease, executions::live_task};
 
@@ -163,15 +161,7 @@ pub(crate) async fn record_compaction_usage(
     agent: &str,
     turn: TurnUsage<'_>,
 ) -> laravel::Result<()> {
-    record_usage(
-        scope,
-        Some(agent),
-        None,
-        "compaction",
-        turn,
-        Timestamp::now(),
-    )
-    .await
+    record_usage(scope, Some(agent), None, "compaction", turn, Timestamp::now()).await
 }
 
 /// Record a completed Gateway call in the same workspace ledger as agent turns.
@@ -214,10 +204,7 @@ async fn record_usage(
             .set(UsageRow::requested_model, turn.requested_model)?
             .set(UsageRow::resolved_provider, turn.resolved_provider)?
             .set(UsageRow::resolved_model, turn.resolved_model)?
-            .set(
-                UsageRow::provider_generation_id,
-                turn.metadata.response_id.clone(),
-            )?
+            .set(UsageRow::provider_generation_id, turn.metadata.response_id.clone())?
             .set(UsageRow::prompt_tokens, count(turn.usage.input))?
             .set(UsageRow::completion_tokens, count(turn.usage.output))?
             .set(UsageRow::cache_read_tokens, count(turn.usage.cache_read))?

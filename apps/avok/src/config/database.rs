@@ -32,31 +32,21 @@ pub fn validate_url(source: &str, testing: bool) -> Result<Url, DatabaseUrlError
     {
         return Err(invalid);
     }
-    let username = percent_decode_str(url.username())
-        .decode_utf8()
-        .map_err(|_| invalid)?;
-    if username.is_empty()
-        || username
-            .chars()
-            .any(|c| c.is_whitespace() || c.is_control())
-    {
+    let username = percent_decode_str(url.username()).decode_utf8().map_err(|_| invalid)?;
+    if username.is_empty() || username.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return Err(DatabaseUrlError("DATABASE_URL requires an explicit user."));
     }
     let database = url.path().strip_prefix('/').unwrap_or_default();
     if database.is_empty()
         || database.len() > if testing { 40 } else { 63 }
-        || !database
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || c == b'_')
+        || !database.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
     {
         return Err(DatabaseUrlError(
             "DATABASE_URL requires a simple explicit database name.",
         ));
     }
     if testing && !database.ends_with("_test") {
-        return Err(DatabaseUrlError(
-            "The test database base name must end in _test.",
-        ));
+        return Err(DatabaseUrlError("The test database base name must end in _test."));
     }
 
     let mut keys = BTreeSet::new();
@@ -96,9 +86,7 @@ fn valid_host(url: &Url) -> bool {
 /// can go through the same trust boundary and separate test-database handling.
 pub(crate) fn source(env: &Env, testing: bool) -> Result<Url, DatabaseUrlError> {
     if env.get::<String>("DB_WRITE_URL").is_some() || env.get::<String>("DB_READ_HOSTS").is_some() {
-        return Err(DatabaseUrlError(
-            "Database replica overrides are unsupported.",
-        ));
+        return Err(DatabaseUrlError("Database replica overrides are unsupported."));
     }
     if let Some(url) = env.get::<String>("DATABASE_URL") {
         return validate_url(&url, testing);
@@ -115,8 +103,7 @@ pub(crate) fn source(env: &Env, testing: bool) -> Result<Url, DatabaseUrlError> 
     ) {
         return Err(DatabaseUrlError("DB_CONNECTION must select PostgreSQL."));
     }
-    let invalid =
-        DatabaseUrlError("DB_* must identify an explicit PostgreSQL user, host, and database.");
+    let invalid = DatabaseUrlError("DB_* must identify an explicit PostgreSQL user, host, and database.");
     let mut url = Url::parse("postgres://localhost/").map_err(|_| invalid)?;
     if let Some(host) = env.get::<String>("DB_HOST") {
         let host = match host.parse::<IpAddr>() {
@@ -133,9 +120,6 @@ pub(crate) fn source(env: &Env, testing: bool) -> Result<Url, DatabaseUrlError> 
         .map_err(|_| invalid)?;
     url.set_password(env.get::<String>("DB_PASSWORD").as_deref())
         .map_err(|_| invalid)?;
-    url.set_path(&format!(
-        "/{}",
-        env.get::<String>("DB_DATABASE").ok_or(invalid)?
-    ));
+    url.set_path(&format!("/{}", env.get::<String>("DB_DATABASE").ok_or(invalid)?));
     validate_url(url.as_str(), false)
 }

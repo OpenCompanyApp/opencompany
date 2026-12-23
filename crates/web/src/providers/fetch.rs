@@ -12,10 +12,7 @@ use crate::{
 
 impl Provider<'_> {
     /// Vet the target before exposing it to any third-party reader.
-    pub(super) async fn fetch_builtin(
-        &self,
-        r: &WebFetchRequest,
-    ) -> Result<WebFetchResponse, WebError> {
+    pub(super) async fn fetch_builtin(&self, r: &WebFetchRequest) -> Result<WebFetchResponse, WebError> {
         let id = self.config.id.as_str();
         if id == "direct" {
             return self.direct_fetch(r).await;
@@ -54,11 +51,7 @@ impl Provider<'_> {
             return Ok(result);
         }
 
-        let format = if r.format == "html" {
-            "html"
-        } else {
-            "markdown"
-        };
+        let format = if r.format == "html" { "html" } else { "markdown" };
         let (path, body) = match id {
             "tavily" => (
                 "/extract",
@@ -69,10 +62,7 @@ impl Provider<'_> {
                 json!({"urls": [target], "text": {"maxCharacters": r.output_limit_chars}, "livecrawl": "fallback"}),
             ),
             "firecrawl" => ("/v1/scrape", json!({"url": target, "formats": [format]})),
-            "parallel" => (
-                "/v1beta/extract",
-                json!({"urls": [target], "full_content": true}),
-            ),
+            "parallel" => ("/v1beta/extract", json!({"urls": [target], "full_content": true})),
             _ => {
                 return Err(WebError::provider(format!(
                     "{} does not support fetch.",
@@ -113,10 +103,7 @@ impl Provider<'_> {
         result.title = non_empty(string_field(item, "title", ""));
         result.final_url = Some(string_field(item, "url", &r.url));
         match id {
-            "tavily" => {
-                result.meta =
-                    map(&json!({"failed_results": item_or(&data["failed_results"], json!([]))}))
-            }
+            "tavily" => result.meta = map(&json!({"failed_results": item_or(&data["failed_results"], json!([]))})),
             "exa" => {
                 result.content_type = Some("text/plain".to_owned());
                 result.format = "text".to_owned();
@@ -140,18 +127,9 @@ impl Provider<'_> {
     }
 
     /// Send Z.AI's reader request and populate structured page fields.
-    async fn zai_reader(
-        &self,
-        r: &WebFetchRequest,
-        target: &str,
-        key: &str,
-    ) -> Result<WebFetchResponse, WebError> {
+    async fn zai_reader(&self, r: &WebFetchRequest, target: &str, key: &str) -> Result<WebFetchResponse, WebError> {
         let base = self.endpoint(r.workspace_id.as_deref(), "base_url")?;
-        let format = if r.format == "text" {
-            "text"
-        } else {
-            "markdown"
-        };
+        let format = if r.format == "text" { "text" } else { "markdown" };
         let mut http = self
             .request(format!("{base}/reader"), r.timeout_seconds)
             .json(map(&json!({
@@ -172,9 +150,7 @@ impl Provider<'_> {
             })?;
         let item = &data["reader_result"];
         if !is_container(item) {
-            return Err(WebError::provider(
-                "Z.AI reader returned no reader_result payload.",
-            ));
+            return Err(WebError::provider("Z.AI reader returned no reader_result payload."));
         }
         let title = non_blank_string(&item["title"]);
         let final_url = non_blank_string(&item["url"]).unwrap_or_else(|| r.url.clone());
@@ -199,10 +175,8 @@ impl Provider<'_> {
             sections: page.sections,
             content: page.full_content,
             extraction_method: Some("zai_reader".to_owned()),
-            meta: map(
-                &json!({"transport": "rest", "model": non_blank_string(&data["model"]),
-                "request_id": non_blank_string(&data["request_id"])}),
-            ),
+            meta: map(&json!({"transport": "rest", "model": non_blank_string(&data["model"]),
+                "request_id": non_blank_string(&data["request_id"])})),
             ..WebFetchResponse::default()
         })
     }
@@ -219,9 +193,7 @@ fn base_response(id: &str, r: &WebFetchRequest, content: &str) -> WebFetchRespon
         content: limit(content, r.output_limit_chars),
         ..WebFetchResponse::default()
     };
-    result
-        .sections
-        .insert("full".to_owned(), content.to_owned());
+    result.sections.insert("full".to_owned(), content.to_owned());
     result
 }
 
@@ -234,9 +206,5 @@ fn insert_if_null(target: &mut crate::JsonMap, key: &str, value: Value) {
 
 /// Use the supplied default for a missing or null field.
 fn item_or(value: &Value, fallback: Value) -> Value {
-    if value.is_null() {
-        fallback
-    } else {
-        value.clone()
-    }
+    if value.is_null() { fallback } else { value.clone() }
 }

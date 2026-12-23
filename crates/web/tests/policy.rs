@@ -10,8 +10,7 @@ use web::{
 
 #[test]
 fn recorded_workspace_policy() {
-    let suite: Value =
-        serde_json::from_str(include_str!("../../../tests/conformance/web/policy.json")).unwrap();
+    let suite: Value = serde_json::from_str(include_str!("../../../tests/conformance/web/policy.json")).unwrap();
     for cases in ["host_cases", "url_cases"] {
         for case in suite[cases].as_array().unwrap() {
             let config = &case["config"];
@@ -24,8 +23,7 @@ fn recorded_workspace_policy() {
             let (actual, expected) = if let Some(host) = case["host"].as_str() {
                 let actual = policy.allows_host(host, &allowed, &blocked);
                 // DNS treats the terminal root label as equivalent for policy.
-                let expected = case["allows_host"] == true
-                    || case["name"] == "host with a trailing dot does not match";
+                let expected = case["allows_host"] == true || case["name"] == "host with a trailing dot does not match";
                 (actual, expected)
             } else {
                 (
@@ -43,11 +41,7 @@ fn recorded_workspace_policy() {
 struct Accounts<'a>(&'a Value);
 
 impl CredentialStore for Accounts<'_> {
-    fn account(
-        &self,
-        workspace_id: Option<&str>,
-        integration_id: &str,
-    ) -> Option<IntegrationAccount> {
+    fn account(&self, workspace_id: Option<&str>, integration_id: &str) -> Option<IntegrationAccount> {
         assert_eq!(workspace_id, Some("workspace"));
         let row = self
             .0
@@ -63,17 +57,11 @@ impl CredentialStore for Accounts<'_> {
 
 #[test]
 fn recorded_default_credential_precedence() {
-    let suite: Value = serde_json::from_str(include_str!(
-        "../../../tests/conformance/web/credentials.json"
-    ))
-    .unwrap();
+    let suite: Value = serde_json::from_str(include_str!("../../../tests/conformance/web/credentials.json")).unwrap();
     for case in suite["cases"].as_array().unwrap() {
         let mut registry = WebProviderRegistry::bundled().unwrap();
         for (key, value) in case["config"].as_object().into_iter().flatten() {
-            if let Some((id, option)) = key
-                .strip_prefix("web.providers.")
-                .and_then(|key| key.split_once('.'))
-            {
+            if let Some((id, option)) = key.strip_prefix("web.providers.").and_then(|key| key.split_once('.')) {
                 registry
                     .get_mut(id)
                     .unwrap()

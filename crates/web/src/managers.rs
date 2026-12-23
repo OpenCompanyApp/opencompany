@@ -3,8 +3,7 @@
 use serde_json::{Value, json};
 
 use crate::{
-    JsonMap, WebCapability, WebError, WebFetchRequest, WebFetchResponse, WebSearchRequest,
-    WebSearchResponse,
+    JsonMap, WebCapability, WebError, WebFetchRequest, WebFetchResponse, WebSearchRequest, WebSearchResponse,
     extraction::MarkdownPageExtractor,
     php_compat::{
         strings::{int_cast, string_cast},
@@ -13,9 +12,7 @@ use crate::{
     providers::{DirectOptions, Provider, WebFetchProvider, WebSearchProvider},
     registry::{CredentialStore, ProviderConfig, WebProviderRegistry},
     safety::{PublicTargets, WebAccessPolicy},
-    storage::{
-        CachedResponse, WebCache, WebUsageEvent, WebUsageRecorder, WorkspaceSettings, cache_key,
-    },
+    storage::{CachedResponse, WebCache, WebUsageEvent, WebUsageRecorder, WorkspaceSettings, cache_key},
     transport::Egress,
 };
 
@@ -105,10 +102,7 @@ impl WebManagers<'_> {
         };
         response.results.retain(|result| {
             let host = net::Url::parse(&result.url).ok();
-            let host = host
-                .as_ref()
-                .and_then(net::Url::host_str)
-                .unwrap_or_default();
+            let host = host.as_ref().and_then(net::Url::host_str).unwrap_or_default();
             policy.allows_host(host, &r.allowed_domains, &r.blocked_domains)
         });
         response.results.truncate(r.max_results as usize);
@@ -150,12 +144,7 @@ impl WebManagers<'_> {
         }
 
         let mut errors = Vec::new();
-        for id in self.order(
-            ws,
-            request.provider.as_deref(),
-            capability,
-            &request.strategy,
-        ) {
+        for id in self.order(ws, request.provider.as_deref(), capability, &request.strategy) {
             let event = event_for(&id);
             match self.fetch_one(&id, &request, &payload, &policy).await {
                 Ok(response) => {
@@ -188,12 +177,7 @@ impl WebManagers<'_> {
         let ws = r.workspace_id.as_deref();
         let config = self.available(id, WebCapability::Fetch, ws)?;
         if config.id != "direct"
-            && !truthy(&self.setting(
-                ws,
-                "web_fetch_allow_external",
-                "web.fetch.allow_external",
-                json!(false),
-            ))
+            && !truthy(&self.setting(ws, "web_fetch_allow_external", "web.fetch.allow_external", json!(false)))
         {
             return Err(WebError::provider(
                 "External web fetch providers are disabled for this workspace.",
@@ -240,35 +224,22 @@ impl WebManagers<'_> {
             policy.check(url)?;
         }
         if response.outline.is_empty() && !trim(&response.content).is_empty() {
-            let page = MarkdownPageExtractor.extract(
-                &response.content,
-                response.title.as_deref(),
-                &response.metadata,
-            );
+            let page = MarkdownPageExtractor.extract(&response.content, response.title.as_deref(), &response.metadata);
             response.content = page.full_content;
             response.sections = page.sections;
             response.outline = page.outline;
         }
         if let Some(key) = &key {
             self.cache
-                .put(
-                    key,
-                    CachedResponse::Fetch(Box::new(response.clone())),
-                    self.ttl(ws),
-                )
+                .put(key, CachedResponse::Fetch(Box::new(response.clone())), self.ttl(ws))
                 .await;
         }
         Ok(response)
     }
 
     /// List enabled and configured providers for the caller's workspace.
-    pub fn available_provider_ids(
-        &self,
-        capability: WebCapability,
-        workspace: Option<&str>,
-    ) -> Vec<String> {
-        self.registry
-            .available(capability, self.credentials, workspace)
+    pub fn available_provider_ids(&self, capability: WebCapability, workspace: Option<&str>) -> Vec<String> {
+        self.registry.available(capability, self.credentials, workspace)
     }
 
     /// Resolve a provider and verify its readiness before any cache or network operation.
@@ -280,20 +251,13 @@ impl WebManagers<'_> {
     ) -> Result<&ProviderConfig, WebError> {
         let config = self.registry.get(id, capability)?;
         if !config.available(self.credentials, workspace) {
-            return Err(WebError::provider(format!(
-                "{} is not configured.",
-                config.label
-            )));
+            return Err(WebError::provider(format!("{} is not configured.", config.label)));
         }
         Ok(config)
     }
 
     /// Bind one attempt to the request's current access policy.
-    fn provider<'a>(
-        &'a self,
-        config: &'a ProviderConfig,
-        policy: &'a WebAccessPolicy,
-    ) -> Provider<'a> {
+    fn provider<'a>(&'a self, config: &'a ProviderConfig, policy: &'a WebAccessPolicy) -> Provider<'a> {
         Provider::new(
             config,
             self.credentials,
@@ -351,13 +315,11 @@ impl WebManagers<'_> {
         };
         let mut ordered = Vec::new();
         let mut seen = std::collections::HashSet::new();
-        for id in default.as_str().into_iter().chain(
-            fallbacks
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str),
-        ) {
+        for id in default
+            .as_str()
+            .into_iter()
+            .chain(fallbacks.as_array().into_iter().flatten().filter_map(Value::as_str))
+        {
             let canonical = crate::value_objects::normalize_provider(id);
             if (strategy != "provider_only" || canonical != "direct") && seen.insert(canonical) {
                 ordered.push(id.to_owned());
@@ -367,13 +329,7 @@ impl WebManagers<'_> {
     }
 
     /// Read a workspace override before the deployment default.
-    pub(crate) fn setting(
-        &self,
-        workspace: Option<&str>,
-        key: &str,
-        default_key: &str,
-        fallback: Value,
-    ) -> Value {
+    pub(crate) fn setting(&self, workspace: Option<&str>, key: &str, default_key: &str, fallback: Value) -> Value {
         workspace
             .and_then(|id| self.settings.get(Some(id), key))
             .or_else(|| self.defaults.get(default_key).cloned())
@@ -410,13 +366,7 @@ impl WebManagers<'_> {
 
     /// Cache TTL is a nonnegative deployment or workspace setting.
     fn ttl(&self, workspace: Option<&str>) -> u64 {
-        int_cast(&self.setting(
-            workspace,
-            "web_cache_ttl_seconds",
-            "web.cache.ttl_seconds",
-            json!(900),
-        ))
-        .max(0) as u64
+        int_cast(&self.setting(workspace, "web_cache_ttl_seconds", "web.cache.ttl_seconds", json!(900))).max(0) as u64
     }
 }
 

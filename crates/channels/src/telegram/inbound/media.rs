@@ -9,13 +9,7 @@ use crate::FileRef;
 /// Preserve the PHP extractor's stable ordering and highest-size photo choice.
 pub(super) fn files(body: &Value) -> Vec<FileRef> {
     let mut files = Vec::new();
-    push(
-        &mut files,
-        largest(&body["photo"]),
-        "photo",
-        "image/jpeg",
-        None,
-    );
+    push(&mut files, largest(&body["photo"]), "photo", "image/jpeg", None);
     for (key, mime) in [
         ("document", "application/octet-stream"),
         ("voice", "audio/ogg"),
@@ -77,13 +71,7 @@ fn largest(photos: &Value) -> &Value {
         .unwrap_or(&Value::Null)
 }
 
-fn push(
-    files: &mut Vec<FileRef>,
-    media: &Value,
-    kind: &str,
-    mime: &str,
-    default_name: Option<String>,
-) {
+fn push(files: &mut Vec<FileRef>, media: &Value, kind: &str, mime: &str, default_name: Option<String>) {
     if let Some(file_id) = string(&media["file_id"]).filter(|id| !id.is_empty()) {
         files.push(FileRef {
             kind: kind.into(),

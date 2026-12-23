@@ -9,21 +9,18 @@ pub(crate) use messages::{latest_transcript_timestamp, transcript_messages};
 mod status;
 
 pub use channels::{
-    Channel, ChannelKind, ChannelMember, ChannelRole, DirectMessage, channel, channel_candidates,
-    direct_message, drop_member, insert_channel, insert_dm, insert_member, mark_read, members,
-    membership, touch_channel,
+    Channel, ChannelKind, ChannelMember, ChannelRole, DirectMessage, channel, channel_candidates, direct_message,
+    drop_member, insert_channel, insert_dm, insert_member, mark_read, members, membership, touch_channel,
 };
 pub(crate) use fixtures::seed_browser_history;
 pub use messages::{
-    Attachment, Message, MessagePage, NewMessage, Reaction, attachment, attachments,
-    claim_attachment, drop_reaction, edit_message, has_other_dm_authors, history, insert_message,
-    insert_reaction, latest_message, message, message_for_run, reaction, reaction_by_emoji,
-    reactions, search, set_pin, stage_attachment, thread_exists, trash_message, unread_count,
+    Attachment, Message, MessagePage, NewMessage, Reaction, attachment, attachments, claim_attachment, drop_reaction,
+    edit_message, has_other_dm_authors, history, insert_message, insert_reaction, latest_message, message,
+    message_for_run, reaction, reaction_by_emoji, reactions, search, set_pin, stage_attachment, thread_exists,
+    trash_message, unread_count,
 };
 
-pub use status::{
-    StatusCounts, current_task_title, latest_response_task, message_count, status_counts,
-};
+pub use status::{StatusCounts, current_task_title, latest_response_task, message_count, status_counts};
 
 use std::future::Future;
 

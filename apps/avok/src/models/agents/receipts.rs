@@ -7,9 +7,7 @@ use laravel::{
 };
 use serde_json::Value;
 
-use super::super::workspace_scope::{
-    Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope,
-};
+use super::super::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
 
 #[model(table = "agent_creation_receipts")]
 pub(crate) struct CreationReceipt {
@@ -48,10 +46,7 @@ pub(crate) async fn receipt(
     {
         WorkspaceScope::delete::<CreationReceipt>(scope, stale.id).await?;
     }
-    receipts
-        .filter(CreationReceipt::replay_key.eq(key))
-        .first()
-        .await
+    receipts.filter(CreationReceipt::replay_key.eq(key)).first().await
 }
 
 /// Save the exact response in the same transaction as agent, identity and DM.

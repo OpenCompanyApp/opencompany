@@ -78,11 +78,7 @@ impl KeySource for CachedKeys {
             .last_attempt
             .is_some_and(|last| last.elapsed() < Duration::from_secs(30))
         {
-            return if fresh {
-                Ok(None)
-            } else {
-                Err(Error::Transport)
-            };
+            return if fresh { Ok(None) } else { Err(Error::Transport) };
         }
         state.last_attempt = Some(now);
         // An expired key set cannot authorize a request after a failed refresh.
@@ -174,11 +170,7 @@ pub(crate) async fn verify(
         n: decode(&key.n)?,
         e: decode(&key.e)?,
     }
-    .verify(
-        &RSA_PKCS1_2048_8192_SHA256,
-        signed.as_bytes(),
-        &decode(sig)?,
-    )
+    .verify(&RSA_PKCS1_2048_8192_SHA256, signed.as_bytes(), &decode(sig)?)
     .map_err(|_| Error::Unauthorized)?;
     Ok((claims, key))
 }
@@ -189,16 +181,11 @@ fn decode_json<T: serde::de::DeserializeOwned>(value: &str) -> Result<T, Error> 
 }
 
 fn decode(value: &str) -> Result<Vec<u8>, Error> {
-    URL_SAFE_NO_PAD
-        .decode(value)
-        .map_err(|_| Error::Unauthorized)
+    URL_SAFE_NO_PAD.decode(value).map_err(|_| Error::Unauthorized)
 }
 
 /// Fetch a trusted JWKS document. Unsupported public keys are ignored.
-pub(crate) async fn fetch_keys(
-    client: &reqwest::Client,
-    url: &str,
-) -> Result<Vec<SigningKey>, Error> {
+pub(crate) async fn fetch_keys(client: &reqwest::Client, url: &str) -> Result<Vec<SigningKey>, Error> {
     #[derive(Deserialize)]
     struct Set {
         keys: Vec<serde_json::Value>,

@@ -76,20 +76,13 @@ pub fn validate_name(name: &str) -> laravel::Result<()> {
         || name.contains(['/', '\\'])
         || name.chars().any(char::is_control)
     {
-        return Err(invalid(
-            "name",
-            "Supply a valid name of at most 255 characters.",
-        ));
+        return Err(invalid("name", "Supply a valid name of at most 255 characters."));
     }
     Ok(())
 }
 
 /// Resolve a live workspace item, concealing message and document placements.
-pub async fn item(
-    scope: &WorkspaceScope,
-    id: &str,
-    folder: Option<bool>,
-) -> laravel::Result<WorkspaceFile> {
+pub async fn item(scope: &WorkspaceScope, id: &str, folder: Option<bool>) -> laravel::Result<WorkspaceFile> {
     if !valid_id(id) {
         return Err(laravel::abort(404));
     }
@@ -100,11 +93,7 @@ pub async fn item(
 }
 
 /// Resolve the optional folder and disk in the same tenant before a request can replay.
-pub async fn destination(
-    scope: &WorkspaceScope,
-    folder: Option<&str>,
-    disk: Option<&str>,
-) -> laravel::Result<()> {
+pub async fn destination(scope: &WorkspaceScope, folder: Option<&str>, disk: Option<&str>) -> laravel::Result<()> {
     if let Some(folder) = folder {
         item(scope, folder, Some(true)).await?;
     }
@@ -115,10 +104,7 @@ pub async fn destination(
 }
 
 /// Resolve a strictly relative sequence of Files path segments for a VFS or tool adapter.
-pub async fn resolve_path(
-    scope: &WorkspaceScope,
-    segments: &[&str],
-) -> laravel::Result<WorkspaceFile> {
+pub async fn resolve_path(scope: &WorkspaceScope, segments: &[&str]) -> laravel::Result<WorkspaceFile> {
     let (last, parents) = segments.split_last().ok_or_else(|| laravel::abort(404))?;
     let mut parent: Option<WorkspaceFile> = None;
     for segment in parents {
@@ -135,10 +121,7 @@ pub async fn resolve_path(
 }
 
 /// Return the immediate children of an authorized Files folder or mount root.
-pub async fn directory(
-    scope: &WorkspaceScope,
-    folder: Option<&str>,
-) -> laravel::Result<Vec<WorkspaceFile>> {
+pub async fn directory(scope: &WorkspaceScope, folder: Option<&str>) -> laravel::Result<Vec<WorkspaceFile>> {
     destination(scope, folder, None).await?;
     rows::items(
         scope,
@@ -212,11 +195,7 @@ pub struct FilePatch<'a> {
 }
 
 /// Validate and serialize rename/move. Storage keys stay stable across moves.
-pub async fn update_metadata(
-    scope: &WorkspaceScope,
-    id: &str,
-    patch: FilePatch<'_>,
-) -> laravel::Result<WorkspaceFile> {
+pub async fn update_metadata(scope: &WorkspaceScope, id: &str, patch: FilePatch<'_>) -> laravel::Result<WorkspaceFile> {
     if let Some(name) = patch.name {
         validate_name(name)?;
     }
@@ -260,11 +239,7 @@ pub fn content_hash(content: impl AsRef<[u8]>) -> String {
 
 /// Return the framework disk for an already authorized file. Legacy disk names
 /// are fixed and there is no fallback to a remote URL stored in metadata.
-pub async fn file_disk(
-    scope: &WorkspaceScope,
-    settings: &FileSettings,
-    file: &WorkspaceFile,
-) -> laravel::Result<Disk> {
+pub async fn file_disk(scope: &WorkspaceScope, settings: &FileSettings, file: &WorkspaceFile) -> laravel::Result<Disk> {
     if file.workspace_id != scope.id() {
         return Err(laravel::abort(404));
     }
@@ -283,10 +258,7 @@ pub async fn contents(
     settings: &FileSettings,
     file: &WorkspaceFile,
 ) -> laravel::Result<Vec<u8>> {
-    let path = file
-        .storage_path
-        .as_deref()
-        .ok_or_else(|| laravel::abort(404))?;
+    let path = file.storage_path.as_deref().ok_or_else(|| laravel::abort(404))?;
     object_bytes(scope, settings, file, path).await
 }
 
@@ -299,10 +271,7 @@ pub(crate) async fn bounded_contents(
     file: &WorkspaceFile,
     maximum: usize,
 ) -> laravel::Result<Vec<u8>> {
-    let path = file
-        .storage_path
-        .as_deref()
-        .ok_or_else(|| laravel::abort(404))?;
+    let path = file.storage_path.as_deref().ok_or_else(|| laravel::abort(404))?;
     read_object(scope, settings, file, path, maximum.min(MAX_UPLOAD_BYTES)).await
 }
 
@@ -382,11 +351,7 @@ impl StagedObject {
 }
 
 /// Check configured retention quota under the same lock as the metadata write.
-pub(crate) async fn check_quota(
-    scope: &WorkspaceScope,
-    settings: &FileSettings,
-    size: i64,
-) -> laravel::Result<()> {
+pub(crate) async fn check_quota(scope: &WorkspaceScope, settings: &FileSettings, size: i64) -> laravel::Result<()> {
     if rows::used_bytes(scope).await?.saturating_add(size) > settings.workspace_quota_bytes {
         return Err(problem(
             StatusCode::PAYLOAD_TOO_LARGE,
@@ -426,14 +391,10 @@ pub(crate) async fn upload_as(
     }
     mutate(scope, || async {
         destination(scope, data.folder, data.disk).await?;
-        if rows::sibling(scope, data.folder, data.name)
-            .await?
-            .is_some()
-        {
+        if rows::sibling(scope, data.folder, data.name).await?.is_some() {
             return Err(name_conflict());
         }
-        let size = i64::try_from(data.bytes.len())
-            .map_err(|_| invalid("file", "The file is too large."))?;
+        let size = i64::try_from(data.bytes.len()).map_err(|_| invalid("file", "The file is too large."))?;
         check_quota(scope, settings, size).await?;
         let disk_row = disks::choose(scope, data.disk).await?;
         if disk_row.driver == "public" {
@@ -489,10 +450,7 @@ pub async fn copy(
                 folder,
                 disk: source.workspace_disk_id.as_deref(),
                 name: name.unwrap_or(&source.name),
-                mime: source
-                    .mime_type
-                    .as_deref()
-                    .unwrap_or("application/octet-stream"),
+                mime: source.mime_type.as_deref().unwrap_or("application/octet-stream"),
                 bytes: &bytes,
             },
             staged,
@@ -503,10 +461,7 @@ pub async fn copy(
 }
 
 /// Return scoped version metadata only after resolving a live workspace file.
-pub async fn versions(
-    scope: &WorkspaceScope,
-    id: &str,
-) -> laravel::Result<Vec<rows::WorkspaceFileVersion>> {
+pub async fn versions(scope: &WorkspaceScope, id: &str) -> laravel::Result<Vec<rows::WorkspaceFileVersion>> {
     item(scope, id, Some(false)).await?;
     rows::versions(scope, id).await
 }

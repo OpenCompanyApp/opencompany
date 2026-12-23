@@ -88,9 +88,7 @@ impl EventLog {
         tx: &mut WorkspaceTransaction<'_>,
     ) -> laravel::Result<AppendedEvent> {
         self.check_depth(envelope.causality.depth())
-            .map_err(|error| {
-                laravel::Error::new(laravel::http::StatusCode::UNPROCESSABLE_ENTITY, error)
-            })?;
+            .map_err(|error| laravel::Error::new(laravel::http::StatusCode::UNPROCESSABLE_ENTITY, error))?;
         event_store::append(scope, envelope, tx).await
     }
 

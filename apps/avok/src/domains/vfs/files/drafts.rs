@@ -84,19 +84,10 @@ impl Draft {
         let parent = match self.parent.as_deref() {
             Some(id) => {
                 let row = access.by_id(id, &self.path).await.map_err(refused)?;
-                if !row.is_folder
-                    || !access
-                        .allows(row.clone(), &self.path)
-                        .await
-                        .map_err(refused)?
-                {
+                if !row.is_folder || !access.allows(row.clone(), &self.path).await.map_err(refused)? {
                     return Err(refused(denied(&self.path)));
                 }
-                if self
-                    .parent_version
-                    .as_ref()
-                    .is_some_and(|base| *base != version(&row))
-                {
+                if self.parent_version.as_ref().is_some_and(|base| *base != version(&row)) {
                     return Err(refused(placement_conflict(&self.path)));
                 }
                 Some(row)
@@ -110,10 +101,7 @@ impl Draft {
             .await
             .map_err(refused)?;
         if let Some(row) = &live
-            && !access
-                .allows(row.clone(), &self.path)
-                .await
-                .map_err(refused)?
+            && !access.allows(row.clone(), &self.path).await.map_err(refused)?
         {
             return Err(refused(denied(&self.path)));
         }
@@ -164,9 +152,7 @@ impl Draft {
                     owner: actor.agent,
                     name: &self.name,
                     folder: parent_id,
-                    disk: parent
-                        .as_ref()
-                        .and_then(|row| row.workspace_disk_id.as_deref()),
+                    disk: parent.as_ref().and_then(|row| row.workspace_disk_id.as_deref()),
                     mime: &self.mime,
                     bytes: self.bytes.as_slice(),
                 },
@@ -183,42 +169,22 @@ impl Draft {
 
 impl Drafts {
     /// Some(None) explicitly hides a row that was trashed in this invocation.
-    pub(super) fn projected(
-        &self,
-        id: &str,
-        workspace: Uuid,
-        owner: &str,
-    ) -> Option<Option<WorkspaceFile>> {
+    pub(super) fn projected(&self, id: &str, workspace: Uuid, owner: &str) -> Option<Option<WorkspaceFile>> {
         if let Some(change) = self.placements.iter().find(|change| change.before.id == id) {
             return Some(change.after.clone());
         }
         if let Some(row) = self.directories.iter().find(|draft| draft.row.id == id) {
             return Some(Some(row.row.clone()));
         }
-        self.by_id
-            .get(id)
-            .map(|draft| Some(draft.projection(workspace, owner)))
+        self.by_id.get(id).map(|draft| Some(draft.projection(workspace, owner)))
     }
 
-    pub(super) fn children(
-        &self,
-        parent: Option<&str>,
-        workspace: Uuid,
-        owner: &str,
-    ) -> Vec<WorkspaceFile> {
+    pub(super) fn children(&self, parent: Option<&str>, workspace: Uuid, owner: &str) -> Vec<WorkspaceFile> {
         self.directories
             .iter()
             .map(|draft| draft.row.clone())
-            .chain(
-                self.by_id
-                    .values()
-                    .map(|draft| draft.projection(workspace, owner)),
-            )
-            .chain(
-                self.placements
-                    .iter()
-                    .filter_map(|change| change.after.clone()),
-            )
+            .chain(self.by_id.values().map(|draft| draft.projection(workspace, owner)))
+            .chain(self.placements.iter().filter_map(|change| change.after.clone()))
             .filter(|row| row.parent_id.as_deref() == parent)
             .collect()
     }
@@ -349,9 +315,7 @@ pub(super) async fn write(
         .rsplit_once('/')
         .map_or((None, relative), |(dir, name)| (Some(dir), name));
     if matches!(name, "" | "by-id" | ".trash" | ".history")
-        || relative
-            .split('/')
-            .any(|part| matches!(part, ".trash" | ".history"))
+        || relative.split('/').any(|part| matches!(part, ".trash" | ".history"))
     {
         return Err(not_writable(path));
     }
@@ -373,18 +337,9 @@ pub(super) async fn write(
                     "Use a new render path when the media type changes.",
                 ));
             }
-            (
-                bytes.as_slice().to_vec(),
-                Some(mime.as_str()),
-                base.as_deref(),
-                false,
-            )
+            (bytes.as_slice().to_vec(), Some(mime.as_str()), base.as_deref(), false)
         }
-        Write::Content {
-            text,
-            mode,
-            version,
-        } => {
+        Write::Content { text, mode, version } => {
             if matches!(mode, WriteMode::Create) && existing.is_some() {
                 return Err(already_exists(path));
             }
@@ -411,12 +366,7 @@ pub(super) async fn write(
             };
             (bytes, None, expected, false)
         }
-        Write::Overwrite { bytes, version } => (
-            bytes.clone(),
-            None,
-            version.as_deref().or(current.as_deref()),
-            false,
-        ),
+        Write::Overwrite { bytes, version } => (bytes.clone(), None, version.as_deref().or(current.as_deref()), false),
         Write::Edits {
             version: base,
             edits,
@@ -516,12 +466,7 @@ pub(super) async fn write(
     };
     files::validate_name(&name).map_err(|error| domain_error(path, error))?;
     let parent_id = parent.as_ref().map(|row| row.id.as_str());
-    authorize(
-        access,
-        path,
-        existing.as_ref().map(|row| row.id.as_str()).or(parent_id),
-    )
-    .await?;
+    authorize(access, path, existing.as_ref().map(|row| row.id.as_str()).or(parent_id)).await?;
     let hash = files::content_hash(&bytes);
     let prior = existing.as_ref().map(|row| row.id.as_str());
     let base = match &existing {
@@ -557,10 +502,7 @@ pub(super) async fn write(
     let previous_size = prior
         .and_then(|id| journal.by_id.get(id))
         .map_or(0, |draft| draft.bytes.as_slice().len());
-    let next = journal
-        .bytes
-        .saturating_sub(previous_size)
-        .saturating_add(bytes.len());
+    let next = journal.bytes.saturating_sub(previous_size).saturating_add(bytes.len());
     if next > MAX_DRAFT_BYTES || journal.by_id.len() >= 2048 {
         return Err(storage_error(path, laravel::abort(413)));
     }
@@ -596,20 +538,12 @@ pub(super) async fn write(
     journal.by_id.insert(draft.id.clone(), draft);
     Ok(Changed {
         entry,
-        status: if existing.is_some() {
-            "updated"
-        } else {
-            "created"
-        },
+        status: if existing.is_some() { "updated" } else { "created" },
         detail,
     })
 }
 
-pub(super) async fn authorize(
-    access: &Access<'_, '_>,
-    path: &str,
-    subject: Option<&str>,
-) -> Result<(), ShellError> {
+pub(super) async fn authorize(access: &Access<'_, '_>, path: &str, subject: Option<&str>) -> Result<(), ShellError> {
     let actor = access.actor;
     let facts = actor.editor_facts(path).await?;
     let editor = if access.overlay {
@@ -641,12 +575,7 @@ pub(super) fn placement_conflict(path: &str) -> ShellError {
     )
 }
 
-fn version_conflict(
-    path: &str,
-    current: Option<&str>,
-    expected: Option<&str>,
-    diff: Option<String>,
-) -> ShellError {
+fn version_conflict(path: &str, current: Option<&str>, expected: Option<&str>, diff: Option<String>) -> ShellError {
     ShellError::new(
         "conflict",
         "The file changed. Read it again before writing.",
@@ -662,9 +591,7 @@ fn diff(path: &str, before: &[u8], after: &[u8]) -> Option<String> {
     }
     let edit = LineDiff::new(before, after, Default::default()).ok()?;
     let bytes = edit.unified(path, path, 3);
-    String::from_utf8(bytes)
-        .ok()
-        .filter(|text| text.len() <= 16 * 1024)
+    String::from_utf8(bytes).ok().filter(|text| text.len() <= 16 * 1024)
 }
 
 pub(super) fn refused(error: ShellError) -> laravel::Error {

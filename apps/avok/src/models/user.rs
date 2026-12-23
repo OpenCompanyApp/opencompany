@@ -79,11 +79,7 @@ impl UserProvider for Accounts {
         global_tables::account_by_email(login).await
     }
 
-    async fn update_password(
-        &self,
-        account: &Account,
-        password: &PasswordHash,
-    ) -> laravel::Result<()> {
+    async fn update_password(&self, account: &Account, password: &PasswordHash) -> laravel::Result<()> {
         global_tables::set_password(&account.id, password.as_str()).await
     }
 

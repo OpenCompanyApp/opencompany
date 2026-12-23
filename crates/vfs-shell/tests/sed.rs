@@ -7,10 +7,7 @@ use vfs_shell::{SedProgram, parse, parse_options, reference, shell_printf};
 fn edits_php_stream_vectors() {
     let source = include_str!("../../../tests/conformance/vfs-shell/sed.json");
     let vectors: Value = serde_json::from_str(source).expect("sed vectors");
-    let (_, spec) = reference()
-        .expect("reference")
-        .resolve("sed")
-        .expect("sed spec");
+    let (_, spec) = reference().expect("reference").resolve("sed").expect("sed spec");
     let mut matched = 0;
     for case in vectors["cases"].as_array().expect("cases") {
         let name = case["name"].as_str().expect("name");
@@ -53,34 +50,21 @@ fn edits_php_stream_vectors() {
                 })
                 .collect()
         };
-        let result =
-            SedProgram::parse(&scripts, args.has("-E") || args.has("-r")).and_then(|program| {
-                let limit = 20 * 1024 * 1024;
-                if args.has("-s") {
-                    let mut out = Vec::new();
-                    for bytes in &input {
-                        out.extend(program.run(
-                            bytes,
-                            args.has("-n"),
-                            usize::saturating_sub(limit, out.len()).max(1),
-                        )?);
-                    }
-                    Ok(out)
-                } else {
-                    program.run(&input.concat(), args.has("-n"), limit)
+        let result = SedProgram::parse(&scripts, args.has("-E") || args.has("-r")).and_then(|program| {
+            let limit = 20 * 1024 * 1024;
+            if args.has("-s") {
+                let mut out = Vec::new();
+                for bytes in &input {
+                    out.extend(program.run(bytes, args.has("-n"), usize::saturating_sub(limit, out.len()).max(1))?);
                 }
-            });
+                Ok(out)
+            } else {
+                program.run(&input.concat(), args.has("-n"), limit)
+            }
+        });
         match result {
-            Ok(bytes) => assert_eq!(
-                bytes,
-                case["stdout"].as_str().expect("stdout").as_bytes(),
-                "{name}"
-            ),
-            Err(error) => assert_eq!(
-                serde_json::to_value(error).expect("error"),
-                case["error"],
-                "{name}"
-            ),
+            Ok(bytes) => assert_eq!(bytes, case["stdout"].as_str().expect("stdout").as_bytes(), "{name}"),
+            Err(error) => assert_eq!(serde_json::to_value(error).expect("error"), case["error"], "{name}"),
         }
         matched += 1;
     }

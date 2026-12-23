@@ -77,20 +77,15 @@ pub async fn revert_run(editor: &Editor<'_>, run_id: Uuid) -> Result<RevertResul
         },
         audience,
     );
-    envelope.subject = Some(format!(
-        "/api/v1/workspaces/{}/agent-runs/{run_id}",
-        scope.id()
-    ));
-    envelope.payload =
-        Some(json!({"reverted": result.reverted, "conflicts": result.conflicts.len()}));
+    envelope.subject = Some(format!("/api/v1/workspaces/{}/agent-runs/{run_id}", scope.id()));
+    envelope.payload = Some(json!({"reverted": result.reverted, "conflicts": result.conflicts.len()}));
     envelope.public_payload = envelope.payload.clone();
     envelope.route = Some(EventRoute::Run {
         run_id: run_id.to_string().try_into()?,
     });
     envelope.run_id = Some(run_id);
     if let Some(chain) = run.causality_id {
-        envelope.causality =
-            Causality::from_event(chain, u32::try_from(run.causality_depth)?, None);
+        envelope.causality = Causality::from_event(chain, u32::try_from(run.causality_depth)?, None);
     }
     WorkspaceScope::transaction(|| {
         Box::pin(async {
@@ -212,8 +207,7 @@ async fn revert_row(editor: &Editor<'_>, record: &ChangeRecord) -> Result<bool> 
                 return Ok(false);
             };
             (
-                tables::replace_cells(scope, &row, Value::Object(rows::cells(&data)), now())
-                    .await?,
+                tables::replace_cells(scope, &row, Value::Object(rows::cells(&data)), now()).await?,
                 "updated",
             )
         }
@@ -236,17 +230,11 @@ async fn revert_item(editor: &Editor<'_>, record: &ChangeRecord) -> Result<bool>
         "created" | "deleted" | "restored" => {
             let trash = !should_be_trashed;
             let ids = items::tree(scope, &root, trash).await?;
-            if let Some(after) = record
-                .after
-                .as_ref()
-                .filter(|after| after.get("members").is_some())
-            {
+            if let Some(after) = record.after.as_ref().filter(|after| after.get("members").is_some()) {
                 if items::batch_snapshot(scope, &ids).await? != *after {
                     return Ok(false);
                 }
-            } else if !matches_snapshot(&current, record.after.as_ref())
-                || (trash && ids.len() != 1)
-            {
+            } else if !matches_snapshot(&current, record.after.as_ref()) || (trash && ids.len() != 1) {
                 // A folder created by this run can later receive human work.
                 // Reverting its creation must never trash those descendants.
                 return Ok(false);
@@ -288,18 +276,13 @@ async fn revert_item(editor: &Editor<'_>, record: &ChangeRecord) -> Result<bool>
                     "parent_id" => fields.parent_id = text(value),
                     "assignee_id" => fields.assignee_id = text(value),
                     "channel_id" => fields.channel_id = text(value),
-                    "due_date" => {
-                        fields.due_date = text(value).and_then(|date| date.parse::<Date>().ok())
-                    }
+                    "due_date" => fields.due_date = text(value).and_then(|date| date.parse::<Date>().ok()),
                     "completed_at" => {
-                        fields.completed_at = text(value)
-                            .and_then(|time| time.replace(' ', "T").parse::<DateTime>().ok())
+                        fields.completed_at =
+                            text(value).and_then(|time| time.replace(' ', "T").parse::<DateTime>().ok())
                     }
                     "position" => {
-                        if let Some(position) = value
-                            .as_i64()
-                            .and_then(|position| i32::try_from(position).ok())
-                        {
+                        if let Some(position) = value.as_i64().and_then(|position| i32::try_from(position).ok()) {
                             fields.position = position;
                         }
                     }
@@ -327,8 +310,7 @@ async fn revert_item(editor: &Editor<'_>, record: &ChangeRecord) -> Result<bool>
             {
                 return Ok(false);
             }
-            if before.contains_key("status")
-                && items::is_done(&lists::statuses(scope).await?, &fields.status).is_err()
+            if before.contains_key("status") && items::is_done(&lists::statuses(scope).await?, &fields.status).is_err()
             {
                 return Ok(false);
             }
@@ -367,10 +349,7 @@ async fn foreign_references(
         .contains_key("channel_id")
         .then_some(fields.channel_id.as_deref())
         .flatten();
-    Ok(visible(
-        items::check_references(editor, assignee, channel, collaborators.unwrap_or_default()).await,
-    )?
-    .is_none())
+    Ok(visible(items::check_references(editor, assignee, channel, collaborators.unwrap_or_default()).await)?.is_none())
 }
 
 async fn visible_parent(
@@ -385,10 +364,7 @@ async fn visible_parent(
     }
 }
 
-async fn item_snapshot(
-    scope: &WorkspaceScope,
-    root: &crate::models::lists::ListItem,
-) -> Result<Value> {
+async fn item_snapshot(scope: &WorkspaceScope, root: &crate::models::lists::ListItem) -> Result<Value> {
     let mut snapshot = items::snapshot(scope, root).await?;
     snapshot["id"] = json!(root.id);
     snapshot["workspace_id"] = json!(root.workspace_id);
@@ -433,14 +409,11 @@ fn matches_snapshot(current: &Value, snapshot: Option<&Value>) -> bool {
             }
             let found = current.get(key).unwrap_or(&Value::Null);
             if key == "data" {
-                return legacy_data(value)
-                    .is_some_and(|data| rows::cells(&data) == rows::cells(found));
+                return legacy_data(value).is_some_and(|data| rows::cells(&data) == rows::cells(found));
             }
             found == value
                 || match (found, value) {
-                    (Value::Bool(found), Value::Number(raw)) => {
-                        raw.as_i64() == Some(i64::from(*found))
-                    }
+                    (Value::Bool(found), Value::Number(raw)) => raw.as_i64() == Some(i64::from(*found)),
                     (Value::String(found), Value::String(raw)) => found.replace('T', " ") == *raw,
                     _ => false,
                 }

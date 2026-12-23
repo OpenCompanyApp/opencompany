@@ -115,10 +115,7 @@ mod tests {
     #[test]
     fn pass_through_keeps_the_hybrid_order() {
         let ranked = pass_through(&["a".to_owned(), "b".to_owned(), "c".to_owned()]);
-        assert_eq!(
-            ranked.iter().map(|doc| doc.index).collect::<Vec<_>>(),
-            [0, 1, 2]
-        );
+        assert_eq!(ranked.iter().map(|doc| doc.index).collect::<Vec<_>>(), [0, 1, 2]);
         assert_eq!(ranked[2].score, 0.98);
     }
 
@@ -143,10 +140,7 @@ mod tests {
                 _ => None,
             }
         });
-        assert_eq!(
-            ranked.iter().map(|doc| doc.index).collect::<Vec<_>>(),
-            [1, 3, 2]
-        );
+        assert_eq!(ranked.iter().map(|doc| doc.index).collect::<Vec<_>>(), [1, 3, 2]);
         assert_eq!(ranked[2].score, ERROR_SCORE);
         assert!(pointwise_rerank("query", &documents, 0, |_, _| Some("yes".into())).is_empty());
     }

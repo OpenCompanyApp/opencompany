@@ -29,30 +29,18 @@ fn acting(request: TestRequest, id: &str) -> TestRequest {
 async fn people_pages_and_heartbeats_are_membership_scoped(app: Application) {
     let workspace = Uuid::new_v4();
     let foreign = Uuid::new_v4();
-    actor_in_workspace("ada", workspace, "member")
-        .await
-        .unwrap();
-    actor_in_workspace("ben", workspace, "viewer")
-        .await
-        .unwrap();
-    actor_in_workspace("secret", foreign, "member")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace, "member").await.unwrap();
+    actor_in_workspace("ben", workspace, "viewer").await.unwrap();
+    actor_in_workspace("secret", foreign, "member").await.unwrap();
     let url = format!("/api/v1/workspaces/{workspace}/people");
     let page = acting(app.get(format!("{url}?limit=1")), "ben").await;
     assert_response(&page, "get", PEOPLE, 200);
     assert_eq!(page.json()["data"][0]["id"], "ada");
-    let cursor = page.json()["meta"]["next_cursor"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let cursor = page.json()["meta"]["next_cursor"].as_str().unwrap().to_owned();
     let next = acting(app.get(format!("{url}?limit=1&cursor={cursor}")), "ben").await;
     assert_response(&next, "get", PEOPLE, 200);
     assert_eq!(next.json()["data"][0]["id"], "ben");
-    let prev = next.json()["meta"]["prev_cursor"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let prev = next.json()["meta"]["prev_cursor"].as_str().unwrap().to_owned();
     assert_eq!(
         acting(app.get(format!("{url}?limit=1&cursor={prev}")), "ben")
             .await
@@ -98,9 +86,7 @@ async fn people_pages_and_heartbeats_are_membership_scoped(app: Application) {
     assert_response(&denied, "put", PRESENCE, 404).assert_json_path("code", "not_found");
 
     assert_response(
-        &acting(app.put(&pulse), "ada")
-            .json(json!({"presence":"unknown"}))
-            .await,
+        &acting(app.put(&pulse), "ada").json(json!({"presence":"unknown"})).await,
         "put",
         PRESENCE,
         422,
@@ -152,17 +138,21 @@ async fn agent_management_and_replay_use_current_policy_and_scoped_records(app: 
     ] {
         actor_in_workspace(actor, workspace, role).await.unwrap();
     }
-    actor_in_workspace("secret", foreign, "member")
-        .await
-        .unwrap();
+    actor_in_workspace("secret", foreign, "member").await.unwrap();
     let overseas = Uuid::new_v4().to_string();
     let foreign_agent = Uuid::new_v4().to_string();
     laravel::db::query!(
         "INSERT INTO users (id, name, type, workspace_id) VALUES ({foreign_agent}, 'Foreign', 'agent', {foreign})"
-    ).insert().await.unwrap();
+    )
+    .insert()
+    .await
+    .unwrap();
     laravel::db::query!(
         "INSERT INTO channels (id, name, type, workspace_id) VALUES ({overseas}, 'Foreign', 'public', {foreign})"
-    ).insert().await.unwrap();
+    )
+    .insert()
+    .await
+    .unwrap();
     let base = format!("/api/v1/workspaces/{workspace}");
     let agents = format!("{base}/agents");
     let ollama = async || {
@@ -221,12 +211,7 @@ async fn agent_management_and_replay_use_current_policy_and_scoped_records(app: 
     assert!(avatar.text().starts_with("<svg "));
 
     for (path, template) in [(url.clone(), AGENT), (format!("{url}/overview"), OVERVIEW)] {
-        assert_response(
-            &acting(app.get(&path), "viewer").await,
-            "get",
-            template,
-            200,
-        );
+        assert_response(&acting(app.get(&path), "viewer").await, "get", template, 200);
     }
     assert_response(
         &acting(app.get(format!("{agents}/{foreign_agent}")), "admin").await,
@@ -234,12 +219,7 @@ async fn agent_management_and_replay_use_current_policy_and_scoped_records(app: 
         AGENT,
         404,
     );
-    assert_response(
-        &acting(app.get(&agents), "viewer").await,
-        "get",
-        AGENTS,
-        200,
-    );
+    assert_response(&acting(app.get(&agents), "viewer").await, "get", AGENTS, 200);
     assert_eq!(
         acting(app.get(&agents), "viewer").await.json()["data"]
             .as_array()
@@ -260,8 +240,10 @@ async fn agent_management_and_replay_use_current_policy_and_scoped_records(app: 
             .await;
         assert_response(&response, "put", FILE, status);
     }
-    let edited = acting(app.patch(&url), "manager").json(json!({"name":"Renamed", "status":"working",
-        "current_task":null, "sleeping_until":"2027-01-02T03:04:00.000Z", "sleeping_reason":"Review"})).await;
+    let edited = acting(app.patch(&url), "manager")
+        .json(json!({"name":"Renamed", "status":"working",
+        "current_task":null, "sleeping_until":"2027-01-02T03:04:00.000Z", "sleeping_reason":"Review"}))
+        .await;
     assert_response(&edited, "patch", AGENT, 200);
     assert_eq!(edited.json()["status"], "working");
     assert_eq!(create().json(input.clone()).await.json(), created.json());
@@ -272,17 +254,14 @@ async fn agent_management_and_replay_use_current_policy_and_scoped_records(app: 
     // Management and grant gates are independent. Denials survive in the ledger.
     let tools = format!("{url}/grants/tools");
     assert_response(
-        &acting(app.put(&tools), "manager")
-            .json(json!({"grants":[]}))
-            .await,
+        &acting(app.put(&tools), "manager").json(json!({"grants":[]})).await,
         "put",
         TOOLS,
         403,
     );
     let docs = async || {
         let overview = acting(app.get(format!("{url}/overview")), "admin").await;
-        assert_response(&overview, "get", OVERVIEW, 200)
-            .assert_json_path("vfs_policy.interface_enabled", true);
+        assert_response(&overview, "get", OVERVIEW, 200).assert_json_path("vfs_policy.interface_enabled", true);
         overview.json()["vfs_policy"]["rows"]
             .as_array()
             .unwrap()
@@ -314,12 +293,7 @@ async fn agent_management_and_replay_use_current_policy_and_scoped_records(app: 
     assert_eq!(limited["status"], "limited");
     assert_eq!(limited["reason"], "An admin rule denies: delete.");
     let setup = format!("{url}/grants");
-    for scope in [
-        "channels",
-        "document-folders",
-        "file-folders",
-        "integrations",
-    ] {
+    for scope in ["channels", "document-folders", "file-folders", "integrations"] {
         let response = acting(app.put(format!("{setup}/{scope}")), "admin")
             .json(json!({"keys":[]}))
             .await;
@@ -333,14 +307,15 @@ async fn agent_management_and_replay_use_current_policy_and_scoped_records(app: 
     assert_response(&reassigned("manager").await, "patch", AGENT, 403);
     assert_response(&reassigned("admin").await, "patch", AGENT, 200);
 
-    laravel::db::query!("UPDATE workspace_members SET role = 'member' WHERE workspace_id = {workspace} AND user_id = 'admin'")
-        .update().await.unwrap();
+    laravel::db::query!(
+        "UPDATE workspace_members SET role = 'member' WHERE workspace_id = {workspace} AND user_id = 'admin'"
+    )
+    .update()
+    .await
+    .unwrap();
     let replay = create().json(input).await;
     assert_response(&replay, "post", AGENTS, 403);
-    assert_eq!(
-        replay.json()["code"],
-        "agent_manager_assignment_requires_admin"
-    );
+    assert_eq!(replay.json()["code"], "agent_manager_assignment_requires_admin");
     let audit = laravel::db::query!(
         "SELECT action, effect FROM authorization_ledger_entries WHERE workspace_id = {workspace}
          AND action IN ('agent.grants.replace', 'agent.manager.reassign', 'agent.update_grants')"
@@ -361,18 +336,13 @@ async fn agent_management_and_replay_use_current_policy_and_scoped_records(app: 
             .any(|row| row.try_get::<String>("action").unwrap() == "agent.manager.reassign")
     );
     assert!(
-        audit.iter().any(
-            |row| row.try_get::<String>("action").unwrap() == "agent.update_grants"
-                && row.try_get::<String>("effect").unwrap() == "deny"
-        )
+        audit
+            .iter()
+            .any(|row| row.try_get::<String>("action").unwrap() == "agent.update_grants"
+                && row.try_get::<String>("effect").unwrap() == "deny")
     );
 
-    assert_response(
-        &acting(app.delete(&url), "manager").await,
-        "delete",
-        AGENT,
-        403,
-    );
+    assert_response(&acting(app.delete(&url), "manager").await, "delete", AGENT, 403);
     // A retained authored message refuses deletion and rolls back the DM and identity cleanup.
     let message = Uuid::new_v4().to_string();
     laravel::db::query!(
@@ -382,33 +352,25 @@ async fn agent_management_and_replay_use_current_policy_and_scoped_records(app: 
     .insert()
     .await
     .unwrap();
-    assert_response(
-        &acting(app.delete(&url), "member").await,
-        "delete",
-        AGENT,
-        409,
-    );
+    assert_response(&acting(app.delete(&url), "member").await, "delete", AGENT, 409);
     assert_response(&acting(app.get(&files), "member").await, "get", FILES, 200);
-    let retained =
-        laravel::db::query!("SELECT id FROM direct_messages WHERE channel_id = {dm_channel}")
-            .select_one()
-            .await
-            .unwrap();
+    let retained = laravel::db::query!("SELECT id FROM direct_messages WHERE channel_id = {dm_channel}")
+        .select_one()
+        .await
+        .unwrap();
     assert!(retained.is_some());
     laravel::db::query!("DELETE FROM public.messages WHERE id = {message}")
         .delete()
         .await
         .unwrap();
-    assert_response(
-        &acting(app.delete(&url), "member").await,
-        "delete",
-        AGENT,
-        204,
-    );
+    assert_response(&acting(app.delete(&url), "member").await, "delete", AGENT, 204);
     assert_response(&acting(app.get(&url), "member").await, "get", AGENT, 404);
     let events = laravel::db::query!(
         "SELECT type AS event_type FROM workspace_events WHERE workspace_id = {workspace} AND subject = {id}"
-    ).select().await.unwrap();
+    )
+    .select()
+    .await
+    .unwrap();
     assert_eq!(
         events
             .iter()
@@ -438,9 +400,7 @@ const PALETTE: &str = "/workspaces/{workspace}/search";
 #[laravel::test]
 async fn saving_one_tool_rule_keeps_every_other_rule(app: Application) {
     let workspace = Uuid::new_v4();
-    actor_in_workspace("admin", workspace, "admin")
-        .await
-        .unwrap();
+    actor_in_workspace("admin", workspace, "admin").await.unwrap();
     let agent = Uuid::new_v4().to_string();
     laravel::db::query!(
         "INSERT INTO users (id, name, type, workspace_id) VALUES ({agent}, 'Clerk', 'agent', {workspace})"
@@ -448,12 +408,10 @@ async fn saving_one_tool_rule_keeps_every_other_rule(app: Application) {
     .insert()
     .await
     .unwrap();
-    laravel::db::query!(
-        "UPDATE workspaces SET governance_preset = 'company' WHERE id = {workspace}"
-    )
-    .update()
-    .await
-    .unwrap();
+    laravel::db::query!("UPDATE workspaces SET governance_preset = 'company' WHERE id = {workspace}")
+        .update()
+        .await
+        .unwrap();
     let url = format!("/api/v1/workspaces/{workspace}/agents/{agent}");
     let overview = async || {
         let overview = acting(app.get(format!("{url}/overview")), "admin").await;
@@ -475,10 +433,7 @@ async fn saving_one_tool_rule_keeps_every_other_rule(app: Application) {
     };
     let docs = |overview: &Value| {
         let rows = overview["vfs_policy"]["rows"].as_array().unwrap();
-        rows.iter()
-            .find(|row| row["path"] == "/docs")
-            .unwrap()
-            .clone()
+        rows.iter().find(|row| row["path"] == "/docs").unwrap().clone()
     };
     // What the page sends: the stored rules and nothing for the other tools.
     let rules = |overview: &Value| {
@@ -516,15 +471,9 @@ async fn saving_one_tool_rule_keeps_every_other_rule(app: Application) {
             ],
         ),
         ("Files", &["delete_file"]),
-        (
-            "Lists",
-            &["create_list_item", "update_list_item", "delete_list_item"],
-        ),
+        ("Lists", &["create_list_item", "update_list_item", "delete_list_item"]),
         ("Routines", &["get_routine"]),
-        (
-            "Tables",
-            &["add_table_row", "update_table_row", "delete_table_row"],
-        ),
+        ("Tables", &["add_table_row", "update_table_row", "delete_table_row"]),
     ] {
         let groups = fresh["tool_groups"].as_array().unwrap();
         assert!(groups.iter().any(|group| group["name"] == area), "{area}");
@@ -567,10 +516,7 @@ async fn saving_one_tool_rule_keeps_every_other_rule(app: Application) {
     save(&[grant("vfs_write", "deny", false)]).await;
     let closed = overview().await;
     let create = tool(&closed, "create_document");
-    assert_eq!(
-        (&create["rule"], &create["enabled"]),
-        (&json!(null), &json!(false))
-    );
+    assert_eq!((&create["rule"], &create["enabled"]), (&json!(null), &json!(false)));
     assert_eq!(docs(&closed)["actions"], json!(["read"]));
 }
 
@@ -599,16 +545,11 @@ async fn identity_and_memory_are_limited_to_the_manager_and_admins(app: Applicat
     ] {
         actor_in_workspace(actor, workspace, role).await.unwrap();
     }
-    actor_in_workspace("outsider", foreign, "admin")
-        .await
-        .unwrap();
+    actor_in_workspace("outsider", foreign, "admin").await.unwrap();
     let base = format!("/api/v1/workspaces/{workspace}");
     let agents = format!("{base}/agents");
     enable_ollama(&app, &base).await;
-    let brain = acting(app.get(format!("{base}/agent-models")), "admin")
-        .await
-        .json()["models"][0]["id"]
-        .clone();
+    let brain = acting(app.get(format!("{base}/agent-models")), "admin").await.json()["models"][0]["id"].clone();
     let mut created = Vec::new();
     for (name, manager) in [("Scribe", "manager"), ("Clerk", "admin")] {
         let response = acting(app.post(&agents), "admin")
@@ -625,10 +566,7 @@ async fn identity_and_memory_are_limited_to_the_manager_and_admins(app: Applicat
         assert_response(&response, "post", AGENTS, 201);
         created.push((
             response.json()["id"].as_str().unwrap().to_owned(),
-            response.json()["docs_folder_id"]
-                .as_str()
-                .unwrap()
-                .to_owned(),
+            response.json()["docs_folder_id"].as_str().unwrap().to_owned(),
         ));
     }
     let (agent, folder) = created.remove(0);
@@ -690,8 +628,7 @@ async fn identity_and_memory_are_limited_to_the_manager_and_admins(app: Applicat
     for actor in ["admin", "manager"] {
         assert_response(&acting(app.get(&files_url), actor).await, "get", FILES, 200);
         let overview = acting(app.get(format!("{agent_url}/overview")), actor).await;
-        assert_response(&overview, "get", OVERVIEW, 200)
-            .assert_json_path("identity.description", "lighthouse");
+        assert_response(&overview, "get", OVERVIEW, 200).assert_json_path("identity.description", "lighthouse");
         let listed = acting(app.get(format!("{documents}?limit=100")), actor).await;
         assert_response(&listed, "get", DOCUMENTS, 200);
         let listed = ids(&listed);
@@ -727,8 +664,7 @@ async fn identity_and_memory_are_limited_to_the_manager_and_admins(app: Applicat
 
     for actor in ["member", "approver", "viewer"] {
         let refused = acting(app.get(&files_url), actor).await;
-        assert_response(&refused, "get", FILES, 403)
-            .assert_json_path("code", "agent_manager_required");
+        assert_response(&refused, "get", FILES, 403).assert_json_path("code", "agent_manager_required");
         let overview = acting(app.get(format!("{agent_url}/overview")), actor).await;
         assert_response(&overview, "get", OVERVIEW, 200)
             .assert_json_path("identity.name", "Scribe")
@@ -766,9 +702,7 @@ async fn identity_and_memory_are_limited_to_the_manager_and_admins(app: Applicat
                 .json(json!({"content": "Still here?"}))
                 .await;
             assert_response(&comment, "post", COMMENTS, refusal);
-            let rename = acting(app.patch(target), actor)
-                .json(json!({"title": "Renamed"}))
-                .await;
+            let rename = acting(app.patch(target), actor).json(json!({"title": "Renamed"})).await;
             assert_response(&rename, "patch", DOCUMENT, refusal);
             answers.push([comment.json(), rename.json()]);
         }
@@ -776,12 +710,7 @@ async fn identity_and_memory_are_limited_to_the_manager_and_admins(app: Applicat
     }
     // Another workspace's admin learns nothing about either resource.
     for (path, template) in [(&files_url, FILES), (&document, DOCUMENT)] {
-        assert_response(
-            &acting(app.get(path), "outsider").await,
-            "get",
-            template,
-            404,
-        );
+        assert_response(&acting(app.get(path), "outsider").await, "get", template, 404);
     }
     let denials = laravel::db::query!(
         "SELECT count(*) AS total FROM authorization_ledger_entries

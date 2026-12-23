@@ -24,8 +24,8 @@ use common::{BoundListener, TestServer, loopback_policy, safe_client};
 use mcp::AuthorizationStateStore as _;
 use mcp::TokenStore as _;
 use mcp::{
-    Authentication, Client, ClientIdentity, Error, InMemoryAuthorizationStateStore,
-    InMemoryTokenStore, OAuth, OAuthError, OAuthOptions,
+    Authentication, Client, ClientIdentity, Error, InMemoryAuthorizationStateStore, InMemoryTokenStore, OAuth,
+    OAuthError, OAuthOptions,
 };
 use net::{Reason, SafeClient, StaticLookup};
 use serde_json::{Value, json};
@@ -107,16 +107,11 @@ impl As {
             let handler = handler.clone();
             async move {
                 let (parts, body) = request.into_parts();
-                let body = axum::body::to_bytes(body, 1024 * 1024)
-                    .await
-                    .expect("the body reads");
+                let body = axum::body::to_bytes(body, 1024 * 1024).await.expect("the body reads");
                 answer_as(
                     &handler,
                     parts.method,
-                    parts
-                        .uri
-                        .path_and_query()
-                        .map_or(parts.uri.path(), |pq| pq.as_str()),
+                    parts.uri.path_and_query().map_or(parts.uri.path(), |pq| pq.as_str()),
                     &body,
                 )
             }
@@ -135,10 +130,7 @@ impl As {
     }
 
     fn port(&self) -> u16 {
-        Url::parse(&self.base)
-            .expect("the base is a URL")
-            .port()
-            .unwrap_or(80)
+        Url::parse(&self.base).expect("the base is a URL").port().unwrap_or(80)
     }
 
     fn registrations(&self) -> Vec<Value> {
@@ -146,11 +138,7 @@ impl As {
     }
 
     fn token_requests(&self) -> Vec<BTreeMap<String, String>> {
-        self.state
-            .token_requests
-            .lock()
-            .expect("state lock")
-            .clone()
+        self.state.token_requests.lock().expect("state lock").clone()
     }
 
     fn revoke(&self, token: &str) {
@@ -170,12 +158,7 @@ struct Handler {
 }
 
 /// Serves one request to the stub authorization server.
-fn answer_as(
-    handler: &Handler,
-    method: Method,
-    path_and_query: &str,
-    body: &[u8],
-) -> Response<Body> {
+fn answer_as(handler: &Handler, method: Method, path_and_query: &str, body: &[u8]) -> Response<Body> {
     let Handler {
         base,
         state,
@@ -212,9 +195,7 @@ fn answer_as(
             }
             json_response(StatusCode::OK, &metadata)
         }
-        (Method::POST, "/register-broken") => {
-            common::text(StatusCode::INTERNAL_SERVER_ERROR, "registration refused")
-        }
+        (Method::POST, "/register-broken") => common::text(StatusCode::INTERNAL_SERVER_ERROR, "registration refused"),
         (Method::POST, "/register") => match mode.register_via_redirect {
             Some(target) => common::respond(
                 StatusCode::TEMPORARY_REDIRECT,
@@ -222,13 +203,8 @@ fn answer_as(
                 "",
             ),
             None => {
-                let request: Value =
-                    serde_json::from_slice(body).expect("the registration is JSON");
-                state
-                    .registrations
-                    .lock()
-                    .expect("state lock")
-                    .push(request.clone());
+                let request: Value = serde_json::from_slice(body).expect("the registration is JSON");
+                state.registrations.lock().expect("state lock").push(request.clone());
                 // An empty secret means a public client, as it does for `rmcp`.
                 json_response(
                     StatusCode::OK,
@@ -242,11 +218,7 @@ fn answer_as(
         },
         (Method::POST, "/register-real") => {
             let request: Value = serde_json::from_slice(body).expect("the registration is JSON");
-            state
-                .registrations
-                .lock()
-                .expect("state lock")
-                .push(request.clone());
+            state.registrations.lock().expect("state lock").push(request.clone());
             json_response(
                 StatusCode::OK,
                 &json!({"client_id": "dcr-client-1", "redirect_uris": request["redirect_uris"]}),
@@ -259,12 +231,7 @@ fn answer_as(
 }
 
 fn authorize(base: &str, state: &AsState, mode: &AsMode, path_and_query: &str) -> Response<Body> {
-    let query = form(
-        path_and_query
-            .split_once('?')
-            .map_or("", |(_, query)| query)
-            .as_bytes(),
-    );
+    let query = form(path_and_query.split_once('?').map_or("", |(_, query)| query).as_bytes());
     let get = |name: &str| query.get(name).cloned().unwrap_or_default();
     let state_param = get("state");
     if get("response_type") != "code"
@@ -280,10 +247,11 @@ fn authorize(base: &str, state: &AsState, mode: &AsMode, path_and_query: &str) -
         return common::text(StatusCode::BAD_REQUEST, "wrong resource indicator");
     }
     // The code is bound to the challenge and the client that asked for it.
-    state.codes.lock().expect("state lock").insert(
-        "auth-code-1".to_owned(),
-        (get("code_challenge"), get("client_id")),
-    );
+    state
+        .codes
+        .lock()
+        .expect("state lock")
+        .insert("auth-code-1".to_owned(), (get("code_challenge"), get("client_id")));
     let iss = if mode.forged_iss {
         "https://someone-else.example"
     } else {
@@ -298,20 +266,10 @@ fn authorize(base: &str, state: &AsState, mode: &AsMode, path_and_query: &str) -
     common::respond(StatusCode::FOUND, &[&format!("location={callback}")], "")
 }
 
-fn token(
-    base: &str,
-    state: &AsState,
-    valid: &Mutex<BTreeSet<String>>,
-    mode: &AsMode,
-    body: &[u8],
-) -> Response<Body> {
+fn token(base: &str, state: &AsState, valid: &Mutex<BTreeSet<String>>, mode: &AsMode, body: &[u8]) -> Response<Body> {
     let _ = base;
     let form = form(body);
-    state
-        .token_requests
-        .lock()
-        .expect("state lock")
-        .push(form.clone());
+    state.token_requests.lock().expect("state lock").push(form.clone());
     let param = |name: &str| form.get(name).map(String::as_str).unwrap_or_default();
     if mode.token_redirects_away {
         // Another origin on loopback: followed only by a client that does not
@@ -324,12 +282,7 @@ fn token(
     }
     match param("grant_type") {
         "authorization_code" => {
-            let Some((challenge, client_id)) = state
-                .codes
-                .lock()
-                .expect("state lock")
-                .get(param("code"))
-                .cloned()
+            let Some((challenge, client_id)) = state.codes.lock().expect("state lock").get(param("code")).cloned()
             else {
                 return oauth_error("invalid_grant", "unknown code");
             };
@@ -360,10 +313,7 @@ fn token(
         *issued += 1;
         *issued
     };
-    valid
-        .lock()
-        .expect("tokens lock")
-        .insert(format!("access-{number}"));
+    valid.lock().expect("tokens lock").insert(format!("access-{number}"));
     json_response(
         StatusCode::OK,
         &json!({
@@ -411,16 +361,11 @@ impl Rs {
             let handler = handler.clone();
             async move {
                 let (parts, body) = request.into_parts();
-                let body = axum::body::to_bytes(body, 1024 * 1024)
-                    .await
-                    .expect("the body reads");
+                let body = axum::body::to_bytes(body, 1024 * 1024).await.expect("the body reads");
                 answer_rs(
                     &handler,
                     &parts.headers,
-                    parts
-                        .uri
-                        .path_and_query()
-                        .map_or(parts.uri.path(), |pq| pq.as_str()),
+                    parts.uri.path_and_query().map_or(parts.uri.path(), |pq| pq.as_str()),
                     &body,
                 )
             }
@@ -438,10 +383,7 @@ impl Rs {
     }
 
     fn port(&self) -> u16 {
-        Url::parse(&self.base)
-            .expect("the base is a URL")
-            .port()
-            .unwrap_or(80)
+        Url::parse(&self.base).expect("the base is a URL").port().unwrap_or(80)
     }
 
     fn bearers(&self) -> Vec<Option<String>> {
@@ -484,11 +426,7 @@ fn answer_rs(rs: &RsHandler, headers: &HeaderMap, path: &str, body: &[u8]) -> Re
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
         .map(str::to_owned);
-    rs.state
-        .bearers
-        .lock()
-        .expect("state lock")
-        .push(bearer.clone());
+    rs.state.bearers.lock().expect("state lock").push(bearer.clone());
     let accepted = bearer
         .as_ref()
         .is_some_and(|token| rs.valid.lock().expect("tokens lock").contains(token));
@@ -540,11 +478,7 @@ impl World {
     }
 
     /// Like [`World::start`], with the [`SafeClient`] the OAuth flow uses.
-    async fn start_with(
-        mode: AsMode,
-        options: impl FnOnce(OAuthOptions) -> OAuthOptions,
-        http: SafeClient,
-    ) -> Self {
+    async fn start_with(mode: AsMode, options: impl FnOnce(OAuthOptions) -> OAuthOptions, http: SafeClient) -> Self {
         let as_server = As::start(mode).await;
         let issuer = as_server.issuer().to_owned();
         Self::around(as_server, issuer, options, http).await
@@ -565,8 +499,7 @@ impl World {
         let redirect_uri = "http://127.0.0.1:41000/callback".to_owned();
         let tokens = InMemoryTokenStore::shared();
         let states = InMemoryAuthorizationStateStore::shared();
-        let options =
-            options(OAuthOptions::new(redirect_uri.clone()).expect("a valid redirect URI"));
+        let options = options(OAuthOptions::new(redirect_uri.clone()).expect("a valid redirect URI"));
         let oauth = OAuth::new(http.clone(), tokens.clone(), states.clone(), options);
         let client = Client::new(http).with_oauth(oauth.clone());
         Self {
@@ -611,12 +544,7 @@ impl World {
             .send()
             .await
             .expect("the authorization server answers");
-        assert_eq!(
-            response.status(),
-            StatusCode::FOUND,
-            "{}",
-            authorization.url
-        );
+        assert_eq!(response.status(), StatusCode::FOUND, "{}", authorization.url);
         let location = response
             .headers()
             .get("location")
@@ -665,9 +593,7 @@ fn urlencode(value: &str) -> String {
     let mut encoded = String::new();
     for byte in value.bytes() {
         match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                encoded.push(byte as char)
-            }
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => encoded.push(byte as char),
             _ => encoded.push_str(&format!("%{byte:02X}")),
         }
     }
@@ -733,10 +659,7 @@ fn query(url: &Url) -> BTreeMap<String, String> {
 
 #[tokio::test]
 async fn a_401_challenge_leads_through_registration_and_pkce_to_an_authorized_call() {
-    let world = World::start(AsMode::registration(Registration::Supported), |options| {
-        options
-    })
-    .await;
+    let world = World::start(AsMode::registration(Registration::Supported), |options| options).await;
 
     // 1. The server refuses the handshake, and its challenge names the metadata.
     let challenge = world.challenge().await;
@@ -761,10 +684,7 @@ async fn a_401_challenge_leads_through_registration_and_pkce_to_an_authorized_ca
     let registrations = world.as_server.registrations();
     assert_eq!(registrations.len(), 1);
     assert_eq!(registrations[0]["token_endpoint_auth_method"], "none");
-    assert_eq!(
-        registrations[0]["redirect_uris"],
-        json!([world.redirect_uri])
-    );
+    assert_eq!(registrations[0]["redirect_uris"], json!([world.redirect_uri]));
     assert_eq!(
         registrations[0]["grant_types"],
         json!(["authorization_code", "refresh_token"])
@@ -808,11 +728,7 @@ async fn a_401_challenge_leads_through_registration_and_pkce_to_an_authorized_ca
     // 4. The next connection carries the token, and the server accepts it. (The
     //    earlier requests without one were the challenge and the metadata probe
     //    of the flow; the handshake and the listing below are four requests.)
-    let connection = world
-        .client
-        .connect(&world.rs.server())
-        .await
-        .expect("authorized");
+    let connection = world.client.connect(&world.rs.server()).await.expect("authorized");
     let tools = connection.list_tools().await.expect("the listing");
     assert_eq!(tools[0].name(), "echo");
     let with_token: Vec<String> = world.rs.bearers().into_iter().flatten().collect();
@@ -822,16 +738,9 @@ async fn a_401_challenge_leads_through_registration_and_pkce_to_an_authorized_ca
 
 #[tokio::test]
 async fn a_rejected_token_is_refreshed_once_and_the_call_retried() {
-    let world = World::start(AsMode::registration(Registration::Supported), |options| {
-        options
-    })
-    .await;
+    let world = World::start(AsMode::registration(Registration::Supported), |options| options).await;
     world.authorize_fully().await;
-    let connection = world
-        .client
-        .connect(&world.rs.server())
-        .await
-        .expect("authorized");
+    let connection = world.client.connect(&world.rs.server()).await.expect("authorized");
 
     // The server revokes the token mid-session.
     world.as_server.revoke("access-1");
@@ -843,10 +752,7 @@ async fn a_rejected_token_is_refreshed_once_and_the_call_retried() {
     assert_eq!(tools[0].name(), "echo");
     let grants = grant_types(&world);
     assert_eq!(grants, ["authorization_code", "refresh_token"]);
-    assert_eq!(
-        world.stored().await.access_token.as_deref(),
-        Some("access-2")
-    );
+    assert_eq!(world.stored().await.access_token.as_deref(), Some("access-2"));
     assert_eq!(
         world.rs.bearers().last().and_then(|token| token.clone()),
         Some("access-2".to_owned())
@@ -856,10 +762,7 @@ async fn a_rejected_token_is_refreshed_once_and_the_call_retried() {
 
 #[tokio::test]
 async fn a_rejected_refresh_token_means_authorize_again() {
-    let world = World::start(AsMode::registration(Registration::Supported), |options| {
-        options
-    })
-    .await;
+    let world = World::start(AsMode::registration(Registration::Supported), |options| options).await;
     world.authorize_fully().await;
 
     // An access token nobody accepts and a refresh token the server no longer
@@ -868,16 +771,8 @@ async fn a_rejected_refresh_token_means_authorize_again() {
     let mut token = world.stored().await;
     token.access_token = Some("access-revoked".to_owned());
     token.refresh_token = Some("refresh-gone".to_owned());
-    world
-        .tokens
-        .save(world.rs.server().url(), &token)
-        .await
-        .expect("saved");
-    let error = world
-        .client
-        .connect(&world.rs.server())
-        .await
-        .expect_err("refused");
+    world.tokens.save(world.rs.server().url(), &token).await.expect("saved");
+    let error = world.client.connect(&world.rs.server()).await.expect_err("refused");
 
     assert!(error.is_authorization_required(), "{error:?}");
     assert!(error.challenge().is_some());
@@ -886,8 +781,7 @@ async fn a_rejected_refresh_token_means_authorize_again() {
 }
 
 #[tokio::test]
-async fn registration_prefers_a_client_metadata_document_then_dynamic_registration_then_admin_credentials()
- {
+async fn registration_prefers_a_client_metadata_document_then_dynamic_registration_then_admin_credentials() {
     let metadata_url = "https://app.example/client-metadata.json";
 
     // Advertised support and a configured document: the document's URL is the
@@ -897,11 +791,7 @@ async fn registration_prefers_a_client_metadata_document_then_dynamic_registrati
             cimd: true,
             ..AsMode::registration(Registration::Supported)
         },
-        |options| {
-            options
-                .with_client_metadata_url(metadata_url)
-                .expect("an HTTPS URL")
-        },
+        |options| options.with_client_metadata_url(metadata_url).expect("an HTTPS URL"),
     )
     .await;
     let challenge = world.challenge().await;
@@ -925,16 +815,13 @@ async fn registration_prefers_a_client_metadata_document_then_dynamic_registrati
 
     // No registration endpoint: the credentials an administrator entered, and
     // the flow runs to a stored token with them.
-    let world = World::start(
-        AsMode::registration(Registration::Missing),
-        |mut options| {
-            options.admin_client = Some(ClientIdentity {
-                client_id: "admin-client".to_owned(),
-                client_secret: None,
-            });
-            options
-        },
-    )
+    let world = World::start(AsMode::registration(Registration::Missing), |mut options| {
+        options.admin_client = Some(ClientIdentity {
+            client_id: "admin-client".to_owned(),
+            client_secret: None,
+        });
+        options
+    })
     .await;
     let challenge = world.challenge().await;
     let (callback, authorization) = world.authorize_and_redirect(Some(&challenge)).await;
@@ -948,16 +835,13 @@ async fn registration_prefers_a_client_metadata_document_then_dynamic_registrati
     assert_eq!(world.stored().await.client_id, "admin-client");
 
     // A registration endpoint that fails: the admin credentials are the fallback.
-    let world = World::start(
-        AsMode::registration(Registration::Failing),
-        |mut options| {
-            options.admin_client = Some(ClientIdentity {
-                client_id: "admin-client".to_owned(),
-                client_secret: None,
-            });
-            options
-        },
-    )
+    let world = World::start(AsMode::registration(Registration::Failing), |mut options| {
+        options.admin_client = Some(ClientIdentity {
+            client_id: "admin-client".to_owned(),
+            client_secret: None,
+        });
+        options
+    })
     .await;
     let challenge = world.challenge().await;
     let (_, authorization) = world.authorize_and_redirect(Some(&challenge)).await;
@@ -965,10 +849,7 @@ async fn registration_prefers_a_client_metadata_document_then_dynamic_registrati
     assert!(world.as_server.registrations().is_empty());
 
     // Nothing works: the failure names registration.
-    let world = World::start(AsMode::registration(Registration::Missing), |options| {
-        options
-    })
-    .await;
+    let world = World::start(AsMode::registration(Registration::Missing), |options| options).await;
     let error = world
         .oauth
         .authorize(world.rs.server().url(), None, &[])
@@ -979,10 +860,7 @@ async fn registration_prefers_a_client_metadata_document_then_dynamic_registrati
 
 #[tokio::test]
 async fn a_registration_is_reused_by_the_next_authorization() {
-    let world = World::start(AsMode::registration(Registration::Supported), |options| {
-        options
-    })
-    .await;
+    let world = World::start(AsMode::registration(Registration::Supported), |options| options).await;
     world.authorize_fully().await;
 
     // The grant is lost for good: the access token is revoked and the refresh
@@ -992,11 +870,7 @@ async fn a_registration_is_reused_by_the_next_authorization() {
     world.as_server.revoke("access-1");
     let mut token = world.stored().await;
     token.refresh_token = Some("refresh-gone".to_owned());
-    world
-        .tokens
-        .save(world.rs.server().url(), &token)
-        .await
-        .expect("saved");
+    world.tokens.save(world.rs.server().url(), &token).await.expect("saved");
     let challenge = world.challenge().await;
     let (callback, authorization) = world.authorize_and_redirect(Some(&challenge)).await;
 
@@ -1049,10 +923,7 @@ async fn a_token_endpoint_that_redirects_to_another_origin_is_not_followed() {
 
 #[tokio::test]
 async fn callbacks_that_are_not_the_answer_to_this_flow_are_refused() {
-    let world = World::start(AsMode::registration(Registration::Supported), |options| {
-        options
-    })
-    .await;
+    let world = World::start(AsMode::registration(Registration::Supported), |options| options).await;
     let challenge = world.challenge().await;
     let (callback, authorization) = world.authorize_and_redirect(Some(&challenge)).await;
     let state = query(&authorization)["state"].clone();
@@ -1101,14 +972,7 @@ async fn a_forged_issuer_in_the_callback_is_refused_and_the_attempt_kept() {
         "{error:?}"
     );
     // The attempt is kept: a forged callback must not burn the real one.
-    assert!(
-        world
-            .states
-            .load(&state)
-            .await
-            .expect("the store answers")
-            .is_some()
-    );
+    assert!(world.states.load(&state).await.expect("the store answers").is_some());
     assert!(world.as_server.token_requests().is_empty());
 }
 
@@ -1116,10 +980,7 @@ async fn a_forged_issuer_in_the_callback_is_refused_and_the_attempt_kept() {
 /// recorded for another token endpoint, or for none, must not send it anywhere.
 #[tokio::test]
 async fn a_code_is_only_exchanged_with_the_server_the_authorization_started_with() {
-    let world = World::start(AsMode::registration(Registration::Supported), |options| {
-        options
-    })
-    .await;
+    let world = World::start(AsMode::registration(Registration::Supported), |options| options).await;
     let challenge = world.challenge().await;
     let (callback, authorization) = world.authorize_and_redirect(Some(&challenge)).await;
     let state = query(&authorization)["state"].clone();
@@ -1152,18 +1013,9 @@ async fn a_code_is_only_exchanged_with_the_server_the_authorization_started_with
 
 #[tokio::test]
 async fn a_changed_issuer_forges_the_old_grant() {
-    let world = World::start(AsMode::registration(Registration::Supported), |options| {
-        options
-    })
-    .await;
+    let world = World::start(AsMode::registration(Registration::Supported), |options| options).await;
     world.authorize_fully().await;
-    assert!(
-        world
-            .oauth
-            .is_authorized(world.rs.server().url())
-            .await
-            .expect("store")
-    );
+    assert!(world.oauth.is_authorized(world.rs.server().url()).await.expect("store"));
 
     // The server is re-pointed at another authorization server: the token the
     // previous one issued is never sent to the new one.
@@ -1175,11 +1027,7 @@ async fn a_changed_issuer_forges_the_old_grant() {
         .await
         .expect("saved");
 
-    let error = world
-        .client
-        .connect(&world.rs.server())
-        .await
-        .expect_err("refused");
+    let error = world.client.connect(&world.rs.server()).await.expect_err("refused");
 
     assert!(error.is_authorization_required(), "{error:?}");
     assert!(error.challenge().is_some());
@@ -1197,10 +1045,7 @@ async fn a_changed_issuer_forges_the_old_grant() {
 
 #[tokio::test]
 async fn a_step_up_authorization_widens_the_grant() {
-    let world = World::start(AsMode::registration(Registration::Supported), |options| {
-        options
-    })
-    .await;
+    let world = World::start(AsMode::registration(Registration::Supported), |options| options).await;
     world.authorize_fully().await;
 
     let authorization = world
@@ -1216,14 +1061,7 @@ async fn a_step_up_authorization_widens_the_grant() {
     assert!(scope.contains("mcp:admin"), "{scope}");
     assert_eq!(query(&url)["client_id"], "dcr-client-1");
     let state = query(&url)["state"].clone();
-    assert!(
-        world
-            .states
-            .load(&state)
-            .await
-            .expect("the store answers")
-            .is_some()
-    );
+    assert!(world.states.load(&state).await.expect("the store answers").is_some());
 }
 
 #[tokio::test]
@@ -1253,12 +1091,7 @@ async fn a_server_that_publishes_no_oauth_metadata_falls_back_to_its_own_endpoin
 
     assert_eq!(error, Error::OAuth(OAuthError::RegistrationFailed));
     // The registration went to the server's own default endpoint.
-    assert!(
-        recorder
-            .requests()
-            .iter()
-            .any(|seen| seen.path == "/register")
-    );
+    assert!(recorder.requests().iter().any(|seen| seen.path == "/register"));
 }
 
 #[tokio::test]
@@ -1268,14 +1101,8 @@ async fn a_port_the_policy_does_not_allow_is_refused_before_anything_is_sent() {
     // metadata) is refused before it leaves.
     let mut policy = loopback_policy();
     policy.ports([80, 443]);
-    let http = SafeClient::with_lookup(policy, Arc::new(StaticLookup::empty()))
-        .expect("the client builds");
-    let world = World::start_with(
-        AsMode::registration(Registration::Supported),
-        |options| options,
-        http,
-    )
-    .await;
+    let http = SafeClient::with_lookup(policy, Arc::new(StaticLookup::empty())).expect("the client builds");
+    let world = World::start_with(AsMode::registration(Registration::Supported), |options| options, http).await;
 
     let error = world
         .oauth
@@ -1283,12 +1110,7 @@ async fn a_port_the_policy_does_not_allow_is_refused_before_anything_is_sent() {
         .await
         .expect_err("refused");
 
-    assert_eq!(
-        error,
-        Error::Blocked(Reason::Port {
-            port: world.rs.port()
-        })
-    );
+    assert_eq!(error, Error::Blocked(Reason::Port { port: world.rs.port() }));
     assert_eq!(*world.rs.state.prm_fetches.lock().expect("state lock"), 0);
 }
 
@@ -1298,10 +1120,7 @@ async fn a_host_that_resolves_to_a_refused_address_is_refused_at_connect_time() 
     // name. `rmcp` only looks at the name, which is fine; the address it resolves
     // to is not on the allowlist, so the resolver refuses the connection.
     let policy = loopback_policy();
-    let lookup = StaticLookup::empty().with_host(
-        "as.internal",
-        [std::net::IpAddr::V4(Ipv4Addr::new(10, 1, 2, 3))],
-    );
+    let lookup = StaticLookup::empty().with_host("as.internal", [std::net::IpAddr::V4(Ipv4Addr::new(10, 1, 2, 3))]);
     let http = SafeClient::with_lookup(policy, Arc::new(lookup)).expect("the client builds");
     let as_server = As::start(AsMode::registration(Registration::Supported)).await;
     // Advertise the real stub under the refused name, on its real port: were the
@@ -1347,10 +1166,7 @@ async fn an_authorization_server_at_a_metadata_address_is_never_contacted() {
         .expect_err("refused");
 
     assert!(
-        matches!(
-            error,
-            Error::OAuth(OAuthError::DiscoveryFailed) | Error::Blocked(_)
-        ),
+        matches!(error, Error::OAuth(OAuthError::DiscoveryFailed) | Error::Blocked(_)),
         "{error:?}"
     );
 }
@@ -1380,10 +1196,7 @@ async fn an_oversized_metadata_document_is_cut_off_at_the_cap() {
 
 #[tokio::test]
 async fn oauth_without_a_stored_token_goes_out_unauthenticated() {
-    let world = World::start(AsMode::registration(Registration::Supported), |options| {
-        options
-    })
-    .await;
+    let world = World::start(AsMode::registration(Registration::Supported), |options| options).await;
     let error = world
         .client
         .connect(&world.rs.server())

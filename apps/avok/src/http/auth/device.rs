@@ -104,10 +104,7 @@ impl DeviceAuthorization {
 
     /// Describe a pending code to a signed-in human. Unknown, answered and
     /// expired codes all give `None`.
-    pub async fn pending(
-        principal: &Principal,
-        code: &str,
-    ) -> laravel::Result<Option<PendingDevice>> {
+    pub async fn pending(principal: &Principal, code: &str) -> laravel::Result<Option<PendingDevice>> {
         tokens::human_session(principal)?;
         global_tables::pending_device_grant(&user_code_digest(code)).await
     }

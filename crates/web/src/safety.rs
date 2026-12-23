@@ -32,12 +32,7 @@ impl WebAccessPolicy {
     }
 
     /// Apply workspace and request policy to a host-bearing URL.
-    pub fn assert_url_allowed(
-        &self,
-        input: &str,
-        allowed: &[String],
-        blocked: &[String],
-    ) -> Result<(), WebError> {
+    pub fn assert_url_allowed(&self, input: &str, allowed: &[String], blocked: &[String]) -> Result<(), WebError> {
         let host = crate::php_compat::url::parse_url_host(input)
             .filter(|host| !host.is_empty())
             .ok_or_else(|| WebError::permanent("URL host is required."))?;
@@ -55,12 +50,7 @@ impl WebAccessPolicy {
     }
 
     /// All policy failures stop fallback.
-    fn check_host(
-        &self,
-        host: &str,
-        allowed: &[String],
-        blocked: &[String],
-    ) -> Result<(), WebError> {
+    fn check_host(&self, host: &str, allowed: &[String], blocked: &[String]) -> Result<(), WebError> {
         if self.allows_host(host, allowed, blocked) {
             Ok(())
         } else {
@@ -86,14 +76,8 @@ pub(crate) fn page_url(input: &str) -> Result<Url, WebError> {
     if !matches!(url.scheme(), "http" | "https") {
         return Err(WebError::provider("Only http and https URLs are allowed."));
     }
-    if raw.user.is_some()
-        || raw.password.is_some()
-        || !url.username().is_empty()
-        || url.password().is_some()
-    {
-        return Err(WebError::provider(
-            "URLs with embedded credentials are not allowed.",
-        ));
+    if raw.user.is_some() || raw.password.is_some() || !url.username().is_empty() || url.password().is_some() {
+        return Err(WebError::provider("URLs with embedded credentials are not allowed."));
     }
     Ok(url)
 }
@@ -103,10 +87,7 @@ pub(crate) fn network_error(error: net::Error) -> WebError {
     let message = match error.reason() {
         Some(net::Reason::Hostname { host }) => format!("Blocked internal hostname: {host}"),
         Some(net::Reason::Address { denied }) => {
-            format!(
-                "Blocked private or reserved address for host '{}'.",
-                denied.host
-            )
+            format!("Blocked private or reserved address for host '{}'.", denied.host)
         }
         _ => error.to_string(),
     };
@@ -150,9 +131,7 @@ pub struct PublicTargets {
 impl PublicTargets {
     /// Use the system DNS resolver.
     pub fn new() -> Result<Self, WebError> {
-        Ok(Self::with_lookup(Arc::new(
-            HickoryLookup::from_system_conf()?,
-        )))
+        Ok(Self::with_lookup(Arc::new(HickoryLookup::from_system_conf()?)))
     }
 
     /// Supply the resolver explicitly for applications and deterministic tests.

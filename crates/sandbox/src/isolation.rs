@@ -175,16 +175,13 @@ pub fn enter(
         ..IsolationReport::default()
     };
     report.parent_death_signal = link_parent(expected_parent)?;
-    set_limit(Resource::Core, 0, 0)
-        .map_err(|e| IsolationFailure::new("core dumps", EXIT_CORE_DUMPS, e))?;
+    set_limit(Resource::Core, 0, 0).map_err(|e| IsolationFailure::new("core dumps", EXIT_CORE_DUMPS, e))?;
     #[cfg(target_os = "linux")]
     {
         // A piped kernel core handler can ignore RLIMIT_CORE. Mark the process
         // non-dumpable before it receives documents, including on such hosts.
         rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable)
-            .map_err(|error| {
-                IsolationFailure::new("core dumps", EXIT_CORE_DUMPS, io::Error::from(error))
-            })?;
+            .map_err(|error| IsolationFailure::new("core dumps", EXIT_CORE_DUMPS, io::Error::from(error)))?;
     }
     report.core_dumps_disabled = true;
     #[cfg(target_os = "linux")]
@@ -203,8 +200,7 @@ pub fn enter(
     let cpu_hard_ceiling = hard_limit(Resource::Cpu);
     let cpu_soft = limits.cpu_seconds().min(cpu_hard_ceiling);
     let cpu_hard = cpu_soft.saturating_add(1).min(cpu_hard_ceiling);
-    set_limit(Resource::Cpu, cpu_soft, cpu_hard)
-        .map_err(|e| IsolationFailure::new("CPU limit", EXIT_CPU, e))?;
+    set_limit(Resource::Cpu, cpu_soft, cpu_hard).map_err(|e| IsolationFailure::new("CPU limit", EXIT_CPU, e))?;
     report.cpu_seconds = Some(u32::try_from(cpu_soft).unwrap_or(u32::MAX));
     apply(
         Resource::Fsize,
@@ -240,10 +236,7 @@ fn link_parent(expected_parent: i32) -> Result<bool, IsolationFailure> {
         IsolationFailure::new(
             "parent link",
             EXIT_PARENT_LINK,
-            io::Error::new(
-                io::ErrorKind::NotFound,
-                "the process that spawned this child is gone",
-            ),
+            io::Error::new(io::ErrorKind::NotFound, "the process that spawned this child is gone"),
         )
     };
     if current_parent() != expected_parent {
@@ -252,9 +245,8 @@ fn link_parent(expected_parent: i32) -> Result<bool, IsolationFailure> {
     #[cfg(target_os = "linux")]
     {
         use rustix::process::Signal;
-        rustix::process::set_parent_process_death_signal(Some(Signal::KILL)).map_err(|errno| {
-            IsolationFailure::new("parent link", EXIT_PARENT_LINK, io::Error::from(errno))
-        })?;
+        rustix::process::set_parent_process_death_signal(Some(Signal::KILL))
+            .map_err(|errno| IsolationFailure::new("parent link", EXIT_PARENT_LINK, io::Error::from(errno)))?;
         if current_parent() != expected_parent {
             return Err(gone());
         }
@@ -284,14 +276,11 @@ fn current_parent() -> i32 {
 /// else, while the child is single-threaded, so nothing can open a descriptor during
 /// the scan. On the common path there is nothing to close and no second exec happens.
 pub fn close_descriptors() -> Result<u32, IsolationFailure> {
-    let failed =
-        |error: io::Error| IsolationFailure::new("inherited descriptors", EXIT_DESCRIPTORS, error);
+    let failed = |error: io::Error| IsolationFailure::new("inherited descriptors", EXIT_DESCRIPTORS, error);
     let count = close_fds::iter_open_fds(3).count();
     if let Ok(previous_count) = std::env::var(crate::child::DESCRIPTORS_CLOSED_ENV) {
         if count != 0 {
-            return Err(failed(io::Error::other(
-                "descriptors survived close-on-exec",
-            )));
+            return Err(failed(io::Error::other("descriptors survived close-on-exec")));
         }
         return previous_count
             .parse()
@@ -332,12 +321,7 @@ fn set_limit(resource: Resource, soft: u64, hard: u64) -> io::Result<()> {
 /// Sets one limit with the hard bound pinned to the same value, so the child can never
 /// raise it again. A request above the parent's own hard limit is clamped to it: a
 /// tighter sandbox is always acceptable, a looser one never. Returns the effective value.
-fn apply(
-    resource: Resource,
-    requested: u64,
-    layer: &'static str,
-    exit_code: i32,
-) -> Result<u64, IsolationFailure> {
+fn apply(resource: Resource, requested: u64, layer: &'static str, exit_code: i32) -> Result<u64, IsolationFailure> {
     let failed = |e: io::Error| IsolationFailure::new(layer, exit_code, e);
     let effective = requested.min(hard_limit(resource));
     set_limit(resource, effective, effective).map_err(failed)?;
@@ -347,9 +331,7 @@ fn apply(
 /// The parent's hard limit for `resource`; `u64::MAX` when it is unlimited. `getrlimit`
 /// returns the raw kernel values and cannot fail.
 fn hard_limit(resource: Resource) -> u64 {
-    rustix::process::getrlimit(resource)
-        .maximum
-        .unwrap_or(u64::MAX)
+    rustix::process::getrlimit(resource).maximum.unwrap_or(u64::MAX)
 }
 
 /// The watchdog sleeps for the whole budget and then aborts. `abort` is used on purpose:

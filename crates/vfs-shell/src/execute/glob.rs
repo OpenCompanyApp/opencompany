@@ -42,9 +42,7 @@ impl Run<'_> {
                 } else if has_glob(part) {
                     let pattern = Pattern::parse(part);
                     for entry in self.glob_list(candidate, &mut listed)? {
-                        if more && entry.kind != FileKind::Directory
-                            || !pattern.matches(&entry.name)
-                        {
+                        if more && entry.kind != FileKind::Directory || !pattern.matches(&entry.name) {
                             continue;
                         }
                         let prefix = format!("{}/", candidate.trim_end_matches('/'));
@@ -83,18 +81,16 @@ impl Run<'_> {
     fn glob_list(&mut self, dir: &str, listed: &mut usize) -> Result<Vec<Entry>> {
         *listed += 1;
         if *listed > MAX_DIRECTORIES {
-            self.glob_note(format!("glob expansion listed {MAX_DIRECTORIES} directories and stopped; narrow the pattern."));
+            self.glob_note(format!(
+                "glob expansion listed {MAX_DIRECTORIES} directories and stopped; narrow the pattern."
+            ));
             return Ok(Vec::new());
         }
-        let mut entries =
-            match self
-                .filesystem
-                .list_bounded(dir, MAX_ENTRIES + 1, 2 * MAX_ENTRIES + 2)
-            {
-                Ok(entries) => entries,
-                Err(error) if matches!(error.code, "not_found" | "not_readable") => Vec::new(),
-                Err(error) => return Err(error),
-            };
+        let mut entries = match self.filesystem.list_bounded(dir, MAX_ENTRIES + 1, 2 * MAX_ENTRIES + 2) {
+            Ok(entries) => entries,
+            Err(error) if matches!(error.code, "not_found" | "not_readable") => Vec::new(),
+            Err(error) => return Err(error),
+        };
         if entries.len() > MAX_ENTRIES {
             self.glob_note(format!(
                 "glob expansion read the first {MAX_ENTRIES} entries of {dir}; narrow the pattern."
@@ -148,10 +144,7 @@ enum Token {
     Star,
     One,
     Literal(char),
-    Class {
-        negated: bool,
-        ranges: Vec<(char, char)>,
-    },
+    Class { negated: bool, ranges: Vec<(char, char)> },
 }
 
 impl Pattern {
@@ -203,11 +196,7 @@ impl Pattern {
                     Token::One => before[index],
                     Token::Literal(expected) => before[index] && ch == *expected,
                     Token::Class { negated, ranges } => {
-                        before[index]
-                            && ranges
-                                .iter()
-                                .any(|&(first, last)| (first..=last).contains(&ch))
-                                != *negated
+                        before[index] && ranges.iter().any(|&(first, last)| (first..=last).contains(&ch)) != *negated
                     }
                 };
             }

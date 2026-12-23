@@ -31,11 +31,7 @@ fn agent_id(path: &Path) -> Result<&str> {
 }
 
 /// Check agent policy using the real manager and owning workspace.
-async fn authorize_write(
-    workspace: &AuthorizedWorkspace,
-    principal: &Principal,
-    agent: &Agent,
-) -> Result<()> {
+async fn authorize_write(workspace: &AuthorizedWorkspace, principal: &Principal, agent: &Agent) -> Result<()> {
     let mut facts = workspace.facts().clone();
     facts.resource = Some(Resource {
         id: agent.id.clone(),
@@ -75,8 +71,7 @@ pub(crate) async fn grant(
     path: Path,
 ) -> Result<Json<PolicyGrant>> {
     let agent = grants::agent(workspace.scope(), agent_id(&path)?).await?;
-    let grant =
-        grants::grant_for_agent(workspace.scope(), &agent.id, uuid(&path, "grant")?).await?;
+    let grant = grants::grant_for_agent(workspace.scope(), &agent.id, uuid(&path, "grant")?).await?;
     authorize(&workspace, &principal, "settings.read").await?;
     Ok(Json(grant))
 }
@@ -93,10 +88,7 @@ fn input(request: &Request) -> Result<GrantInput> {
     if tool.is_empty() || tool.contains('*') || tool.chars().count() > 200 {
         errors.add("tool_slug", "Enter an exact tool slug.");
     }
-    let scope = body
-        .get("scope")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
+    let scope = body.get("scope").and_then(Value::as_str).unwrap_or_default();
     if !matches!(scope, "once" | "run" | "task" | "until" | "always") {
         errors.add("scope", "Choose a grant scope.");
     }
@@ -156,14 +148,26 @@ pub(crate) async fn issue_grant(
     grants::check_references(scope, &agent.id, &input).await?;
     let body = json!({"tool_slug":input.tool_slug, "scope":input.scope, "run_id":input.run_id,
         "task_id":input.task_id, "expires_at":input.expires_at, "reason":input.reason});
-    replay::command(scope, principal.id(), &request, &body, || Box::pin(async {
-        scope.serialize(async || {
-            let grant = grants::issue(scope, &agent.id, principal.id(), input).await?;
-            admin::change(&workspace, &principal, "policy_grant.issue", "policy_grant", &grant.id.to_string(),
-                json!({"agent_id":agent.id,"tool_slug":grant.tool_slug,"scope":grant.scope})).await?;
-            Ok((StatusCode::CREATED, Json(serde_json::to_value(grant)?)))
-        }).await
-    })).await
+    replay::command(scope, principal.id(), &request, &body, || {
+        Box::pin(async {
+            scope
+                .serialize(async || {
+                    let grant = grants::issue(scope, &agent.id, principal.id(), input).await?;
+                    admin::change(
+                        &workspace,
+                        &principal,
+                        "policy_grant.issue",
+                        "policy_grant",
+                        &grant.id.to_string(),
+                        json!({"agent_id":agent.id,"tool_slug":grant.tool_slug,"scope":grant.scope}),
+                    )
+                    .await?;
+                    Ok((StatusCode::CREATED, Json(serde_json::to_value(grant)?)))
+                })
+                .await
+        })
+    })
+    .await
 }
 
 /// Repeated revocations preserve the first timestamp and one audit entry.

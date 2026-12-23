@@ -38,12 +38,7 @@ impl AgentCatalog {
     /// Resolve importer aliases and enforce both the catalog and any workspace model list.
     /// No outgoing request or token refresh occurs during provisioning.
     pub async fn validate(&self, scope: &WorkspaceScope, brain: &str) -> laravel::Result<()> {
-        let model_error = || {
-            invalid(
-                "brain",
-                "Choose a provider and model from the workspace catalog.",
-            )
-        };
+        let model_error = || invalid("brain", "Choose a provider and model from the workspace catalog.");
         let (key, hint) = brain.split_once(':').ok_or_else(model_error)?;
         let (provider, id, _) = self.catalog.resolve(key, hint).ok_or_else(model_error)?;
         let settings = workspace_settings(scope, &provider.id, &encrypter()?)
@@ -79,10 +74,7 @@ impl AgentCatalog {
                     provider_name: provider.name.clone(),
                     model_id,
                     name,
-                    icon: provider
-                        .icon
-                        .clone()
-                        .unwrap_or_else(|| "ph:brain".to_owned()),
+                    icon: provider.icon.clone().unwrap_or_else(|| "ph:brain".to_owned()),
                 });
             }
         }
@@ -95,14 +87,8 @@ fn encrypter() -> laravel::Result<Encrypter> {
 }
 
 /// Configured replacements may name local models missing from the shipped metadata.
-fn effective_models(
-    provider: &ProviderInfo,
-    settings: &WorkspaceSettings,
-) -> BTreeMap<String, String> {
-    let overlays = settings
-        .models
-        .as_object()
-        .filter(|models| !models.is_empty());
+fn effective_models(provider: &ProviderInfo, settings: &WorkspaceSettings) -> BTreeMap<String, String> {
+    let overlays = settings.models.as_object().filter(|models| !models.is_empty());
     let mut models: BTreeMap<_, _> = match overlays {
         Some(overlays) => overlays
             .iter()

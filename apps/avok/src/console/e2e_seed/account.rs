@@ -15,8 +15,7 @@ pub(super) async fn seed(workspace: &AuthorizedWorkspace, owner: &str) -> larave
             for mode in ["light", "dark"] {
                 let name = format!("Account Fixture {mode}");
                 let email = format!("account-{mode}@example.test");
-                global_tables::seed_account_member(scope, &name, &email, "Fixture-password-2026")
-                    .await?;
+                global_tables::seed_account_member(scope, &name, &email, "Fixture-password-2026").await?;
             }
             let access = ChatAccess::human(workspace, owner);
             let channel = match access
@@ -26,16 +25,11 @@ pub(super) async fn seed(workspace: &AuthorizedWorkspace, owner: &str) -> larave
                 .find(|channel| channel.name == "Account Fixtures")
             {
                 Some(channel) => channel,
-                None => {
-                    create_channel(&access, "Account Fixtures", ChannelKind::Public, None, &[])
-                        .await?
-                }
+                None => create_channel(&access, "Account Fixtures", ChannelKind::Public, None, &[]).await?,
             };
             let agent = agents::fixture_agent(scope, "Test Agent")
                 .await?
-                .ok_or_else(|| {
-                    laravel::Error::msg("Account fixtures require the base fixture agent.")
-                })?;
+                .ok_or_else(|| laravel::Error::msg("Account fixtures require the base fixture agent."))?;
             fixtures::seed_telegram(scope, owner, &agent.id, &channel.id).await
         })
         .await

@@ -30,8 +30,7 @@ const MESSAGES: &str = "/workspaces/{workspace}/channels/{channel}/messages";
 const MESSAGE: &str = "/workspaces/{workspace}/channels/{channel}/messages/{message}";
 const COMPACT: &str = "/workspaces/{workspace}/channels/{channel}/compact";
 const ATTACHMENTS: &str = "/workspaces/{workspace}/channels/{channel}/attachments";
-const REACTION: &str =
-    "/workspaces/{workspace}/channels/{channel}/messages/{message}/reactions/{reaction}";
+const REACTION: &str = "/workspaces/{workspace}/channels/{channel}/messages/{message}/reactions/{reaction}";
 
 fn acting(request: TestRequest, id: &str) -> TestRequest {
     request
@@ -41,10 +40,7 @@ fn acting(request: TestRequest, id: &str) -> TestRequest {
 }
 
 fn id(response: &TestResponse) -> String {
-    response.json()["id"]
-        .as_str()
-        .expect("resource ID")
-        .to_owned()
+    response.json()["id"].as_str().expect("resource ID").to_owned()
 }
 
 #[laravel::test]
@@ -59,27 +55,17 @@ async fn channel_visibility_and_member_management_use_the_engine(app: Applicatio
     ] {
         actor_in_workspace(actor, workspace, role).await.unwrap();
     }
-    actor_in_workspace("foreign", other, "member")
-        .await
-        .unwrap();
+    actor_in_workspace("foreign", other, "member").await.unwrap();
     let base = format!("/api/v1/workspaces/{workspace}");
     let channels = format!("{base}/channels");
 
-    let directory = acting(
-        app.get(format!("{base}/chat-participants?type=human&limit=2")),
-        "alice",
-    )
-    .await;
-    assert_response(
-        "/workspaces/{workspace}/chat-participants",
-        "get",
-        200,
-        &directory,
-    );
+    let directory = acting(app.get(format!("{base}/chat-participants?type=human&limit=2")), "alice").await;
+    assert_response("/workspaces/{workspace}/chat-participants", "get", 200, &directory);
     assert_eq!(directory.json()["data"].as_array().unwrap().len(), 2);
 
     let created = acting(app.post(&channels), "alice")
-        .json(json!({"name": "Private", "type": "private", "member_ids": ["ben"], "creator_id": "admin"})).await;
+        .json(json!({"name": "Private", "type": "private", "member_ids": ["ben"], "creator_id": "admin"}))
+        .await;
     assert_response(CHANNELS, "post", 201, &created);
     let channel = format!("{channels}/{}", id(&created));
 
@@ -115,20 +101,14 @@ async fn channel_visibility_and_member_management_use_the_engine(app: Applicatio
         .json(json!({"name":"Public"}))
         .await;
     let public_path = format!("{channels}/{}", id(&public));
-    acting(app.get(&public_path), "viewer")
-        .await
-        .assert_status(200);
+    acting(app.get(&public_path), "viewer").await.assert_status(200);
     acting(app.post(format!("{public_path}/messages")), "viewer")
         .json(json!({"content": "denied"}))
         .await
         .assert_status(403);
     let self_membership = format!("{public_path}/members/ben");
-    acting(app.put(&self_membership), "ben")
-        .await
-        .assert_status(200);
-    acting(app.delete(self_membership), "ben")
-        .await
-        .assert_status(204);
+    acting(app.put(&self_membership), "ben").await.assert_status(200);
+    acting(app.delete(self_membership), "ben").await.assert_status(204);
 
     // A bridge channel has a distinct membership-or-admin rule.
     let external = Uuid::new_v4().to_string();
@@ -181,22 +161,17 @@ async fn direct_open_is_canonical_and_conceals_foreign_targets(app: Application)
 #[laravel::test]
 async fn a_channel_with_a_foreign_member_is_not_created(app: Application) {
     let workspace = Uuid::new_v4();
-    actor_in_workspace("ada", workspace, "member")
-        .await
-        .unwrap();
-    actor_in_workspace("foreign", Uuid::new_v4(), "member")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace, "member").await.unwrap();
+    actor_in_workspace("foreign", Uuid::new_v4(), "member").await.unwrap();
     let channels = format!("/api/v1/workspaces/{workspace}/channels");
     let refused = acting(app.post(&channels), "ada")
         .json(json!({"name":"Mixed", "type":"private", "member_ids":["foreign"]}))
         .await;
     assert_response(CHANNELS, "post", 404, &refused);
-    let stored =
-        laravel::db::query!("SELECT count(*) FROM channels WHERE workspace_id = {workspace}")
-            .scalar::<i64>()
-            .await
-            .unwrap();
+    let stored = laravel::db::query!("SELECT count(*) FROM channels WHERE workspace_id = {workspace}")
+        .scalar::<i64>()
+        .await
+        .unwrap();
     assert_eq!(stored, Some(0));
 }
 
@@ -205,9 +180,7 @@ async fn human_posts_queue_dm_replies_and_visible_mentions(app: Application) {
     use app::domains::runtime::worker::ProcessAgentRun;
 
     let workspace = Uuid::new_v4();
-    actor_in_workspace("ada", workspace, "member")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace, "member").await.unwrap();
     laravel::db::query!(
         "INSERT INTO users (id, name, type, status, workspace_id)
          VALUES ('runtime-chat-agent', 'Runtime Agent', 'agent', 'idle', {workspace})"
@@ -217,11 +190,7 @@ async fn human_posts_queue_dm_replies_and_visible_mentions(app: Application) {
     .unwrap();
     let queue = laravel::queue::fake().only::<ProcessAgentRun>();
     let base = format!("/api/v1/workspaces/{workspace}");
-    let direct = acting(
-        app.put(format!("{base}/direct-messages/runtime-chat-agent")),
-        "ada",
-    )
-    .await;
+    let direct = acting(app.put(format!("{base}/direct-messages/runtime-chat-agent")), "ada").await;
     assert_response(DIRECT, "put", 200, &direct);
     let dm_path = format!("{base}/channels/{}", id(&direct));
     let message = acting(app.post(format!("{dm_path}/messages")), "ada")
@@ -241,9 +210,7 @@ async fn human_posts_queue_dm_replies_and_visible_mentions(app: Application) {
     assert_eq!(runs, Some(1));
 
     let named = acting(app.post(format!("{base}/channels")), "ada")
-        .json(
-            json!({"name": "Agent space", "type": "private", "member_ids": ["runtime-chat-agent"]}),
-        )
+        .json(json!({"name": "Agent space", "type": "private", "member_ids": ["runtime-chat-agent"]}))
         .await;
     assert_response(CHANNELS, "post", 201, &named);
     let named_path = format!("{base}/channels/{}/messages", id(&named));
@@ -269,9 +236,7 @@ async fn each_mention_runs_for_its_own_author(app: Application) {
 
     let workspace = Uuid::new_v4();
     for actor in ["ada", "ben"] {
-        actor_in_workspace(actor, workspace, "member")
-            .await
-            .unwrap();
+        actor_in_workspace(actor, workspace, "member").await.unwrap();
     }
     laravel::db::query!(
         "INSERT INTO users (id, name, type, status, workspace_id)
@@ -349,14 +314,8 @@ fn app_with_summary_provider() -> Application {
             )
             .scalar::<i64>()
             .await?;
-            assert_eq!(
-                saved,
-                Some(1),
-                "flush commits before the summary is requested"
-            );
-            Ok(Some(
-                "The channel agreed to keep the runtime scoped.".into(),
-            ))
+            assert_eq!(saved, Some(1), "flush commits before the summary is requested");
+            Ok(Some("The channel agreed to keep the runtime scoped.".into()))
         }
 
         async fn flush_memory(
@@ -386,12 +345,8 @@ fn app_with_summary_provider() -> Application {
 #[laravel::test(app = app_with_summary_provider)]
 async fn manual_compaction_is_scoped_and_persists_its_checkpoint(app: Application) {
     let workspace = Uuid::new_v4();
-    actor_in_workspace("ada", workspace, "member")
-        .await
-        .unwrap();
-    actor_in_workspace("cora", workspace, "admin")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace, "member").await.unwrap();
+    actor_in_workspace("cora", workspace, "admin").await.unwrap();
     laravel::db::query!(
         "INSERT INTO users (id, name, type, status, workspace_id)
          VALUES ('runtime-compact-agent', 'Runtime Agent', 'agent', 'idle', {workspace})"
@@ -417,11 +372,7 @@ async fn manual_compaction_is_scoped_and_persists_its_checkpoint(app: Applicatio
     .await
     .unwrap();
     let base = format!("/api/v1/workspaces/{workspace}");
-    let direct = acting(
-        app.put(format!("{base}/direct-messages/runtime-compact-agent")),
-        "ada",
-    )
-    .await;
+    let direct = acting(app.put(format!("{base}/direct-messages/runtime-compact-agent")), "ada").await;
     assert_response(DIRECT, "put", 200, &direct);
     let channel = id(&direct);
     let path = format!("{base}/channels/{channel}/compact");
@@ -464,26 +415,16 @@ async fn manual_compaction_is_scoped_and_persists_its_checkpoint(app: Applicatio
         .json(json!({"name": "Humans only"}))
         .await;
     assert_response(CHANNELS, "post", 201, &alone);
-    let missing = acting(
-        app.post(format!("{base}/channels/{}/compact", id(&alone))),
-        "ada",
-    )
-    .await;
+    let missing = acting(app.post(format!("{base}/channels/{}/compact", id(&alone))), "ada").await;
     assert_response(COMPACT, "post", 422, &missing);
 }
 
 #[laravel::test]
 async fn post_threads_reactions_pins_and_trash_match_the_contract(app: Application) {
     let workspace = Uuid::new_v4();
-    actor_in_workspace("ada", workspace, "member")
-        .await
-        .unwrap();
-    actor_in_workspace("ben", workspace, "member")
-        .await
-        .unwrap();
-    actor_in_workspace("cora", workspace, "member")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace, "member").await.unwrap();
+    actor_in_workspace("ben", workspace, "member").await.unwrap();
+    actor_in_workspace("cora", workspace, "member").await.unwrap();
     let base = format!("/api/v1/workspaces/{workspace}/channels");
     let channel = acting(app.post(&base), "ada")
         .json(json!({"name":"Chat", "type":"private", "member_ids":["ben"]}))
@@ -509,8 +450,7 @@ async fn post_threads_reactions_pins_and_trash_match_the_contract(app: Applicati
         app.delete(&message),
         app.put(format!("{channel}/read")),
         app.put(format!("{message}/pin")),
-        app.post(format!("{message}/reactions"))
-            .json(json!({"emoji":"👀"})),
+        app.post(format!("{message}/reactions")).json(json!({"emoji":"👀"})),
         app.get(format!("{messages}?reply_to_id={root}")),
     ] {
         acting(request, "cora").await.assert_status(404);
@@ -525,15 +465,8 @@ async fn post_threads_reactions_pins_and_trash_match_the_contract(app: Applicati
     assert_eq!(history.json()["data"][0]["id"], id(&reply));
     let first = acting(app.get(format!("{messages}?limit=1")), "ada").await;
     assert_response(MESSAGES, "get", 200, &first);
-    let cursor = first.json()["meta"]["next_cursor"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    let next = acting(
-        app.get(format!("{messages}?limit=1&cursor={cursor}")),
-        "ada",
-    )
-    .await;
+    let cursor = first.json()["meta"]["next_cursor"].as_str().unwrap().to_owned();
+    let next = acting(app.get(format!("{messages}?limit=1&cursor={cursor}")), "ada").await;
     assert_response(MESSAGES, "get", 200, &next);
     assert_eq!(next.json()["data"][0]["id"], root);
     let bad = acting(app.get(format!("{messages}?cursor=garbage")), "ada").await;
@@ -552,10 +485,7 @@ async fn post_threads_reactions_pins_and_trash_match_the_contract(app: Applicati
     let legacy = acting(app.get(format!("{messages}?before={root}")), "ada").await;
     assert_response(MESSAGES, "get", 200, &legacy);
     assert_eq!(legacy.json()["data"][0]["id"], "legacy-message");
-    assert_eq!(
-        legacy.json()["data"][0]["created_at"],
-        "2000-01-02T03:04:05Z"
-    );
+    assert_eq!(legacy.json()["data"][0]["created_at"], "2000-01-02T03:04:05Z");
 
     let show = acting(app.get(&message), "ben").await;
     assert_response(MESSAGE, "get", 200, &show);
@@ -634,12 +564,8 @@ async fn post_threads_reactions_pins_and_trash_match_the_contract(app: Applicati
 async fn staged_upload_and_signed_download_keep_the_channel_boundary(app: Application) {
     let _disk = laravel::storage::fake("local").unwrap();
     let workspace = Uuid::new_v4();
-    actor_in_workspace("ada", workspace, "member")
-        .await
-        .unwrap();
-    actor_in_workspace("ben", workspace, "member")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace, "member").await.unwrap();
+    actor_in_workspace("ben", workspace, "member").await.unwrap();
     let base = format!("/api/v1/workspaces/{workspace}/channels");
     let channel = acting(app.post(&base), "ada")
         .json(json!({"name":"Uploads", "type":"private", "member_ids":["ben"]}))
@@ -712,13 +638,11 @@ async fn staged_upload_and_signed_download_keep_the_channel_boundary(app: Applic
 
 /// Count the rows an upload or a post leaves in one workspace.
 async fn chat_rows(workspace: Uuid) -> (i64, i64) {
-    let files = laravel::db::query!(
-        "SELECT count(*) FROM workspace_files WHERE workspace_id = {workspace}"
-    )
-    .scalar::<i64>()
-    .await
-    .unwrap()
-    .unwrap();
+    let files = laravel::db::query!("SELECT count(*) FROM workspace_files WHERE workspace_id = {workspace}")
+        .scalar::<i64>()
+        .await
+        .unwrap()
+        .unwrap();
     let messages = laravel::db::query!(
         "SELECT count(*) FROM messages m JOIN channels c ON c.id = m.channel_id
          WHERE c.workspace_id = {workspace}"
@@ -782,9 +706,7 @@ async fn refused_uploads_store_neither_rows_nor_bytes(app: Application) {
         let refused = acting(app.post(url), actor).attach("file", file).await;
         assert_response(ATTACHMENTS, "post", status, &refused);
     }
-    let missing = acting(app.post(&public), "ada")
-        .attach("other", small())
-        .await;
+    let missing = acting(app.post(&public), "ada").attach("other", small()).await;
     assert_response(ATTACHMENTS, "post", 422, &missing);
 
     assert_eq!(chat_rows(workspace).await, (0, 0));
@@ -793,9 +715,7 @@ async fn refused_uploads_store_neither_rows_nor_bytes(app: Application) {
     assert!(!disk.directory_exists(&other.to_string()).await.unwrap());
 
     // The same channel accepts a file within the limit.
-    let accepted = acting(app.post(&public), "ada")
-        .attach("file", small())
-        .await;
+    let accepted = acting(app.post(&public), "ada").attach("file", small()).await;
     assert_response(ATTACHMENTS, "post", 201, &accepted);
     assert!(disk.directory_exists(&workspace.to_string()).await.unwrap());
 }
@@ -804,9 +724,7 @@ async fn refused_uploads_store_neither_rows_nor_bytes(app: Application) {
 async fn posts_claim_only_unused_files_from_their_own_channel(app: Application) {
     let _disk = laravel::storage::fake("local").unwrap();
     let workspace = Uuid::new_v4();
-    actor_in_workspace("ada", workspace, "member")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace, "member").await.unwrap();
     let base = format!("/api/v1/workspaces/{workspace}/channels");
     let mut channels = Vec::new();
     for name in ["First", "Second"] {
@@ -816,10 +734,7 @@ async fn posts_claim_only_unused_files_from_their_own_channel(app: Application) 
         channels.push(format!("{base}/{}", id(&channel)));
     }
     let uploaded = acting(app.post(format!("{}/attachments", channels[0])), "ada")
-        .attach(
-            "file",
-            Attachment::from_data(b"hello".to_vec(), "notes.txt"),
-        )
+        .attach("file", Attachment::from_data(b"hello".to_vec(), "notes.txt"))
         .await;
     let draft = json!({"content":"See the notes", "attachment_ids":[id(&uploaded)]});
     let post = async |channel: &str, status| {
@@ -844,19 +759,14 @@ async fn concurrent_posts_claim_an_attachment_once() {
         app.scope(async || {
             let _disk = laravel::storage::fake("local").unwrap();
             let workspace = Uuid::new_v4();
-            actor_in_workspace("ada", workspace, "member")
-                .await
-                .unwrap();
+            actor_in_workspace("ada", workspace, "member").await.unwrap();
             let base = format!("/api/v1/workspaces/{workspace}/channels");
             let channel = acting(app.post(&base), "ada")
                 .json(json!({"name":"Uploads", "type":"private"}))
                 .await;
             let channel = format!("{base}/{}", id(&channel));
             let uploaded = acting(app.post(format!("{channel}/attachments")), "ada")
-                .attach(
-                    "file",
-                    Attachment::from_data(b"hello".to_vec(), "notes.txt"),
-                )
+                .attach("file", Attachment::from_data(b"hello".to_vec(), "notes.txt"))
                 .await;
             let draft = json!({"content":"See the notes", "attachment_ids":[id(&uploaded)]});
             let post = || {
@@ -880,9 +790,7 @@ async fn concurrent_posts_claim_an_attachment_once() {
 async fn reactions_are_removed_by_their_author_or_a_moderator(app: Application) {
     let workspace = Uuid::new_v4();
     for actor in ["ada", "ben", "cora", "dan"] {
-        actor_in_workspace(actor, workspace, "member")
-            .await
-            .unwrap();
+        actor_in_workspace(actor, workspace, "member").await.unwrap();
     }
     let base = format!("/api/v1/workspaces/{workspace}/channels");
     let channel = acting(app.post(&base), "ada")
@@ -927,12 +835,8 @@ async fn edit_and_search_keep_channel_visibility_and_author_ownership(app: Appli
     };
 
     let workspace_id = Uuid::new_v4();
-    actor_in_workspace("ada", workspace_id, "member")
-        .await
-        .unwrap();
-    actor_in_workspace("ben", workspace_id, "admin")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace_id, "member").await.unwrap();
+    actor_in_workspace("ben", workspace_id, "admin").await.unwrap();
     let base = format!("/api/v1/workspaces/{workspace_id}/channels");
     let channel = acting(app.post(&base), "ada")
         .json(json!({"name":"Private", "type":"private"}))
@@ -944,12 +848,8 @@ async fn edit_and_search_keep_channel_visibility_and_author_ownership(app: Appli
     assert_response(MESSAGES, "post", 201, &post);
     let post = id(&post);
 
-    let ada = AuthorizedWorkspace::read_for_human("ada", workspace_id)
-        .await
-        .unwrap();
-    let ben = AuthorizedWorkspace::read_for_human("ben", workspace_id)
-        .await
-        .unwrap();
+    let ada = AuthorizedWorkspace::read_for_human("ada", workspace_id).await.unwrap();
+    let ben = AuthorizedWorkspace::read_for_human("ben", workspace_id).await.unwrap();
     let ada = ChatAccess::human(&ada, "ada");
     let ben = ChatAccess::human(&ben, "ben");
     let events = app.resolve::<EventLog>().await;
@@ -962,12 +862,8 @@ async fn edit_and_search_keep_channel_visibility_and_author_ownership(app: Appli
         .await
         .unwrap();
     assert!(updated.edited_at.is_some());
-    let mine = chat::search_messages(&ada, "SIGNED 100%", 25, None)
-        .await
-        .unwrap();
-    let other = chat::search_messages(&ben, "SIGNED 100%", 25, None)
-        .await
-        .unwrap();
+    let mine = chat::search_messages(&ada, "SIGNED 100%", 25, None).await.unwrap();
+    let other = chat::search_messages(&ben, "SIGNED 100%", 25, None).await.unwrap();
     assert_eq!(mine.items()[0].id, post);
     assert!(other.items().is_empty());
 }
@@ -983,12 +879,8 @@ async fn runtime_agent_post_intersects_its_channel_access_with_the_human(app: Ap
     };
 
     let workspace_id = Uuid::new_v4();
-    actor_in_workspace("ada", workspace_id, "member")
-        .await
-        .unwrap();
-    actor_in_workspace("admin", workspace_id, "admin")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace_id, "member").await.unwrap();
+    actor_in_workspace("admin", workspace_id, "admin").await.unwrap();
     laravel::db::query!(
         "INSERT INTO public.users (id, name, type, workspace_id)
          VALUES ('agent', 'Agent', 'agent', {workspace_id})"
@@ -1073,16 +965,9 @@ async fn runtime_agent_post_intersects_its_channel_access_with_the_human(app: Ap
     assert_eq!(sent.id, retried.id);
 
     // The production runtime's read adapter uses the same delegation gate.
-    let reader = ChatAccess::for_agent(&workspace, "agent", Some("ada"))
-        .await
-        .unwrap();
-    assert_eq!(
-        get_message(&reader, &channel, &sent.id).await.unwrap().id,
-        sent.id
-    );
-    let hidden = ChatAccess::for_agent(&workspace, "agent", Some("admin"))
-        .await
-        .unwrap();
+    let reader = ChatAccess::for_agent(&workspace, "agent", Some("ada")).await.unwrap();
+    assert_eq!(get_message(&reader, &channel, &sent.id).await.unwrap().id, sent.id);
+    let hidden = ChatAccess::for_agent(&workspace, "agent", Some("admin")).await.unwrap();
     assert!(get_message(&hidden, &channel, &sent.id).await.is_err());
 }
 
@@ -1112,10 +997,7 @@ async fn viewer_read_state_checks_channel_access_and_preserves_other_members(app
     .unwrap();
 
     // Both operations still conceal private channels and foreign workspaces.
-    for parent in [
-        path.clone(),
-        format!("/api/v1/workspaces/{foreign}/channels/{channel}"),
-    ] {
+    for parent in [path.clone(), format!("/api/v1/workspaces/{foreign}/channels/{channel}")] {
         let denied = acting(app.put(format!("{parent}/typing")), "cora")
             .json(json!({"is_typing":true}))
             .await;
@@ -1152,24 +1034,19 @@ async fn viewer_read_state_checks_channel_access_and_preserves_other_members(app
     denied.assert_json_path("code", "role_read_only");
 
     // Typing and read state remain outside the durable workspace event log.
-    let count = laravel::db::query!(
-        "SELECT count(*)::bigint FROM public.workspace_events WHERE workspace_id = {workspace_id}"
-    )
-    .scalar::<i64>()
-    .await
-    .unwrap();
+    let count =
+        laravel::db::query!("SELECT count(*)::bigint FROM public.workspace_events WHERE workspace_id = {workspace_id}")
+            .scalar::<i64>()
+            .await
+            .unwrap();
     assert_eq!(count, Some(0));
 }
 
 #[laravel::test]
 async fn response_tasks_and_approval_cards_follow_the_channel_policy(app: Application) {
     let workspace_id = Uuid::new_v4();
-    actor_in_workspace("ada", workspace_id, "member")
-        .await
-        .unwrap();
-    actor_in_workspace("admin", workspace_id, "admin")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace_id, "member").await.unwrap();
+    actor_in_workspace("admin", workspace_id, "admin").await.unwrap();
     let base = format!("/api/v1/workspaces/{workspace_id}/channels");
     let channel = acting(app.post(&base), "ada")
         .json(json!({"name":"Private group", "type":"private"}))
@@ -1182,7 +1059,10 @@ async fn response_tasks_and_approval_cards_follow_the_channel_policy(app: Applic
             (id, title, source, status, requester_id, channel_id, workspace_id, created_at, updated_at)
          VALUES ({task}, 'Response', 'chat', 'pending', 'ada', {channel}, {workspace_id},
                  CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
-    ).insert().await.unwrap();
+    )
+    .insert()
+    .await
+    .unwrap();
     laravel::db::query!(
         "INSERT INTO public.approval_requests
             (id, type, title, description, requester_id, channel_id, workspace_id, created_at)
@@ -1209,22 +1089,11 @@ async fn response_tasks_and_approval_cards_follow_the_channel_policy(app: Applic
     assert_eq!(cards.json()["data"][0]["can_resolve"], false);
 
     let status_path = format!("/api/v1/workspaces/{workspace_id}/chat-status");
-    let status = acting(
-        app.get(format!("{status_path}?channel_id={channel}")),
-        "ada",
-    )
-    .await;
+    let status = acting(app.get(format!("{status_path}?channel_id={channel}")), "ada").await;
     assert_response("/workspaces/{workspace}/chat-status", "get", 200, &status);
-    assert_eq!(
-        status.json()["conversation"]["last_run"]["id"],
-        task.to_string()
-    );
+    assert_eq!(status.json()["conversation"]["last_run"]["id"], task.to_string());
     assert_eq!(status.json()["pending_approvals"], 1);
-    let hidden = acting(
-        app.get(format!("{status_path}?channel_id={channel}")),
-        "admin",
-    )
-    .await;
+    let hidden = acting(app.get(format!("{status_path}?channel_id={channel}")), "admin").await;
     assert_response("/workspaces/{workspace}/chat-status", "get", 404, &hidden);
     let snapshot = acting(app.get(&status_path), "admin").await;
     assert_response("/workspaces/{workspace}/chat-status", "get", 200, &snapshot);
@@ -1232,9 +1101,7 @@ async fn response_tasks_and_approval_cards_follow_the_channel_policy(app: Applic
     assert_eq!(snapshot.json()["messages_total"], 0);
 
     acting(app.get(&tasks), "admin").await.assert_status(404);
-    acting(app.get(&approvals), "admin")
-        .await
-        .assert_status(404);
+    acting(app.get(&approvals), "admin").await.assert_status(404);
     let cancel = format!("{tasks}/{task}/cancel");
     acting(app.post(&cancel), "admin").await.assert_status(404);
     for _ in 0..2 {

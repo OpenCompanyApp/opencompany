@@ -149,11 +149,7 @@ impl fmt::Display for DeniedAddress {
         if self.host == self.ip.to_string() {
             write!(f, "blocked {} address {}", self.class, self.ip)
         } else {
-            write!(
-                f,
-                "blocked {} address {} for host {}",
-                self.class, self.ip, self.host
-            )
+            write!(f, "blocked {} address {} for host {}", self.class, self.ip, self.host)
         }
     }
 }

@@ -82,10 +82,7 @@ pub(crate) async fn embeddings(
     codex: Inject<Codex>,
     request: Request,
 ) -> laravel::Result<Json<CursorPage<Value>>> {
-    options(
-        &request,
-        memory.models(&ai, &codex, workspace.scope(), false).await?,
-    )
+    options(&request, memory.models(&ai, &codex, workspace.scope(), false).await?)
 }
 
 /// List native and general-purpose reranking models.
@@ -96,10 +93,7 @@ pub(crate) async fn rerank(
     codex: Inject<Codex>,
     request: Request,
 ) -> laravel::Result<Json<CursorPage<Value>>> {
-    options(
-        &request,
-        memory.models(&ai, &codex, workspace.scope(), true).await?,
-    )
+    options(&request, memory.models(&ai, &codex, workspace.scope(), true).await?)
 }
 
 fn options(request: &Request, rows: Vec<Value>) -> laravel::Result<Json<CursorPage<Value>>> {
@@ -119,9 +113,7 @@ pub(crate) async fn status(
     codex: Inject<Codex>,
 ) -> laravel::Result<Json<OllamaStatus>> {
     authorize(&workspace, &principal, "settings.read")?;
-    Ok(Json(
-        memory::ollama_status(&ai, &codex, workspace.scope()).await,
-    ))
+    Ok(Json(memory::ollama_status(&ai, &codex, workspace.scope()).await))
 }
 
 #[derive(Deserialize)]
@@ -162,18 +154,13 @@ pub(crate) async fn pull(
             Some(Ok(progress)) => {
                 let frame = progress_event(progress);
                 let done = frame.get("done").is_some();
-                return Some((
-                    Ok::<_, Infallible>(event(frame)),
-                    (!done).then_some(Some(upstream)),
-                ));
+                return Some((Ok::<_, Infallible>(event(frame)), (!done).then_some(Some(upstream))));
             }
             _ => failed(),
         };
         Some((Ok(event(frame)), None))
     });
-    let mut response = Response::from_http(axum::response::IntoResponse::into_response(Sse::new(
-        stream,
-    )));
+    let mut response = Response::from_http(axum::response::IntoResponse::into_response(Sse::new(stream)));
     response
         .headers_mut()
         .insert("x-accel-buffering", HeaderValue::from_static("no"));
@@ -198,8 +185,7 @@ fn progress_event(progress: opencompany_ai::PullProgress) -> Value {
         | "removing any unused layers" => progress.status,
         status
             if status.strip_prefix("pulling ").is_some_and(|digest| {
-                (8..=64).contains(&digest.len())
-                    && digest.bytes().all(|byte| byte.is_ascii_hexdigit())
+                (8..=64).contains(&digest.len()) && digest.bytes().all(|byte| byte.is_ascii_hexdigit())
             }) =>
         {
             progress.status
@@ -207,15 +193,10 @@ fn progress_event(progress: opencompany_ai::PullProgress) -> Value {
         _ => "downloading".into(),
     };
     let mut frame = json!({"status": status});
-    if let Some((completed, total)) = progress
-        .completed
-        .zip(progress.total)
-        .filter(|(_, total)| *total > 0)
-    {
+    if let Some((completed, total)) = progress.completed.zip(progress.total).filter(|(_, total)| *total > 0) {
         frame["completed"] = json!(completed);
         frame["total"] = json!(total);
-        frame["percent"] =
-            json!(((completed as f64 / total as f64 * 100.0).round() as u8).min(100));
+        frame["percent"] = json!(((completed as f64 / total as f64 * 100.0).round() as u8).min(100));
     }
     if status == "success" {
         frame["done"] = json!(true);

@@ -17,10 +17,7 @@ use axum::{
 };
 use laravel::{
     container::Inject,
-    http::{
-        Created, HeaderMap, HeaderValue, Json, NoContent, Request, Response, StatusCode,
-        UploadedFile, header,
-    },
+    http::{Created, HeaderMap, HeaderValue, Json, NoContent, Request, Response, StatusCode, UploadedFile, header},
     routing::Params,
     storage::{self, FileResponse},
     str::Uuid,
@@ -172,19 +169,9 @@ pub(crate) async fn list_people(
     let people = list_participants(workspace.scope())
         .await?
         .into_iter()
-        .filter(|person| {
-            query
-                .r#type
-                .as_ref()
-                .is_none_or(|kind| kind == &person.kind)
-        })
+        .filter(|person| query.r#type.as_ref().is_none_or(|kind| kind == &person.kind))
         .collect();
-    let (people, meta) = pagination::page_by_id(
-        people,
-        |person| &person.id,
-        limit,
-        query.page.cursor.as_deref(),
-    )?;
+    let (people, meta) = pagination::page_by_id(people, |person| &person.id, limit, query.page.cursor.as_deref())?;
     Ok(Json(CursorPage {
         data: people.iter().map(resources::person).collect(),
         meta,
@@ -200,22 +187,15 @@ pub(crate) async fn list_channels(
     let query = parse_query(query)?;
     let limit = query.page.limit()? as usize;
     let kind = query.r#type.as_deref().map(parse_kind).transpose()?;
-    if query
-        .provider
-        .as_deref()
-        .is_some_and(|value| !valid_reference(value))
-    {
+    if query.provider.as_deref().is_some_and(|value| !valid_reference(value)) {
         return Err(invalid(
             "provider",
             "Enter an external provider of at most 255 characters.",
         ));
     }
     let access = ChatAccess::human(&workspace, principal.id());
-    let rows = access
-        .readable_channels(kind, query.provider.as_deref())
-        .await?;
-    let (rows, meta) =
-        pagination::page_by_id(rows, |row| &row.id, limit, query.page.cursor.as_deref())?;
+    let rows = access.readable_channels(kind, query.provider.as_deref()).await?;
+    let (rows, meta) = pagination::page_by_id(rows, |row| &row.id, limit, query.page.cursor.as_deref())?;
     let mut data = Vec::with_capacity(rows.len());
     for row in rows {
         data.push(resources::channel(&access, &row).await?);
@@ -384,10 +364,7 @@ pub(crate) async fn post_message(
                 draft,
             ))
             .await?;
-            let runs = Box::pin(agent_runtime::plan_message_replies(
-                &workspace, &principal, &row,
-            ))
-            .await?;
+            let runs = Box::pin(agent_runtime::plan_message_replies(&workspace, &principal, &row)).await?;
             let body = Box::pin(resources::message(scope, &row)).await?;
             Ok((body, runs))
         })
@@ -405,12 +382,7 @@ pub(crate) async fn compact(
     principal: Principal,
     Params(path): Params<ChannelPath>,
 ) -> laravel::Result<Json<Value>> {
-    let results = Box::pin(agent_runtime::compact_channel(
-        &workspace,
-        &principal,
-        &path.channel,
-    ))
-    .await?;
+    let results = Box::pin(agent_runtime::compact_channel(&workspace, &principal, &path.channel)).await?;
     Ok(Json(json!({ "results": results })))
 }
 
@@ -435,8 +407,7 @@ pub(crate) async fn add_reaction(
     Json(input): Json<ReactionInput>,
 ) -> laravel::Result<Created<Value>> {
     let access = ChatAccess::human(&workspace, principal.id());
-    let row =
-        chat::add_reaction(&events, &access, &path.channel, &path.message, &input.emoji).await?;
+    let row = chat::add_reaction(&events, &access, &path.channel, &path.message, &input.emoji).await?;
     Ok(Created(resources::reaction(&row)))
 }
 
@@ -448,14 +419,7 @@ pub(crate) async fn remove_reaction(
     Params(path): Params<ReactionPath>,
 ) -> laravel::Result<NoContent> {
     let access = ChatAccess::human(&workspace, principal.id());
-    chat::remove_reaction(
-        &events,
-        &access,
-        &path.channel,
-        &path.message,
-        &path.reaction,
-    )
-    .await?;
+    chat::remove_reaction(&events, &access, &path.channel, &path.message, &path.reaction).await?;
     Ok(NoContent)
 }
 
@@ -534,12 +498,8 @@ pub(crate) async fn download_attachment(
         let workspace = AuthorizedWorkspace::read(&principal, path.workspace).await?;
         (principal.id().to_owned(), workspace)
     };
-    let file = chat::resolve_attachment(
-        &ChatAccess::human(&workspace, &issuer),
-        &path.channel,
-        &path.attachment,
-    )
-    .await?;
+    let file =
+        chat::resolve_attachment(&ChatAccess::human(&workspace, &issuer), &path.channel, &path.attachment).await?;
     let path = file.storage_path.as_deref().ok_or_else(not_found)?;
     let recorded = file.storage_disk.as_deref().ok_or_else(not_found)?;
     let disk = if file.workspace_disk_id.is_some() {
@@ -558,10 +518,7 @@ pub(crate) async fn download_attachment(
         .download(path)?
         .name(file.name)
         .content_type("application/octet-stream");
-    let headers = HeaderMap::from_iter([(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static("private, no-store"),
-    )]);
+    let headers = HeaderMap::from_iter([(header::CACHE_CONTROL, HeaderValue::from_static("private, no-store"))]);
     Ok((headers, download))
 }
 
@@ -572,8 +529,7 @@ fn parse_query<T>(query: Result<Query<T>, QueryRejection>) -> laravel::Result<T>
 }
 
 fn parse_kind(kind: &str) -> laravel::Result<ChannelKind> {
-    ChannelKind::from_storage(kind)
-        .map_err(|_| invalid("type", "Choose a valid conversation type."))
+    ChannelKind::from_storage(kind).map_err(|_| invalid("type", "Choose a valid conversation type."))
 }
 
 fn valid_reference(value: &str) -> bool {

@@ -27,10 +27,7 @@ impl std::error::Error for InvalidCursor {}
 impl Cursor {
     /// Build a token from the gateway's persisted log namespace and committed position.
     pub const fn new(namespace: [u8; 16], position: u64) -> Self {
-        Self {
-            namespace,
-            position,
-        }
+        Self { namespace, position }
     }
 
     /// The namespace the gateway must compare with the current workspace log.
@@ -64,16 +61,12 @@ impl FromStr for Cursor {
             .ok_or(InvalidCursor)?;
         let is_hex = |byte: u8| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte);
         // Verify ASCII and lengths before slicing into hex pairs.
-        if namespace.len() != 32
-            || position.len() != 16
-            || !namespace.bytes().chain(position.bytes()).all(is_hex)
-        {
+        if namespace.len() != 32 || position.len() != 16 || !namespace.bytes().chain(position.bytes()).all(is_hex) {
             return Err(InvalidCursor);
         }
         let mut bytes = [0; 16];
         for (index, byte) in bytes.iter_mut().enumerate() {
-            *byte = u8::from_str_radix(&namespace[index * 2..index * 2 + 2], 16)
-                .map_err(|_| InvalidCursor)?;
+            *byte = u8::from_str_radix(&namespace[index * 2..index * 2 + 2], 16).map_err(|_| InvalidCursor)?;
         }
         let position = u64::from_str_radix(position, 16).map_err(|_| InvalidCursor)?;
         Ok(Self::new(bytes, position))
@@ -88,9 +81,7 @@ impl Serialize for Cursor {
 
 impl<'de> Deserialize<'de> for Cursor {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        String::deserialize(deserializer)?
-            .parse()
-            .map_err(de::Error::custom)
+        String::deserialize(deserializer)?.parse().map_err(de::Error::custom)
     }
 }
 

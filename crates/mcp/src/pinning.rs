@@ -177,17 +177,11 @@ impl ToolDefinition {
     /// [`NotFinite`] when a schema holds a number that is not finite, which only
     /// `serde_json/arbitrary_precision` can parse.
     pub fn from_tool(tool: &Tool) -> Result<Self, NotFinite> {
-        let hints = tool
-            .annotations
-            .as_ref()
-            .map(ToolHints::from)
-            .unwrap_or_default();
+        let hints = tool.annotations.as_ref().map(ToolHints::from).unwrap_or_default();
         Self::new(
             tool.name.to_string(),
             tool.title.clone(),
-            tool.description
-                .as_ref()
-                .map(|description| description.to_string()),
+            tool.description.as_ref().map(|description| description.to_string()),
             (*tool.input_schema).clone(),
             tool.output_schema.as_ref().map(|schema| (**schema).clone()),
             hints,
@@ -333,10 +327,7 @@ fn hash_members(
     );
     document.insert("inputSchema".to_owned(), input_schema.clone());
     document.insert("name".to_owned(), Value::String(name.to_owned()));
-    document.insert(
-        "outputSchema".to_owned(),
-        output_schema.cloned().unwrap_or(Value::Null),
-    );
+    document.insert("outputSchema".to_owned(), output_schema.cloned().unwrap_or(Value::Null));
     document.insert(
         "title".to_owned(),
         title.map_or(Value::Null, |text| Value::String(text.to_owned())),
@@ -609,10 +600,7 @@ mod tests {
         .expect("finite numbers")
     }
 
-    fn rebuild(
-        reference: &ToolDefinition,
-        edit: impl FnOnce(&mut ToolDefinition),
-    ) -> ToolDefinition {
+    fn rebuild(reference: &ToolDefinition, edit: impl FnOnce(&mut ToolDefinition)) -> ToolDefinition {
         let mut edited = reference.clone();
         edit(&mut edited);
         ToolDefinition::new(
@@ -626,22 +614,16 @@ mod tests {
         .expect("finite numbers")
     }
 
-    const BASE: fn() -> Value =
-        || json!({"type": "object", "properties": {"q": {"type": "string"}}});
+    const BASE: fn() -> Value = || json!({"type": "object", "properties": {"q": {"type": "string"}}});
 
     #[test]
     fn the_hash_ignores_key_order_and_number_spelling() {
         let reference = tool("search", "Search the web", BASE());
         let reordered = json!({"properties": {"q": {"type": "string"}}, "type": "object"});
-        let as_float =
-            json!({"type": "object", "properties": {"q": {"type": "string", "minimum": 1.0}}});
-        let as_int =
-            json!({"type": "object", "properties": {"q": {"type": "string", "minimum": 1}}});
+        let as_float = json!({"type": "object", "properties": {"q": {"type": "string", "minimum": 1.0}}});
+        let as_int = json!({"type": "object", "properties": {"q": {"type": "string", "minimum": 1}}});
 
-        assert_eq!(
-            tool("search", "Search the web", reordered).hash,
-            reference.hash
-        );
+        assert_eq!(tool("search", "Search the web", reordered).hash, reference.hash);
         assert_eq!(
             tool("search", "Search the web", as_float).hash,
             tool("search", "Search the web", as_int).hash
@@ -652,15 +634,10 @@ mod tests {
     fn every_hashed_member_changes_the_hash() {
         let reference = tool("search", "Search the web", BASE());
 
-        assert_ne!(
-            tool("search", "Search the intranet", BASE()).hash,
-            reference.hash
-        );
+        assert_ne!(tool("search", "Search the intranet", BASE()).hash, reference.hash);
         assert_ne!(tool("find", "Search the web", BASE()).hash, reference.hash);
         assert_ne!(
-            rebuild(&reference, |edited| edited.title =
-                Some("Web search".to_owned()))
-            .hash,
+            rebuild(&reference, |edited| edited.title = Some("Web search".to_owned())).hash,
             reference.hash
         );
         assert_ne!(
@@ -698,10 +675,7 @@ mod tests {
                 ..ToolHints::default()
             },
         ] {
-            assert_ne!(
-                rebuild(&reference, |edited| edited.hints = hints).hash,
-                reference.hash
-            );
+            assert_ne!(rebuild(&reference, |edited| edited.hints = hints).hash, reference.hash);
         }
         // Absent and empty annotations are the same definition.
         assert_eq!(
@@ -769,30 +743,18 @@ mod tests {
         let diff = pinned.diff(&listed).expect("unique names");
 
         assert_eq!(
-            diff.added()
-                .iter()
-                .map(|tool| tool.name())
-                .collect::<Vec<_>>(),
+            diff.added().iter().map(|tool| tool.name()).collect::<Vec<_>>(),
             ["fresh"]
         );
         assert_eq!(diff.changed().len(), 1);
         assert_eq!(diff.changed()[0].name, "edited");
+        assert_eq!(diff.changed()[0].pinned, *pinned.get("edited").expect("pinned"));
         assert_eq!(
-            diff.changed()[0].pinned,
-            *pinned.get("edited").expect("pinned")
-        );
-        assert_eq!(
-            diff.removed()
-                .iter()
-                .map(|tool| tool.name.as_str())
-                .collect::<Vec<_>>(),
+            diff.removed().iter().map(|tool| tool.name.as_str()).collect::<Vec<_>>(),
             ["gone"]
         );
         assert_eq!(
-            diff.unchanged()
-                .iter()
-                .map(|tool| tool.name())
-                .collect::<Vec<_>>(),
+            diff.unchanged().iter().map(|tool| tool.name()).collect::<Vec<_>>(),
             ["kept"]
         );
         assert!(diff.needs_approval());
@@ -868,10 +830,7 @@ mod tests {
         // The claim is visible for display, and the definition it belongs to is
         // the one that was hashed.
         assert_eq!(definition.hints().read_only, Some(true));
-        assert_eq!(
-            definition.hash(),
-            &definition_hash(&rmcp_tool).expect("finite numbers")
-        );
+        assert_eq!(definition.hash(), &definition_hash(&rmcp_tool).expect("finite numbers"));
         assert_eq!(definition.description(), Some("Remove everything"));
     }
 }

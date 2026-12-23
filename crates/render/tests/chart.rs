@@ -64,10 +64,7 @@ fn rects(svg: &str, colour: &str) -> Vec<(f64, f64, f64, f64)> {
 
 /// The bars of a colour: the rectangles that are taller than a swatch.
 fn bars(svg: &str, colour: &str) -> Vec<(f64, f64, f64, f64)> {
-    rects(svg, colour)
-        .into_iter()
-        .filter(|bar| bar.3 > 12.0)
-        .collect()
+    rects(svg, colour).into_iter().filter(|bar| bar.3 > 12.0).collect()
 }
 
 /// The `y` of the text element that says `label`.
@@ -92,24 +89,16 @@ fn draws_each_kind_as_well_formed_svg() {
             "series": [{ "name": "Revenue", "data": quarters() }],
             "width": 640, "height": 360
         }));
-        let document = roxmltree::Document::parse(&chart.svg)
-            .unwrap_or_else(|error| panic!("{kind}: {error}"));
+        let document = roxmltree::Document::parse(&chart.svg).unwrap_or_else(|error| panic!("{kind}: {error}"));
         let root = document.root_element();
         assert!(root.has_tag_name("svg"), "{kind}");
         assert_eq!(root.attribute("viewBox"), Some("0 0 640 360"), "{kind}");
         assert_eq!(root.attribute("role"), Some("img"), "{kind}");
-        assert_eq!(
-            root.attribute("aria-label"),
-            Some("Revenue by quarter"),
-            "{kind}"
-        );
+        assert_eq!(root.attribute("aria-label"), Some("Revenue by quarter"), "{kind}");
         assert_eq!((chart.width, chart.height), (640, 360));
         assert!(chart.png.is_none());
         let text = texts(&chart.svg);
-        assert!(
-            text.contains(&"Revenue by quarter".to_owned()),
-            "{kind}: {text:?}"
-        );
+        assert!(text.contains(&"Revenue by quarter".to_owned()), "{kind}: {text:?}");
         if kind != "pie" {
             // A single series has nothing to explain: no legend.
             assert!(!text.contains(&"Revenue".to_owned()), "{kind}: {text:?}");
@@ -126,10 +115,7 @@ fn draws_each_kind_as_well_formed_svg() {
 
     let line = svg(json!({ "type": "line", "series": [{ "data": quarters() }] }));
     assert_eq!(
-        count(
-            &line.svg,
-            &format!(" stroke=\"{FIRST}\" stroke-width=\"2\"")
-        ),
+        count(&line.svg, &format!(" stroke=\"{FIRST}\" stroke-width=\"2\"")),
         1,
         "{}",
         line.svg
@@ -148,11 +134,7 @@ fn draws_each_kind_as_well_formed_svg() {
     // Three slices, the first three colours of the palette; the legend
     // carries each share, and the slices big enough carry their own.
     for fill in [FIRST, SECOND, "#e15759"] {
-        assert!(
-            pie.svg.contains(&format!("fill=\"{fill}\"")),
-            "{fill}: {}",
-            pie.svg
-        );
+        assert!(pie.svg.contains(&format!("fill=\"{fill}\"")), "{fill}: {}", pie.svg);
     }
     assert_eq!(
         count(&pie.svg, " A 217 217 0 "),
@@ -180,15 +162,7 @@ fn the_frame_follows_the_specification() {
         "series": two_series
     }));
     let text = texts(&grouped.svg);
-    for expected in [
-        "Revenue",
-        "Costs",
-        "EUR millions",
-        "Quarter",
-        "Q1",
-        "Q2",
-        "Q3",
-    ] {
+    for expected in ["Revenue", "Costs", "EUR millions", "Quarter", "Q1", "Q2", "Q3"] {
         assert!(text.contains(&expected.to_owned()), "{expected}: {text:?}");
     }
     // The second series has no value for Q2, so it has two bars.
@@ -197,10 +171,7 @@ fn the_frame_follows_the_specification() {
 
     // Stacked bars fill the band from its left edge; grouped ones share it.
     let stacked = svg(json!({ "type": "bar", "stacked": true, "series": two_series }));
-    let (stacked_x, grouped_x) = (
-        bars(&stacked.svg, FIRST)[0].0,
-        bars(&grouped.svg, FIRST)[0].0,
-    );
+    let (stacked_x, grouped_x) = (bars(&stacked.svg, FIRST)[0].0, bars(&grouped.svg, FIRST)[0].0);
     assert!(
         stacked_x < grouped_x,
         "a stacked bar starts at the band's edge: {stacked_x} vs {grouped_x}"
@@ -215,27 +186,17 @@ fn the_frame_follows_the_specification() {
     let bottom = svg(json!({ "type": "line", "legend": "bottom", "series": two_series }));
     assert!(text_y(&bottom.svg, "Costs") > text_y(&grouped.svg, "Costs"));
     let none = svg(json!({ "type": "line", "legend": false, "series": two_series }));
-    assert!(
-        !texts(&none.svg).contains(&"Revenue".to_owned()),
-        "{}",
-        none.svg
-    );
+    assert!(!texts(&none.svg).contains(&"Revenue".to_owned()), "{}", none.svg);
 
     // Values are written on the bars when asked for, and zero is marked
     // between the positive and the negative bar.
-    let labelled = svg(
-        json!({ "type": "bar", "labels": true, "series": [{ "data": [["A", 2.5], ["B", -1]] }] }),
-    );
+    let labelled = svg(json!({ "type": "bar", "labels": true, "series": [{ "data": [["A", 2.5], ["B", -1]] }] }));
     let text = texts(&labelled.svg);
     assert!(
         text.contains(&"2.5".to_owned()) && text.contains(&"-1".to_owned()),
         "{text:?}"
     );
-    assert!(
-        labelled.svg.contains("stroke=\"#6b7280\""),
-        "{}",
-        labelled.svg
-    );
+    assert!(labelled.svg.contains("stroke=\"#6b7280\""), "{}", labelled.svg);
 
     // Numbers on `x` give a linear axis with round ticks.
     let numeric = svg(json!({ "type": "scatter", "series": [{ "data": [[0.2, 1], [0.7, 2]] }] }));
@@ -261,14 +222,9 @@ fn the_frame_follows_the_specification() {
     assert!(!short.svg.contains("rotate("), "{}", short.svg);
 
     // A series may choose its own colour, and the palette may be replaced.
-    let coloured = svg(
-        json!({ "type": "line", "palette": ["#123456"], "series": [{ "color": "#abcdef", "data": quarters() }] }),
-    );
-    assert!(
-        coloured.svg.contains("stroke=\"#abcdef\""),
-        "{}",
-        coloured.svg
-    );
+    let coloured =
+        svg(json!({ "type": "line", "palette": ["#123456"], "series": [{ "color": "#abcdef", "data": quarters() }] }));
+    assert!(coloured.svg.contains("stroke=\"#abcdef\""), "{}", coloured.svg);
 }
 
 // Labels are text, not markup: a title with angle brackets stays a title.
@@ -293,9 +249,7 @@ fn text_is_escaped() {
     );
     let text = texts(&chart.svg);
     assert!(
-        text.contains(&"<x>".to_owned())
-            && text.contains(&"y&z".to_owned())
-            && text.contains(&"A & B".to_owned()),
+        text.contains(&"<x>".to_owned()) && text.contains(&"y&z".to_owned()) && text.contains(&"A & B".to_owned()),
         "{text:?}"
     );
 }
@@ -336,11 +290,7 @@ fn png_is_the_svg_rasterised_with_the_bundled_fonts() {
     );
     // The title really is drawn: its line has dark pixels of its own.
     let title_ink: usize = (16..36)
-        .map(|y| {
-            (0..800)
-                .filter(|x| image.get_pixel(*x, y).0[0] < 128)
-                .count()
-        })
+        .map(|y| (0..800).filter(|x| image.get_pixel(*x, y).0[0] < 128).count())
         .sum();
     assert!(title_ink > 300, "title ink: {title_ink}");
 
@@ -365,17 +315,13 @@ fn png_is_the_svg_rasterised_with_the_bundled_fonts() {
         &Limits::DEFAULT,
     )
     .unwrap();
-    assert_eq!(
-        support::rgba(&chart.png.unwrap().bytes).get_pixel(0, 0).0[3],
-        0
-    );
+    assert_eq!(support::rgba(&chart.png.unwrap().bytes).get_pixel(0, 0).0[3], 0);
 }
 
 // What cannot be drawn is refused with the series and the point it is in.
 #[test]
 fn refuses_what_cannot_be_drawn() {
-    let refused =
-        |value: serde_json::Value| chart::render_svg(&spec(value), &Limits::DEFAULT).unwrap_err();
+    let refused = |value: serde_json::Value| chart::render_svg(&spec(value), &Limits::DEFAULT).unwrap_err();
     assert_eq!(
         refused(json!({ "type": "bar", "series": [] })),
         ChartError::Problem(ChartProblem::NoSeries)
@@ -385,9 +331,7 @@ fn refuses_what_cannot_be_drawn() {
         ChartError::Problem(ChartProblem::EmptySeries { series: 1 })
     );
     assert!(matches!(
-        refused(
-            json!({ "type": "pie", "series": [{ "data": [["A", 1]] }, { "data": [["B", 1]] }] })
-        ),
+        refused(json!({ "type": "pie", "series": [{ "data": [["A", 1]] }, { "data": [["B", 1]] }] })),
         ChartError::Problem(ChartProblem::PieSeriesCount { count: 2 })
     ));
     assert_eq!(
@@ -413,10 +357,7 @@ fn refuses_what_cannot_be_drawn() {
             &rows
         )
         .unwrap_err(),
-        ChartError::Limit(LimitError::Rows {
-            limit: 3,
-            actual: 4
-        })
+        ChartError::Limit(LimitError::Rows { limit: 3, actual: 4 })
     );
     assert_eq!(
         chart::render_svg(
@@ -460,12 +401,10 @@ fn refuses_what_cannot_be_drawn() {
     };
     assert_eq!(
         chart::render(&input, &Limits::DEFAULT).unwrap_err(),
-        ChartError::Svg(opencompany_render::svg::SvgError::Limit(
-            LimitError::ImageWidth {
-                limit: 4096,
-                actual: 8000
-            }
-        ))
+        ChartError::Svg(opencompany_render::svg::SvgError::Limit(LimitError::ImageWidth {
+            limit: 4096,
+            actual: 8000
+        }))
     );
 }
 

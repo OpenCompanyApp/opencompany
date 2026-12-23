@@ -25,12 +25,7 @@ pub(crate) struct TelegramDigest;
 
 #[async_trait::async_trait]
 impl BuiltinRoutine for TelegramDigest {
-    async fn stage(
-        &self,
-        scope: &WorkspaceScope,
-        _: &Routine,
-        _: Causality,
-    ) -> laravel::Result<()> {
+    async fn stage(&self, scope: &WorkspaceScope, _: &Routine, _: Causality) -> laravel::Result<()> {
         run_due(scope, Timestamp::now()).await
     }
 }
@@ -40,12 +35,8 @@ impl BuiltinRoutine for TelegramDigest {
 /// lane placement and identity before transmitting any summary.
 pub async fn run_due(scope: &WorkspaceScope, now: Timestamp) -> laravel::Result<()> {
     for sub in telegram::digest_subscriptions(scope).await? {
-        let local_time = sub
-            .filters
-            .as_ref()
-            .and_then(|filters| filters["time"].as_str());
-        let Some((window, start)) = window(now, sub.schedule.as_deref(), &sub.timezone, local_time)
-        else {
+        let local_time = sub.filters.as_ref().and_then(|filters| filters["time"].as_str());
+        let Some((window, start)) = window(now, sub.schedule.as_deref(), &sub.timezone, local_time) else {
             continue;
         };
         let Ok(lane_id) = Uuid::parse_str(&sub.scope_id) else {
@@ -55,9 +46,7 @@ pub async fn run_due(scope: &WorkspaceScope, now: Timestamp) -> laravel::Result<
             .serialize(async || {
                 let Some(lane) = telegram::conversation(scope, lane_id)
                     .await?
-                    .filter(|lane| {
-                        lane.active() && lane.integration_setting_id == sub.integration_setting_id
-                    })
+                    .filter(|lane| lane.active() && lane.integration_setting_id == sub.integration_setting_id)
                 else {
                     return Ok(());
                 };
@@ -77,29 +66,23 @@ pub async fn run_due(scope: &WorkspaceScope, now: Timestamp) -> laravel::Result<
                 let Some(human) = global_tables::telegram_identity(&lane.chat_id).await? else {
                     return Ok(());
                 };
-                let workspace = match AuthorizedWorkspace::read_for_human(&human, scope.id()).await
-                {
+                let workspace = match AuthorizedWorkspace::read_for_human(&human, scope.id()).await {
                     Ok(workspace) => workspace,
                     Err(error) if matches!(error.status().as_u16(), 403 | 404) => return Ok(()),
                     Err(error) => return Err(error),
                 };
-                match ChatAccess::human(&workspace, &human)
-                    .readable_channel(channel)
-                    .await
-                {
+                match ChatAccess::human(&workspace, &human).readable_channel(channel).await {
                     Ok(_) => {}
                     Err(error) if matches!(error.status().as_u16(), 403 | 404) => return Ok(()),
                     Err(error) => return Err(error),
                 };
-                let summary =
-                    chat::status_counts(scope, std::slice::from_ref(channel), start).await?;
+                let summary = chat::status_counts(scope, std::slice::from_ref(channel), start).await?;
                 let text = format!(
                     "Telegram digest\nNew messages: {}\nCompleted tasks: {}\nPending approvals: {}",
                     summary.messages_today, summary.tasks_today, summary.pending_approvals
                 );
                 let key = format!("digest:{}:{window}", sub.id);
-                deliver::record_digest(scope, &connection.id, &key, &lane, channel, &human, text)
-                    .await?;
+                deliver::record_digest(scope, &connection.id, &key, &lane, channel, &human, text).await?;
                 Ok(())
             })
             .await?;
@@ -109,12 +92,7 @@ pub async fn run_due(scope: &WorkspaceScope, now: Timestamp) -> laravel::Result<
 
 /// Use the subscription's calendar, including daylight-saving transitions.
 /// Advancing time within one local day or week keeps the same idempotency key.
-fn window(
-    now: Timestamp,
-    schedule: Option<&str>,
-    timezone: &str,
-    when: Option<&str>,
-) -> Option<(String, Timestamp)> {
+fn window(now: Timestamp, schedule: Option<&str>, timezone: &str, when: Option<&str>) -> Option<(String, Timestamp)> {
     let tz = TimeZone::get(timezone).ok()?;
     let local = tz.to_datetime(now);
     let time = when.unwrap_or("09:00").parse::<Time>().ok()?;
@@ -129,10 +107,7 @@ fn window(
             .ok()?,
         _ => local.date(),
     };
-    Some((
-        start.to_string(),
-        tz.to_timestamp(start.at(0, 0, 0, 0)).ok()?,
-    ))
+    Some((start.to_string(), tz.to_timestamp(start.at(0, 0, 0, 0)).ok()?))
 }
 
 #[cfg(test)]

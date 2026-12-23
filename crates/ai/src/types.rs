@@ -243,44 +243,16 @@ impl ChatResponse {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
-    TextDelta {
-        index: usize,
-        delta: String,
-    },
-    TextSignature {
-        index: usize,
-        signature: String,
-    },
-    ReasoningDelta {
-        index: usize,
-        delta: String,
-    },
-    ReasoningEnd {
-        index: usize,
-        block: ReasoningBlock,
-    },
-    ToolCallStart {
-        index: usize,
-        id: String,
-        name: String,
-    },
-    ToolCallDelta {
-        index: usize,
-        delta: String,
-    },
-    ToolCallEnd {
-        index: usize,
-        call: ToolCall,
-    },
-    Usage {
-        usage: Usage,
-    },
-    Metadata {
-        metadata: ResponseMetadata,
-    },
-    Stop {
-        reason: StopReason,
-    },
+    TextDelta { index: usize, delta: String },
+    TextSignature { index: usize, signature: String },
+    ReasoningDelta { index: usize, delta: String },
+    ReasoningEnd { index: usize, block: ReasoningBlock },
+    ToolCallStart { index: usize, id: String, name: String },
+    ToolCallDelta { index: usize, delta: String },
+    ToolCallEnd { index: usize, call: ToolCall },
+    Usage { usage: Usage },
+    Metadata { metadata: ResponseMetadata },
+    Stop { reason: StopReason },
 }
 
 /// Embedding vectors in input order and any available usage.
@@ -314,12 +286,10 @@ impl ResponseCollector {
         match event {
             Event::TextDelta { index, delta } => {
                 if let AssistantPart::Text { text, .. } =
-                    self.content
-                        .entry(*index)
-                        .or_insert_with(|| AssistantPart::Text {
-                            text: String::new(),
-                            signature: None,
-                        })
+                    self.content.entry(*index).or_insert_with(|| AssistantPart::Text {
+                        text: String::new(),
+                        signature: None,
+                    })
                 {
                     text.push_str(delta);
                 }
@@ -328,10 +298,8 @@ impl ResponseCollector {
                 index,
                 signature: value,
             } => {
-                if let AssistantPart::Text { signature, .. } = self
-                    .content
-                    .entry(*index)
-                    .or_insert_with(|| AssistantPart::Text {
+                if let AssistantPart::Text { signature, .. } =
+                    self.content.entry(*index).or_insert_with(|| AssistantPart::Text {
                         text: String::new(),
                         signature: None,
                     })
@@ -340,12 +308,8 @@ impl ResponseCollector {
                 }
             }
             Event::ReasoningEnd { index, block } => {
-                self.content.insert(
-                    *index,
-                    AssistantPart::Reasoning {
-                        block: block.clone(),
-                    },
-                );
+                self.content
+                    .insert(*index, AssistantPart::Reasoning { block: block.clone() });
             }
             Event::ToolCallEnd { index, call } => {
                 self.content
@@ -354,9 +318,7 @@ impl ResponseCollector {
             Event::Usage { usage } => self.usage = *usage,
             Event::Metadata { metadata } => self.metadata = metadata.clone(),
             Event::Stop { reason } => self.stop = Some(reason.clone()),
-            Event::ReasoningDelta { .. }
-            | Event::ToolCallStart { .. }
-            | Event::ToolCallDelta { .. } => (),
+            Event::ReasoningDelta { .. } | Event::ToolCallStart { .. } | Event::ToolCallDelta { .. } => (),
         }
     }
 

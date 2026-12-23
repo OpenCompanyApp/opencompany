@@ -46,27 +46,12 @@ areas!(
 /// answer a device that asks to act as them. The workspace read check and the
 /// operation's resource policy still apply.
 const VIEWER_ALLOWED_OPERATIONS: &[(Method, &str)] = &[
-    (
-        Method::PUT,
-        "/workspaces/{workspace}/channels/{channel}/read",
-    ),
-    (
-        Method::PUT,
-        "/workspaces/{workspace}/channels/{channel}/typing",
-    ),
+    (Method::PUT, "/workspaces/{workspace}/channels/{channel}/read"),
+    (Method::PUT, "/workspaces/{workspace}/channels/{channel}/typing"),
     (Method::PUT, "/workspaces/{workspace}/people/me/presence"),
-    (
-        Method::PATCH,
-        "/workspaces/{workspace}/notifications/{notification}",
-    ),
-    (
-        Method::POST,
-        "/workspaces/{workspace}/notifications/mark-all-read",
-    ),
-    (
-        Method::POST,
-        "/workspaces/{workspace}/device-sign-ins/approve",
-    ),
+    (Method::PATCH, "/workspaces/{workspace}/notifications/{notification}"),
+    (Method::POST, "/workspaces/{workspace}/notifications/mark-all-read"),
+    (Method::POST, "/workspaces/{workspace}/device-sign-ins/approve"),
     (Method::POST, "/workspaces/{workspace}/device-sign-ins/deny"),
 ];
 
@@ -78,9 +63,7 @@ pub(crate) fn viewer_allowed(method: &Method, route: Option<&CurrentRoute>) -> b
         .is_some_and(|path| {
             VIEWER_ALLOWED_OPERATIONS
                 .iter()
-                .any(|(allowed_method, allowed_path)| {
-                    method == allowed_method && path == *allowed_path
-                })
+                .any(|(allowed_method, allowed_path)| method == allowed_method && path == *allowed_path)
         })
 }
 
@@ -89,19 +72,11 @@ pub(crate) fn viewer_allowed(method: &Method, route: Option<&CurrentRoute>) -> b
 pub(crate) fn register(router: &mut Router, throttle: ApiThrottle) {
     telegram_mini_app::register_legacy(router);
     router
-        .middleware(
-            laravel::http::middleware::Throttle::per_minute(1200).bucket("telegram-webhook"),
-        )
+        .middleware(laravel::http::middleware::Throttle::per_minute(1200).bucket("telegram-webhook"))
         .group(|router| {
-            router.post(
-                "/webhooks/chat/telegram",
-                crate::domains::telegram::verify::webhook,
-            );
+            router.post("/webhooks/chat/telegram", crate::domains::telegram::verify::webhook);
         });
-    router.post(
-        "/webhooks/telegram",
-        crate::domains::telegram::verify::retired,
-    );
+    router.post("/webhooks/telegram", crate::domains::telegram::verify::retired);
     router.prefix("/v1").group(|router| {
         telegram_mini_app::register_telegram(router);
         auth::register_device(router);
@@ -136,8 +111,7 @@ mod tests {
                 item.methods()
                     .into_iter()
                     .filter(|(_, operation)| {
-                        operation.extensions.get("viewer-allowed")
-                            == Some(&serde_json::Value::Bool(true))
+                        operation.extensions.get("viewer-allowed") == Some(&serde_json::Value::Bool(true))
                     })
                     .map(move |(method, _)| (method.as_str().to_owned(), path.as_str()))
             })

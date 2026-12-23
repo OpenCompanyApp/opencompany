@@ -49,8 +49,8 @@ use crate::limits::{LimitError, Limits};
 use crate::svg::{Png, PngOptions, SvgError};
 
 pub use spec::{
-    Axis, Background, ChartKind, ChartProblem, ChartSpec, DEFAULT_HEIGHT, DEFAULT_WIDTH, Legend,
-    MIN_SIDE, PALETTE, Placement, Point, Series, X,
+    Axis, Background, ChartKind, ChartProblem, ChartSpec, DEFAULT_HEIGHT, DEFAULT_WIDTH, Legend, MIN_SIDE, PALETTE,
+    Placement, Point, Series, X,
 };
 
 /// One chart to render.

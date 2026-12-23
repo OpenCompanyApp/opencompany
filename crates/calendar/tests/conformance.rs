@@ -21,10 +21,9 @@ fn fixture(name: &str) -> Value {
     let path: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join(DIRECTORY)
         .join(format!("{name}.json"));
-    let text = std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
-    let document: Value = serde_json::from_str(&text)
-        .unwrap_or_else(|error| panic!("parse {}: {error}", path.display()));
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+    let document: Value =
+        serde_json::from_str(&text).unwrap_or_else(|error| panic!("parse {}: {error}", path.display()));
     let format = match name {
         "cron-next-run" => "cron",
         other => other,
@@ -43,10 +42,9 @@ fn fixture(name: &str) -> Value {
 /// fails the test so a stale correction cannot linger after a re-record.
 fn with_corrections(name: &str, mut document: Value) -> Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/expected_fix.json");
-    let text = std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
-    let corrections: Value = serde_json::from_str(&text)
-        .unwrap_or_else(|error| panic!("parse {}: {error}", path.display()));
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+    let corrections: Value =
+        serde_json::from_str(&text).unwrap_or_else(|error| panic!("parse {}: {error}", path.display()));
     let prefix = format!("{name}/");
     for (key, fix) in corrections["overrides"].as_object().unwrap() {
         let Some(case_name) = key.strip_prefix(&prefix) else {
@@ -64,10 +62,7 @@ fn with_corrections(name: &str, mut document: Value) -> Value {
 }
 
 fn cases(name: &str) -> Vec<Value> {
-    fixture(name)["cases"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default()
+    fixture(name)["cases"].as_array().cloned().unwrap_or_default()
 }
 
 fn zone(name: &str) -> TimeZone {
@@ -208,8 +203,7 @@ fn cron_next_run_matches_php() {
                         "{name}, run {index}: UTC"
                     );
                     // The calendar code advances its cursor by one exact minute.
-                    let next_at =
-                        Timestamp::from_second(next.timestamp().as_second() + 60).unwrap();
+                    let next_at = Timestamp::from_second(next.timestamp().as_second() + 60).unwrap();
                     cursor = ZonedDateTime::new(next_at, tz.clone());
                 }
                 (Err(error), None) => {
@@ -220,9 +214,7 @@ fn cron_next_run_matches_php() {
                     );
                 }
                 (result, recorded) => {
-                    panic!(
-                        "{name}, run {index}: PHP recorded {recorded:?}, Rust returned {result:?}"
-                    )
+                    panic!("{name}, run {index}: PHP recorded {recorded:?}, Rust returned {result:?}")
                 }
             }
             checked += 1;
@@ -292,11 +284,7 @@ fn ics_export_matches_php() {
             },
         )
         .unwrap();
-        assert_same_ics(
-            &case,
-            &actual,
-            &format!("ICS export differs from PHP for {name}:\n"),
-        );
+        assert_same_ics(&case, &actual, &format!("ICS export differs from PHP for {name}:\n"));
     }
 }
 
@@ -327,11 +315,7 @@ fn ics_feed_matches_php() {
             },
         )
         .unwrap();
-        assert_same_ics(
-            &case,
-            &actual,
-            &format!("ICS feed differs from PHP for {name}:\n"),
-        );
+        assert_same_ics(&case, &actual, &format!("ICS feed differs from PHP for {name}:\n"));
     }
 }
 

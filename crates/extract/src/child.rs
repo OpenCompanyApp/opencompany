@@ -34,17 +34,9 @@ struct Request {
 }
 
 /// The sandbox entry point. Arguments are the request, input is the document.
-pub(crate) fn payload(
-    args: &Value,
-    input: &[u8],
-    context: &ChildContext,
-) -> Result<Value, PayloadError> {
-    let request: Request = serde_json::from_value(args.clone()).map_err(|error| {
-        PayloadError::new(
-            "bad_request",
-            format!("expected an object with a `kind`: {error}"),
-        )
-    })?;
+pub(crate) fn payload(args: &Value, input: &[u8], context: &ChildContext) -> Result<Value, PayloadError> {
+    let request: Request = serde_json::from_value(args.clone())
+        .map_err(|error| PayloadError::new("bad_request", format!("expected an object with a `kind`: {error}")))?;
     let body = extract_in_process(input, request.kind, &context.limits).map_err(failure)?;
     serde_json::to_value(&body).map_err(|error| PayloadError::new("encode", error.to_string()))
 }
@@ -61,11 +53,7 @@ fn failure(error: ExtractError) -> PayloadError {
 
 /// Extracts `bytes` in the calling process. See the [module](self) documentation: this
 /// is the sandbox child's entry point, not an API for the server.
-pub fn extract_in_process(
-    bytes: &[u8],
-    kind: DocumentKind,
-    limits: &Limits,
-) -> Result<ExtractionBody, ExtractError> {
+pub fn extract_in_process(bytes: &[u8], kind: DocumentKind, limits: &Limits) -> Result<ExtractionBody, ExtractError> {
     let caps = ArchiveCaps::default();
     let kind = match kind {
         DocumentKind::Auto => detect::detect(bytes, caps)?,
@@ -110,9 +98,5 @@ fn project(
             .into());
         }
     };
-    Ok(ExtractionBody {
-        kind,
-        output,
-        warnings,
-    })
+    Ok(ExtractionBody { kind, output, warnings })
 }

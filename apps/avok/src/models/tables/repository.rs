@@ -27,11 +27,7 @@ pub(crate) async fn lock_table(scope: &WorkspaceScope, id: Uuid) -> Result<DataT
 }
 
 /// Resolve the expected definition state while holding the table lock.
-pub(crate) async fn lock_table_state(
-    scope: &WorkspaceScope,
-    id: Uuid,
-    trashed: bool,
-) -> Result<DataTable> {
+pub(crate) async fn lock_table_state(scope: &WorkspaceScope, id: Uuid, trashed: bool) -> Result<DataTable> {
     found(
         scope
             .lock::<DataTable>(id)
@@ -76,11 +72,7 @@ pub(crate) fn found<T>(value: Option<T>) -> Result<T> {
 }
 
 /// Resolve a column through the specific table in the path.
-pub(crate) async fn column(
-    scope: &WorkspaceScope,
-    table: Uuid,
-    id: Uuid,
-) -> Result<DataTableColumn> {
+pub(crate) async fn column(scope: &WorkspaceScope, table: Uuid, id: Uuid) -> Result<DataTableColumn> {
     found(
         scope
             .query::<DataTableColumn>()
@@ -102,12 +94,7 @@ pub(crate) async fn view(scope: &WorkspaceScope, table: Uuid, id: Uuid) -> Resul
 }
 
 /// Resolve a row only in the expected table and trash state.
-pub(crate) async fn row(
-    scope: &WorkspaceScope,
-    table: Uuid,
-    id: Uuid,
-    trashed: bool,
-) -> Result<DataTableRow> {
+pub(crate) async fn row(scope: &WorkspaceScope, table: Uuid, id: Uuid, trashed: bool) -> Result<DataTableRow> {
     found(
         row_query(scope, table, trashed)
             .filter(DataTableRow::id.eq(id))
@@ -117,11 +104,7 @@ pub(crate) async fn row(
 }
 
 /// All rows of one table in one trash state.
-pub(super) fn row_query(
-    scope: &WorkspaceScope,
-    table: Uuid,
-    trashed: bool,
-) -> ScopedQuery<DataTableRow> {
+pub(super) fn row_query(scope: &WorkspaceScope, table: Uuid, trashed: bool) -> ScopedQuery<DataTableRow> {
     let state = if trashed {
         DataTableRow::deleted_at.is_not_null()
     } else {
@@ -197,20 +180,12 @@ pub(crate) async fn views(scope: &WorkspaceScope, table: Uuid) -> Result<Vec<Dat
 }
 
 /// Read live rows by UUID batches for a stable duplication or export scan.
-pub(crate) async fn rows_after(
-    scope: &WorkspaceScope,
-    table: Uuid,
-    after: Option<Uuid>,
-) -> Result<Vec<DataTableRow>> {
+pub(crate) async fn rows_after(scope: &WorkspaceScope, table: Uuid, after: Option<Uuid>) -> Result<Vec<DataTableRow>> {
     let mut query = row_query(scope, table, false);
     if let Some(after) = after {
         query = query.filter(DataTableRow::id.gt(after));
     }
-    query
-        .order_by(DataTableRow::id.asc())
-        .limit(100)
-        .get()
-        .await
+    query.order_by(DataTableRow::id.asc()).limit(100).get().await
 }
 
 pub(crate) async fn table_page(
@@ -218,9 +193,7 @@ pub(crate) async fn table_page(
     request: PageRequest<DateTime, Uuid>,
 ) -> Result<Page<DataTable>> {
     page_by(
-        scope
-            .query::<DataTable>()
-            .filter(DataTable::deleted_at.is_null()),
+        scope.query::<DataTable>().filter(DataTable::deleted_at.is_null()),
         request,
         DataTable::created_on.expr(),
         DataTable::id.expr(),
@@ -230,14 +203,9 @@ pub(crate) async fn table_page(
     .await
 }
 
-pub(crate) async fn trash_page(
-    scope: &WorkspaceScope,
-    request: PageRequest<Uuid, Uuid>,
-) -> Result<Page<DataTable>> {
+pub(crate) async fn trash_page(scope: &WorkspaceScope, request: PageRequest<Uuid, Uuid>) -> Result<Page<DataTable>> {
     page_by(
-        scope
-            .query::<DataTable>()
-            .filter(DataTable::deleted_at.is_not_null()),
+        scope.query::<DataTable>().filter(DataTable::deleted_at.is_not_null()),
         request,
         DataTable::id.expr(),
         DataTable::id.expr(),
@@ -271,9 +239,7 @@ pub(crate) async fn view_page(
     request: PageRequest<DateTime, Uuid>,
 ) -> Result<Page<DataTableView>> {
     page_by(
-        scope
-            .query::<DataTableView>()
-            .filter(DataTableView::table_id.eq(table)),
+        scope.query::<DataTableView>().filter(DataTableView::table_id.eq(table)),
         request,
         DataTableView::created_on.expr(),
         DataTableView::id.expr(),
@@ -455,9 +421,7 @@ fn check_readable(data: &Value) -> Result<()> {
         match value {
             Value::String(text) => text.contains('\0'),
             Value::Array(items) => items.iter().any(holds_nul),
-            Value::Object(fields) => fields
-                .iter()
-                .any(|(key, value)| key.contains('\0') || holds_nul(value)),
+            Value::Object(fields) => fields.iter().any(|(key, value)| key.contains('\0') || holds_nul(value)),
             _ => false,
         }
     }
@@ -529,10 +493,7 @@ pub(crate) async fn set_row_trash(
         ScopedChanges::default()
             .set(DataTableRow::version, Uuid::new_v4())?
             .set(DataTableRow::deleted_at, trashed.then_some(now))?
-            .set(
-                DataTableRow::deleted_by,
-                actor.filter(|_| trashed).map(str::to_owned),
-            )?
+            .set(DataTableRow::deleted_by, actor.filter(|_| trashed).map(str::to_owned))?
             .set(DataTableRow::updated_on, Some(now))?,
     )
     .await?;
@@ -606,14 +567,8 @@ pub(crate) async fn append_version(
                     DataTableRowVersion::before_version,
                     previous.map(|old| old.version.to_string()),
                 )?
-                .set(
-                    DataTableRowVersion::after_version,
-                    Some(row.version.to_string()),
-                )?
-                .set(
-                    DataTableRowVersion::change_description,
-                    Some(description.to_owned()),
-                )?
+                .set(DataTableRowVersion::after_version, Some(row.version.to_string()))?
+                .set(DataTableRowVersion::change_description, Some(description.to_owned()))?
                 .set(DataTableRowVersion::created_on, Some(now))?
                 .set(DataTableRowVersion::updated_on, Some(now))?,
         )
@@ -623,19 +578,12 @@ pub(crate) async fn append_version(
 }
 
 /// Resolve a row by ID inside the workspace for a checked change record.
-pub(crate) async fn revert_target(
-    scope: &WorkspaceScope,
-    id: Uuid,
-) -> Result<Option<DataTableRow>> {
+pub(crate) async fn revert_target(scope: &WorkspaceScope, id: Uuid) -> Result<Option<DataTableRow>> {
     scope.find::<DataTableRow>(id).await
 }
 
 /// Populate the stale trash checked by the two-person purge browser flow.
-pub(crate) async fn seed_retired_inventory(
-    scope: &WorkspaceScope,
-    owner: &str,
-    now: DateTime,
-) -> Result<()> {
+pub(crate) async fn seed_retired_inventory(scope: &WorkspaceScope, owner: &str, now: DateTime) -> Result<()> {
     let expired = now.checked_sub(laravel::time::Span::new().days(31))?;
     for scheme in ["light", "dark"] {
         let name = format!("Retired inventory ({scheme})");
@@ -671,11 +619,7 @@ pub(crate) async fn seed_retired_inventory(
 
 /// Install the table used by the backend-neutral browser tests. Caller is
 /// the test-only seeder, which serializes fixture adoption per workspace.
-pub(crate) async fn seed_inventory(
-    scope: &WorkspaceScope,
-    owner: &str,
-    now: DateTime,
-) -> Result<()> {
+pub(crate) async fn seed_inventory(scope: &WorkspaceScope, owner: &str, now: DateTime) -> Result<()> {
     let table = scope
         .query::<DataTable>()
         .filter(DataTable::name.eq("Reference Inventory") & DataTable::deleted_at.is_null())

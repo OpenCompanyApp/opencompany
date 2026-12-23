@@ -11,9 +11,7 @@ pub(crate) async fn batch(
     upper: Timestamp,
     after: Option<Uuid>,
 ) -> laravel::Result<Vec<UsageRow>> {
-    let mut query = scope
-        .query::<UsageRow>()
-        .filter(UsageRow::occurred_at.le(upper));
+    let mut query = scope.query::<UsageRow>().filter(UsageRow::occurred_at.le(upper));
     if let Some(lower) = lower {
         query = query.filter(UsageRow::occurred_at.ge(lower));
     }

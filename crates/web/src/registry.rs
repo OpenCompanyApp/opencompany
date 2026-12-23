@@ -2,9 +2,7 @@
 
 use serde::Serialize;
 
-use crate::{
-    JsonMap, WebCapability, WebError, php_compat::trim, value_objects::normalize_provider,
-};
+use crate::{JsonMap, WebCapability, WebError, php_compat::trim, value_objects::normalize_provider};
 
 /// One workspace's default integration account. Credentials are excluded from Debug.
 pub struct IntegrationAccount {
@@ -18,11 +16,7 @@ pub struct IntegrationAccount {
 /// Applications using async persistence supply an account snapshot for the operation.
 pub trait CredentialStore: Send + Sync {
     /// The default account for this workspace and integration ID, if present.
-    fn account(
-        &self,
-        workspace_id: Option<&str>,
-        integration_id: &str,
-    ) -> Option<IntegrationAccount>;
+    fn account(&self, workspace_id: Option<&str>, integration_id: &str) -> Option<IntegrationAccount>;
 }
 
 /// How a provider reports readiness.
@@ -92,8 +86,7 @@ impl WebProviderRegistry {
                 ProviderConfig {
                     id,
                     label: entry["label"].as_str().unwrap_or_default().to_owned(),
-                    capabilities: serde_json::from_value(entry["capabilities"].clone())
-                        .unwrap_or_default(),
+                    capabilities: serde_json::from_value(entry["capabilities"].clone()).unwrap_or_default(),
                     enabled: entry["enabled"].as_bool().unwrap_or_default(),
                     integration_id: entry["integration_id"].as_str().map(str::to_owned),
                     api_key_url: entry["api_key_url"].as_str().map(str::to_owned),
@@ -142,19 +135,13 @@ impl WebProviderRegistry {
     ) -> Vec<String> {
         self.entries
             .iter()
-            .filter(|entry| {
-                entry.capabilities.contains(&capability) && entry.available(store, workspace_id)
-            })
+            .filter(|entry| entry.capabilities.contains(&capability) && entry.available(store, workspace_id))
             .map(|entry| entry.id.clone())
             .collect()
     }
 
     /// List every catalog entry and its workspace-specific status.
-    pub fn statuses(
-        &self,
-        store: &dyn CredentialStore,
-        workspace_id: Option<&str>,
-    ) -> Vec<ProviderStatus> {
+    pub fn statuses(&self, store: &dyn CredentialStore, workspace_id: Option<&str>) -> Vec<ProviderStatus> {
         self.entries
             .iter()
             .map(|entry| ProviderStatus {
@@ -197,42 +184,21 @@ impl ProviderConfig {
 
     /// Resolve a workspace key before the application-provided fallback.
     pub fn api_key(&self, store: &dyn CredentialStore, workspace_id: Option<&str>) -> String {
-        self.resolve(
-            store,
-            workspace_id,
-            &["api_key", "apiKey", "token", "bearer_token"],
-        )
-        .unwrap_or_default()
+        self.resolve(store, workspace_id, &["api_key", "apiKey", "token", "bearer_token"])
+            .unwrap_or_default()
     }
 
     /// Resolve a workspace endpoint override before the bundled endpoint.
-    pub fn base_url(
-        &self,
-        store: &dyn CredentialStore,
-        workspace_id: Option<&str>,
-        key: &str,
-    ) -> Option<String> {
-        let aliases: &[&str] = if key == "base_url" {
-            &[key, "url"]
-        } else {
-            &[key]
-        };
+    pub fn base_url(&self, store: &dyn CredentialStore, workspace_id: Option<&str>, key: &str) -> Option<String> {
+        let aliases: &[&str] = if key == "base_url" { &[key, "url"] } else { &[key] };
         self.resolve(store, workspace_id, aliases)
             .map(|url| url.trim_end_matches('/').to_owned())
     }
 
     /// A disabled account stops fallback. Within an account, the first non-null alias wins.
-    fn resolve(
-        &self,
-        store: &dyn CredentialStore,
-        workspace_id: Option<&str>,
-        aliases: &[&str],
-    ) -> Option<String> {
+    fn resolve(&self, store: &dyn CredentialStore, workspace_id: Option<&str>, aliases: &[&str]) -> Option<String> {
         let default_id = format!("web.{}", self.id);
-        for id in [
-            self.integration_id.as_deref().unwrap_or(&default_id),
-            &self.id,
-        ] {
+        for id in [self.integration_id.as_deref().unwrap_or(&default_id), &self.id] {
             if let Some(account) = store.account(workspace_id, id) {
                 if !account.enabled {
                     return None;

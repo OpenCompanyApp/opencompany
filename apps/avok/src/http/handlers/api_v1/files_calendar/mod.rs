@@ -84,24 +84,13 @@ where
         .and_then(|value| value.to_str().ok())
         .filter(|key| {
             (1..=128).contains(&key.len())
-                && key.bytes().all(|byte| {
-                    byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'~' | b'-')
-                })
+                && key
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'~' | b'-'))
         })
-        .ok_or_else(|| {
-            invalid(
-                "idempotency_key",
-                "A valid Idempotency-Key header is required.",
-            )
-        })?;
+        .ok_or_else(|| invalid("idempotency_key", "A valid Idempotency-Key header is required."))?;
     let scope = workspace.scope();
-    let id = digest(serde_json::to_vec(&(
-        scope.id(),
-        actor.id(),
-        "POST",
-        path.path(),
-        key,
-    ))?);
+    let id = digest(serde_json::to_vec(&(scope.id(), actor.id(), "POST", path.path(), key))?);
     let payload_hash = digest(serde_json::to_vec(payload)?);
     let conflict = || {
         problem(
@@ -121,31 +110,21 @@ where
                 if record.payload_hash != payload_hash {
                     return Err(conflict());
                 }
-                let ciphertext = record.body.as_str().ok_or_else(|| {
-                    laravel::Error::msg("Invalid Files or Calendar replay receipt.")
-                })?;
+                let ciphertext = record
+                    .body
+                    .as_str()
+                    .ok_or_else(|| laravel::Error::msg("Invalid Files or Calendar replay receipt."))?;
                 let body = laravel::crypt::decrypt_string(ciphertext)?;
                 let status = u16::try_from(record.status)
                     .ok()
                     .and_then(|code| StatusCode::from_u16(code).ok())
-                    .ok_or_else(|| {
-                        laravel::Error::msg("Invalid Files or Calendar replay status.")
-                    })?;
+                    .ok_or_else(|| laravel::Error::msg("Invalid Files or Calendar replay status."))?;
                 return Ok((status, serde_json::from_str(&body)?));
             }
             let (status, response) = operation.await?;
             let body = laravel::crypt::encrypt_string(&serde_json::to_string(&response)?)?;
-            let expires =
-                Offset::UTC.to_datetime(now.checked_add(SignedDuration::from_secs(86_400))?);
-            api_replays::store(
-                scope,
-                id,
-                payload_hash,
-                status.as_u16(),
-                Value::String(body),
-                expires,
-            )
-            .await?;
+            let expires = Offset::UTC.to_datetime(now.checked_add(SignedDuration::from_secs(86_400))?);
+            api_replays::store(scope, id, payload_hash, status.as_u16(), Value::String(body), expires).await?;
             Ok((status, response))
         })
     })

@@ -115,10 +115,7 @@ async fn serve(mut stream: TcpStream, recorder: Arc<Mutex<Vec<Seen>>>) {
         request.body = body[..content_length].to_vec();
     }
 
-    recorder
-        .lock()
-        .expect("request recorder")
-        .push(request.clone());
+    recorder.lock().expect("request recorder").push(request.clone());
     respond(&mut stream, &request).await;
 }
 
@@ -247,12 +244,7 @@ async fn respond(stream: &mut TcpStream, request: &Seen) {
                 _ => "302 Found",
             };
             let location = params.get("to").copied().unwrap_or("/redirect");
-            write_head(
-                stream,
-                status,
-                &[("Location", location), ("Content-Length", "0")],
-            )
-            .await;
+            write_head(stream, status, &[("Location", location), ("Content-Length", "0")]).await;
         }
         _ if path.starts_with("/bytes/") => {
             let body = vec![b'x'; count(path.trim_start_matches("/bytes/"))];

@@ -26,23 +26,18 @@ async fn approval_decisions_are_scoped_and_claimed_once(app: Application) {
     // approver must preserve the engine's first-denial reason.
     let workspace = Uuid::new_v4();
     let other = Uuid::new_v4();
-    for (actor, role) in [
-        ("requester", "admin"),
-        ("member", "member"),
-        ("approver", "approver"),
-    ] {
-        identity::actor_in_workspace(actor, workspace, role)
-            .await
-            .unwrap();
+    for (actor, role) in [("requester", "admin"), ("member", "member"), ("approver", "approver")] {
+        identity::actor_in_workspace(actor, workspace, role).await.unwrap();
     }
-    identity::actor_in_workspace("approver", other, "admin")
-        .await
-        .unwrap();
+    identity::actor_in_workspace("approver", other, "admin").await.unwrap();
     let id = Uuid::new_v4().to_string();
     laravel::db::query!(
         "INSERT INTO approval_requests (id, workspace_id, title, description, type, status, requester_id, created_at)
          VALUES ({id}, {workspace}, 'Review', '', 'access', 'pending', 'requester', CURRENT_TIMESTAMP)"
-    ).insert().await.unwrap();
+    )
+    .insert()
+    .await
+    .unwrap();
 
     let other_record = format!("/api/v1/workspaces/{other}/approvals/{id}/decide");
     acting(app.post(other_record), "approver")
@@ -101,11 +96,10 @@ async fn an_expired_approval_cannot_be_decided(app: Application) {
     let shown = acting(app.get(&record), "approver").await;
     assert_work(&shown, "get", "/approvals/{approval}", 200);
     assert_eq!(shown.json()["status"], "expired");
-    let decisions =
-        laravel::db::query!("SELECT count(*) FROM approval_decisions WHERE approval_id = {id}")
-            .scalar::<i64>()
-            .await
-            .unwrap();
+    let decisions = laravel::db::query!("SELECT count(*) FROM approval_decisions WHERE approval_id = {id}")
+        .scalar::<i64>()
+        .await
+        .unwrap();
     assert_eq!(decisions, Some(0));
 }
 
@@ -125,20 +119,14 @@ struct ApprovalDecisionCase {
 }
 
 /// Seed the same standalone approval and run relationships as PHP's fixture.
-async fn decision_fixture(
-    variant: &str,
-    workspace: Uuid,
-    responder: &str,
-) -> (String, String, Uuid, Uuid) {
+async fn decision_fixture(variant: &str, workspace: Uuid, responder: &str) -> (String, String, Uuid, Uuid) {
     let run_workspace = if variant == "foreign_run" {
         let other = Uuid::new_v4();
         let slug = other.to_string();
-        laravel::db::query!(
-            "INSERT INTO workspaces (id, name, slug) VALUES ({other}, 'Other', {slug})"
-        )
-        .insert()
-        .await
-        .unwrap();
+        laravel::db::query!("INSERT INTO workspaces (id, name, slug) VALUES ({other}, 'Other', {slug})")
+            .insert()
+            .await
+            .unwrap();
         other
     } else {
         workspace
@@ -146,21 +134,28 @@ async fn decision_fixture(
     let agent = Uuid::new_v4().to_string();
     laravel::db::query!(
         "INSERT INTO users (id, name, type, workspace_id) VALUES ({agent}, 'Agent', 'agent', {workspace})"
-    ).insert().await.unwrap();
-    let run_agent = if matches!(variant, "other_agent" | "foreign_run") {
-        let other = Uuid::new_v4().to_string();
-        laravel::db::query!(
+    )
+    .insert()
+    .await
+    .unwrap();
+    let run_agent =
+        if matches!(variant, "other_agent" | "foreign_run") {
+            let other = Uuid::new_v4().to_string();
+            laravel::db::query!(
             "INSERT INTO users (id, name, type, workspace_id) VALUES ({other}, 'Other agent', 'agent', {run_workspace})"
         ).insert().await.unwrap();
-        other
-    } else {
-        agent.clone()
-    };
+            other
+        } else {
+            agent.clone()
+        };
     let run_channel = if variant == "other_channel" {
         let channel = Uuid::new_v4().to_string();
         laravel::db::query!(
             "INSERT INTO channels (id, workspace_id, name) VALUES ({channel}, {run_workspace}, 'Other channel')"
-        ).insert().await.unwrap();
+        )
+        .insert()
+        .await
+        .unwrap();
         Some(channel)
     } else {
         None
@@ -225,12 +220,9 @@ async fn shared_approval_decisions_match_php(app: Application) {
         identity::actor_in_workspace(responder, workspace, "approver")
             .await
             .unwrap();
-        let (approval, agent, run, task) =
-            decision_fixture(&case.fixture, workspace, responder).await;
+        let (approval, agent, run, task) = decision_fixture(&case.fixture, workspace, responder).await;
         let path = format!("/api/v1/workspaces/{workspace}/approvals/{approval}/decide");
-        let answer = acting(app.post(&path), responder)
-            .json(case.body.clone())
-            .await;
+        let answer = acting(app.post(&path), responder).json(case.body.clone()).await;
         let response = answer.json();
         let name = &case.name;
         openapi::assert_response(&answer, "post", PATH, case.status);
@@ -239,12 +231,20 @@ async fn shared_approval_decisions_match_php(app: Application) {
             laravel::db::query!(
                 "SELECT COUNT(*) FROM authorization_ledger_entries
                  WHERE workspace_id = {workspace} AND action = 'approval.resolve' AND resource_id = {approval}"
-            ).scalar::<i64>().await.unwrap().unwrap()
+            )
+            .scalar::<i64>()
+            .await
+            .unwrap()
+            .unwrap()
         };
         assert_eq!(decisions().await, i64::from(case.audit), "{name}");
         let stored_status = laravel::db::query!(
             "SELECT status FROM approval_requests WHERE workspace_id = {workspace} AND id = {approval}"
-        ).scalar::<String>().await.unwrap().unwrap();
+        )
+        .scalar::<String>()
+        .await
+        .unwrap()
+        .unwrap();
         if case.status == 200 {
             assert_eq!(response["scope"], json!(case.scope), "{name}");
             assert_eq!(response["status"], "approved", "{name}");
@@ -252,9 +252,7 @@ async fn shared_approval_decisions_match_php(app: Application) {
             assert!(response.get("tool_execution_context").is_none(), "{name}");
             assert_eq!(stored_status, "approved", "{name}");
 
-            let retry = acting(app.post(&path), responder)
-                .json(case.body.clone())
-                .await;
+            let retry = acting(app.post(&path), responder).json(case.body.clone()).await;
             openapi::assert_response(&retry, "post", PATH, 409);
             assert_eq!(decisions().await, 2, "{name}");
         } else {
@@ -265,12 +263,10 @@ async fn shared_approval_decisions_match_php(app: Application) {
         }
 
         let grant = case.grant.unwrap_or(false);
-        let grants = laravel::db::query!(
-            "SELECT COUNT(*) FROM policy_grants WHERE workspace_id = {workspace}"
-        )
-        .scalar::<i64>()
-        .await
-        .unwrap();
+        let grants = laravel::db::query!("SELECT COUNT(*) FROM policy_grants WHERE workspace_id = {workspace}")
+            .scalar::<i64>()
+            .await
+            .unwrap();
         let changes = laravel::db::query!(
             "SELECT COUNT(*) FROM authorization_ledger_entries
              WHERE workspace_id = {workspace} AND action = 'policy_grant.issue'"
@@ -300,7 +296,11 @@ async fn shared_approval_decisions_match_php(app: Application) {
                 JOIN authorization_ledger_entries l ON l.workspace_id = g.workspace_id
                   AND l.action = 'policy_grant.issue' AND l.resource_id = g.id::text
                 WHERE g.workspace_id = {workspace}"#
-        ).scalar::<String>().await.unwrap().unwrap();
+        )
+        .scalar::<String>()
+        .await
+        .unwrap()
+        .unwrap();
         assert_eq!(
             serde_json::from_str::<Value>(&persisted).unwrap(),
             json!({
@@ -328,21 +328,20 @@ async fn imported_php_approval_rechecks_the_tool_and_represented_human(app: Appl
         ("import-human", workspace, "member"),
         ("import-former", foreign, "member"),
     ] {
-        identity::actor_in_workspace(actor, tenant, role)
-            .await
-            .unwrap();
+        identity::actor_in_workspace(actor, tenant, role).await.unwrap();
     }
     let agent = Uuid::new_v4().to_string();
     let channel = Uuid::new_v4().to_string();
+    laravel::db::query!("INSERT INTO users (id,name,type,workspace_id) VALUES ({agent},'Agent','agent',{workspace})")
+        .insert()
+        .await
+        .unwrap();
     laravel::db::query!(
-        "INSERT INTO users (id,name,type,workspace_id) VALUES ({agent},'Agent','agent',{workspace})"
+        "INSERT INTO channels (id,workspace_id,name,type) VALUES ({channel},{workspace},'Imported','public')"
     )
     .insert()
     .await
     .unwrap();
-    laravel::db::query!(
-        "INSERT INTO channels (id,workspace_id,name,type) VALUES ({channel},{workspace},'Imported','public')"
-    ).insert().await.unwrap();
     for (principal, deny, expected) in [
         ("import-human", false, "posted"),
         ("import-former", false, "denied"),
@@ -371,24 +370,24 @@ async fn imported_php_approval_rechecks_the_tool_and_represented_human(app: Appl
         ).insert().await.unwrap();
         let path = format!("/api/v1/workspaces/{workspace}/approvals/{id}/decide");
         let body = json!({"decision":"approved"});
-        let first = acting(app.post(&path), "import-approver")
-            .json(body.clone())
-            .await;
+        let first = acting(app.post(&path), "import-approver").json(body.clone()).await;
         assert_work(&first, "post", "/approvals/{approval}/decide", 200);
         let disposition = laravel::db::query!(
             "SELECT tool_execution_context->'execution'->>'disposition' FROM approval_requests WHERE id = {id}"
-        ).scalar::<String>().await.unwrap();
+        )
+        .scalar::<String>()
+        .await
+        .unwrap();
         assert_eq!(disposition.as_deref(), Some(expected));
         acting(app.post(&path), "import-approver")
             .json(body)
             .await
             .assert_status(409);
-        let posts = laravel::db::query!(
-            "SELECT COUNT(*) FROM messages WHERE channel_id = {channel} AND content = {id}"
-        )
-        .scalar::<i64>()
-        .await
-        .unwrap();
+        let posts =
+            laravel::db::query!("SELECT COUNT(*) FROM messages WHERE channel_id = {channel} AND content = {id}")
+                .scalar::<i64>()
+                .await
+                .unwrap();
         assert_eq!(posts, Some(i64::from(expected == "posted")));
     }
 }
@@ -402,10 +401,7 @@ fn assert_work(response: &laravel::testing::TestResponse, method: &str, suffix: 
 }
 
 fn resource_id(response: &laravel::testing::TestResponse) -> String {
-    response.json()["id"]
-        .as_str()
-        .expect("resource ID")
-        .to_owned()
+    response.json()["id"].as_str().expect("resource ID").to_owned()
 }
 
 #[laravel::test]
@@ -415,9 +411,7 @@ async fn tasks_steps_replay_and_emit_into_the_activity_log(app: Application) {
     let base = format!("/api/v1/workspaces/{workspace}");
     let actor = "work-editor";
     for scope in [workspace, other] {
-        identity::actor_in_workspace(actor, scope, "admin")
-            .await
-            .unwrap();
+        identity::actor_in_workspace(actor, scope, "admin").await.unwrap();
     }
 
     // The creation receipt survives normalized field ordering, and a
@@ -456,11 +450,7 @@ async fn tasks_steps_replay_and_emit_into_the_activity_log(app: Application) {
     let counts = acting(app.get(format!("{base}/tasks/counts")), actor).await;
     assert_work(&counts, "get", "/tasks/counts", 200);
     assert_eq!(counts.json()["total"], 1);
-    let tasks = acting(
-        app.get(format!("{base}/tasks?status=pending&search=draft")),
-        actor,
-    )
-    .await;
+    let tasks = acting(app.get(format!("{base}/tasks?status=pending&search=draft")), actor).await;
     assert_work(&tasks, "get", "/tasks", 200);
     assert_eq!(tasks.json()["data"][0]["id"], task);
     acting(app.get(format!("{base}/tasks?cursor=invalid")), actor)
@@ -498,12 +488,7 @@ async fn tasks_steps_replay_and_emit_into_the_activity_log(app: Application) {
         .await;
     openapi::assert_response(&updated, "patch", STEP, 200);
     let complete = acting(app.post(format!("{step_path}/complete")), actor).await;
-    assert_work(
-        &complete,
-        "post",
-        "/tasks/{task}/steps/{step}/complete",
-        200,
-    );
+    assert_work(&complete, "post", "/tasks/{task}/steps/{step}/complete", 200);
     assert_eq!(complete.json()["status"], "completed");
 
     // Exercise both the durable receipt and the direct transition path on
@@ -518,11 +503,7 @@ async fn tasks_steps_replay_and_emit_into_the_activity_log(app: Application) {
     assert_eq!(started.json()["status"], "active");
     assert_eq!(start().await.json(), started.json());
 
-    for (action, state) in [
-        ("pause", "paused"),
-        ("resume", "active"),
-        ("complete", "completed"),
-    ] {
+    for (action, state) in [("pause", "paused"), ("resume", "active"), ("complete", "completed")] {
         let response = acting(app.post(format!("{path}/transition")), actor)
             .json(json!({"action":action}))
             .await;
@@ -535,35 +516,19 @@ async fn tasks_steps_replay_and_emit_into_the_activity_log(app: Application) {
     assert_eq!(shown.json()["completed_step_count"], 1);
 
     // Activity is emitted transactionally and retains both start transitions.
-    let completion = acting(
-        app.get(format!("{base}/activity?type=task_completed")),
-        actor,
-    )
-    .await;
+    let completion = acting(app.get(format!("{base}/activity?type=task_completed")), actor).await;
     assert_work(&completion, "get", "/activity", 200);
     assert_eq!(completion.json()["data"][0]["subject"]["id"], task);
-    let starts = acting(
-        app.get(format!("{base}/activity?type=task_started&limit=1")),
-        actor,
-    )
-    .await;
+    let starts = acting(app.get(format!("{base}/activity?type=task_started&limit=1")), actor).await;
     assert_work(&starts, "get", "/activity", 200);
-    let cursor = starts.json()["meta"]["next_cursor"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let cursor = starts.json()["meta"]["next_cursor"].as_str().unwrap().to_owned();
     let second = acting(
-        app.get(format!(
-            "{base}/activity?type=task_started&limit=1&cursor={cursor}"
-        )),
+        app.get(format!("{base}/activity?type=task_started&limit=1&cursor={cursor}")),
         actor,
     )
     .await;
     assert_work(&second, "get", "/activity", 200);
-    assert_ne!(
-        second.json()["data"][0]["id"],
-        starts.json()["data"][0]["id"]
-    );
+    assert_ne!(second.json()["data"][0]["id"], starts.json()["data"][0]["id"]);
 
     // Scope the step by its parent as well as by its workspace.
     let wrong = format!("{base}/tasks/{}/steps/{step_id}", resource_id(&child));
@@ -587,27 +552,25 @@ async fn approval_creation_preview_and_private_channel_filters(app: Application)
     let base = format!("/api/v1/workspaces/{workspace}");
     let actor = "approval-editor";
     let outsider = "approval-viewer";
-    identity::actor_in_workspace(actor, workspace, "admin")
-        .await
-        .unwrap();
+    identity::actor_in_workspace(actor, workspace, "admin").await.unwrap();
     identity::actor_in_workspace(outsider, workspace, "approver")
         .await
         .unwrap();
     laravel::db::query!(
         "INSERT INTO users (id, name, type, workspace_id) VALUES ('approval-agent', 'Test Agent', 'agent', {workspace})"
-    ).insert().await.unwrap();
+    )
+    .insert()
+    .await
+    .unwrap();
 
     let channel = acting(app.post(format!("{base}/channels")), actor)
         .json(json!({"name":"Private approval","type":"private"}))
         .await;
     let channel_id = resource_id(&channel);
-    acting(
-        app.post(format!("{base}/channels/{channel_id}/messages")),
-        actor,
-    )
-    .json(json!({"content":"Private case notes"}))
-    .await
-    .assert_status(201);
+    acting(app.post(format!("{base}/channels/{channel_id}/messages")), actor)
+        .json(json!({"content":"Private case notes"}))
+        .await
+        .assert_status(201);
     let mine = acting(app.get(format!("{base}/activity?type=message")), actor).await;
     assert_work(&mine, "get", "/activity", 200);
     assert_eq!(mine.json()["data"][0]["subject"]["id"], channel_id);
@@ -617,11 +580,7 @@ async fn approval_creation_preview_and_private_channel_filters(app: Application)
             .unwrap()
             .contains("Private case notes")
     );
-    let hidden = acting(
-        app.get(format!("{base}/activity?type=message&limit=1")),
-        outsider,
-    )
-    .await;
+    let hidden = acting(app.get(format!("{base}/activity?type=message&limit=1")), outsider).await;
     assert_eq!(hidden.json()["data"], json!([]));
     assert_eq!(hidden.json()["meta"]["has_more"], false);
     let body = json!({"type":"access","title":"Read file","requester_id":"approval-agent","channel_id":channel_id});
@@ -632,19 +591,20 @@ async fn approval_creation_preview_and_private_channel_filters(app: Application)
     assert_work(&created, "post", "/approvals", 201);
     let id = resource_id(&created);
     let path = format!("{base}/approvals/{id}");
-    let updated = json!({"vfs_approval":{"subject":"files/report","approval_tool":"read","preview":{"password":"secret"}}}).to_string();
+    let updated =
+        json!({"vfs_approval":{"subject":"files/report","approval_tool":"read","preview":{"password":"secret"}}})
+            .to_string();
     laravel::db::query!(
         "UPDATE approval_requests SET tool_execution_context = CAST({updated} AS JSON) WHERE id = {id}"
-    ).update().await.unwrap();
+    )
+    .update()
+    .await
+    .unwrap();
     let shown = acting(app.get(&path), actor).await;
     assert_work(&shown, "get", "/approvals/{approval}", 200);
     assert_eq!(shown.json()["scope"], "read");
     assert!(shown.json().get("tool_execution_context").is_none());
-    let lists = acting(
-        app.get(format!("{base}/approvals?status=pending&search=Test")),
-        actor,
-    )
-    .await;
+    let lists = acting(app.get(format!("{base}/approvals?status=pending&search=Test")), actor).await;
     assert_work(&lists, "get", "/approvals", 200);
     assert_eq!(lists.json()["data"][0]["id"], id);
     let counts = acting(app.get(format!("{base}/approvals/counts")), outsider).await;
@@ -655,25 +615,15 @@ async fn approval_creation_preview_and_private_channel_filters(app: Application)
         .json(json!({"decision":"approved"}))
         .await
         .assert_status(404);
-    let events = acting(
-        app.get(format!("{base}/activity?type=approval_needed")),
-        outsider,
-    )
-    .await;
+    let events = acting(app.get(format!("{base}/activity?type=approval_needed")), outsider).await;
     assert_eq!(events.json()["data"], json!([]));
-    let events = acting(
-        app.get(format!("{base}/activity?type=approval_needed")),
-        actor,
-    )
-    .await;
+    let events = acting(app.get(format!("{base}/activity?type=approval_needed")), actor).await;
     assert_eq!(events.json()["data"][0]["subject"]["id"], id);
     // Losing the channel means the original receipt cannot be obtained.
-    laravel::db::query!(
-        "DELETE FROM channel_members WHERE channel_id = {channel_id} AND user_id = {actor}"
-    )
-    .delete()
-    .await
-    .unwrap();
+    laravel::db::query!("DELETE FROM channel_members WHERE channel_id = {channel_id} AND user_id = {actor}")
+        .delete()
+        .await
+        .unwrap();
     acting(app.post(format!("{base}/approvals")), actor)
         .header("Idempotency-Key", "approval")
         .json(body)
@@ -687,12 +637,8 @@ async fn runtime_views_and_reports_use_durable_records(app: Application) {
     let other = Uuid::new_v4();
     let actor = "runtime-reporter";
     let base = format!("/api/v1/workspaces/{workspace}");
-    identity::actor_in_workspace(actor, workspace, "admin")
-        .await
-        .unwrap();
-    identity::actor_in_workspace(actor, other, "admin")
-        .await
-        .unwrap();
+    identity::actor_in_workspace(actor, workspace, "admin").await.unwrap();
+    identity::actor_in_workspace(actor, other, "admin").await.unwrap();
     let task = Uuid::new_v4();
     let run = Uuid::new_v4();
     laravel::db::query!(
@@ -723,11 +669,7 @@ async fn runtime_views_and_reports_use_durable_records(app: Application) {
         .unwrap();
     }
     // One provider bills an amount, the other has only a catalog price.
-    for (estimated, actual) in [
-        (None, Some(0.25)),
-        (Some(0.5), None),
-        (Some(9.0), Some(0.125)),
-    ] {
+    for (estimated, actual) in [(None, Some(0.25)), (Some(0.5), None), (Some(9.0), Some(0.125))] {
         let id = Uuid::new_v4();
         laravel::db::query!(
             "INSERT INTO llm_usage_events
@@ -750,12 +692,9 @@ async fn runtime_views_and_reports_use_durable_records(app: Application) {
     assert_eq!(shown.json()["undoable_changes"], 0);
     let details = acting(app.get(format!("{base}/tasks/{task}")), actor).await;
     assert_eq!(details.json()["run"]["id"], run.to_string());
-    acting(
-        app.get(format!("/api/v1/workspaces/{other}/agent-runs/{run}")),
-        actor,
-    )
-    .await
-    .assert_status(404);
+    acting(app.get(format!("/api/v1/workspaces/{other}/agent-runs/{run}")), actor)
+        .await
+        .assert_status(404);
     let undo = acting(app.post(format!("{path}/revert")), actor)
         .header("Idempotency-Key", "undo")
         .await;
@@ -764,10 +703,7 @@ async fn runtime_views_and_reports_use_durable_records(app: Application) {
 
     // A later human edit keeps its value, while unchanged agent work can
     // be reverted through the existing Docs policy and mutation path.
-    for (id, current) in [
-        ("unchanged", "Agent title"),
-        ("human-edited", "Human title"),
-    ] {
+    for (id, current) in [("unchanged", "Agent title"), ("human-edited", "Human title")] {
         laravel::db::query!(
             "INSERT INTO documents (id, workspace_id, title, content, author_id)
              VALUES ({id}, {workspace}, {current}, '', {actor})"
@@ -783,7 +719,10 @@ async fn runtime_views_and_reports_use_durable_records(app: Application) {
             "INSERT INTO change_records (id, workspace_id, run_id, subject_type, subject_id, operation, before, after)
              VALUES ({change}, {workspace}, {run}, {document}, {id}, 'updated',
                  CAST({before} AS JSON), CAST({after} AS JSON))"
-        ).insert().await.unwrap();
+        )
+        .insert()
+        .await
+        .unwrap();
     }
     let shown = acting(app.get(&path), actor).await;
     assert_eq!(shown.json()["undoable_changes"], 2);
@@ -817,12 +756,9 @@ async fn runtime_views_and_reports_use_durable_records(app: Application) {
         let priced = model["model"] == "priced";
         assert_eq!(model["cost_usd"], json!(priced.then_some(0.875)));
     }
-    acting(
-        app.get(format!("{base}/token-usage?period=yesterday")),
-        actor,
-    )
-    .await
-    .assert_status(422);
+    acting(app.get(format!("{base}/token-usage?period=yesterday")), actor)
+        .await
+        .assert_status(422);
 }
 
 #[laravel::test]
@@ -837,9 +773,7 @@ async fn only_the_represented_person_and_admins_may_undo_a_run(app: Application)
         ("undo-viewer", "viewer"),
         ("undo-admin", "admin"),
     ] {
-        identity::actor_in_workspace(actor, workspace, role)
-            .await
-            .unwrap();
+        identity::actor_in_workspace(actor, workspace, role).await.unwrap();
     }
     let task = Uuid::new_v4();
     let run = Uuid::new_v4();
@@ -859,12 +793,10 @@ async fn only_the_represented_person_and_admins_may_undo_a_run(app: Application)
     .unwrap();
     let table = Uuid::new_v4();
     let row = Uuid::new_v4();
-    laravel::db::query!(
-        "INSERT INTO data_tables (id, workspace_id, name) VALUES ({table}, {workspace}, 'Leads')"
-    )
-    .insert()
-    .await
-    .unwrap();
+    laravel::db::query!("INSERT INTO data_tables (id, workspace_id, name) VALUES ({table}, {workspace}, 'Leads')")
+        .insert()
+        .await
+        .unwrap();
     let cells = json!({"name":"Human"}).to_string();
     laravel::db::query!(
         "INSERT INTO data_table_rows (id, table_id, data) VALUES ({row}, {table}, CAST({cells} AS JSON))"
@@ -922,9 +854,7 @@ async fn company_fixture() -> Uuid {
         ("company-first", "approver"),
         ("company-second", "admin"),
     ] {
-        identity::actor_in_workspace(actor, workspace, role)
-            .await
-            .unwrap();
+        identity::actor_in_workspace(actor, workspace, role).await.unwrap();
     }
     laravel::db::query!("UPDATE workspaces SET governance_preset='company' WHERE id={workspace}")
         .statement()
@@ -943,32 +873,19 @@ async fn company_purge(app: &Application, workspace: Uuid) -> (Uuid, Value) {
     .await
     .unwrap();
     let pending = acting(
-        app.delete(format!(
-            "/api/v1/workspaces/{workspace}/tables/{item}/purge"
-        )),
+        app.delete(format!("/api/v1/workspaces/{workspace}/tables/{item}/purge")),
         "company-requester",
     )
     .header("Idempotency-Key", item.to_string())
     .await;
-    openapi::assert_response(
-        &pending,
-        "delete",
-        "/workspaces/{workspace}/tables/{table}/purge",
-        202,
-    );
+    openapi::assert_response(&pending, "delete", "/workspaces/{workspace}/tables/{table}/purge", 202);
     let response = pending.json();
     assert_eq!(response["approval"]["required_approvals"], 2);
     assert_eq!(response["approval"]["decisions"], json!([]));
     (item, response)
 }
 
-async fn decide_company(
-    app: &Application,
-    pending: &Value,
-    actor: &str,
-    choice: &str,
-    status: u16,
-) -> Value {
+async fn decide_company(app: &Application, pending: &Value, actor: &str, choice: &str, status: u16) -> Value {
     let response = acting(app.post(pending["decision_url"].as_str().unwrap()), actor)
         .json(json!({"decision": choice}))
         .await;
@@ -980,23 +897,19 @@ async fn decide_company(
 async fn company_purge_waits_for_distinct_humans_and_rejection_is_terminal(app: Application) {
     let workspace = company_fixture().await;
     let (item, pending) = company_purge(&app, workspace).await;
-    let self_resolution =
-        decide_company(&app, &pending, "company-requester", "approved", 403).await;
-    assert_eq!(
-        self_resolution["code"],
-        "approval_self_resolution_forbidden"
-    );
+    let self_resolution = decide_company(&app, &pending, "company-requester", "approved", 403).await;
+    assert_eq!(self_resolution["code"], "approval_self_resolution_forbidden");
 
     // Even a forged browser session for an agent row cannot become a human.
     laravel::db::query!(
         "INSERT INTO users (id,name,type,workspace_id) VALUES ('company-agent','Agent','agent',{workspace})"
-    ).statement().await.unwrap();
-    let agent = acting(
-        app.post(pending["decision_url"].as_str().unwrap()),
-        "company-agent",
     )
-    .json(json!({"decision":"approved"}))
-    .await;
+    .statement()
+    .await
+    .unwrap();
+    let agent = acting(app.post(pending["decision_url"].as_str().unwrap()), "company-agent")
+        .json(json!({"decision":"approved"}))
+        .await;
     openapi::assert_response(&agent, "post", DECIDE_PATH, 401);
 
     let first = decide_company(&app, &pending, "company-first", "approved", 200).await;
@@ -1006,17 +919,8 @@ async fn company_purge_waits_for_distinct_humans_and_rejection_is_terminal(app: 
     assert_eq!(first["can_resolve"], false);
 
     let base = format!("/api/v1/workspaces/{workspace}");
-    let counts = acting(
-        app.get(format!("{base}/approvals/counts")),
-        "company-second",
-    )
-    .await;
-    openapi::assert_response(
-        &counts,
-        "get",
-        "/workspaces/{workspace}/approvals/counts",
-        200,
-    );
+    let counts = acting(app.get(format!("{base}/approvals/counts")), "company-second").await;
+    openapi::assert_response(&counts, "get", "/workspaces/{workspace}/approvals/counts", 200);
     assert_eq!(counts.json()["partially_approved"], 1);
     let list = acting(
         app.get(format!("{base}/approvals?status=partially_approved")),
@@ -1031,7 +935,11 @@ async fn company_purge_waits_for_distinct_humans_and_rejection_is_terminal(app: 
         "SELECT count(*) FROM workspace_events WHERE workspace_id={workspace} AND type='approval.updated'
          AND public_payload->'approval'->>'id'={id}
          AND public_payload->'approval'->>'status'='partially_approved'"
-    ).select_one().await.unwrap().unwrap();
+    )
+    .select_one()
+    .await
+    .unwrap()
+    .unwrap();
     assert_eq!(event.try_get::<i64>("count").unwrap(), 1);
     assert!(
         laravel::db::query!("SELECT id FROM data_tables WHERE id={item}")
@@ -1085,18 +993,14 @@ async fn company_trash_proposals_apply_once_and_leave_a_replay_receipt(app: Appl
     let workspace = company_fixture().await;
     let table = Uuid::new_v4();
     let row = Uuid::new_v4();
-    laravel::db::query!(
-        "INSERT INTO data_tables (id,workspace_id,name) VALUES ({table},{workspace},'Inventory')"
-    )
-    .statement()
-    .await
-    .unwrap();
-    laravel::db::query!(
-        "INSERT INTO data_table_rows (id, table_id, data) VALUES ({row},{table},'{{}}')"
-    )
-    .statement()
-    .await
-    .unwrap();
+    laravel::db::query!("INSERT INTO data_tables (id,workspace_id,name) VALUES ({table},{workspace},'Inventory')")
+        .statement()
+        .await
+        .unwrap();
+    laravel::db::query!("INSERT INTO data_table_rows (id, table_id, data) VALUES ({row},{table},'{{}}')")
+        .statement()
+        .await
+        .unwrap();
     let base = format!("/api/v1/workspaces/{workspace}");
     let table_path = format!("{base}/tables/{table}");
     let row_path = format!("{table_path}/rows/{row}");
@@ -1106,33 +1010,21 @@ async fn company_trash_proposals_apply_once_and_leave_a_replay_receipt(app: Appl
             "/workspaces/{workspace}/tables/{table}/rows/{row}",
             "table_rows",
         ),
-        (
-            table_path.as_str(),
-            "/workspaces/{workspace}/tables/{table}",
-            "tables",
-        ),
+        (table_path.as_str(), "/workspaces/{workspace}/tables/{table}", "tables"),
     ] {
-        let request =
-            || acting(app.delete(url), "company-requester").header("Idempotency-Key", area);
+        let request = || acting(app.delete(url), "company-requester").header("Idempotency-Key", area);
         let pending = request().await;
         openapi::assert_response(&pending, "delete", path, 202);
         let pending = pending.json();
         assert_eq!(pending["approval"]["required_approvals"], 1);
         assert_eq!(pending["approval"]["trash"]["area"], area);
-        acting(app.get(url), "company-requester")
-            .await
-            .assert_status(200);
+        acting(app.get(url), "company-requester").await.assert_status(200);
         let duplicate = acting(app.delete(url), "company-requester").await;
         openapi::assert_response(&duplicate, "delete", path, 202);
-        assert_eq!(
-            duplicate.json()["approval"]["id"],
-            pending["approval"]["id"]
-        );
+        assert_eq!(duplicate.json()["approval"]["id"], pending["approval"]["id"]);
         let approved = decide_company(&app, &pending, "company-first", "approved", 200).await;
         assert_eq!(approved["status"], "approved");
-        acting(app.get(url), "company-requester")
-            .await
-            .assert_status(404);
+        acting(app.get(url), "company-requester").await.assert_status(404);
         let receipt = request().await;
         openapi::assert_response(&receipt, "delete", path, 202);
         assert_eq!(receipt.json(), pending);
@@ -1145,25 +1037,20 @@ async fn personal_and_team_trash_still_apply_immediately(app: Application) {
     let workspace = company_fixture().await;
     for preset in ["personal", "team"] {
         let table = Uuid::new_v4();
-        laravel::db::query!(
-            "UPDATE workspaces SET governance_preset={preset} WHERE id={workspace}"
-        )
-        .statement()
-        .await
-        .unwrap();
+        laravel::db::query!("UPDATE workspaces SET governance_preset={preset} WHERE id={workspace}")
+            .statement()
+            .await
+            .unwrap();
         laravel::db::query!("INSERT INTO data_tables (id,workspace_id,name) VALUES ({table},{workspace},'Inventory')")
-            .statement().await.unwrap();
+            .statement()
+            .await
+            .unwrap();
         let response = acting(
             app.delete(format!("/api/v1/workspaces/{workspace}/tables/{table}")),
             "company-requester",
         )
         .await;
-        openapi::assert_response(
-            &response,
-            "delete",
-            "/workspaces/{workspace}/tables/{table}",
-            204,
-        );
+        openapi::assert_response(&response, "delete", "/workspaces/{workspace}/tables/{table}", 204);
     }
 }
 
@@ -1184,21 +1071,40 @@ async fn concurrent_humans_settle_a_company_purge_once() {
             );
             let mut statuses = [first["status"].as_str().unwrap(), second["status"].as_str().unwrap()];
             let approval = pending["approval"]["id"].as_str().unwrap();
-            let stored: i64 = db.connection.query(
-                "SELECT count(DISTINCT actor_id) FROM approval_decisions WHERE approval_id = $1",
-            ).bind(approval).scalar().await.unwrap().unwrap();
+            let stored: i64 = db
+                .connection
+                .query("SELECT count(DISTINCT actor_id) FROM approval_decisions WHERE approval_id = $1")
+                .bind(approval)
+                .scalar()
+                .await
+                .unwrap()
+                .unwrap();
             assert_eq!(stored, 2);
-            assert_eq!(first["decisions"].as_array().unwrap().len() + second["decisions"].as_array().unwrap().len(), 3);
+            assert_eq!(
+                first["decisions"].as_array().unwrap().len() + second["decisions"].as_array().unwrap().len(),
+                3
+            );
             statuses.sort_unstable();
             assert_eq!(statuses, ["approved", "partially_approved"]);
             let count = laravel::db::query!(
                 "SELECT count(*) FROM workspace_events WHERE workspace_id={workspace} AND type='table.purge'"
-            ).select_one().await.unwrap().unwrap();
+            )
+            .select_one()
+            .await
+            .unwrap()
+            .unwrap();
             assert_eq!(count.try_get::<i64>("count").unwrap(), 1);
-            assert!(laravel::db::query!("SELECT id FROM data_tables WHERE id={item}")
-                .select_one().await.unwrap().is_none());
-        }).await;
-    }).await;
+            assert!(
+                laravel::db::query!("SELECT id FROM data_tables WHERE id={item}")
+                    .select_one()
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+        })
+        .await;
+    })
+    .await;
 }
 
 #[laravel::test]
@@ -1251,9 +1157,7 @@ async fn company_trash_proposals_cover_documents_files_lists_and_routines(app: A
         assert_eq!(pending["approval"]["trash"]["item_count"], 1);
         let completed = decide_company(&app, &pending, "company-second", "approved", 200).await;
         assert_eq!(completed["status"], "approved");
-        acting(app.delete(&url), "company-requester")
-            .await
-            .assert_status(404);
+        acting(app.delete(&url), "company-requester").await.assert_status(404);
     }
 }
 
@@ -1270,7 +1174,10 @@ async fn company_exposure_keeps_an_admin_review_slot(app: Application) {
         "INSERT INTO approval_requests
             (id,workspace_id,requester_id,title,description,type,required_approvals,requires_admin_approval)
          VALUES ({approval},{workspace},'company-requester','Exposure','', 'action',2,true)"
-    ).statement().await.unwrap();
+    )
+    .statement()
+    .await
+    .unwrap();
     let pending = json!({"decision_url":format!("/api/v1/workspaces/{workspace}/approvals/{approval}/decide")});
     let first = decide_company(&app, &pending, "company-first", "approved", 200).await;
     assert_eq!(first["status"], "partially_approved");
@@ -1303,17 +1210,8 @@ async fn document_trash_sharing_is_checked_on_every_affected_record(app: Applica
     .await
     .unwrap();
     let base = format!("/api/v1/workspaces/{workspace}");
-    let pending = acting(
-        app.delete(format!("{base}/documents/{folder}")),
-        "company-requester",
-    )
-    .await;
-    openapi::assert_response(
-        &pending,
-        "delete",
-        "/workspaces/{workspace}/documents/{document}",
-        202,
-    );
+    let pending = acting(app.delete(format!("{base}/documents/{folder}")), "company-requester").await;
+    openapi::assert_response(&pending, "delete", "/workspaces/{workspace}/documents/{document}", 202);
     let pending = pending.json();
     assert_eq!(pending["approval"]["trash"]["item_count"], 2);
     acting(app.get(pending["approval_url"].as_str().unwrap()), denied)
@@ -1326,9 +1224,7 @@ async fn document_trash_sharing_is_checked_on_every_affected_record(app: Applica
         json!([])
     );
     assert_eq!(
-        acting(app.get(format!("{base}/approvals/counts")), denied)
-            .await
-            .json()["pending"],
+        acting(app.get(format!("{base}/approvals/counts")), denied).await.json()["pending"],
         0
     );
     decide_company(&app, &pending, denied, "approved", 404).await;
@@ -1351,10 +1247,7 @@ async fn document_trash_sharing_is_checked_on_every_affected_record(app: Applica
     .await
     .unwrap()
     .unwrap();
-    assert_eq!(
-        audit.try_get::<String>("actor_id").unwrap(),
-        "company-requester"
-    );
+    assert_eq!(audit.try_get::<String>("actor_id").unwrap(), "company-requester");
 }
 
 /// Seed the legacy scope fingerprint independently of the Avok receipt store.
@@ -1410,10 +1303,5 @@ async fn php_purge_receipts_replay_before_and_after_the_shape_migration(app: App
     let replay = acting(app.delete(path), "company-requester")
         .header("Idempotency-Key", "php-file")
         .await;
-    openapi::assert_response(
-        &replay,
-        "delete",
-        "/workspaces/{workspace}/files/{file}/purge",
-        204,
-    );
+    openapi::assert_response(&replay, "delete", "/workspaces/{workspace}/files/{file}/purge", 204);
 }

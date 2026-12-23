@@ -39,11 +39,7 @@ impl Authenticate {
                     .unwrap_or(20)
                     .max(1),
             ),
-            calls: Limit::per_minute(
-                env.get::<u32>("RATE_LIMIT_AI_GATEWAY_PER_MINUTE")
-                    .unwrap_or(120)
-                    .max(1),
-            ),
+            calls: Limit::per_minute(env.get::<u32>("RATE_LIMIT_AI_GATEWAY_PER_MINUTE").unwrap_or(120).max(1)),
         }
     }
 
@@ -96,18 +92,14 @@ impl Middleware for Authenticate {
 /// the retry and rate-limit headers.
 pub(crate) fn register_errors(errors: &mut Errors) {
     errors.render(|_: &TooManyAttempts, request, status| {
-        request
-            .uri()
-            .path()
-            .starts_with("/api/ai-gateway/")
-            .then(|| {
-                problem(
-                    status,
-                    "rate_limit_error",
-                    "rate_limit_exceeded",
-                    "Too many requests. Retry later.",
-                )
-            })
+        request.uri().path().starts_with("/api/ai-gateway/").then(|| {
+            problem(
+                status,
+                "rate_limit_error",
+                "rate_limit_exceeded",
+                "Too many requests. Retry later.",
+            )
+        })
     });
 }
 

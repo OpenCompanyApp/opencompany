@@ -15,10 +15,7 @@ use web::{
     providers::{Provider, WebFetchProvider, WebSearchProvider},
     registry::{CredentialStore, IntegrationAccount, WebProviderRegistry},
     safety::{PublicTargets, WebAccessPolicy},
-    storage::{
-        CachedResponse, WebCache, WebUsageEvent, WebUsageRecorder, WorkspaceSettings, cache_key,
-        request_hash,
-    },
+    storage::{CachedResponse, WebCache, WebUsageEvent, WebUsageRecorder, WorkspaceSettings, cache_key, request_hash},
     tool::ToolActor,
     transport::{Egress, HttpRequest, HttpResponse, WebFuture},
 };
@@ -48,15 +45,11 @@ impl Egress for Script {
                 if host.trim_matches(['[', ']']).parse::<IpAddr>().is_err() {
                     let answers = dns.answers(host);
                     if answers.is_empty() {
-                        return Err(WebError::provider(format!(
-                            "Could not resolve host '{host}'."
-                        )));
+                        return Err(WebError::provider(format!("Could not resolve host '{host}'.")));
                     }
                     // A mixed answer may still connect to a permitted address through SafeClient.
                     if let Some(first) = answers.first()
-                        && !answers
-                            .iter()
-                            .any(|address| policy.permits_address(host, *address))
+                        && !answers.iter().any(|address| policy.permits_address(host, *address))
                     {
                         policy.check_address(host, *first).map_err(network_error)?;
                     }
@@ -70,22 +63,19 @@ impl Egress for Script {
             self.requests.lock().unwrap().push(json!({
                 "url": request.url, "method": request.method.as_str(), "headers": headers, "body": request.body
             }));
-            let response = self.responses.lock().unwrap().pop_front().ok_or_else(|| {
-                WebError::provider(format!("Unscripted request to {}", request.url))
-            })?;
+            let response = self
+                .responses
+                .lock()
+                .unwrap()
+                .pop_front()
+                .ok_or_else(|| WebError::provider(format!("Unscripted request to {}", request.url)))?;
             let body = if let Some(base64) = response["body_base64"].as_str() {
                 use base64::Engine;
-                base64::engine::general_purpose::STANDARD
-                    .decode(base64)
-                    .unwrap()
+                base64::engine::general_purpose::STANDARD.decode(base64).unwrap()
             } else {
                 let content = response["body"]
                     .as_str()
-                    .or_else(|| {
-                        response["asset"]
-                            .as_str()
-                            .and_then(|asset| self.assets[asset].as_str())
-                    })
+                    .or_else(|| response["asset"].as_str().and_then(|asset| self.assets[asset].as_str()))
                     .unwrap_or_default();
                 content.as_bytes().to_vec()
             };
@@ -112,19 +102,14 @@ fn equivalent(a: &Value, b: &Value) -> bool {
                 && a.iter()
                     .all(|(key, value)| b.get(key).is_some_and(|other| equivalent(value, other)))
         }
-        (Value::Array(a), Value::Array(b)) => {
-            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| equivalent(a, b))
-        }
+        (Value::Array(a), Value::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(a, b)| equivalent(a, b)),
         _ => a == b,
     }
 }
 
 #[tokio::test]
 async fn recorded_provider_requests_and_responses() {
-    let suite: Value = serde_json::from_str(include_str!(
-        "../../../tests/conformance/web/providers.json"
-    ))
-    .unwrap();
+    let suite: Value = serde_json::from_str(include_str!("../../../tests/conformance/web/providers.json")).unwrap();
     let mut failures = Vec::new();
     for case in suite["cases"].as_array().unwrap() {
         let id = case["provider"].as_str().unwrap();
@@ -139,8 +124,7 @@ async fn recorded_provider_requests_and_responses() {
         let targets = PublicTargets::with_lookup(Arc::new(dns.clone()));
         let mut network = NetPolicy::new();
         if let Some(allowed) = case["guard"]["allowed_private_hosts"].as_array() {
-            let result =
-                network.allow_private_hosts(allowed.iter().map(|value| value.as_str().unwrap()));
+            let result = network.allow_private_hosts(allowed.iter().map(|value| value.as_str().unwrap()));
             if case["name"] == "direct fetch metadata host is blocked even if configured" {
                 assert!(result.is_err());
             } else {
@@ -149,9 +133,7 @@ async fn recorded_provider_requests_and_responses() {
         }
         // The SafeClient contract permits the public peer and does not dial any private peer.
         let responses = if mixed {
-            vec![
-                json!({"status": 200, "headers": {"Content-Type": "text/plain"}, "body": "Public peer."}),
-            ]
+            vec![json!({"status": 200, "headers": {"Content-Type": "text/plain"}, "body": "Public peer."})]
         } else {
             case["responses"].as_array().unwrap().clone()
         };
@@ -178,18 +160,11 @@ async fn recorded_provider_requests_and_responses() {
         )
         .with_direct_options(options);
         let actual = if capability == WebCapability::Search {
-            let request: WebSearchRequest =
-                serde_json::from_value(case["request"].clone()).unwrap();
-            provider
-                .search(&request)
-                .await
-                .map(|response| response.to_json())
+            let request: WebSearchRequest = serde_json::from_value(case["request"].clone()).unwrap();
+            provider.search(&request).await.map(|response| response.to_json())
         } else {
             let request: WebFetchRequest = serde_json::from_value(case["request"].clone()).unwrap();
-            provider
-                .fetch(&request)
-                .await
-                .map(|response| response.to_json())
+            provider.fetch(&request).await.map(|response| response.to_json())
         };
         if mixed {
             assert_eq!(actual.unwrap()["content"], "Public peer.");
@@ -229,12 +204,7 @@ async fn recorded_provider_requests_and_responses() {
                 }
             }
         };
-        if actual.is_none()
-            || !equivalent(
-                &json!(*script.requests.lock().unwrap()),
-                &expected["requests"],
-            )
-        {
+        if actual.is_none() || !equivalent(&json!(*script.requests.lock().unwrap()), &expected["requests"]) {
             failures.push(format!(
                 "{} requests: {}",
                 case["name"],
@@ -275,10 +245,9 @@ impl Lookup for Dns {
 fn network_error(error: net::Error) -> WebError {
     let message = match error.reason() {
         Some(net::Reason::Hostname { host }) => format!("Blocked internal hostname: {host}"),
-        Some(net::Reason::Address { denied }) => format!(
-            "Blocked private or reserved address for host '{}'.",
-            denied.host
-        ),
+        Some(net::Reason::Address { denied }) => {
+            format!("Blocked private or reserved address for host '{}'.", denied.host)
+        }
         _ => error.to_string(),
     };
     WebError::provider(message)
@@ -288,10 +257,7 @@ fn network_error(error: net::Error) -> WebError {
 fn registry(config: &Value) -> WebProviderRegistry {
     let mut registry = WebProviderRegistry::bundled().unwrap();
     for (key, value) in config.as_object().into_iter().flatten() {
-        if let Some((id, option)) = key
-            .strip_prefix("web.providers.")
-            .and_then(|key| key.split_once('.'))
-        {
+        if let Some((id, option)) = key.strip_prefix("web.providers.").and_then(|key| key.split_once('.')) {
             let entry = registry.get_mut(id).unwrap();
             if option == "enabled" {
                 entry.enabled = value.as_bool().unwrap();
@@ -352,14 +318,8 @@ impl WebUsageRecorder for State {
 #[tokio::test]
 async fn recorded_manager_and_tool_flows() {
     let fixture_names = [
-        (
-            "manager",
-            include_str!("../../../tests/conformance/web/managers.json"),
-        ),
-        (
-            "tool",
-            include_str!("../../../tests/conformance/web/tools.json"),
-        ),
+        ("manager", include_str!("../../../tests/conformance/web/managers.json")),
+        ("tool", include_str!("../../../tests/conformance/web/tools.json")),
     ];
     let mut failures = Vec::new();
     for (kind, json) in fixture_names {
@@ -479,10 +439,7 @@ async fn recorded_manager_and_tool_flows() {
                     }
                     for event in events {
                         assert_eq!(event["agent_id"], suite["context"]["agent_id"], "{name}");
-                        assert_eq!(
-                            event["workspace_id"], suite["context"]["workspace_id"],
-                            "{name}"
-                        );
+                        assert_eq!(event["workspace_id"], suite["context"]["workspace_id"], "{name}");
                     }
                     continue;
                 }
@@ -515,11 +472,7 @@ async fn recorded_manager_and_tool_flows() {
 
 /// Print the first divergent label or value, including context for the request.
 fn first_difference(expected: &str, actual: &str) -> String {
-    let index = expected
-        .chars()
-        .zip(actual.chars())
-        .take_while(|(a, b)| a == b)
-        .count();
+    let index = expected.chars().zip(actual.chars()).take_while(|(a, b)| a == b).count();
     let excerpt = |text: &str| {
         text.chars()
             .skip(index.saturating_sub(30))
@@ -535,14 +488,11 @@ fn first_difference(expected: &str, actual: &str) -> String {
 
 #[test]
 fn recorded_cache_keys_and_request_hashes() {
-    let suite: Value =
-        serde_json::from_str(include_str!("../../../tests/conformance/web/cache.json")).unwrap();
+    let suite: Value = serde_json::from_str(include_str!("../../../tests/conformance/web/cache.json")).unwrap();
     for case in suite["keys"].as_array().unwrap() {
         let capability = serde_json::from_value(case["capability"].clone()).unwrap();
         let provider = case["provider"].as_str().unwrap();
-        let workspace = case["workspace_id"]
-            .as_str()
-            .or(case["bound_workspace_id"].as_str());
+        let workspace = case["workspace_id"].as_str().or(case["bound_workspace_id"].as_str());
         assert_eq!(
             case["key"],
             cache_key(capability, provider, &case["payload"], workspace),
@@ -551,12 +501,7 @@ fn recorded_cache_keys_and_request_hashes() {
         );
     }
     for case in suite["request_hashes"].as_array().unwrap() {
-        assert_eq!(
-            case["hash"],
-            request_hash(&case["payload"]),
-            "{}",
-            case["name"]
-        );
+        assert_eq!(case["hash"], request_hash(&case["payload"]), "{}", case["name"]);
     }
 }
 
@@ -591,11 +536,7 @@ async fn direct_redirect_checks_workspace_policy_before_next_hop() {
 async fn workspace_endpoint_override_cannot_receive_a_deployment_api_key() {
     struct OverriddenEndpoint;
     impl CredentialStore for OverriddenEndpoint {
-        fn account(
-            &self,
-            workspace_id: Option<&str>,
-            integration_id: &str,
-        ) -> Option<IntegrationAccount> {
+        fn account(&self, workspace_id: Option<&str>, integration_id: &str) -> Option<IntegrationAccount> {
             assert_eq!(workspace_id, Some("workspace"));
             (integration_id == "web.tavily").then(|| IntegrationAccount {
                 enabled: true,

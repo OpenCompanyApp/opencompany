@@ -13,9 +13,7 @@ use crate::{
 
 /// Parse JSON with the versioned validation envelope, even for the wrong body shape.
 pub(super) fn body(input: Result<Json<Value>, JsonRejection>) -> laravel::Result<Input> {
-    let Json(Value::Object(fields)) =
-        input.map_err(|_| invalid("body", "Supply a JSON object."))?
-    else {
+    let Json(Value::Object(fields)) = input.map_err(|_| invalid("body", "Supply a JSON object."))? else {
         return Err(invalid("body", "Supply a JSON object."));
     };
     Ok(Input(fields))
@@ -28,9 +26,9 @@ pub(super) fn key(headers: &HeaderMap) -> laravel::Result<&str> {
         .and_then(|header| header.to_str().ok())
         .filter(|key| {
             (1..=128).contains(&key.len())
-                && key.bytes().all(|byte| {
-                    byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'~' | b'-')
-                })
+                && key
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'~' | b'-'))
         });
     valid.ok_or_else(|| {
         invalid(
@@ -48,19 +46,13 @@ impl Input {
     pub fn create(&self) -> laravel::Result<CreateAgent> {
         let identity = match self.0.get("identity") {
             Some(Value::Object(files))
-                if files.keys().all(|name| {
-                    matches!(name.as_str(), "identity" | "instructions" | "memory")
-                }) =>
+                if files
+                    .keys()
+                    .all(|name| matches!(name.as_str(), "identity" | "instructions" | "memory")) =>
             {
                 [
                     text(files.get("identity"), "identity.identity", true, None)?.flatten(),
-                    text(
-                        files.get("instructions"),
-                        "identity.instructions",
-                        true,
-                        None,
-                    )?
-                    .flatten(),
+                    text(files.get("instructions"), "identity.instructions", true, None)?.flatten(),
                     text(files.get("memory"), "identity.memory", true, None)?.flatten(),
                 ]
             }
@@ -100,28 +92,23 @@ impl Input {
     /// Reject null for non-nullable patch fields and parse UTC sleep timestamps.
     pub fn profile(&self) -> laravel::Result<ProfileChanges> {
         let status = self.text("status", false, Some(255))?.flatten();
-        if status.as_deref().is_some_and(|value| {
-            !matches!(value, "idle" | "working" | "offline" | "awaiting_approval")
-        }) {
+        if status
+            .as_deref()
+            .is_some_and(|value| !matches!(value, "idle" | "working" | "offline" | "awaiting_approval"))
+        {
             return Err(invalid("status", "Choose a supported agent status."));
         }
         let sleeping_until = self
             .text("sleeping_until", true, Some(32))?
             .map(|date| {
                 date.map(|value| {
-                    let (whole, fraction) = value
-                        .trim_end_matches('Z')
-                        .split_once('.')
-                        .unwrap_or((&value, ""));
+                    let (whole, fraction) = value.trim_end_matches('Z').split_once('.').unwrap_or((&value, ""));
                     let valid = value.ends_with('Z')
                         && whole.strip_suffix('Z').unwrap_or(whole).len() == 19
                         && value.as_bytes().get(10) == Some(&b'T')
                         && fraction.len() <= 6;
                     if !valid {
-                        return Err(invalid(
-                            "sleeping_until",
-                            "Supply an ISO 8601 UTC timestamp.",
-                        ));
+                        return Err(invalid("sleeping_until", "Supply an ISO 8601 UTC timestamp."));
                     }
                     value
                         .parse::<Timestamp>()
@@ -170,10 +157,7 @@ impl Input {
                     Some("allow") => true,
                     Some("deny") => false,
                     _ => {
-                        return Err(invalid(
-                            "grants",
-                            "Choose allow or deny for each permission.",
-                        ));
+                        return Err(invalid("grants", "Choose allow or deny for each permission."));
                     }
                 };
                 let requires_approval = grant
@@ -214,23 +198,14 @@ impl Input {
             .ok_or_else(|| invalid(field, "This field is required."))
     }
 
-    fn text(
-        &self,
-        field: &'static str,
-        nullable: bool,
-        max: Option<usize>,
-    ) -> laravel::Result<Option<Option<String>>> {
+    fn text(&self, field: &'static str, nullable: bool, max: Option<usize>) -> laravel::Result<Option<Option<String>>> {
         text(self.0.get(field), field, nullable, max)
     }
 
     fn boolean(&self, field: &'static str) -> laravel::Result<Option<bool>> {
         self.0
             .get(field)
-            .map(|value| {
-                value
-                    .as_bool()
-                    .ok_or_else(|| invalid(field, "Supply a boolean."))
-            })
+            .map(|value| value.as_bool().ok_or_else(|| invalid(field, "Supply a boolean.")))
             .transpose()
     }
 
@@ -258,9 +233,6 @@ fn text(
         {
             Ok(Some(Some(value.clone())))
         }
-        _ => Err(invalid(
-            field,
-            "Supply valid text within the field's length limit.",
-        )),
+        _ => Err(invalid(field, "Supply valid text within the field's length limit.")),
     }
 }

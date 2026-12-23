@@ -27,12 +27,8 @@ async fn integration_models_reject_known_foreign_ids(_app: Application) {
     let foreign = Uuid::new_v4();
     let local = Uuid::new_v4();
     let actor = "scope-operator";
-    identity::actor_in_workspace(actor, foreign, "admin")
-        .await
-        .unwrap();
-    identity::actor_in_workspace(actor, local, "admin")
-        .await
-        .unwrap();
+    identity::actor_in_workspace(actor, foreign, "admin").await.unwrap();
+    identity::actor_in_workspace(actor, local, "admin").await.unwrap();
 
     let setting = Uuid::new_v4().to_string();
     let server = Uuid::new_v4().to_string();
@@ -94,8 +90,13 @@ async fn integration_models_reject_known_foreign_ids(_app: Application) {
     .insert()
     .await
     .unwrap();
-    laravel::db::query!("INSERT INTO codex_device_attempts (id, workspace_id, issuer_id, challenge, expires_at, next_poll_at)
-        VALUES ({attempt}, {foreign}, {actor}, 'encrypted', now(), now())").insert().await.unwrap();
+    laravel::db::query!(
+        "INSERT INTO codex_device_attempts (id, workspace_id, issuer_id, challenge, expires_at, next_poll_at)
+        VALUES ({attempt}, {foreign}, {actor}, 'encrypted', now(), now())"
+    )
+    .insert()
+    .await
+    .unwrap();
     laravel::db::query!(
         "INSERT INTO app_settings (id, workspace_id, category, key, value)
         VALUES ({memory}, {foreign}, 'memory', 'memory_compaction_enabled', 'true'::json)"
@@ -110,8 +111,13 @@ async fn integration_models_reject_known_foreign_ids(_app: Application) {
     .insert()
     .await
     .unwrap();
-    laravel::db::query!("INSERT INTO document_chunks (id, workspace_id, document_id, content, content_hash, embedding)
-        VALUES ({chunk}, {foreign}, {document}, 'content', 'hash', '[1,2]'::vector)").insert().await.unwrap();
+    laravel::db::query!(
+        "INSERT INTO document_chunks (id, workspace_id, document_id, content, content_hash, embedding)
+        VALUES ({chunk}, {foreign}, {document}, 'content', 'hash', '[1,2]'::vector)"
+    )
+    .insert()
+    .await
+    .unwrap();
     laravel::db::query!(
         "INSERT INTO embedding_cache (id, workspace_id, provider, model, embedding)
         VALUES ({cache}, {foreign}, 'provider', 'model', '[1,2]'::vector)"
@@ -126,10 +132,7 @@ async fn integration_models_reject_known_foreign_ids(_app: Application) {
             let key = $key;
             assert!(owner.find::<$model>(key.clone()).await.unwrap().is_some());
             assert!(scope.find::<$model>(key.clone()).await.unwrap().is_none());
-            assert_eq!(
-                WorkspaceScope::delete::<$model>(&scope, key).await.unwrap(),
-                0
-            );
+            assert_eq!(WorkspaceScope::delete::<$model>(&scope, key).await.unwrap(), 0);
         };
         ($model:ty, $key:expr, $column:expr, $value:expr) => {
             let key = $key;

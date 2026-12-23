@@ -40,16 +40,16 @@ pub(in crate::models) async fn expired_files(
           WHERE deleted_at <= {cutoff} AND id > {after}
             AND (trash_batch_id IS NULL OR metadata::jsonb -> 'trash' ->> 'original_name' IS NOT NULL)
           ORDER BY id LIMIT 100"
-    ).select().await?;
+    )
+    .select()
+    .await?;
     rows.iter()
         .map(|row| Ok((row.try_get("workspace_id")?, row.try_get("id")?)))
         .collect()
 }
 
 /// Retire expired request receipts. The hash and encrypted payload never leave storage.
-pub(in crate::models) async fn prune_api_replays(
-    cutoff: laravel::time::Timestamp,
-) -> laravel::Result<()> {
+pub(in crate::models) async fn prune_api_replays(cutoff: laravel::time::Timestamp) -> laravel::Result<()> {
     db::query!("DELETE FROM public.api_request_replays WHERE expires_at <= {cutoff}")
         .statement()
         .await?;
@@ -58,9 +58,7 @@ pub(in crate::models) async fn prune_api_replays(
 
 /// Installation scheduler discovery. Return workspace IDs only. The routine
 /// repository rechecks each candidate slot under the tenant's write fence.
-pub(crate) async fn due_routine_workspaces(
-    now: laravel::time::Timestamp,
-) -> laravel::Result<Vec<Uuid>> {
+pub(crate) async fn due_routine_workspaces(now: laravel::time::Timestamp) -> laravel::Result<Vec<Uuid>> {
     let rows = db::query!(
         "SELECT DISTINCT workspace_id FROM public.routines
         WHERE is_active AND deleted_at IS NULL AND next_run_at <= {now}"
@@ -71,9 +69,7 @@ pub(crate) async fn due_routine_workspaces(
 }
 
 /// Discover tenants with routine definitions eligible for retention review.
-pub(crate) async fn routine_retention_workspaces(
-    cutoff: laravel::time::Timestamp,
-) -> laravel::Result<Vec<Uuid>> {
+pub(crate) async fn routine_retention_workspaces(cutoff: laravel::time::Timestamp) -> laravel::Result<Vec<Uuid>> {
     db::query!("SELECT DISTINCT workspace_id FROM public.routines WHERE deleted_at <= {cutoff}")
         .select()
         .await?
@@ -84,9 +80,7 @@ pub(crate) async fn routine_retention_workspaces(
 
 /// Maintenance enumerates only workspaces with table definitions past the
 /// cutoff. Actual deletion goes through the scoped repository and policy.
-pub(crate) async fn table_retention_workspaces(
-    cutoff: laravel::time::civil::DateTime,
-) -> laravel::Result<Vec<Uuid>> {
+pub(crate) async fn table_retention_workspaces(cutoff: laravel::time::civil::DateTime) -> laravel::Result<Vec<Uuid>> {
     db::query!("SELECT DISTINCT workspace_id FROM public.data_tables WHERE deleted_at <= {cutoff}")
         .select()
         .await?

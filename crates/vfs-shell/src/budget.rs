@@ -29,8 +29,7 @@ impl DisplayBudget {
     /// Bytes available to a command that encodes complete display records.
     pub(crate) fn remaining(&self) -> usize {
         let separator = !self.kept.is_empty() && !self.kept.ends_with(b"\n");
-        self.cap
-            .saturating_sub(self.kept.len() + usize::from(separator))
+        self.cap.saturating_sub(self.kept.len() + usize::from(separator))
     }
 
     /// Append the visible stream of one completed pipeline. PHP inserts a

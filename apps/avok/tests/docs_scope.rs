@@ -16,12 +16,8 @@ async fn foreign_document_and_children_cannot_be_read_or_mutated(_app: Applicati
     let allowed = Uuid::new_v4();
     let foreign = Uuid::new_v4();
     let actor = "docs-scope-actor";
-    identity::actor_in_workspace(actor, allowed, "member")
-        .await
-        .unwrap();
-    identity::actor_in_workspace(actor, foreign, "member")
-        .await
-        .unwrap();
+    identity::actor_in_workspace(actor, allowed, "member").await.unwrap();
+    identity::actor_in_workspace(actor, foreign, "member").await.unwrap();
     let id = Uuid::new_v4().to_string();
     laravel::db::query!(
         "INSERT INTO public.documents (id, workspace_id, title, content, author_id)
@@ -44,7 +40,10 @@ async fn foreign_document_and_children_cannot_be_read_or_mutated(_app: Applicati
         "INSERT INTO public.document_attachments
          (id, document_id, filename, original_name, mime_type, size, url, uploaded_by_id)
          VALUES ({attachment}, {id}, 'notes.txt', 'notes.txt', 'text/plain', 4, '/storage/notes.txt', {actor})"
-    ).insert().await.unwrap();
+    )
+    .insert()
+    .await
+    .unwrap();
     let version = Uuid::new_v4().to_string();
     laravel::db::query!(
         "INSERT INTO public.document_versions
@@ -115,9 +114,7 @@ async fn foreign_document_and_children_cannot_be_read_or_mutated(_app: Applicati
 }
 
 #[laravel::test]
-async fn vfs_agent_writes_require_folder_grants_and_the_represented_humans_access(
-    _app: Application,
-) {
+async fn vfs_agent_writes_require_folder_grants_and_the_represented_humans_access(_app: Application) {
     use app::{
         domains::docs::{Create, Documents, Edit, Format, Save, version_token},
         http::auth::AuthorizedWorkspace,
@@ -127,15 +124,14 @@ async fn vfs_agent_writes_require_folder_grants_and_the_represented_humans_acces
     let owner = "docs-agent-owner";
     let viewer = "docs-agent-viewer";
     let agent = "docs-worker";
-    identity::actor_in_workspace(owner, workspace, "member")
-        .await
-        .unwrap();
-    identity::actor_in_workspace(viewer, workspace, "viewer")
-        .await
-        .unwrap();
+    identity::actor_in_workspace(owner, workspace, "member").await.unwrap();
+    identity::actor_in_workspace(viewer, workspace, "viewer").await.unwrap();
     laravel::db::query!(
         "INSERT INTO public.users (id, name, type, workspace_id) VALUES ({agent}, 'Docs Worker', 'agent', {workspace})"
-    ).insert().await.unwrap();
+    )
+    .insert()
+    .await
+    .unwrap();
 
     let folder_id = Uuid::new_v4().to_string();
     laravel::db::query!(
@@ -145,9 +141,7 @@ async fn vfs_agent_writes_require_folder_grants_and_the_represented_humans_acces
     .insert()
     .await
     .unwrap();
-    let human = AuthorizedWorkspace::read_for_human(owner, workspace)
-        .await
-        .unwrap();
+    let human = AuthorizedWorkspace::read_for_human(owner, workspace).await.unwrap();
     let scope = human.scope();
     let input = || Create {
         title: "Agent notes".into(),
@@ -160,9 +154,7 @@ async fn vfs_agent_writes_require_folder_grants_and_the_represented_humans_acces
         viewer_ids: vec![],
         editor_ids: vec![],
     };
-    let ungranted = Documents::for_agent(scope, agent, Some(owner))
-        .await
-        .unwrap();
+    let ungranted = Documents::for_agent(scope, agent, Some(owner)).await.unwrap();
     assert!(ungranted.read(&folder_id).await.is_ok());
     assert!(ungranted.create(input()).await.is_err());
 
@@ -174,14 +166,10 @@ async fn vfs_agent_writes_require_folder_grants_and_the_represented_humans_acces
     .insert()
     .await
     .unwrap();
-    let limited = Documents::for_agent(scope, agent, Some(viewer))
-        .await
-        .unwrap();
+    let limited = Documents::for_agent(scope, agent, Some(viewer)).await.unwrap();
     assert!(limited.create(input()).await.is_err());
 
-    let service = Documents::for_agent(scope, agent, Some(owner))
-        .await
-        .unwrap();
+    let service = Documents::for_agent(scope, agent, Some(owner)).await.unwrap();
     let doc = service.create(input()).await.unwrap();
     // The agent can only search its granted folder. The readable literal
     // match has no chunks. The other match comes from the full-text index.
@@ -210,9 +198,7 @@ async fn vfs_agent_writes_require_folder_grants_and_the_represented_humans_acces
     let saved = service.edit(&doc.id, edit(), Some(&token)).await.unwrap();
     assert!(matches!(saved, Save::Saved(_)));
     let stale = service.edit(&doc.id, edit(), Some(&token)).await.unwrap();
-    assert!(
-        matches!(stale, Save::Conflict { current, missing_base: false } if current.content == "second")
-    );
+    assert!(matches!(stale, Save::Conflict { current, missing_base: false } if current.content == "second"));
 
     let deny = Uuid::new_v4().to_string();
     let id = doc.id;
@@ -223,9 +209,7 @@ async fn vfs_agent_writes_require_folder_grants_and_the_represented_humans_acces
     .insert()
     .await
     .unwrap();
-    let service = Documents::for_agent(scope, agent, Some(owner))
-        .await
-        .unwrap();
+    let service = Documents::for_agent(scope, agent, Some(owner)).await.unwrap();
     assert!(service.read(&id).await.is_err());
     assert!(service.trash(&folder_id).await.is_err());
 }
@@ -240,12 +224,8 @@ async fn agents_write_in_the_shared_folder_unless_the_workspace_says_otherwise(_
     let owner = "shared-folder-owner";
     let agent = "shared-folder-agent";
     let viewer = "shared-folder-viewer";
-    identity::actor_in_workspace(owner, workspace, "admin")
-        .await
-        .unwrap();
-    identity::actor_in_workspace(viewer, workspace, "viewer")
-        .await
-        .unwrap();
+    identity::actor_in_workspace(owner, workspace, "admin").await.unwrap();
+    identity::actor_in_workspace(viewer, workspace, "viewer").await.unwrap();
     laravel::db::query!(
         "INSERT INTO public.users (id, name, type, workspace_id) VALUES ({agent}, 'Agent', 'agent', {workspace})"
     )
@@ -261,12 +241,10 @@ async fn agents_write_in_the_shared_folder_unless_the_workspace_says_otherwise(_
     .insert()
     .await
     .unwrap();
-    laravel::db::query!(
-        "UPDATE public.workspaces SET shared_document_folder_id = {shared} WHERE id = {workspace}"
-    )
-    .update()
-    .await
-    .unwrap();
+    laravel::db::query!("UPDATE public.workspaces SET shared_document_folder_id = {shared} WHERE id = {workspace}")
+        .update()
+        .await
+        .unwrap();
 
     let scope = WorkspaceScope::new(workspace);
     let input = |parent: Option<&str>, is_folder| Create {
@@ -280,23 +258,17 @@ async fn agents_write_in_the_shared_folder_unless_the_workspace_says_otherwise(_
         viewer_ids: vec![],
         editor_ids: vec![],
     };
-    let docs = async || {
-        Documents::for_agent(&scope, agent, Some(owner))
-            .await
-            .unwrap()
-    };
+    let docs = async || Documents::for_agent(&scope, agent, Some(owner)).await.unwrap();
     let rename = || Edit {
         title: Some("Renamed".into()),
         ..Edit::default()
     };
 
     for preset in ["personal", "team"] {
-        laravel::db::query!(
-            "UPDATE public.workspaces SET governance_preset = {preset} WHERE id = {workspace}"
-        )
-        .update()
-        .await
-        .unwrap();
+        laravel::db::query!("UPDATE public.workspaces SET governance_preset = {preset} WHERE id = {workspace}")
+            .update()
+            .await
+            .unwrap();
         let docs = docs().await;
         let folder = docs.create(input(Some(&shared), true)).await.unwrap();
         let note = docs.create(input(Some(&folder.id), false)).await.unwrap();
@@ -308,9 +280,7 @@ async fn agents_write_in_the_shared_folder_unless_the_workspace_says_otherwise(_
         assert!(docs.create(input(Some(&other), false)).await.is_err());
         assert!(docs.read(&other).await.is_ok());
         // Nor does it let an agent write for someone who may only read.
-        let limited = Documents::for_agent(&scope, agent, Some(viewer))
-            .await
-            .unwrap();
+        let limited = Documents::for_agent(&scope, agent, Some(viewer)).await.unwrap();
         assert!(limited.read(&shared).await.is_ok());
         assert!(limited.create(input(Some(&shared), false)).await.is_err());
         // Every agent depends on the folder, so none of them can change it.
@@ -319,22 +289,18 @@ async fn agents_write_in_the_shared_folder_unless_the_workspace_says_otherwise(_
         assert!(docs.trash(&shared).await.is_err());
     }
 
-    laravel::db::query!(
-        "UPDATE public.workspaces SET governance_preset = 'company' WHERE id = {workspace}"
-    )
-    .update()
-    .await
-    .unwrap();
+    laravel::db::query!("UPDATE public.workspaces SET governance_preset = 'company' WHERE id = {workspace}")
+        .update()
+        .await
+        .unwrap();
     let company = docs().await;
     assert!(company.read(&shared).await.is_ok());
     assert!(company.create(input(Some(&shared), false)).await.is_err());
 
-    laravel::db::query!(
-        "UPDATE public.workspaces SET governance_preset = 'team' WHERE id = {workspace}"
-    )
-    .update()
-    .await
-    .unwrap();
+    laravel::db::query!("UPDATE public.workspaces SET governance_preset = 'team' WHERE id = {workspace}")
+        .update()
+        .await
+        .unwrap();
     for (folder, permission) in [(&shared, "deny"), (&other, "allow")] {
         let id = Uuid::new_v4().to_string();
         laravel::db::query!(
@@ -344,23 +310,11 @@ async fn agents_write_in_the_shared_folder_unless_the_workspace_says_otherwise(_
         .insert()
         .await
         .unwrap();
-        assert!(
-            docs()
-                .await
-                .create(input(Some(&shared), false))
-                .await
-                .is_err()
-        );
+        assert!(docs().await.create(input(Some(&shared), false)).await.is_err());
         laravel::db::query!("DELETE FROM public.agent_permissions WHERE id = {id}")
             .delete()
             .await
             .unwrap();
     }
-    assert!(
-        docs()
-            .await
-            .create(input(Some(&shared), false))
-            .await
-            .is_ok()
-    );
+    assert!(docs().await.create(input(Some(&shared), false)).await.is_ok());
 }

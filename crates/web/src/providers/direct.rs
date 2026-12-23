@@ -20,29 +20,16 @@ use crate::{
 impl Provider<'_> {
     /// Follow up to five redirects, checking the workspace policy before
     /// each hop. SafeClient enforces network policy at the actual connection.
-    pub(super) async fn direct_fetch(
-        &self,
-        request: &WebFetchRequest,
-    ) -> Result<WebFetchResponse, WebError> {
+    pub(super) async fn direct_fetch(&self, request: &WebFetchRequest) -> Result<WebFetchResponse, WebError> {
         let options = &self.direct_options;
-        let timeout = request
-            .timeout_seconds
-            .unwrap_or(options.timeout_seconds)
-            .clamp(1, 120);
-        tokio::time::timeout(
-            Duration::from_secs(timeout as u64),
-            self.navigate(request, timeout),
-        )
-        .await
-        .map_err(|_| WebError::provider("Direct fetch timed out."))?
+        let timeout = request.timeout_seconds.unwrap_or(options.timeout_seconds).clamp(1, 120);
+        tokio::time::timeout(Duration::from_secs(timeout as u64), self.navigate(request, timeout))
+            .await
+            .map_err(|_| WebError::provider("Direct fetch timed out."))?
     }
 
     /// Keep target checking and redirect dispatch together so intermediate hosts cannot bypass policy.
-    async fn navigate(
-        &self,
-        request: &WebFetchRequest,
-        timeout: i64,
-    ) -> Result<WebFetchResponse, WebError> {
+    async fn navigate(&self, request: &WebFetchRequest, timeout: i64) -> Result<WebFetchResponse, WebError> {
         let options = &self.direct_options;
         let headers = [
             ("User-Agent", options.user_agent.as_str()),
@@ -69,9 +56,7 @@ impl Provider<'_> {
             let location = response.header("location");
             if matches!(response.status, 301 | 302 | 303 | 307 | 308) && !location.is_empty() {
                 if hop == 5 {
-                    return Err(WebError::provider(
-                        "Direct fetch exceeded the redirect limit.",
-                    ));
+                    return Err(WebError::provider("Direct fetch exceeded the redirect limit."));
                 }
                 final_url = url
                     .join(location)
@@ -118,8 +103,7 @@ impl Provider<'_> {
                 ..WebFetchResponse::default()
             };
             if media.contains("html") {
-                let page = HtmlPageExtractor::default()
-                    .extract(&text, result.final_url.as_deref().unwrap_or_default());
+                let page = HtmlPageExtractor::default().extract(&text, result.final_url.as_deref().unwrap_or_default());
                 result.content = page.full_content;
                 result.title = page.title;
                 result.metadata = page.metadata;
@@ -130,9 +114,7 @@ impl Provider<'_> {
             } else if media.starts_with("text/") {
                 result.format = "text".to_owned();
                 result.content = trim(&text).to_owned();
-                result
-                    .sections
-                    .insert("full".to_owned(), result.content.clone());
+                result.sections.insert("full".to_owned(), result.content.clone());
                 result.extraction_method = Some("plain_text".to_owned());
             } else {
                 return Err(WebError::provider(format!(
@@ -141,9 +123,7 @@ impl Provider<'_> {
             }
             return Ok(result);
         }
-        Err(WebError::provider(
-            "Direct fetch exceeded the redirect limit.",
-        ))
+        Err(WebError::provider("Direct fetch exceeded the redirect limit."))
     }
 }
 
@@ -155,8 +135,9 @@ fn decode_body(body: &[u8], encoding: &str, limit: u64) -> Result<Vec<u8>, WebEr
     }
     let decoded = match trim(encoding).to_ascii_lowercase().as_str() {
         "gzip" | "x-gzip" => read_bounded(GzDecoder::new(body), limit),
-        "deflate" => read_bounded(DeflateDecoder::new(body), limit)
-            .or_else(|_| read_bounded(ZlibDecoder::new(body), limit)),
+        "deflate" => {
+            read_bounded(DeflateDecoder::new(body), limit).or_else(|_| read_bounded(ZlibDecoder::new(body), limit))
+        }
         _ => return Ok(body.to_vec()),
     }
     .map_err(|_| WebError::provider("Invalid compressed page body."))?;
@@ -169,8 +150,6 @@ fn decode_body(body: &[u8], encoding: &str, limit: u64) -> Result<Vec<u8>, WebEr
 /// Read one byte beyond the limit to distinguish exact-size payloads.
 fn read_bounded(reader: impl Read, limit: u64) -> io::Result<Vec<u8>> {
     let mut buffer = Vec::new();
-    reader
-        .take(limit.saturating_add(1))
-        .read_to_end(&mut buffer)?;
+    reader.take(limit.saturating_add(1)).read_to_end(&mut buffer)?;
     Ok(buffer)
 }

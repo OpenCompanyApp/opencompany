@@ -74,31 +74,17 @@ impl ChatCatalog {
 
     /// Verify the live token for merged Telegram and Slack adapters. For
     /// settings of unported adapters, apply their declared input requirements.
-    pub async fn check(
-        &self,
-        definition: &Definition<'_>,
-        config: &Map<String, Value>,
-    ) -> laravel::Result<()> {
+    pub async fn check(&self, definition: &Definition<'_>, config: &Map<String, Value>) -> laravel::Result<()> {
         required(definition, config)?;
         let failure = || invalid("config", "Could not connect to the chat provider.");
-        let token = config
-            .get("api_key")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
+        let token = config.get("api_key").and_then(Value::as_str).unwrap_or_default();
         match definition.id {
             "telegram" => {
-                self.telegram(config)?
-                    .identity()
-                    .await
-                    .map_err(|_| failure())?;
+                self.telegram(config)?.identity().await.map_err(|_| failure())?;
             }
             "slack" if filled(config.get("signing_secret")) => {
-                let secret = config
-                    .get("signing_secret")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                let adapter =
-                    slack::Slack::new(slack::Config::new(secret, token)).map_err(|_| failure())?;
+                let secret = config.get("signing_secret").and_then(Value::as_str).unwrap_or_default();
+                let adapter = slack::Slack::new(slack::Config::new(secret, token)).map_err(|_| failure())?;
                 tokio::time::timeout(Duration::from_secs(15), adapter.bot_user_id())
                     .await
                     .map_err(|_| failure())?
@@ -121,8 +107,7 @@ impl ChatCatalog {
             .get("webhook_secret")
             .and_then(Value::as_str)
             .unwrap_or("connection-check");
-        let mut settings =
-            telegram::Config::hosted(token.into(), secret.into()).map_err(|_| failure())?;
+        let mut settings = telegram::Config::hosted(token.into(), secret.into()).map_err(|_| failure())?;
         if let Some(origin) = &self.telegram_origin {
             settings.api_base = origin.clone();
         }
@@ -169,10 +154,7 @@ pub(crate) fn web_definition(provider: &ProviderConfig) -> Option<Definition<'_>
 }
 
 /// The PHP web check tests credential presence without a live billable request.
-pub(crate) fn required(
-    definition: &Definition<'_>,
-    config: &Map<String, Value>,
-) -> laravel::Result<()> {
+pub(crate) fn required(definition: &Definition<'_>, config: &Map<String, Value>) -> laravel::Result<()> {
     for field in definition.fields.iter().filter(|field| field.required) {
         if !filled(config.get(field.key)) {
             return Err(invalid("config", &format!("{} is required.", field.label)));

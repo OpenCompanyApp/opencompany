@@ -83,15 +83,9 @@ pub(crate) fn tool_areas(gate: &mut ToolGate<'_>) -> laravel::Result<Vec<ToolAre
         let mut tools = Vec::new();
         for name in reach.reads {
             listed.insert(name);
-            let description =
-                php_definition(name).map_or_else(|| checked("read", path), |tool| tool.description);
+            let description = php_definition(name).map_or_else(|| checked("read", path), |tool| tool.description);
             let effect = gate.decide(name, ActionClass::Read);
-            tools.push(ToolSetting::new(
-                name,
-                description,
-                ActionClass::Read,
-                effect,
-            ));
+            tools.push(ToolSetting::new(name, description, ActionClass::Read, effect));
         }
         for write in &reach.writes {
             for name in [write.gate, write.tool] {
@@ -182,12 +176,7 @@ mod tests {
             .reaches()
             .flat_map(|(_, reach)| {
                 let writes = reach.writes.iter().map(|write| write.tool);
-                reach
-                    .reads
-                    .iter()
-                    .copied()
-                    .chain(writes)
-                    .collect::<Vec<_>>()
+                reach.reads.iter().copied().chain(writes).collect::<Vec<_>>()
             })
             .collect();
         for name in super::super::php_tools::NAMES {

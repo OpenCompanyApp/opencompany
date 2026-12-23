@@ -15,10 +15,7 @@ pub struct AgentIdentity {
 }
 
 /// Resolve the scoped agent configuration for a maintenance turn.
-pub(crate) async fn agent_brain(
-    scope: &WorkspaceScope,
-    agent: &str,
-) -> laravel::Result<Option<String>> {
+pub(crate) async fn agent_brain(scope: &WorkspaceScope, agent: &str) -> laravel::Result<Option<String>> {
     let profile = find_agent(scope, agent)
         .await?
         .ok_or_else(|| laravel::Error::msg("Agent is unavailable."))?;
@@ -27,10 +24,7 @@ pub(crate) async fn agent_brain(
 
 /// Load stable prompt documents from the same slots as the agent settings API.
 /// Agent memory uses its own governed retrieval path.
-pub async fn agent_identity(
-    scope: &WorkspaceScope,
-    run: &AgentRun,
-) -> laravel::Result<AgentIdentity> {
+pub async fn agent_identity(scope: &WorkspaceScope, run: &AgentRun) -> laravel::Result<AgentIdentity> {
     let agent_id = run
         .agent_id
         .as_deref()

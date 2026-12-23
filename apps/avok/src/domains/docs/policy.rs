@@ -5,10 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use laravel::{http::StatusCode, validation::InvalidInput};
 use opencompany_authz::{
     Effect, Request,
-    facts::{
-        Actor as PolicyActor, Document as DocumentFacts, DocumentNode, Resource, ResourceKind,
-        ShareRole,
-    },
+    facts::{Actor as PolicyActor, Document as DocumentFacts, DocumentNode, Resource, ResourceKind, ShareRole},
 };
 
 use super::Documents;
@@ -43,16 +40,10 @@ impl Tree {
             } else {
                 ShareRole::Viewer
             };
-            shares
-                .entry(share.document_id)
-                .or_default()
-                .insert(share.user_id, role);
+            shares.entry(share.document_id).or_default().insert(share.user_id, role);
         }
         Ok(Self {
-            documents: documents
-                .into_iter()
-                .map(|doc| (doc.id.clone(), doc))
-                .collect(),
+            documents: documents.into_iter().map(|doc| (doc.id.clone(), doc)).collect(),
             shares,
             agents: agents::folder_managers(scope).await?,
         })
@@ -79,11 +70,7 @@ impl Tree {
     }
 
     /// Capture the live names in a directory before a path-based mutation.
-    pub(super) fn names(
-        &self,
-        caller: &Documents,
-        parent: Option<&str>,
-    ) -> Vec<(String, String, bool)> {
+    pub(super) fn names(&self, caller: &Documents, parent: Option<&str>) -> Vec<(String, String, bool)> {
         self.documents
             .values()
             .filter(|doc| {
@@ -103,9 +90,7 @@ impl Tree {
             .documents
             .values()
             .filter(|doc| {
-                doc.is_folder
-                    && doc.deleted_at.is_none()
-                    && caller.authorize(self, doc, "document.create").is_ok()
+                doc.is_folder && doc.deleted_at.is_none() && caller.authorize(self, doc, "document.create").is_ok()
             })
             .map(|doc| doc.id.as_str())
             .collect();
@@ -157,11 +142,7 @@ impl Tree {
         include: impl Fn(&DocumentHeader) -> bool,
     ) -> Vec<&DocumentHeader> {
         let mut children = BTreeMap::<_, Vec<_>>::new();
-        for row in self
-            .documents
-            .values()
-            .filter(|row| row.id != root.id && include(row))
-        {
+        for row in self.documents.values().filter(|row| row.id != root.id && include(row)) {
             if let Some(parent) = row.parent_id.as_deref() {
                 children.entry(parent).or_default().push(row);
             }
@@ -245,12 +226,7 @@ impl Tree {
 
 impl Documents {
     /// Preserve concealment before checking the action on the visible resource.
-    pub(super) fn authorize(
-        &self,
-        tree: &Tree,
-        doc: &DocumentHeader,
-        action: &str,
-    ) -> laravel::Result<()> {
+    pub(super) fn authorize(&self, tree: &Tree, doc: &DocumentHeader, action: &str) -> laravel::Result<()> {
         let resource = self.resource(&doc.id, ResourceKind::Document(tree.facts(doc)?));
         if self.decide("document.read", resource.clone()).effect != Effect::Allow {
             return Err(laravel::abort(404));
@@ -269,19 +245,13 @@ impl Documents {
         parent: Option<&str>,
     ) -> laravel::Result<()> {
         self.authorize_destination(tree, parent)?;
-        if matches!(
-            self.facts.actors.get(&self.actor),
-            Some(PolicyActor::Agent(_))
-        ) {
+        if matches!(self.facts.actors.get(&self.actor), Some(PolicyActor::Agent(_))) {
             for child in tree.descendants(doc, |row| row.deleted_at.is_none()) {
                 self.authorize(tree, child, "document.write")?;
             }
         }
         if let Some(parent) = parent
-            && tree
-                .ancestry(parent)?
-                .iter()
-                .any(|entry| entry.id == doc.id)
+            && tree.ancestry(parent)?.iter().any(|entry| entry.id == doc.id)
         {
             return Err(InvalidInput::new()
                 .with("parent_id", "A document cannot be moved inside itself.")
@@ -290,11 +260,7 @@ impl Documents {
         Ok(())
     }
 
-    pub(super) fn authorize_destination(
-        &self,
-        tree: &Tree,
-        parent: Option<&str>,
-    ) -> laravel::Result<()> {
+    pub(super) fn authorize_destination(&self, tree: &Tree, parent: Option<&str>) -> laravel::Result<()> {
         if let Some(id) = parent {
             let parent = tree.find(id, Some(false))?;
             return self.authorize(tree, parent, "document.create");

@@ -17,19 +17,12 @@ use super::tools::{Tool, ToolContext, ToolRegistry, ToolSource, ToolSpec};
 #[async_trait]
 pub trait ChatToolAccess: Send + Sync {
     async fn read_current_channel(&self, context: &ToolContext<'_>) -> laravel::Result<Value>;
-    async fn send_current_channel(
-        &self,
-        context: &ToolContext<'_>,
-        text: &str,
-    ) -> laravel::Result<Value>;
+    async fn send_current_channel(&self, context: &ToolContext<'_>, text: &str) -> laravel::Result<Value>;
 }
 
 /// Register built-in chat commands in the same catalog as dynamically loaded
 /// tools. The registry still validates inputs and executes each governance gate.
-pub fn register_chat_tools(
-    registry: &mut ToolRegistry,
-    access: Arc<dyn ChatToolAccess>,
-) -> laravel::Result<()> {
+pub fn register_chat_tools(registry: &mut ToolRegistry, access: Arc<dyn ChatToolAccess>) -> laravel::Result<()> {
     registry.register(Arc::new(ReadChannel(Arc::clone(&access))))?;
     registry.register(Arc::new(SendMessage(access)))
 }

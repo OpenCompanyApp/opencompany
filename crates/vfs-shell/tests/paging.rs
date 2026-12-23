@@ -7,10 +7,8 @@ use vfs_shell::{CursorBinding, CursorPayload, normalize_path};
 fn accepts_the_decoded_php_cursor_shape() {
     // Decryption happens in the application. This layer checks every binding
     // and rejects stale versions or changed paths even for decoded payloads.
-    let vectors: Value = serde_json::from_str(include_str!(
-        "../../../tests/conformance/vfs-shell/limits-paging.json"
-    ))
-    .expect("paging vectors");
+    let vectors: Value = serde_json::from_str(include_str!("../../../tests/conformance/vfs-shell/limits-paging.json"))
+        .expect("paging vectors");
     let mut matched = 0;
     for case in vectors["cases"].as_array().expect("paging cases") {
         let value = &case["next_cursor"];
@@ -45,9 +43,6 @@ fn accepts_the_decoded_php_cursor_shape() {
 fn normalizes_virtual_paths_independently_of_the_host() {
     assert_eq!(normalize_path("../files////sub", "/files"), "/files/sub");
     assert_eq!(normalize_path("/a/../../b", "/elsewhere"), "/b");
-    assert_eq!(
-        normalize_path(r"C:\an\operand", "/files"),
-        r"/files/C:\an\operand"
-    );
+    assert_eq!(normalize_path(r"C:\an\operand", "/files"), r"/files/C:\an\operand");
     assert_eq!(normalize_path("   ", "/files"), "/files");
 }

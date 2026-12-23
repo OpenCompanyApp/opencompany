@@ -31,9 +31,7 @@ async fn concealed<M: ScopedModel>(
 }
 
 #[laravel::test]
-async fn calendar_series_attendees_and_subscriptions_are_workspace_scoped(
-    _app: Application,
-) -> laravel::Result<()> {
+async fn calendar_series_attendees_and_subscriptions_are_workspace_scoped(_app: Application) -> laravel::Result<()> {
     let actor = "calendar-scope";
     let owner = WorkspaceScope::new(Uuid::new_v4());
     let foreign = WorkspaceScope::new(Uuid::new_v4());
@@ -47,10 +45,7 @@ async fn calendar_series_attendees_and_subscriptions_are_workspace_scoped(
             (),
             ScopedChanges::default()
                 .set(CalendarEvent::title, "Owner calendar")?
-                .set(
-                    CalendarEvent::start_at,
-                    Offset::UTC.to_datetime(Timestamp::now()),
-                )?,
+                .set(CalendarEvent::start_at, Offset::UTC.to_datetime(Timestamp::now()))?,
         )
         .await?;
     concealed(
@@ -69,12 +64,7 @@ async fn calendar_series_attendees_and_subscriptions_are_workspace_scoped(
             .await?
             .is_none()
     );
-    assert!(
-        owner
-            .create::<CalendarAttendee>(rsvp, event, draft()?)
-            .await?
-            .is_some()
-    );
+    assert!(owner.create::<CalendarAttendee>(rsvp, event, draft()?).await?.is_some());
     concealed(
         &owner,
         &foreign,
@@ -103,9 +93,7 @@ async fn calendar_series_attendees_and_subscriptions_are_workspace_scoped(
 }
 
 #[laravel::test]
-async fn file_rows_disks_and_versions_are_workspace_scoped(
-    _app: Application,
-) -> laravel::Result<()> {
+async fn file_rows_disks_and_versions_are_workspace_scoped(_app: Application) -> laravel::Result<()> {
     let actor = "files-scope";
     let owner = WorkspaceScope::new(Uuid::new_v4());
     let foreign = WorkspaceScope::new(Uuid::new_v4());

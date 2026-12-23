@@ -61,13 +61,7 @@ const CREDIT_MESSAGES: &[&str] = &[
     "insufficient_quota",
 ];
 const POLICY_TAGS: &[&str] = &["content_policy", "refusal"];
-const AUTH_TAGS: &[&str] = &[
-    "auth",
-    "permission",
-    "api_key",
-    "forbidden",
-    "unauthenticated",
-];
+const AUTH_TAGS: &[&str] = &["auth", "permission", "api_key", "forbidden", "unauthenticated"];
 const AUTH_MESSAGES: &[&str] = &["api key not valid", "api key expired", "invalid api key"];
 const RATE_TAGS: &[&str] = &["rate_limit", "resource_exhausted", "too_many_requests"];
 const TIMEOUT_TAGS: &[&str] = &["timeout"];
@@ -103,11 +97,7 @@ impl AiError {
     pub fn is_retryable(&self) -> bool {
         matches!(
             self,
-            Self::RateLimited { .. }
-                | Self::Overloaded { .. }
-                | Self::Network
-                | Self::Timeout
-                | Self::Interrupted
+            Self::RateLimited { .. } | Self::Overloaded { .. } | Self::Network | Self::Timeout | Self::Interrupted
         )
     }
 
@@ -138,15 +128,8 @@ impl AiError {
     /// when present, holds the kind. Invariant: billing and content-policy kinds are
     /// checked before the statuses they share (429 with rate limits, 403 with auth),
     /// and context overflow before the generic invalid-request bucket.
-    pub(crate) fn provider(
-        status: Option<StatusCode>,
-        headers: Option<&HeaderMap>,
-        payload: &Value,
-    ) -> Self {
-        let root = payload
-            .get("error")
-            .filter(|error| !error.is_null())
-            .unwrap_or(payload);
+    pub(crate) fn provider(status: Option<StatusCode>, headers: Option<&HeaderMap>, payload: &Value) -> Self {
+        let root = payload.get("error").filter(|error| !error.is_null()).unwrap_or(payload);
         let mut tag = String::new();
         for value in [
             &root["code"],
@@ -181,10 +164,7 @@ impl AiError {
             .or_else(|| root["retry_after"].as_u64().map(Duration::from_secs));
 
         let status_code = status.map(|code| code.as_u16());
-        if status_code == Some(402)
-            || contains_any(&tag, CREDIT_TAGS)
-            || contains_any(&message, CREDIT_MESSAGES)
-        {
+        if status_code == Some(402) || contains_any(&tag, CREDIT_TAGS) || contains_any(&message, CREDIT_MESSAGES) {
             Self::InsufficientCredits
         } else if contains_any(&tag, POLICY_TAGS) {
             Self::ContentFilter
@@ -197,9 +177,7 @@ impl AiError {
             Self::RateLimited { retry_after }
         } else if contains_any(&tag, TIMEOUT_TAGS) {
             Self::Timeout
-        } else if status.is_some_and(|code| code.is_server_error())
-            || contains_any(&tag, UNAVAILABLE_TAGS)
-        {
+        } else if status.is_some_and(|code| code.is_server_error()) || contains_any(&tag, UNAVAILABLE_TAGS) {
             Self::Overloaded { retry_after }
         } else if contains_any(&tag, CONTEXT_TAGS) || contains_any(&message, CONTEXT_MESSAGES) {
             Self::ContextLength

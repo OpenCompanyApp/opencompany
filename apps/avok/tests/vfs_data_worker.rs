@@ -63,13 +63,8 @@ fn avok_child_projects_documents_under_full_isolation() {
         assert!(!report.searchable_text().is_empty());
     }
     let image = include_bytes!("../../../tests/conformance/extract/documents/dot.png");
-    let report = extractor
-        .extract(image, DocumentKind::Image, &limits)
-        .unwrap();
-    assert!(matches!(
-        report.output,
-        opencompany_extract::Output::Image { .. }
-    ));
+    let report = extractor.extract(image, DocumentKind::Image, &limits).unwrap();
+    assert!(matches!(report.output, opencompany_extract::Output::Image { .. }));
     assert!(report.needs_ocr());
 
     let short = Limits {
@@ -83,12 +78,7 @@ fn avok_child_projects_documents_under_full_isolation() {
             .is_budget()
     );
     let scan = include_bytes!("../../../tests/conformance/extract/documents/scan.pdf");
-    assert!(
-        extractor
-            .extract(scan, DocumentKind::Pdf, &limits)
-            .unwrap()
-            .needs_ocr()
-    );
+    assert!(extractor.extract(scan, DocumentKind::Pdf, &limits).unwrap().needs_ocr());
 }
 
 #[test]
@@ -96,8 +86,7 @@ fn sandboxed_sql_uses_authorized_bytes_and_preserves_record_boundaries() {
     let limits = Limits::default();
     let sandbox = sandbox();
     let csv = b"label,n\na,1\nb,2\nc,3\n";
-    let mut args =
-        query_args("SELECT label, SUM(n) AS total FROM allowed GROUP BY label ORDER BY label");
+    let mut args = query_args("SELECT label, SUM(n) AS total FROM allowed GROUP BY label ORDER BY label");
     args["relations"] = json!([{"name":"allowed", "kind":"csv", "length": csv.len()}]);
     let result: Value = sandbox.run("vfs_sql", &args, csv, &limits).unwrap();
     assert_eq!(result["truncated"], true);
@@ -135,8 +124,7 @@ fn sandboxed_sql_uses_authorized_bytes_and_preserves_record_boundaries() {
 fn avok_sandbox_renders_each_output_format() {
     let sandbox = sandbox();
     let limits = Limits::default();
-    let chart =
-        r#"{"chart":{"type":"bar","series":[{"name":"Sales","data":[["Jan",1],["Feb",2]]}]}}"#;
+    let chart = r#"{"chart":{"type":"bar","series":[{"name":"Sales","data":[["Jan",1],["Feb",2]]}]}}"#;
     let chart_png = r#"{"chart":{"type":"bar","series":[{"name":"Sales","data":[["Jan",1],["Feb",2]]}]},"png":{"width":128,"height":128}}"#;
     let workbook = r#"{"sheets":[{"name":"Report","columns":[{"name":"Count","kind":"integer"}],"rows":[[5]]}]}"#;
     for (format, source, extension, marker) in [

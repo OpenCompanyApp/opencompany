@@ -227,8 +227,7 @@ impl Cron {
                 day,
                 self.part(MONTH)
             );
-            let dom =
-                Self::parse(&dom).map_err(|_| RunDateError::Propagated("Union day expression"))?;
+            let dom = Self::parse(&dom).map_err(|_| RunDateError::Propagated("Union day expression"))?;
             combined.extend(dom.multiple_run_dates(1, current)?);
         }
         if weekday != "?" {
@@ -239,8 +238,7 @@ impl Cron {
                 self.part(MONTH),
                 weekday
             );
-            let dow = Self::parse(&dow)
-                .map_err(|_| RunDateError::Propagated("Union weekday expression"))?;
+            let dow = Self::parse(&dow).map_err(|_| RunDateError::Propagated("Union weekday expression"))?;
             combined.extend(dow.multiple_run_dates(1, current)?);
         }
         // `$combined[$nth]` is null, which PHP rejects as the `DateTime` return type.
@@ -277,12 +275,5 @@ impl Cron {
 /// prints with four digits.
 fn wall_order_key(date: &Zdt) -> (i16, i8, i8, i8, i8, i8) {
     let dt = date.datetime();
-    (
-        dt.year(),
-        dt.month(),
-        dt.day(),
-        dt.hour(),
-        dt.minute(),
-        dt.second(),
-    )
+    (dt.year(), dt.month(), dt.day(), dt.hour(), dt.minute(), dt.second())
 }

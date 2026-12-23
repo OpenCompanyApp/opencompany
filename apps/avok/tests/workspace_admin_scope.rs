@@ -30,12 +30,8 @@ async fn administrative_storage_projects_rows_only_under_their_tenant(_app: Appl
     let b = Uuid::new_v4();
     let owner = WorkspaceScope::new(a);
     let foreign = WorkspaceScope::new(b);
-    identity::actor_in_workspace("owner", a, "admin")
-        .await
-        .unwrap();
-    identity::actor_in_workspace("other", b, "member")
-        .await
-        .unwrap();
+    identity::actor_in_workspace("owner", a, "admin").await.unwrap();
+    identity::actor_in_workspace("other", b, "member").await.unwrap();
     let member = laravel::db::query!("SELECT id FROM workspace_members WHERE workspace_id = {a}")
         .scalar::<Uuid>()
         .await
@@ -49,16 +45,18 @@ async fn administrative_storage_projects_rows_only_under_their_tenant(_app: Appl
     let run = Uuid::new_v4();
     let audit = "00000000000000000000000001";
 
+    laravel::db::query!("INSERT INTO users (id,name,type,workspace_id) VALUES ('agent','Agent','agent',{a})")
+        .statement()
+        .await
+        .unwrap();
     laravel::db::query!(
-        "INSERT INTO users (id,name,type,workspace_id) VALUES ('agent','Agent','agent',{a})"
+        "INSERT INTO workspace_invitations
+        (id,workspace_id,email,role,token,inviter_id,created_at,updated_at)
+        VALUES ({invitation},{a},'invite@example.test','member','fixture-token','owner',now(),now())"
     )
     .statement()
     .await
     .unwrap();
-    laravel::db::query!("INSERT INTO workspace_invitations
-        (id,workspace_id,email,role,token,inviter_id,created_at,updated_at)
-        VALUES ({invitation},{a},'invite@example.test','member','fixture-token','owner',now(),now())")
-        .statement().await.unwrap();
     laravel::db::query!(
         "INSERT INTO policy_grants (id,workspace_id,agent_id,tool_slug,scope,created_at)
         VALUES ({grant},{a},'agent','test_tool','always',now())"
@@ -77,12 +75,10 @@ async fn administrative_storage_projects_rows_only_under_their_tenant(_app: Appl
         reason_code,actor_type,policy_version,policy_hash,occurred_at,entry_hash)
         VALUES ({audit},{a},1,'decision','workspace.write','allow','membership','human','fixture','fixture',now(),'fixture')")
         .statement().await.unwrap();
-    laravel::db::query!(
-        "INSERT INTO channels (id, workspace_id, name) VALUES ('channel',{a},'Channel')"
-    )
-    .statement()
-    .await
-    .unwrap();
+    laravel::db::query!("INSERT INTO channels (id, workspace_id, name) VALUES ('channel',{a},'Channel')")
+        .statement()
+        .await
+        .unwrap();
     laravel::db::query!(
         "INSERT INTO conversation_summaries (id,workspace_id,channel_id,agent_id,summary)
         VALUES ({summary},{a},'channel','agent','Summary')"
@@ -125,14 +121,16 @@ async fn administrative_storage_projects_rows_only_under_their_tenant(_app: Appl
     .statement()
     .await
     .unwrap();
+    laravel::db::query!("INSERT INTO tasks (id,workspace_id,title,requester_id) VALUES ({task},{a},'Task','owner')")
+        .statement()
+        .await
+        .unwrap();
     laravel::db::query!(
-        "INSERT INTO tasks (id,workspace_id,title,requester_id) VALUES ({task},{a},'Task','owner')"
+        "INSERT INTO agent_runs (id,workspace_id,task_id,kind) VALUES ({run},{a},{task},'assigned_task')"
     )
     .statement()
     .await
     .unwrap();
-    laravel::db::query!("INSERT INTO agent_runs (id,workspace_id,task_id,kind) VALUES ({run},{a},{task},'assigned_task')")
-        .statement().await.unwrap();
 
     isolated::<Profile>(&owner, &foreign, a).await;
     isolated::<Member>(&owner, &foreign, member).await;

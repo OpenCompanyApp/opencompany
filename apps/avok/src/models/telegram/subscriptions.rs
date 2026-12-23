@@ -31,15 +31,10 @@ impl WorkspaceOwned for Subscription {
 }
 
 /// Enumerate enabled digest subscriptions in the caller's workspace only.
-pub(crate) async fn digest_subscriptions(
-    scope: &WorkspaceScope,
-) -> laravel::Result<Vec<Subscription>> {
+pub(crate) async fn digest_subscriptions(scope: &WorkspaceScope) -> laravel::Result<Vec<Subscription>> {
     scope
         .query::<Subscription>()
-        .filter(
-            Subscription::scope_type.eq("telegram_conversation")
-                & Subscription::event_type.eq("workspace_digest"),
-        )
+        .filter(Subscription::scope_type.eq("telegram_conversation") & Subscription::event_type.eq("workspace_digest"))
         .filter(Subscription::enabled.eq(true))
         .order_by(Subscription::id.asc())
         .get()

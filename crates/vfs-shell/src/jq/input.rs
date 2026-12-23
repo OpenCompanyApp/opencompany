@@ -14,11 +14,7 @@ use std::rc::Rc;
 /// Decode one file or stdin. PHP first tries a single document and then
 /// accumulates complete documents by line, so top-level values must have a
 /// newline between them. The decoder only walks the input once.
-pub(super) fn decode(
-    text: &[u8],
-    meter: &mut Meter<'_>,
-    bigint_as_string: bool,
-) -> Result<Vec<Value>> {
+pub(super) fn decode(text: &[u8], meter: &mut Meter<'_>, bigint_as_string: bool) -> Result<Vec<Value>> {
     let mut decoder = Decoder {
         text,
         i: 0,
@@ -168,8 +164,7 @@ impl Decoder<'_, '_, '_> {
             self.i += 1;
             if c == b'"' {
                 self.meter.allocate(self.i - start + 16)?;
-                let text: String = serde_json::from_slice(&self.text[start..self.i])
-                    .map_err(|_| invalid_json())?;
+                let text: String = serde_json::from_slice(&self.text[start..self.i]).map_err(|_| invalid_json())?;
                 return Ok(Rc::from(text));
             }
             if c == b'\\' && self.current().is_some() {
@@ -218,10 +213,6 @@ impl Decoder<'_, '_, '_> {
         while self.current().is_some_and(|b| b.is_ascii_digit()) {
             self.i += 1;
         }
-        if start == self.i {
-            Err(invalid_json())
-        } else {
-            Ok(())
-        }
+        if start == self.i { Err(invalid_json()) } else { Ok(()) }
     }
 }

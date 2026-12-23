@@ -52,9 +52,7 @@ fn user(parts: &[InputPart]) -> Result<Value, AiError> {
                 ..
             } => images.push(data),
             _ => {
-                return Err(AiError::InvalidRequest(
-                    "Ollama accepts images as inline base64",
-                ));
+                return Err(AiError::InvalidRequest("Ollama accepts images as inline base64"));
             }
         }
     }
@@ -111,9 +109,10 @@ impl Decoder {
             // empty argument maps. Unnamed fragments still extend the pending call.
             while !indexed
                 && !string(&function["name"]).is_empty()
-                && self.calls.get(&index).is_some_and(|pending| {
-                    !pending.name.is_empty() && (id.is_empty() || pending.id != id)
-                })
+                && self
+                    .calls
+                    .get(&index)
+                    .is_some_and(|pending| !pending.name.is_empty() && (id.is_empty() || pending.id != id))
             {
                 index = index
                     .checked_add(1)

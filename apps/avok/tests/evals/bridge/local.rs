@@ -10,8 +10,7 @@ use std::{
 
 use serde_json::json;
 use vfs_shell::{
-    Content, Entry, FileKind, Filesystem, Mutation, MutationResult, ShellError, WriteAuthorization,
-    normalize_path,
+    Content, Entry, FileKind, Filesystem, Mutation, MutationResult, ShellError, WriteAuthorization, normalize_path,
 };
 
 pub(super) const HOME: &str = "/home/agent";
@@ -137,17 +136,12 @@ pub(super) fn path(raw: &str, cwd: &str) -> String {
 }
 
 fn parent(path: &str) -> &str {
-    path.rsplit_once('/').map_or(
-        "/",
-        |(parent, _)| if parent.is_empty() { "/" } else { parent },
-    )
+    path.rsplit_once('/')
+        .map_or("/", |(parent, _)| if parent.is_empty() { "/" } else { parent })
 }
 
 fn within(path: &str, dir: &str) -> bool {
-    path == dir
-        || path
-            .strip_prefix(dir)
-            .is_some_and(|tail| tail.starts_with('/'))
+    path == dir || path.strip_prefix(dir).is_some_and(|tail| tail.starts_with('/'))
 }
 
 fn covered(path: &str, roots: &[String]) -> bool {
@@ -158,18 +152,11 @@ fn covered(path: &str, roots: &[String]) -> bool {
 }
 
 fn missing(path: &str) -> ShellError {
-    ShellError::new(
-        "not_found",
-        format!("{path}: No such file or directory"),
-        json!({}),
-    )
+    ShellError::new("not_found", format!("{path}: No such file or directory"), json!({}))
 }
 
 fn writable(path: &str) -> Result<()> {
-    if path == "/dev/null"
-        || (within(path, HOME) && path != HOME)
-        || (within(path, "/tmp") && path != "/tmp")
-    {
+    if path == "/dev/null" || (within(path, HOME) && path != HOME) || (within(path, "/tmp") && path != "/tmp") {
         return Ok(());
     }
     let message = if within(path, MOUNT) {
@@ -228,9 +215,7 @@ impl Filesystem for LocalFs {
         let mut disk = self.0.borrow_mut();
         let file = disk.current(&target).ok_or_else(|| missing(&target))?;
         if file.bytes.len() > limit {
-            return Err(ShellError::invalid(
-                "Local file exceeds the shell read limit.",
-            ));
+            return Err(ShellError::invalid("Local file exceeds the shell read limit."));
         }
         if within(&target, MOUNT)
             && let Some(origin) = file.origin
@@ -298,14 +283,9 @@ impl Filesystem for LocalFs {
                 self.overwrite(target, b"", None)?;
                 (path(target, "/"), "updated")
             }
-            Mutation::Copy {
-                source,
-                destination,
-            } => (self.transfer(source, destination, false)?, "copied"),
+            Mutation::Copy { source, destination } => (self.transfer(source, destination, false)?, "copied"),
             Mutation::Move {
-                source,
-                destination,
-                ..
+                source, destination, ..
             } => (self.transfer(source, destination, true)?, "moved"),
             Mutation::Remove {
                 path: target,

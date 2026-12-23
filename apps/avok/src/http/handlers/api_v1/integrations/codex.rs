@@ -37,11 +37,7 @@ pub(crate) async fn show(
     let expires = row.as_ref().map(|row| row.expires_at);
     let provider = provider(&ai)?;
     let saved = providers::selected(workspace.scope(), &provider.id, None).await?;
-    let resource = providers::resource(
-        &providers::definition(provider),
-        saved.as_ref(),
-        Default::default(),
-    )?;
+    let resource = providers::resource(&providers::definition(provider), saved.as_ref(), Default::default())?;
     Ok(Json(json!({
         "authenticated": row.is_some(), "email": row.as_ref().and_then(|row| row.email.as_ref()),
         "account_id": row.as_ref().and_then(|row| row.account_id.as_ref()),
@@ -81,9 +77,7 @@ pub(crate) async fn poll(
 ) -> laravel::Result<Json<Value>> {
     codex.authorize(&workspace, &principal).await?;
     let id = Uuid::parse_str(&target.attempt).map_err(|_| laravel::abort(404))?;
-    Ok(Json(
-        codex.poll(workspace.scope(), principal.id(), id).await?,
-    ))
+    Ok(Json(codex.poll(workspace.scope(), principal.id(), id).await?))
 }
 
 /// Clear the shared token under its installation lock.

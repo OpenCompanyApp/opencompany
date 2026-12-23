@@ -24,9 +24,7 @@ use crate::diag::{Diagnostic, Location, Severity, TracePoint};
 use crate::fonts::{self, Fonts};
 use crate::limits::{LimitError, Limits};
 
-use super::{
-    DATA_PATH, FileContent, FileReason, InputError, InputFile, MAIN_PATH, MAX_INPUT_FILES,
-};
+use super::{DATA_PATH, FileContent, FileReason, InputError, InputFile, MAIN_PATH, MAX_INPUT_FILES};
 
 /// What a document is told when it imports a package.
 const PACKAGE_DENIED: &str = "packages are not available because this renderer has no network access; pass the package's files as inputs and import them by path";
@@ -83,9 +81,7 @@ impl Files {
         let mut entries = BTreeMap::new();
         entries.insert(MAIN_PATH.to_owned(), FileData::text(source));
         for (index, file) in files.iter().enumerate() {
-            let path = VirtualPath::new(&file.path)
-                .ok()
-                .filter(|path| !path.is_root());
+            let path = VirtualPath::new(&file.path).ok().filter(|path| !path.is_root());
             let Some(path) = path else {
                 return Err(InputError::file(index, file, FileReason::InvalidPath));
             };
@@ -104,10 +100,7 @@ impl Files {
                     None => return Err(InputError::file(index, file, FileReason::InvalidBase64)),
                 },
             };
-            if entries
-                .insert(path.get_with_slash().to_owned(), data)
-                .is_some()
-            {
+            if entries.insert(path.get_with_slash().to_owned(), data).is_some() {
                 return Err(InputError::file(index, file, FileReason::Duplicate));
             }
         }
@@ -116,8 +109,7 @@ impl Files {
 
     /// Put the rendered JSON data at its reserved path.
     pub(super) fn insert_data(&mut self, json: Vec<u8>) {
-        self.entries
-            .insert(DATA_PATH.to_owned(), FileData::bytes(json));
+        self.entries.insert(DATA_PATH.to_owned(), FileData::bytes(json));
     }
 
     /// Total size of every file, including the main source.
@@ -147,8 +139,7 @@ impl Files {
 /// Parse one of the renderer's own constant paths. They are valid by
 /// construction, so failure is reported as an internal fault, not as input.
 fn virtual_path(path: &str) -> Result<VirtualPath, InputError> {
-    VirtualPath::new(path)
-        .map_err(|err| InputError::internal(format!("{path:?} is not a valid virtual path: {err}")))
+    VirtualPath::new(path).map_err(|err| InputError::internal(format!("{path:?} is not a valid virtual path: {err}")))
 }
 
 /// Typst's view of one render request.
@@ -165,12 +156,7 @@ pub(super) struct SandboxWorld {
 impl SandboxWorld {
     /// Build the world from prepared files, bundled fonts, `sys.inputs` and
     /// the request's date.
-    pub(super) fn new(
-        files: Files,
-        fonts: Fonts,
-        inputs: Dict,
-        today: Option<Date>,
-    ) -> Result<Self, InputError> {
+    pub(super) fn new(files: Files, fonts: Fonts, inputs: Dict, today: Option<Date>) -> Result<Self, InputError> {
         let main = RootedPath::new(VirtualRoot::Project, virtual_path(MAIN_PATH)?).intern();
 
         // The default text font is ours, not the Typst CLI's, so a template
@@ -262,10 +248,7 @@ impl SandboxWorld {
 fn renderer_hints(message: &str) -> Vec<String> {
     let mut hints = Vec::new();
     if message == "unable to get the current date" {
-        hints.push(
-            "this renderer has no clock; pass `today` in the request to use `datetime.today()`"
-                .to_owned(),
-        );
+        hints.push("this renderer has no clock; pass `today` in the request to use `datetime.today()`".to_owned());
     }
     if message.starts_with("file not found") {
         hints.push(
@@ -298,11 +281,7 @@ impl World for SandboxWorld {
         if let Some(source) = sources.get(&id) {
             return Ok(source.clone());
         }
-        let text = self
-            .lookup(id)?
-            .text
-            .clone()
-            .ok_or(FileError::InvalidUtf8)?;
+        let text = self.lookup(id)?.text.clone().ok_or(FileError::InvalidUtf8)?;
         let source = Source::new(id, text);
         sources.insert(id, source.clone());
         Ok(source)

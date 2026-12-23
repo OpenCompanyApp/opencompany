@@ -89,41 +89,17 @@ pub struct Create {
 #[derive(Default, Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Edit {
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
     pub content: Option<Option<String>>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
     pub content_format: Option<Format>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
     pub parent_id: Option<Option<String>>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
     pub color: Option<Option<String>>,
-    #[serde(
-        default,
-        deserialize_with = "present",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, deserialize_with = "present", skip_serializing_if = "Option::is_none")]
     pub icon: Option<Option<String>>,
     #[serde(default)]
     pub save_version: bool,
@@ -131,9 +107,7 @@ pub struct Edit {
 }
 
 /// Preserve an explicit JSON null on a PATCH field whose inner type permits it.
-pub(crate) fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
-    d: D,
-) -> Result<Option<T>, D::Error> {
+pub(crate) fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
     T::deserialize(d).map(Some)
 }
 
@@ -141,10 +115,7 @@ pub(crate) fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
 /// under the same lock as the comparison. No changes were made on conflict.
 pub enum Save {
     Saved(Document),
-    Conflict {
-        current: Document,
-        missing_base: bool,
-    },
+    Conflict { current: Document, missing_base: bool },
 }
 
 /// The canonical API and VFS version token. Legacy rows retain the PHP token
@@ -184,11 +155,7 @@ impl Documents {
 
     /// Resolve a trusted runtime agent and its optional represented human.
     /// Callers receive errors for an absent agent or a denied resource action.
-    pub async fn for_agent(
-        scope: &WorkspaceScope,
-        agent: &str,
-        on_behalf_of: Option<&str>,
-    ) -> laravel::Result<Self> {
+    pub async fn for_agent(scope: &WorkspaceScope, agent: &str, on_behalf_of: Option<&str>) -> laravel::Result<Self> {
         let mut facts = runtime_facts(scope, agent, on_behalf_of).await?;
         facts.context = docs::folder_grants(scope, agent).await?;
         Ok(Self {
@@ -207,11 +174,7 @@ impl Documents {
     }
 
     /// List matching tree entries after the document policy has filtered them.
-    pub async fn list(
-        &self,
-        parent: Option<&str>,
-        trashed: bool,
-    ) -> laravel::Result<Vec<DocumentHeader>> {
+    pub async fn list(&self, parent: Option<&str>, trashed: bool) -> laravel::Result<Vec<DocumentHeader>> {
         let tree = Tree::scoped(&self.scope).await?;
         if let Some(id) = parent {
             let folder = tree.find(id, None)?;
@@ -221,8 +184,7 @@ impl Documents {
             self.authorize(&tree, folder, "document.read")?;
         }
         Ok(tree.into_visible(self, |doc| {
-            doc.deleted_at.is_some() == trashed
-                && parent.is_none_or(|parent| doc.parent_id.as_deref() == Some(parent))
+            doc.deleted_at.is_some() == trashed && parent.is_none_or(|parent| doc.parent_id.as_deref() == Some(parent))
         }))
     }
 
@@ -285,10 +247,7 @@ impl Documents {
                     if parent == root {
                         return true;
                     }
-                    let Some(folder) = parent
-                        .and_then(|id| by_id.get(id))
-                        .filter(|doc| doc.is_folder)
-                    else {
+                    let Some(folder) = parent.and_then(|id| by_id.get(id)).filter(|doc| doc.is_folder) else {
                         return false;
                     };
                     parent = folder.parent_id.as_deref();
@@ -297,19 +256,13 @@ impl Documents {
             })
             .map(|doc| doc.id.as_str())
             .collect();
-        let matching =
-            memory::literal_documents(&self.scope, &allowed, needle, ignore_case, max_files)
-                .await?;
+        let matching = memory::literal_documents(&self.scope, &allowed, needle, ignore_case, max_files).await?;
         Ok(VfsSearchView { headers, matching })
     }
 
     /// Reserve the first ten positions for readable literal matches and
     /// supplement them with distinct index hits, as the v1 contract requires.
-    async fn merge_search_hits(
-        &self,
-        query: &str,
-        semantic_ids: &[String],
-    ) -> laravel::Result<Vec<DocumentHeader>> {
+    async fn merge_search_hits(&self, query: &str, semantic_ids: &[String]) -> laravel::Result<Vec<DocumentHeader>> {
         docs::inspect(&self.scope, async || {
             let mut tree = Tree::scoped(&self.scope).await?;
             let mut results = Vec::new();
@@ -359,17 +312,11 @@ impl Documents {
 
     /// Create at the root or inside a writable folder, with validated share targets.
     pub async fn create(&self, input: Create) -> laravel::Result<Document> {
-        self.create_at(Uuid::new_v4().to_string(), input, new_token())
-            .await
+        self.create_at(Uuid::new_v4().to_string(), input, new_token()).await
     }
 
     /// Keep a server-assigned draft ID stable when publishing a VFS change set.
-    async fn create_at(
-        &self,
-        id: String,
-        mut input: Create,
-        revision: String,
-    ) -> laravel::Result<Document> {
+    async fn create_at(&self, id: String, mut input: Create, revision: String) -> laravel::Result<Document> {
         use std::collections::{BTreeMap, BTreeSet};
 
         check_length("title", &input.title, 1, 255)?;
@@ -378,21 +325,11 @@ impl Documents {
         optional_length("icon", input.icon.as_deref(), 0, 255)?;
         let mut shares = BTreeMap::new();
         for (field, ids, role) in [
-            (
-                "viewer_ids",
-                std::mem::take(&mut input.viewer_ids),
-                "viewer",
-            ),
-            (
-                "editor_ids",
-                std::mem::take(&mut input.editor_ids),
-                "editor",
-            ),
+            ("viewer_ids", std::mem::take(&mut input.viewer_ids), "viewer"),
+            ("editor_ids", std::mem::take(&mut input.editor_ids), "editor"),
         ] {
             if ids.len() > 100 || ids.iter().collect::<BTreeSet<_>>().len() != ids.len() {
-                return Err(InvalidInput::new()
-                    .with(field, "Supply up to 100 distinct IDs.")
-                    .into());
+                return Err(InvalidInput::new().with(field, "Supply up to 100 distinct IDs.").into());
             }
             for id in ids {
                 check_length(field, &id, 1, 255)?;
@@ -407,13 +344,11 @@ impl Documents {
             if workspaces::participants(&self.scope, &ids).await?.len() != ids.len() {
                 return Err(laravel::abort(404));
             }
-            let document =
-                docs::insert_document(&self.scope, id, input, &self.actor, revision).await?;
+            let document = docs::insert_document(&self.scope, id, input, &self.actor, revision).await?;
             for (id, role) in shares {
                 docs::share(&self.scope, &document.id, &id, role).await?;
             }
-            self.event("document.created", &document.id, &document.id)
-                .await?;
+            self.event("document.created", &document.id, &document.id).await?;
             memory::queue_document(&self.scope, &document).await?;
             Ok(document)
         })
@@ -427,38 +362,12 @@ impl Documents {
     }
 
     /// Use the staged revision when publishing a VFS edit.
-    async fn edit_at(
-        &self,
-        id: &str,
-        input: Edit,
-        base: Option<&str>,
-        token: String,
-    ) -> laravel::Result<Save> {
+    async fn edit_at(&self, id: &str, input: Edit, base: Option<&str>, token: String) -> laravel::Result<Save> {
         optional_length("title", input.title.as_deref(), 1, 255)?;
-        optional_length(
-            "parent_id",
-            input.parent_id.as_ref().and_then(Option::as_deref),
-            1,
-            255,
-        )?;
-        optional_length(
-            "color",
-            input.color.as_ref().and_then(Option::as_deref),
-            0,
-            255,
-        )?;
-        optional_length(
-            "icon",
-            input.icon.as_ref().and_then(Option::as_deref),
-            0,
-            255,
-        )?;
-        optional_length(
-            "change_description",
-            input.change_description.as_deref(),
-            0,
-            2000,
-        )?;
+        optional_length("parent_id", input.parent_id.as_ref().and_then(Option::as_deref), 1, 255)?;
+        optional_length("color", input.color.as_ref().and_then(Option::as_deref), 0, 255)?;
+        optional_length("icon", input.icon.as_ref().and_then(Option::as_deref), 0, 255)?;
+        optional_length("change_description", input.change_description.as_deref(), 0, 2000)?;
         docs::mutate(&self.scope, async || {
             let tree = Tree::scoped(&self.scope).await?;
             let doc = tree.find(id, Some(false))?;
@@ -470,9 +379,7 @@ impl Documents {
             }
 
             let doc = docs::document(&self.scope, id).await?;
-            let index_changed = input.content.is_some()
-                || input.content_format.is_some()
-                || input.parent_id.is_some();
+            let index_changed = input.content.is_some() || input.content_format.is_some() || input.parent_id.is_some();
             let content_write = input.content.is_some() || input.content_format.is_some();
             if (content_write || base.is_some()) && base != Some(version_token(&doc).as_str()) {
                 return Ok(Save::Conflict {
@@ -579,28 +486,21 @@ impl Documents {
         docs::mutate(&self.scope, async || {
             let tree = Tree::scoped(&self.scope).await?;
             let root = tree.find(id, Some(restoring))?;
-            let action = if restoring {
-                "document.write"
-            } else {
-                "document.delete"
-            };
+            let action = if restoring { "document.write" } else { "document.delete" };
             self.authorize(&tree, root, action)?;
             if restoring {
                 self.authorize_destination(&tree, root.parent_id.as_deref())?;
             }
             let descendants = tree.descendants(root, |row| {
                 row.deleted_at.is_some() == restoring
-                    && (!restoring
-                        || root.trash_batch_id.is_some()
-                            && root.trash_batch_id == row.trash_batch_id)
+                    && (!restoring || root.trash_batch_id.is_some() && root.trash_batch_id == row.trash_batch_id)
             });
             for child in &descendants {
                 self.authorize(&tree, child, action)?;
             }
             let now = Timestamp::now();
-            let batch = (!restoring).then(|| {
-                staged.map_or_else(|| Uuid::new_v4().to_string(), |(_, batch)| batch.to_owned())
-            });
+            let batch =
+                (!restoring).then(|| staged.map_or_else(|| Uuid::new_v4().to_string(), |(_, batch)| batch.to_owned()));
             let mut root_row = None;
             for row in std::iter::once(root).chain(descendants) {
                 let updated = docs::set_trash(
@@ -647,12 +547,7 @@ impl Documents {
     }
 
     /// Snapshot the replaced state and restore only the selected content and format.
-    pub async fn restore_version(
-        &self,
-        id: &str,
-        version: &str,
-        base: Option<&str>,
-    ) -> laravel::Result<Save> {
+    pub async fn restore_version(&self, id: &str, version: &str, base: Option<&str>) -> laravel::Result<Save> {
         docs::mutate(&self.scope, async || {
             let tree = Tree::scoped(&self.scope).await?;
             let doc = tree.find(id, Some(false))?;
@@ -665,10 +560,7 @@ impl Documents {
                     missing_base: base.is_none(),
                 });
             }
-            let description = format!(
-                "Auto-saved before restoring version {}",
-                snapshot.version_number
-            );
+            let description = format!("Auto-saved before restoring version {}", snapshot.version_number);
             docs::snapshot(&self.scope, &doc, &self.actor, Some(&description), None).await?;
             let updated = docs::replace_content(&self.scope, id, snapshot, new_token()).await?;
             self.event("document.version_restored", id, version).await?;
@@ -681,10 +573,7 @@ impl Documents {
     /// Append without exposing existence or titles of shared documents to the
     /// workspace-wide stream. Document topics need a document-aware audience.
     async fn event(&self, kind: &str, document: &str, record: &str) -> laravel::Result<()> {
-        let actor_kind = if matches!(
-            self.facts.actors.get(&self.actor),
-            Some(PolicyActor::Agent(_))
-        ) {
+        let actor_kind = if matches!(self.facts.actors.get(&self.actor), Some(PolicyActor::Agent(_))) {
             ActorType::Agent
         } else {
             ActorType::Human
@@ -698,27 +587,18 @@ impl Documents {
             },
             EventAudience::Internal,
         );
-        event.payload = Some(
-            json!({"document_id": document, "record_id": record, "on_behalf_of": self.on_behalf_of}),
-        );
+        event.payload = Some(json!({"document_id": document, "record_id": record, "on_behalf_of": self.on_behalf_of}));
         if let Some((run, causality)) = self.run {
             event.run_id = Some(run);
             event.causality = causality;
         }
-        EventLog::default()
-            .append_current(&self.scope, event)
-            .await?;
+        EventLog::default().append_current(&self.scope, event).await?;
         Ok(())
     }
 }
 
 /// Validate schema string lengths without silently truncating Unicode input.
-pub(crate) fn check_length(
-    field: &str,
-    value: &str,
-    min: usize,
-    max: usize,
-) -> laravel::Result<()> {
+pub(crate) fn check_length(field: &str, value: &str, min: usize, max: usize) -> laravel::Result<()> {
     if !(min..=max).contains(&value.chars().count()) || (min > 0 && value.trim().is_empty()) {
         return Err(InvalidInput::new()
             .with(field, format!("Supply between {min} and {max} characters."))
@@ -727,11 +607,6 @@ pub(crate) fn check_length(
     Ok(())
 }
 
-pub(crate) fn optional_length(
-    field: &str,
-    value: Option<&str>,
-    min: usize,
-    max: usize,
-) -> laravel::Result<()> {
+pub(crate) fn optional_length(field: &str, value: Option<&str>, min: usize, max: usize) -> laravel::Result<()> {
     value.map_or(Ok(()), |value| check_length(field, value, min, max))
 }

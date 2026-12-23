@@ -27,11 +27,7 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
 }
 
 /// Join file streams with a newline only where the previous content needs one.
-pub(super) fn input(
-    cx: &mut CommandContext<'_, '_>,
-    args: &Options<'_>,
-    offset: usize,
-) -> Result<Vec<u8>> {
+pub(super) fn input(cx: &mut CommandContext<'_, '_>, args: &Options<'_>, offset: usize) -> Result<Vec<u8>> {
     let paths = cx.run.paths(args, offset)?;
     if paths.is_empty() {
         return Ok(cx.stdin.to_vec());
@@ -47,8 +43,7 @@ pub(super) fn input(
         if !content.is_empty() && !content.ends_with(b"\n") {
             content.push(b'\n');
         }
-        cx.run
-            .check_pipe(content.len().saturating_add(source.len()))?;
+        cx.run.check_pipe(content.len().saturating_add(source.len()))?;
         content.extend_from_slice(&source);
     }
     Ok(content)
@@ -130,11 +125,7 @@ impl Key {
             start: number(1).unwrap_or(1).max(1),
             offset: number(2).unwrap_or(1).saturating_sub(1),
             end: number(4),
-            modifiers: if letters.is_empty() {
-                global.to_vec()
-            } else {
-                letters
-            },
+            modifiers: if letters.is_empty() { global.to_vec() } else { letters },
         })
     }
 
@@ -186,11 +177,7 @@ impl Key {
         };
         let start = start.saturating_add(self.offset).min(end);
         let value = &line[start..end];
-        if separator.is_none() {
-            trim(value)
-        } else {
-            value
-        }
+        if separator.is_none() { trim(value) } else { value }
     }
 }
 
@@ -201,9 +188,7 @@ fn sort(args: &Options<'_>, content: &[u8]) -> Result<Vec<u8>> {
         Some("\\t") => Some(b'\t'),
         Some(word) if word.len() == 1 => Some(word.as_bytes()[0]),
         Some(_) => {
-            return Err(ShellError::invalid(
-                "sort -t requires a single-character separator.",
-            ));
+            return Err(ShellError::invalid("sort -t requires a single-character separator."));
         }
         None => None,
     };
@@ -212,9 +197,8 @@ fn sort(args: &Options<'_>, content: &[u8]) -> Result<Vec<u8>> {
         .copied()
         .filter(|letter| args.has(&format!("-{}", char::from(*letter))))
         .collect();
-    let key_grammar =
-        Regex::new(r"^(\d+)(?:\.(\d+))?([bdfhMnrV]*)(?:,(\d+)(?:\.(\d+))?([bdfhMnrV]*))?$")
-            .map_err(|_| ShellError::invalid("Invalid sort key grammar."))?;
+    let key_grammar = Regex::new(r"^(\d+)(?:\.(\d+))?([bdfhMnrV]*)(?:,(\d+)(?:\.(\d+))?([bdfhMnrV]*))?$")
+        .map_err(|_| ShellError::invalid("Invalid sort key grammar."))?;
     let keys: Vec<_> = args
         .values
         .get("-k")
@@ -227,13 +211,7 @@ fn sort(args: &Options<'_>, content: &[u8]) -> Result<Vec<u8>> {
             return values(a, b, &global);
         }
         keys.iter()
-            .map(|key| {
-                values(
-                    key.extract(a, separator),
-                    key.extract(b, separator),
-                    &key.modifiers,
-                )
-            })
+            .map(|key| values(key.extract(a, separator), key.extract(b, separator), &key.modifiers))
             .find(|cmp| !cmp.is_eq())
             .unwrap_or(Ordering::Equal)
     };
@@ -284,8 +262,7 @@ fn values(a: &[u8], b: &[u8], modifiers: &[u8]) -> Ordering {
             let raw = trim(raw);
             let name = raw.get(..3).map(<[u8]>::to_ascii_uppercase);
             [
-                b"JAN", b"FEB", b"MAR", b"APR", b"MAY", b"JUN", b"JUL", b"AUG", b"SEP", b"OCT",
-                b"NOV", b"DEC",
+                b"JAN", b"FEB", b"MAR", b"APR", b"MAY", b"JUN", b"JUL", b"AUG", b"SEP", b"OCT", b"NOV", b"DEC",
             ]
             .iter()
             .position(|month| name.as_deref() == Some(month.as_slice()))
@@ -298,11 +275,7 @@ fn values(a: &[u8], b: &[u8], modifiers: &[u8]) -> Ordering {
     } else {
         a.cmp(b)
     };
-    if modifiers.contains(&b'r') {
-        cmp.reverse()
-    } else {
-        cmp
-    }
+    if modifiers.contains(&b'r') { cmp.reverse() } else { cmp }
 }
 
 fn number(raw: &[u8], human: bool) -> f64 {
@@ -349,9 +322,7 @@ fn version_order(a: &[u8], b: &[u8]) -> Ordering {
             (Some(a), Some(b)) if a[0].is_ascii_digit() && b[0].is_ascii_digit() => {
                 let digits = |part: &[u8]| {
                     part.iter().fold(0_i64, |value, &byte| {
-                        value
-                            .saturating_mul(10)
-                            .saturating_add(i64::from(byte - b'0'))
+                        value.saturating_mul(10).saturating_add(i64::from(byte - b'0'))
                     })
                 };
                 digits(a).cmp(&digits(b))

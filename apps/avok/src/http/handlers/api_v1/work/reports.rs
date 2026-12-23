@@ -28,8 +28,7 @@ pub(crate) async fn participants(
     let input = parse_query(input)?;
     let limit = input.limit()? as usize;
     let people = list_participants(workspace.scope()).await?;
-    let (page, meta) =
-        pagination::page_by_id(people, |person| &person.id, limit, input.cursor.as_deref())?;
+    let (page, meta) = pagination::page_by_id(people, |person| &person.id, limit, input.cursor.as_deref())?;
     Ok(Json(CursorPage {
         data: page.iter().map(actor).collect(),
         meta,
@@ -37,13 +36,8 @@ pub(crate) async fn participants(
 }
 
 /// Return the visible workspace work counters.
-pub(crate) async fn status(
-    workspace: AuthorizedWorkspace,
-    principal: Principal,
-) -> laravel::Result<Json<Value>> {
-    Ok(Json(
-        reports::status(&WorkAccess::new(&workspace, &principal)).await?,
-    ))
+pub(crate) async fn status(workspace: AuthorizedWorkspace, principal: Principal) -> laravel::Result<Json<Value>> {
+    Ok(Json(reports::status(&WorkAccess::new(&workspace, &principal)).await?))
 }
 
 #[derive(Deserialize)]

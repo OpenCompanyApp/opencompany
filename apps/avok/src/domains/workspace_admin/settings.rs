@@ -22,9 +22,9 @@ impl SettingsDefaults {
             catalog
                 .iter()
                 .filter(|(_, entry)| {
-                    entry["capabilities"].as_array().is_some_and(|items| {
-                        items.iter().any(|item| item.as_str() == Some(capability))
-                    })
+                    entry["capabilities"]
+                        .as_array()
+                        .is_some_and(|items| items.iter().any(|item| item.as_str() == Some(capability)))
                 })
                 .map(|(id, _)| id.clone())
                 .collect::<Vec<_>>()
@@ -66,9 +66,7 @@ impl SettingsDefaults {
 
     /// The allowlist is separate from all workspace roles.
     pub(crate) fn is_operator(&self, email: &str) -> bool {
-        self.operators
-            .iter()
-            .any(|entry| entry.eq_ignore_ascii_case(email))
+        self.operators.iter().any(|entry| entry.eq_ignore_ascii_case(email))
     }
 
     /// Merge known settings without allowing legacy values to leak arbitrary JSON.
@@ -93,11 +91,7 @@ impl SettingsDefaults {
     pub(crate) fn validate(&self, input: &Map<String, Value>) -> Result<()> {
         let mut errors = InvalidInput::new();
         for (category, fields) in input {
-            let Some(defaults) = self
-                .values
-                .get(category)
-                .filter(|_| category != "web_providers")
-            else {
+            let Some(defaults) = self.values.get(category).filter(|_| category != "web_providers") else {
                 errors.add(category, "Unknown settings category.");
                 continue;
             };
@@ -116,11 +110,7 @@ impl SettingsDefaults {
                 }
             }
         }
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(errors.into())
-        }
+        if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
     }
 }
 
@@ -139,19 +129,13 @@ fn valid(name: &str, value: &Value) -> bool {
     match name {
         "org_name" => value.is_null() || text(255),
         "org_email" => {
-            value.is_null()
-                || text(255)
-                    && value
-                        .as_str()
-                        .is_some_and(email_address::EmailAddress::is_valid)
+            value.is_null() || text(255) && value.as_str().is_some_and(email_address::EmailAddress::is_valid)
         }
         "org_timezone" => text(255) && value.as_str().is_some_and(|tz| TimeZone::get(tz).is_ok()),
         "budget_approval_threshold" => value.as_f64().is_some_and(|n| n >= 0.0),
-        "auto_spawn"
-        | "email_notifications"
-        | "slack_notifications"
-        | "daily_summary"
-        | "web_fetch_allow_external" => value.is_boolean(),
+        "auto_spawn" | "email_notifications" | "slack_notifications" | "daily_summary" | "web_fetch_allow_external" => {
+            value.is_boolean()
+        }
         "web_search_default_provider" | "web_fetch_default_provider" => {
             text(100) && value.as_str().is_some_and(|s| !s.is_empty())
         }
@@ -205,50 +189,33 @@ fn policy_level(value: &Value) -> Option<&str> {
 /// Check all policy rows including the distinct ID rule on the full replacement.
 fn validate_policies(value: &Value, errors: &mut InvalidInput) {
     let Some(rows) = value.as_array() else {
-        errors.add(
-            "policies.action_policies",
-            "Enter an array of action policies.",
-        );
+        errors.add("policies.action_policies", "Enter an array of action policies.");
         return;
     };
     let mut ids = BTreeSet::new();
     for (index, row) in rows.iter().enumerate() {
         let path = format!("policies.action_policies.{index}");
         if !row.as_object().is_some_and(|object| {
-            object.keys().all(|key| {
-                matches!(
-                    key.as_str(),
-                    "id" | "name" | "pattern" | "level" | "cost_threshold"
-                )
-            })
+            object
+                .keys()
+                .all(|key| matches!(key.as_str(), "id" | "name" | "pattern" | "level" | "cost_threshold"))
         }) {
             errors.add(&path, "Enter an action policy object.");
             continue;
         }
         for (field, maximum) in [("id", 128), ("name", 255), ("pattern", 255)] {
             if !row[field].as_str().is_some_and(|text| {
-                !text.trim().is_empty()
-                    && text.chars().count() <= maximum
-                    && (field != "id" || ids.insert(text))
+                !text.trim().is_empty() && text.chars().count() <= maximum && (field != "id" || ids.insert(text))
             }) {
-                errors.add(
-                    format!("{path}.{field}"),
-                    "The action policy field is invalid.",
-                );
+                errors.add(format!("{path}.{field}"), "The action policy field is invalid.");
             }
         }
         if policy_level(&row["level"]).is_none() {
-            errors.add(
-                format!("{path}.level"),
-                "Choose allow, require_approval or block.",
-            );
+            errors.add(format!("{path}.level"), "Choose allow, require_approval or block.");
         }
         let cost = &row["cost_threshold"];
         if !cost.is_null() && !cost.as_f64().is_some_and(|n| n >= 0.0) {
-            errors.add(
-                format!("{path}.cost_threshold"),
-                "Enter a nonnegative amount.",
-            );
+            errors.add(format!("{path}.cost_threshold"), "Enter a nonnegative amount.");
         }
     }
 }

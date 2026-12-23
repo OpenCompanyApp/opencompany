@@ -16,8 +16,8 @@ use crate::{
 use super::{
     Binding,
     mounts::{
-        Anchor, Changed, Mount, Reach, ReachWrite, Write, WriteMode, content, domain_error, entry,
-        not_found, not_readable, not_writable, slug, suffix,
+        Anchor, Changed, Mount, Reach, ReachWrite, Write, WriteMode, content, domain_error, entry, not_found,
+        not_readable, not_writable, slug, suffix,
     },
 };
 
@@ -42,12 +42,7 @@ impl Mount for DocsMount {
         }
     }
 
-    async fn stat(
-        &self,
-        actor: &Binding<'_>,
-        path: &str,
-        relative: &str,
-    ) -> Result<Entry, ShellError> {
+    async fn stat(&self, actor: &Binding<'_>, path: &str, relative: &str) -> Result<Entry, ShellError> {
         if matches!(relative, "" | "by-id") {
             let mut result = entry(path, FileKind::Directory);
             result.alias = relative == "by-id";
@@ -68,9 +63,7 @@ impl Mount for DocsMount {
         result
             .metadata
             .insert("content_format".into(), json!(doc.content_format));
-        result
-            .metadata
-            .insert("updated_at".into(), json!(doc.updated_at));
+        result.metadata.insert("updated_at".into(), json!(doc.updated_at));
         Ok(result)
     }
 
@@ -96,10 +89,8 @@ impl Mount for DocsMount {
                 .list(parent.as_ref().map(|folder| folder.id.as_str()), true)
                 .await
                 .map_err(|error| domain_error(path, error))?;
-            let active_batches: std::collections::BTreeMap<_, _> = rows
-                .iter()
-                .map(|row| (&row.id, &row.trash_batch_id))
-                .collect();
+            let active_batches: std::collections::BTreeMap<_, _> =
+                rows.iter().map(|row| (&row.id, &row.trash_batch_id)).collect();
             let mut selected: Vec<_> = rows
                 .iter()
                 .filter(|row| {
@@ -114,25 +105,15 @@ impl Mount for DocsMount {
                         }
                 })
                 .collect();
-            selected.sort_by(|a, b| {
-                b.deleted_at
-                    .cmp(&a.deleted_at)
-                    .then_with(|| a.id.cmp(&b.id))
-            });
+            selected.sort_by(|a, b| b.deleted_at.cmp(&a.deleted_at).then_with(|| a.id.cmp(&b.id)));
             return Ok(selected
                 .into_iter()
                 .take(limit)
                 .map(|row| {
-                    let mut item = document_entry(
-                        &format!("{path}/{}", row.id),
-                        &row.id,
-                        &row.title,
-                        row.is_folder,
-                    );
+                    let mut item = document_entry(&format!("{path}/{}", row.id), &row.id, &row.title, row.is_folder);
                     item.canonical_path = Some(format!("/docs/.trash/{}", row.id));
                     item.metadata.insert("trashed".into(), json!(true));
-                    item.metadata
-                        .insert("deleted_at".into(), json!(row.deleted_at));
+                    item.metadata.insert("deleted_at".into(), json!(row.deleted_at));
                     item
                 })
                 .collect());
@@ -158,26 +139,12 @@ impl Mount for DocsMount {
         }
         let tokens = tokens(&rows);
         let mut drafts = actor.drafts.lock().await;
-        for (row, token) in rows
-            .iter()
-            .zip(tokens)
-            .take(limit.saturating_sub(result.len()))
-        {
+        for (row, token) in rows.iter().zip(tokens).take(limit.saturating_sub(result.len())) {
             drafts.observe_entry(Some(row));
             let name = if flat { &row.id } else { &token };
-            let mut item = document_entry(
-                &format!("{path}/{name}"),
-                &row.id,
-                &row.title,
-                row.is_folder,
-            );
-            item.name = if flat {
-                row.id.clone()
-            } else {
-                row.title.clone()
-            };
-            item.metadata
-                .insert("updated_at".into(), json!(row.updated_at));
+            let mut item = document_entry(&format!("{path}/{name}"), &row.id, &row.title, row.is_folder);
+            item.name = if flat { row.id.clone() } else { row.title.clone() };
+            item.metadata.insert("updated_at".into(), json!(row.updated_at));
             result.push(item);
         }
         Ok(result)
@@ -253,10 +220,7 @@ impl Mount for DocsMount {
         }
         let mut children = BTreeMap::<_, Vec<_>>::new();
         for doc in &view.headers {
-            children
-                .entry(doc.parent_id.as_deref())
-                .or_default()
-                .push(doc);
+            children.entry(doc.parent_id.as_deref()).or_default().push(doc);
         }
         let named: BTreeMap<_, _> = children
             .values()
@@ -272,17 +236,14 @@ impl Mount for DocsMount {
                 let mut current = Some(id.as_str());
                 while current != folder.as_deref() {
                     let (node, token) = named.get(current?)?;
-                    if tail.len() == search.max_depth
-                        || (!search.hidden && node.title.starts_with('.'))
-                    {
+                    if tail.len() == search.max_depth || (!search.hidden && node.title.starts_with('.')) {
                         return None;
                     }
                     tail.push(token.as_str());
                     current = node.parent_id.as_deref();
                 }
                 let friendly = tail.into_iter().rev().collect::<Vec<_>>().join("/");
-                let mut entry =
-                    document_entry(&format!("{path}/{friendly}"), id, &doc.title, false);
+                let mut entry = document_entry(&format!("{path}/{friendly}"), id, &doc.title, false);
                 entry.name.clone_from(&doc.title);
                 Some(entry)
             })
@@ -333,15 +294,10 @@ impl DocsMount {
                 Err(error) if error.code == "not_found" => {}
                 Err(error) => return Err(error),
                 Ok(_) => {
-                    return Err(ShellError::invalid(
-                        "The restore destination already exists.",
-                    ));
+                    return Err(ShellError::invalid("The restore destination already exists."));
                 }
             }
-            let restored = docs
-                .restore(&old.id)
-                .await
-                .map_err(|error| domain_error(path, error))?;
+            let restored = docs.restore(&old.id).await.map_err(|error| domain_error(path, error))?;
             if parent == restored.parent_id && title == restored.title {
                 return Ok(changed(destination, restored, "restored"));
             }
@@ -388,25 +344,12 @@ impl DocsMount {
             return last.ok_or_else(|| not_writable(path));
         }
         match (write, resolve(docs, path, relative).await) {
-            (
-                Write::Overwrite {
-                    bytes,
-                    version: None,
-                },
-                Err(error),
-            ) if error.code == "not_found" => {
-                let text = std::str::from_utf8(bytes)
-                    .map_err(|_| ShellError::invalid("Documents require UTF-8 text."))?;
+            (Write::Overwrite { bytes, version: None }, Err(error)) if error.code == "not_found" => {
+                let text =
+                    std::str::from_utf8(bytes).map_err(|_| ShellError::invalid("Documents require UTF-8 text."))?;
                 create(actor, docs, path, relative, text.to_owned(), false).await
             }
-            (
-                Write::Content {
-                    text,
-                    version,
-                    mode,
-                },
-                Err(error),
-            ) if error.code == "not_found" => {
+            (Write::Content { text, version, mode }, Err(error)) if error.code == "not_found" => {
                 if version.is_some() || matches!(mode, WriteMode::Overwrite) {
                     return Err(conflict(path));
                 }
@@ -416,53 +359,31 @@ impl DocsMount {
                 create(actor, docs, path, relative, String::new(), false).await
             }
             (Write::Copy { source }, Err(error)) if error.code == "not_found" => {
-                let source_relative = source
-                    .strip_prefix("/docs/")
-                    .ok_or_else(|| not_writable(source))?;
+                let source_relative = source.strip_prefix("/docs/").ok_or_else(|| not_writable(source))?;
                 let source_doc = resolve(docs, source, source_relative).await?;
                 if source_doc.is_folder {
                     return Err(not_readable(source));
                 }
                 create(actor, docs, path, relative, source_doc.content, false).await
             }
-            (
-                Write::Overwrite {
-                    version: Some(_), ..
-                },
-                Err(error),
-            ) if error.code == "not_found" => Err(conflict(path)),
+            (Write::Overwrite { version: Some(_), .. }, Err(error)) if error.code == "not_found" => Err(conflict(path)),
             (_, Err(error)) => Err(error),
-            (Write::Copy { .. } | Write::Create, Ok(_)) => {
-                Err(ShellError::invalid("The destination already exists."))
-            }
+            (Write::Copy { .. } | Write::Create, Ok(_)) => Err(ShellError::invalid("The destination already exists.")),
             (Write::Touch, Ok(doc)) if !doc.is_folder => Ok(changed(path, doc, "unchanged")),
             (Write::Remove { recursive }, Ok(doc)) => {
                 actor.require_domain_tool("delete_document", path).await?;
-                if doc.is_folder
-                    && !recursive
-                    && !headers(docs, path, Some(&doc.id), false).await?.is_empty()
-                {
+                if doc.is_folder && !recursive && !headers(docs, path, Some(&doc.id), false).await?.is_empty() {
                     return Err(ShellError::invalid("Directory is not empty."));
                 }
                 // Refuse a nonrecursive folder delete even when the visible
                 // child list is empty. The caller cannot prove it is empty.
                 if doc.is_folder && !recursive {
-                    return Err(ShellError::invalid(
-                        "Use recursive removal for document folders.",
-                    ));
+                    return Err(ShellError::invalid("Use recursive removal for document folders."));
                 }
-                docs.trash(&doc.id)
-                    .await
-                    .map_err(|error| domain_error(path, error))?;
+                docs.trash(&doc.id).await.map_err(|error| domain_error(path, error))?;
                 Ok(changed(path, doc, "trashed"))
             }
-            (
-                Write::Move {
-                    destination,
-                    replace,
-                },
-                Ok(doc),
-            ) => {
+            (Write::Move { destination, replace }, Ok(doc)) => {
                 actor.require_domain_tool("update_document", path).await?;
                 let target = destination
                     .strip_prefix("/docs/")
@@ -496,37 +417,18 @@ impl DocsMount {
             }
             (_, Ok(doc)) if doc.is_folder => Err(not_writable(path)),
             (Write::Overwrite { bytes, version }, Ok(doc)) => {
-                let text = std::str::from_utf8(bytes)
-                    .map_err(|_| ShellError::invalid("Documents require UTF-8 text."))?;
+                let text =
+                    std::str::from_utf8(bytes).map_err(|_| ShellError::invalid("Documents require UTF-8 text."))?;
                 replace(actor, docs, path, doc, text.to_owned(), version.as_deref()).await
             }
-            (
-                Write::Content {
-                    text,
-                    version,
-                    mode,
-                },
-                Ok(doc),
-            ) => {
+            (Write::Content { text, version, mode }, Ok(doc)) => {
                 let current = version_token(&doc);
                 match mode {
-                    WriteMode::Create => {
-                        Err(ShellError::invalid("The destination already exists."))
-                    }
-                    WriteMode::Overwrite => {
-                        replace(actor, docs, path, doc, text.clone(), version.as_deref()).await
-                    }
+                    WriteMode::Create => Err(ShellError::invalid("The destination already exists.")),
+                    WriteMode::Overwrite => replace(actor, docs, path, doc, text.clone(), version.as_deref()).await,
                     WriteMode::Append => {
                         let combined = format!("{}{text}", doc.content);
-                        replace(
-                            actor,
-                            docs,
-                            path,
-                            doc,
-                            combined,
-                            version.as_deref().or(Some(&current)),
-                        )
-                        .await
+                        replace(actor, docs, path, doc, combined, version.as_deref().or(Some(&current))).await
                     }
                 }
             }
@@ -554,11 +456,7 @@ impl DocsMount {
 
 /// Tell a refused writer which folders are open to it, so it can continue
 /// without a person. Only folders this caller can already see are named.
-async fn with_writable_folders(
-    docs: &View<'_>,
-    path: &str,
-    mut error: ShellError,
-) -> Result<ShellError, ShellError> {
+async fn with_writable_folders(docs: &View<'_>, path: &str, mut error: ShellError) -> Result<ShellError, ShellError> {
     let writable = docs
         .docs
         .writable_folders()
@@ -626,10 +524,7 @@ async fn resolve(docs: &View<'_>, path: &str, relative: &str) -> Result<Document
     if relative.starts_with("by-id/") {
         parts.next();
         let direct = parts.next().ok_or_else(|| not_found(path))?;
-        let row = docs
-            .read(direct)
-            .await
-            .map_err(|error| domain_error(path, error))?;
+        let row = docs.read(direct).await.map_err(|error| domain_error(path, error))?;
         if row.is_system {
             return Err(not_found(path));
         }
@@ -675,15 +570,8 @@ async fn resolve(docs: &View<'_>, path: &str, relative: &str) -> Result<Document
         id = Some(row.id.clone());
     }
     let id = id.ok_or_else(|| not_found(path))?;
-    let doc = docs
-        .read(&id)
-        .await
-        .map_err(|error| domain_error(path, error))?;
-    if doc.is_system {
-        Err(not_found(path))
-    } else {
-        Ok(doc)
-    }
+    let doc = docs.read(&id).await.map_err(|error| domain_error(path, error))?;
+    if doc.is_system { Err(not_found(path)) } else { Ok(doc) }
 }
 
 fn tokens<'a>(rows: impl IntoIterator<Item = &'a DocumentHeader>) -> Vec<String> {
@@ -706,29 +594,17 @@ fn tokens<'a>(rows: impl IntoIterator<Item = &'a DocumentHeader>) -> Vec<String>
 }
 
 fn document_entry(path: &str, id: &str, title: &str, folder: bool) -> Entry {
-    let mut item = entry(
-        path,
-        if folder {
-            FileKind::Directory
-        } else {
-            FileKind::File
-        },
-    );
+    let mut item = entry(path, if folder { FileKind::Directory } else { FileKind::File });
     item.canonical_path = Some(format!("/docs/by-id/{id}"));
     item.metadata.insert("title".into(), json!(title));
-    item.metadata
-        .insert("backend_type".into(), json!("document"));
+    item.metadata.insert("backend_type".into(), json!("document"));
     item.metadata.insert("backend_id".into(), json!(id));
     item
 }
 
 /// Resolve the writable parent by its readable path before delegating the
 /// actual create or move policy to the Docs service.
-async fn target_parts(
-    docs: &View<'_>,
-    path: &str,
-    relative: &str,
-) -> Result<(Option<String>, String), ShellError> {
+async fn target_parts(docs: &View<'_>, path: &str, relative: &str) -> Result<(Option<String>, String), ShellError> {
     let (parent, name) = relative.rsplit_once('/').unwrap_or(("", relative));
     if matches!(parent, "by-id") || matches!(name, "by-id" | ".trash") {
         return Err(not_writable(path));
@@ -785,9 +661,8 @@ async fn replace(
     version: Option<&str>,
 ) -> Result<Changed, ShellError> {
     actor.require_domain_tool("update_document", path).await?;
-    let version = version.ok_or_else(|| {
-        ShellError::invalid("Read the file and pass its version before overwriting.")
-    })?;
+    let version =
+        version.ok_or_else(|| ShellError::invalid("Read the file and pass its version before overwriting."))?;
     let edit = Edit {
         content: Some(Some(text)),
         save_version: true,
@@ -840,9 +715,7 @@ pub(super) fn apply_patch(path: &str, text: &str, source: &str) -> Result<String
     let patch: Patch = serde_json::from_str(source)
         .map_err(|_| ShellError::invalid("Expected a text patch with search and replace."))?;
     if patch.search.is_empty() {
-        return Err(ShellError::invalid(
-            "The patch search text cannot be empty.",
-        ));
+        return Err(ShellError::invalid("The patch search text cannot be empty."));
     }
     let mut matches = text.match_indices(&patch.search);
     if matches.next().is_none() {
@@ -876,8 +749,7 @@ async fn edit_text(
     let (text, mut summary) = plan_anchors(path, &doc.content, &version, base, edits)?;
     let mut result = if preview {
         actor.require_domain_tool("update_document", path).await?;
-        let diff =
-            vfs_shell::LineDiff::new(doc.content.as_bytes(), text.as_bytes(), Default::default())?;
+        let diff = vfs_shell::LineDiff::new(doc.content.as_bytes(), text.as_bytes(), Default::default())?;
         summary["diff"] = json!(String::from_utf8_lossy(&diff.unified(path, path, 3)));
         changed(path, doc, "dry_run")
     } else if text == doc.content {
@@ -921,9 +793,7 @@ pub(super) fn plan_anchors(
                 json!({"path": path}),
             ));
         }
-        let inherited = text
-            .len()
-            .saturating_sub(count.saturating_mul(edit.old_text.len()));
+        let inherited = text.len().saturating_sub(count.saturating_mul(edit.old_text.len()));
         if inherited.saturating_add(count.saturating_mul(edit.new_text.len())) > 20 * 1024 * 1024 {
             return Err(ShellError::invalid(
                 "The edited document exceeds the VFS content limit.",
@@ -942,19 +812,13 @@ pub(super) fn plan_anchors(
 /// Canonical trash IDs remain behind the document read policy. Nested paths
 /// must follow the actual trash batch rather than jumping to another root.
 async fn trash_doc(docs: &View<'_>, path: &str, relative: &str) -> Result<Document, ShellError> {
-    let tail = relative
-        .strip_prefix(".trash/")
-        .ok_or_else(|| not_found(path))?;
+    let tail = relative.strip_prefix(".trash/").ok_or_else(|| not_found(path))?;
     let mut parent: Option<Document> = None;
     for id in tail.split('/') {
-        let doc = docs
-            .read_trashed(id)
-            .await
-            .map_err(|error| domain_error(path, error))?;
+        let doc = docs.read_trashed(id).await.map_err(|error| domain_error(path, error))?;
         if doc.is_system
             || parent.as_ref().is_some_and(|parent| {
-                doc.parent_id.as_deref() != Some(&parent.id)
-                    || doc.trash_batch_id != parent.trash_batch_id
+                doc.parent_id.as_deref() != Some(&parent.id) || doc.trash_batch_id != parent.trash_batch_id
             })
         {
             return Err(not_found(path));
@@ -968,7 +832,6 @@ fn trash_entry(path: &str, doc: &Document) -> Entry {
     let mut item = document_entry(path, &doc.id, &doc.title, doc.is_folder);
     item.canonical_path = Some(format!("/docs/.trash/{}", doc.id));
     item.metadata.insert("trashed".into(), json!(true));
-    item.metadata
-        .insert("deleted_at".into(), json!(doc.deleted_at));
+    item.metadata.insert("deleted_at".into(), json!(doc.deleted_at));
     item
 }

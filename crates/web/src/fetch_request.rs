@@ -105,17 +105,11 @@ impl WebFetchRequest {
         };
         let mode = enum_value(
             &self.mode,
-            &[
-                "metadata", "outline", "main", "full", "section", "match", "chunk",
-            ],
+            &["metadata", "outline", "main", "full", "section", "match", "chunk"],
             "main",
         );
         let format = enum_value(&self.format, &["markdown", "text", "html"], "markdown");
-        let strategy = enum_value(
-            &self.strategy,
-            &["auto", "direct_only", "provider_only"],
-            "auto",
-        );
+        let strategy = enum_value(&self.strategy, &["auto", "direct_only", "provider_only"], "auto");
         Self {
             url: trim(&self.url).to_owned(),
             provider: self.provider.as_deref().map(normalize_provider),
@@ -146,10 +140,5 @@ impl WebFetchRequest {
 
 /// Preserve a known enum spelling, using the PHP default for everything else.
 fn enum_value(value: &str, choices: &[&str], default: &str) -> String {
-    if choices.contains(&value) {
-        value
-    } else {
-        default
-    }
-    .to_owned()
+    if choices.contains(&value) { value } else { default }.to_owned()
 }

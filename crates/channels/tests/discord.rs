@@ -13,13 +13,12 @@ use std::{
 
 use http::{HeaderMap, HeaderName, HeaderValue, Method};
 use opencompany_channels::{
-    Adapter, Block, Button, ButtonAction, Card, CardKind, Content, ConversationKind, Delivered,
-    Destination, Error, Event, EventKind, FileRef, MessageRef, Outbound, RichText, SendOptions,
-    Span, Upload, Webhook,
+    Adapter, Block, Button, ButtonAction, Card, CardKind, Content, ConversationKind, Delivered, Destination, Error,
+    Event, EventKind, FileRef, MessageRef, Outbound, RichText, SendOptions, Span, Upload, Webhook,
     discord::{
-        Config, Discord, DiscordCall, GATEWAY_SECRET_HEADER, GATEWAY_SOURCE, GATEWAY_SOURCE_HEADER,
-        RateLimit, RateLimitScope, SIGNATURE_HEADER, TIMESTAMP_HEADER, components, embeds,
-        escape_markdown, plain_text, render_markdown, verify_signature,
+        Config, Discord, DiscordCall, GATEWAY_SECRET_HEADER, GATEWAY_SOURCE, GATEWAY_SOURCE_HEADER, RateLimit,
+        RateLimitScope, SIGNATURE_HEADER, TIMESTAMP_HEADER, components, embeds, escape_markdown, plain_text,
+        render_markdown, verify_signature,
     },
 };
 use serde_json::{Value, json};
@@ -82,16 +81,14 @@ fn public_key(fixture: &Value) -> String {
 }
 
 fn adapter(public_key: &str) -> Discord {
-    let mut config =
-        Config::hosted(TOKEN.into(), APPLICATION_ID.into(), public_key.into()).unwrap();
+    let mut config = Config::hosted(TOKEN.into(), APPLICATION_ID.into(), public_key.into()).unwrap();
     config.gateway_secret = Some("fixture-gateway-secret".into());
     Discord::new(config).unwrap()
 }
 
 /// The same connection pointed at the loopback server for API and CDN alike.
 fn local(public_key: &str, base: &reqwest::Url) -> Discord {
-    let mut config =
-        Config::hosted(TOKEN.into(), APPLICATION_ID.into(), public_key.into()).unwrap();
+    let mut config = Config::hosted(TOKEN.into(), APPLICATION_ID.into(), public_key.into()).unwrap();
     config.api_base = base.clone();
     config.attachment_base = base.clone();
     Discord::new(config).unwrap()
@@ -180,13 +177,8 @@ async fn reproduces_php_webhook_dispatches_and_acknowledgements() {
         let headers = headers(&case["headers"]);
         let php = merge(&case["php"], &fixes["inbound"][name]["php"]);
         let dispatched = merge(&case["dispatched"], &fixes["inbound"][name]["dispatched"]);
-        let nothing = dispatched
-            .as_object()
-            .is_none_or(|dispatched| dispatched.is_empty());
-        let inbound = match (
-            php["status"].as_u64(),
-            receive(&adapter, &headers, &bytes).await,
-        ) {
+        let nothing = dispatched.as_object().is_none_or(|dispatched| dispatched.is_empty());
+        let inbound = match (php["status"].as_u64(), receive(&adapter, &headers, &bytes).await) {
             (Some(401), Err(Error::Unauthorized)) => {
                 assert!(nothing, "{name}: a rejected request must not dispatch");
                 continue;
@@ -196,11 +188,7 @@ async fn reproduces_php_webhook_dispatches_and_acknowledgements() {
                 continue;
             }
             (Some(status), Ok(inbound)) => {
-                assert_eq!(
-                    u64::from(inbound.response.status().as_u16()),
-                    status,
-                    "{name}"
-                );
+                assert_eq!(u64::from(inbound.response.status().as_u16()), status, "{name}");
                 inbound
             }
             (_, other) => panic!("{name}: unexpected result {other:?}"),
@@ -229,10 +217,7 @@ async fn reproduces_php_webhook_dispatches_and_acknowledgements() {
             "{name}"
         );
         let Some((handler, expected)) = dispatched.as_object().and_then(|d| d.iter().next()) else {
-            assert!(
-                inbound.events.is_empty(),
-                "{name}: nothing should be dispatched"
-            );
+            assert!(inbound.events.is_empty(), "{name}: nothing should be dispatched");
             continue;
         };
         assert_eq!(dispatched.as_object().unwrap().len(), 1, "{name}");
@@ -260,11 +245,7 @@ async fn reproduces_php_webhook_dispatches_and_acknowledgements() {
                     expected["author"]["userName"].as_str(),
                     "{name}"
                 );
-                assert_eq!(
-                    Value::Bool(actor.is_bot),
-                    expected["author"]["isBot"],
-                    "{name}"
-                );
+                assert_eq!(Value::Bool(actor.is_bot), expected["author"]["isBot"], "{name}");
                 assert!(!actor.is_chat);
                 let files: Vec<Value> = message
                     .files
@@ -318,10 +299,7 @@ async fn reproduces_php_webhook_dispatches_and_acknowledgements() {
                 );
                 assert_eq!(thread_id(event), expected["threadId"], "{name}");
                 assert!(event.actor.is_none());
-                (
-                    format!("message_delete:{}", message_ids[0]),
-                    "message_delete",
-                )
+                (format!("message_delete:{}", message_ids[0]), "message_delete")
             }
             "slash_command" => {
                 let EventKind::Command {
@@ -347,11 +325,7 @@ async fn reproduces_php_webhook_dispatches_and_acknowledgements() {
                 assert_eq!(addressed_to.as_deref(), None);
                 assert_eq!(message.id, request["id"].as_str().unwrap(), "{name}");
                 assert_eq!(thread_id(event), expected["threadId"], "{name}");
-                assert_eq!(
-                    event.actor.as_ref().unwrap().id,
-                    expected["userId"],
-                    "{name}"
-                );
+                assert_eq!(event.actor.as_ref().unwrap().id, expected["userId"], "{name}");
                 assert_eq!(
                     Discord::interaction_token(event),
                     expected["interactionToken"].as_str(),
@@ -380,23 +354,12 @@ async fn reproduces_php_webhook_dispatches_and_acknowledgements() {
                     event.idempotency_key,
                     format!("interaction:{}", request["id"].as_str().unwrap())
                 );
-                assert_eq!(
-                    message_id.as_deref(),
-                    request["message"]["id"].as_str(),
-                    "{name}"
-                );
+                assert_eq!(message_id.as_deref(), request["message"]["id"].as_str(), "{name}");
                 assert_eq!(inline_message_id.as_deref(), None);
                 // Select values have no neutral field and stay in the payload.
-                assert_eq!(
-                    event.payload["data"]["values"], request["data"]["values"],
-                    "{name}"
-                );
+                assert_eq!(event.payload["data"]["values"], request["data"]["values"], "{name}");
                 assert_eq!(thread_id(event), expected["threadId"], "{name}");
-                assert_eq!(
-                    event.actor.as_ref().unwrap().id,
-                    expected["user"]["userId"],
-                    "{name}"
-                );
+                assert_eq!(event.actor.as_ref().unwrap().id, expected["user"]["userId"], "{name}");
                 (
                     format!("interaction:{}", request["id"].as_str().unwrap()),
                     "message_component",
@@ -404,10 +367,7 @@ async fn reproduces_php_webhook_dispatches_and_acknowledgements() {
             }
             "modal_submit" => {
                 assert!(matches!(event.kind, EventKind::Provider), "{name}");
-                assert_eq!(
-                    event.payload["data"]["custom_id"], expected["callbackId"],
-                    "{name}"
-                );
+                assert_eq!(event.payload["data"]["custom_id"], expected["callbackId"], "{name}");
                 assert_eq!(thread_id(event), expected["threadId"], "{name}");
                 assert_eq!(
                     Discord::interaction_token(event),
@@ -434,21 +394,9 @@ async fn reproduces_php_webhook_dispatches_and_acknowledgements() {
                 else {
                     panic!("{name}: {:?}", event.kind)
                 };
-                assert_eq!(
-                    message_id,
-                    expected["messageId"].as_str().unwrap(),
-                    "{name}"
-                );
-                let added_or_removed = if handler == "reaction_added" {
-                    added
-                } else {
-                    removed
-                };
-                let empty = if handler == "reaction_added" {
-                    removed
-                } else {
-                    added
-                };
+                assert_eq!(message_id, expected["messageId"].as_str().unwrap(), "{name}");
+                let added_or_removed = if handler == "reaction_added" { added } else { removed };
+                let empty = if handler == "reaction_added" { removed } else { added };
                 assert_eq!(
                     added_or_removed.as_slice(),
                     [expected["emoji"].as_str().unwrap()],
@@ -456,11 +404,7 @@ async fn reproduces_php_webhook_dispatches_and_acknowledgements() {
                 );
                 assert!(empty.is_empty() && counts.is_empty(), "{name}");
                 assert_eq!(thread_id(event), expected["threadId"], "{name}");
-                assert_eq!(
-                    event.actor.as_ref().unwrap().id,
-                    expected["user"]["userId"],
-                    "{name}"
-                );
+                assert_eq!(event.actor.as_ref().unwrap().id, expected["user"]["userId"], "{name}");
                 (
                     format!(
                         "{provider}:{message_id}:{}:{}",
@@ -620,9 +564,7 @@ fn reproduces_php_rest_requests() {
         },
         Outbound::Send {
             to: &channel,
-            content: &Content::Text(RichText::text(
-                "Hello @Iris & <@3750000000000000001>: *done*",
-            )),
+            content: &Content::Text(RichText::text("Hello @Iris & <@3750000000000000001>: *done*")),
             options: as_php,
         },
         Outbound::Send {
@@ -690,11 +632,7 @@ fn reproduces_php_rest_requests() {
         let expected = merge(recorded, &fixes["outbound"][name]);
         assert_eq!(call.method, expected["method"], "{call:?}");
         assert_eq!(format!("{API}{}", call.path), expected["url"], "{call:?}");
-        assert_eq!(
-            expected["authorization"],
-            format!("Bot {TOKEN}"),
-            "{call:?}"
-        );
+        assert_eq!(expected["authorization"], format!("Bot {TOKEN}"), "{call:?}");
         assert!(!call.path.starts_with("/webhooks/"), "{call:?}");
         // Laravel writes "no parameters" as an empty JSON array.
         match (expected.get("body"), expected.get("multipart")) {
@@ -761,17 +699,14 @@ fn serve(replies: Vec<Reply>) -> (reqwest::Url, thread::JoinHandle<Vec<Captured>
                 match listener.accept() {
                     Ok(accepted) => break accepted,
                     Err(error)
-                        if error.kind() == std::io::ErrorKind::WouldBlock
-                            && std::time::Instant::now() < until =>
+                        if error.kind() == std::io::ErrorKind::WouldBlock && std::time::Instant::now() < until =>
                     {
                         thread::sleep(Duration::from_millis(5));
                     }
                     Err(error) => panic!("request {} never arrived: {error}", captured.len() + 1),
                 }
             };
-            stream
-                .set_read_timeout(Some(Duration::from_secs(10)))
-                .unwrap();
+            stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
             let mut reader = BufReader::new(stream.try_clone().unwrap());
             let mut line = String::new();
             reader.read_line(&mut line).unwrap();
@@ -869,10 +804,7 @@ async fn exposes_typed_rate_limits_without_retrying() {
     // PHP saw and ignored. The fake server accepts exactly one request.
     let inbound = fixture("inbound");
     let limit = &fixture("outbound")["rate_limit"];
-    let status = format!(
-        "{} Too Many Requests",
-        limit["response"]["status"].as_u64().unwrap()
-    );
+    let status = format!("{} Too Many Requests", limit["response"]["status"].as_u64().unwrap());
     let headers = limit["response"]["headers"]
         .as_object()
         .unwrap()
@@ -894,19 +826,14 @@ async fn exposes_typed_rate_limits_without_retrying() {
     assert_eq!(
         adapter.react(&message, "👀").await,
         Err(Error::RateLimited {
-            retry_after: Some(Duration::from_millis(
-                fix["retry_after_ms"].as_u64().unwrap()
-            ))
+            retry_after: Some(Duration::from_millis(fix["retry_after_ms"].as_u64().unwrap()))
         })
     );
     let bucket = &fix["bucket"]["a1b2c3d4e5"];
     let limits = adapter.rate_limits();
     assert_eq!(limits.len(), 1);
     let observed = &limits["a1b2c3d4e5"];
-    assert_eq!(
-        observed.limit,
-        bucket["limit"].as_u64().map(|value| value as u32)
-    );
+    assert_eq!(observed.limit, bucket["limit"].as_u64().map(|value| value as u32));
     assert_eq!(
         observed.remaining,
         bucket["remaining"].as_u64().map(|value| value as u32)
@@ -915,9 +842,7 @@ async fn exposes_typed_rate_limits_without_retrying() {
     assert!(!observed.global && observed.exhausted());
     assert_eq!(
         observed.reset_after,
-        Some(Duration::from_millis(
-            bucket["reset_after_ms"].as_u64().unwrap()
-        ))
+        Some(Duration::from_millis(bucket["reset_after_ms"].as_u64().unwrap()))
     );
     assert_eq!(
         observed.reset_at.map(|at| at.unix_timestamp_nanos()),
@@ -926,14 +851,9 @@ async fn exposes_typed_rate_limits_without_retrying() {
     let requests = worker.join().unwrap();
     assert_eq!(
         requests[0].line,
-        format!(
-            "PUT /channels/{CHANNEL}/messages/{MESSAGE}/reactions/%F0%9F%91%80/@me HTTP/1.1\r\n"
-        )
+        format!("PUT /channels/{CHANNEL}/messages/{MESSAGE}/reactions/%F0%9F%91%80/@me HTTP/1.1\r\n")
     );
-    assert_eq!(
-        requests[0].header("authorization"),
-        Some("Bot fixture-bot-token")
-    );
+    assert_eq!(requests[0].header("authorization"), Some("Bot fixture-bot-token"));
     assert!(requests[0].body.is_empty());
 }
 
@@ -991,24 +911,21 @@ async fn completes_interactions_over_the_webhook_and_routes_every_rest_call() {
     .collect();
     let created = json!({ "id": THREAD, "type": 11, "name": "Deploy release" });
     let (base, worker) = serve(vec![
-        ok(posted(MESSAGE)),                // acknowledge
-        ok(posted(MESSAGE)),                // follow-up
-        ok(posted(MESSAGE)),                // edit original
-        no_content(),                       // typing
-        no_content(),                       // delete
-        ok(posted(MESSAGE)),                // send
-        ok(posted(MESSAGE)),                // upload
-        no_content(),                       // react
-        ok(created.clone()),                // start thread
-        ok(created),                        // create thread
-        ok(json!({ "id": DM, "type": 1 })), // open DM
+        ok(posted(MESSAGE)),                                                                // acknowledge
+        ok(posted(MESSAGE)),                                                                // follow-up
+        ok(posted(MESSAGE)),                                                                // edit original
+        no_content(),                                                                       // typing
+        no_content(),                                                                       // delete
+        ok(posted(MESSAGE)),                                                                // send
+        ok(posted(MESSAGE)),                                                                // upload
+        no_content(),                                                                       // react
+        ok(created.clone()),                                                                // start thread
+        ok(created),                                                                        // create thread
+        ok(json!({ "id": DM, "type": 1 })),                                                 // open DM
         ok(json!({ "id": "1100000000000000002", "username": "OpenCompany", "bot": true })), // identity
-        failing("403 Forbidden", Vec::new()), // rejected delete
-        failing("401 Unauthorized", Vec::new()), // invalid token
-        failing(
-            "503 Service Unavailable",
-            vec![("Retry-After".into(), "3".into())],
-        ),
+        failing("403 Forbidden", Vec::new()),                                               // rejected delete
+        failing("401 Unauthorized", Vec::new()),                                            // invalid token
+        failing("503 Service Unavailable", vec![("Retry-After".into(), "3".into())]),
         (
             "200 OK".into(),
             [("Content-Type".to_owned(), "application/json".to_owned())]
@@ -1043,33 +960,19 @@ async fn completes_interactions_over_the_webhook_and_routes_every_rest_call() {
         })
     );
     assert_eq!(
-        adapter
-            .follow_up(INTERACTION_TOKEN, &content)
-            .await
-            .unwrap()
-            .id,
+        adapter.follow_up(INTERACTION_TOKEN, &content).await.unwrap().id,
         MESSAGE
     );
     assert_eq!(
-        adapter
-            .edit_original(INTERACTION_TOKEN, &content)
-            .await
-            .unwrap()
-            .id,
+        adapter.edit_original(INTERACTION_TOKEN, &content).await.unwrap().id,
         MESSAGE
     );
     assert_eq!(
-        adapter
-            .deliver(Outbound::Typing { to: &channel })
-            .await
-            .unwrap(),
+        adapter.deliver(Outbound::Typing { to: &channel }).await.unwrap(),
         Delivered::Done
     );
     assert_eq!(
-        adapter
-            .deliver(Outbound::Delete { message: &message })
-            .await
-            .unwrap(),
+        adapter.deliver(Outbound::Delete { message: &message }).await.unwrap(),
         Delivered::Done
     );
     assert_eq!(
@@ -1108,15 +1011,9 @@ async fn completes_interactions_over_the_webhook_and_routes_every_rest_call() {
             id: MESSAGE.into(),
         }))
     );
+    assert_eq!(adapter.react(&message, "👍").await.unwrap(), Delivered::Done);
     assert_eq!(
-        adapter.react(&message, "👍").await.unwrap(),
-        Delivered::Done
-    );
-    assert_eq!(
-        adapter
-            .start_thread(&message, " Deploy release ")
-            .await
-            .unwrap(),
+        adapter.start_thread(&message, " Deploy release ").await.unwrap(),
         Destination {
             thread: Some(THREAD.into()),
             ..channel.clone()
@@ -1152,21 +1049,15 @@ async fn completes_interactions_over_the_webhook_and_routes_every_rest_call() {
         }
     );
     assert_eq!(
-        adapter
-            .deliver(Outbound::Delete { message: &message })
-            .await,
+        adapter.deliver(Outbound::Delete { message: &message }).await,
         Err(Error::Rejected { code: 403 })
     );
     assert_eq!(
-        adapter
-            .deliver(Outbound::Delete { message: &message })
-            .await,
+        adapter.deliver(Outbound::Delete { message: &message }).await,
         Err(Error::Unauthorized)
     );
     assert_eq!(
-        adapter
-            .deliver(Outbound::Delete { message: &message })
-            .await,
+        adapter.deliver(Outbound::Delete { message: &message }).await,
         Err(Error::RateLimited {
             retry_after: Some(Duration::from_secs(3))
         })
@@ -1207,18 +1098,12 @@ async fn completes_interactions_over_the_webhook_and_routes_every_rest_call() {
     let original = format!("/webhooks/{APPLICATION_ID}/{INTERACTION_TOKEN}/messages/@original");
     let messages = format!("/channels/{CHANNEL}/messages");
     let deleted = format!("{messages}/{MESSAGE}");
-    let lines: Vec<String> = requests
-        .iter()
-        .map(|request| request.line.clone())
-        .collect();
+    let lines: Vec<String> = requests.iter().map(|request| request.line.clone()).collect();
     assert_eq!(
         lines,
         [
             request_line("PATCH", &original),
-            request_line(
-                "POST",
-                &format!("/webhooks/{APPLICATION_ID}/{INTERACTION_TOKEN}")
-            ),
+            request_line("POST", &format!("/webhooks/{APPLICATION_ID}/{INTERACTION_TOKEN}")),
             request_line("PATCH", &original),
             request_line("POST", &format!("/channels/{CHANNEL}/typing")),
             request_line("DELETE", &deleted),
@@ -1240,10 +1125,7 @@ async fn completes_interactions_over_the_webhook_and_routes_every_rest_call() {
         assert_eq!(request.header("authorization"), None);
     }
     for request in &requests[3..] {
-        assert_eq!(
-            request.header("authorization"),
-            Some("Bot fixture-bot-token")
-        );
+        assert_eq!(request.header("authorization"), Some("Bot fixture-bot-token"));
         assert_eq!(request.header("user-agent"), Some(USER_AGENT));
     }
     assert_eq!(
@@ -1265,10 +1147,7 @@ async fn completes_interactions_over_the_webhook_and_routes_every_rest_call() {
     );
     assert!(requests[4].body.is_empty() && requests[3].body.is_empty());
     let upload = requests[6].header("content-type").unwrap();
-    assert!(
-        upload.starts_with("multipart/form-data; boundary="),
-        "{upload}"
-    );
+    assert!(upload.starts_with("multipart/form-data; boundary="), "{upload}");
     let upload_body = String::from_utf8(requests[6].body.clone()).unwrap();
     let parts = multipart_parts(upload, &upload_body);
     assert_eq!(parts.len(), 2);
@@ -1290,14 +1169,8 @@ async fn completes_interactions_over_the_webhook_and_routes_every_rest_call() {
     assert!(headers.contains("filename=\"notes.txt\""), "{headers}");
     assert_eq!(*file, "Release notes");
     assert_eq!(requests[8].json(), json!({ "name": "Deploy release" }));
-    assert_eq!(
-        requests[9].json(),
-        json!({ "name": "Deploy release", "type": 12 })
-    );
-    assert_eq!(
-        requests[10].json(),
-        json!({ "recipient_id": "3750000000000000001" })
-    );
+    assert_eq!(requests[9].json(), json!({ "name": "Deploy release", "type": 12 }));
+    assert_eq!(requests[10].json(), json!({ "recipient_id": "3750000000000000001" }));
 }
 
 #[tokio::test]
@@ -1305,8 +1178,7 @@ async fn rejects_unsendable_operations_before_any_request() {
     // The server would block forever on an unexpected request.
     let inbound = fixture("inbound");
     let (base, worker) = serve(vec![ok(posted(MESSAGE))]);
-    let mut config =
-        Config::hosted(TOKEN.into(), APPLICATION_ID.into(), public_key(&inbound)).unwrap();
+    let mut config = Config::hosted(TOKEN.into(), APPLICATION_ID.into(), public_key(&inbound)).unwrap();
     config.api_base = base.clone();
     config.file_limits.upload = Some(8);
     let adapter = Discord::new(config).unwrap();
@@ -1439,10 +1311,7 @@ async fn downloads_attachments_only_from_the_cdn_origin() {
         adapter.download(&unannounced, 4).await,
         Err(Error::Invalid("Discord download limit"))
     );
-    assert_eq!(
-        adapter.download(&unannounced, 9).await.unwrap(),
-        b"png-bytes"
-    );
+    assert_eq!(adapter.download(&unannounced, 9).await.unwrap(), b"png-bytes");
     let foreign = FileRef {
         file_id: "https://evil.test/attachments/1/deploy.png".into(),
         ..file.clone()
@@ -1458,11 +1327,7 @@ async fn downloads_attachments_only_from_the_cdn_origin() {
         requests[0].line,
         "GET /attachments/1/deploy.png?ex=682c0f3d&is=682abebd&hm=signature HTTP/1.1\r\n"
     );
-    assert!(
-        requests
-            .iter()
-            .all(|request| request.header("authorization").is_none())
-    );
+    assert!(requests.iter().all(|request| request.header("authorization").is_none()));
     assert_eq!(streaming.join().unwrap().len(), 2);
 }
 
@@ -1484,28 +1349,19 @@ fn discord_escaping_and_card_limits() {
         }]],
         fallback_url: None,
     };
-    assert_eq!(
-        components(&card),
-        Err(Error::Invalid("Discord button label"))
-    );
+    assert_eq!(components(&card), Err(Error::Invalid("Discord button label")));
     let mut oversized = card.clone();
     oversized.buttons = vec![vec![Button {
         label: "Choose".into(),
         action: ButtonAction::Callback("x".repeat(101)),
     }]];
-    assert_eq!(
-        components(&oversized),
-        Err(Error::Invalid("Discord button action"))
-    );
+    assert_eq!(components(&oversized), Err(Error::Invalid("Discord button action")));
     let linked = Button {
         label: "Open".into(),
         action: ButtonAction::Link("javascript:alert(1)".into()),
     };
     oversized.buttons = vec![vec![linked]];
-    assert_eq!(
-        components(&oversized),
-        Err(Error::Invalid("Discord button action"))
-    );
+    assert_eq!(components(&oversized), Err(Error::Invalid("Discord button action")));
     let inbound = fixture("inbound");
     let adapter = adapter(&public_key(&inbound));
     assert_eq!(adapter.capabilities().max_text, Some(2000));
@@ -1522,10 +1378,7 @@ async fn verification_fails_closed_on_ambiguous_requests() {
     let signed_headers = headers(&signed["headers"]);
     // A repeated security header is ambiguous and never matched.
     let mut repeated = signed_headers.clone();
-    repeated.append(
-        SIGNATURE_HEADER,
-        signed_headers.get(SIGNATURE_HEADER).unwrap().clone(),
-    );
+    repeated.append(SIGNATURE_HEADER, signed_headers.get(SIGNATURE_HEADER).unwrap().clone());
     assert!(matches!(
         receive(&adapter, &repeated, &ping).await,
         Err(Error::Unauthorized)
@@ -1548,25 +1401,17 @@ async fn verification_fails_closed_on_ambiguous_requests() {
     assert!(matches!(result, Err(Error::Invalid(_))));
     // A bridge marker with the wrong secret is not rescued by a valid Discord signature.
     let mut bridged = signed_headers.clone();
-    bridged.insert(
-        GATEWAY_SOURCE_HEADER,
-        HeaderValue::from_static(GATEWAY_SOURCE),
-    );
+    bridged.insert(GATEWAY_SOURCE_HEADER, HeaderValue::from_static(GATEWAY_SOURCE));
     bridged.insert(GATEWAY_SECRET_HEADER, HeaderValue::from_static("wrong"));
     assert!(matches!(
         receive(&adapter, &bridged, &ping).await,
         Err(Error::Unauthorized)
     ));
     // Without a configured secret, no forwarded event is accepted.
-    let disabled = Discord::new(
-        Config::hosted(TOKEN.into(), APPLICATION_ID.into(), public_key(&inbound)).unwrap(),
-    )
-    .unwrap();
+    let disabled =
+        Discord::new(Config::hosted(TOKEN.into(), APPLICATION_ID.into(), public_key(&inbound)).unwrap()).unwrap();
     let mut headers = HeaderMap::new();
-    headers.insert(
-        GATEWAY_SOURCE_HEADER,
-        HeaderValue::from_static(GATEWAY_SOURCE),
-    );
+    headers.insert(GATEWAY_SOURCE_HEADER, HeaderValue::from_static(GATEWAY_SOURCE));
     headers.insert(GATEWAY_SECRET_HEADER, HeaderValue::from_static(""));
     assert!(matches!(
         receive(&disabled, &headers, &file("inbound/message_create.json")).await,

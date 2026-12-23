@@ -42,13 +42,7 @@ fn encode(value: &Value, flags: u32, depth: usize, out: &mut String) {
         Value::Bool(false) => out.push_str("false"),
         Value::Number(number) => encode_number(number, out),
         Value::String(text) => encode_string(text, flags, out),
-        Value::Array(items) => encode_sequence(
-            items.iter().map(|item| (None, item)),
-            false,
-            flags,
-            depth,
-            out,
-        ),
+        Value::Array(items) => encode_sequence(items.iter().map(|item| (None, item)), false, flags, depth, out),
         Value::Object(map) => encode_sequence(
             map.iter().map(|(key, item)| (Some(key.as_str()), item)),
             true,

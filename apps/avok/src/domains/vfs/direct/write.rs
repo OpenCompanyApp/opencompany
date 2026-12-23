@@ -19,9 +19,7 @@ use crate::{
     },
 };
 
-use super::{
-    Audit, Binding, CEILING, DirectTool, MountRegistry, Write, host, operation, shell_abort,
-};
+use super::{Audit, Binding, CEILING, DirectTool, MountRegistry, Write, host, operation, shell_abort};
 use crate::domains::vfs::{
     change_set::{ChangeSet, Publication},
     mounts::domain_error,
@@ -61,28 +59,13 @@ impl DirectTool {
                 )))
             } else {
                 stage
-                    .write(
-                        actor,
-                        mounts,
-                        &self.definition.name,
-                        &path,
-                        &operation,
-                        mode,
-                    )
+                    .write(actor, mounts, &self.definition.name, &path, &operation, mode)
                     .await
                     .map(WriteOutcome::Result)
             }
         } else if let Some(approval) = call.approved_change_set().await? {
-            self.replay_approved(
-                actor,
-                mounts,
-                request,
-                call,
-                key.as_ref(),
-                approval,
-                &mut objects,
-            )
-            .await
+            self.replay_approved(actor, mounts, request, call, key.as_ref(), approval, &mut objects)
+                .await
         } else if let Some(key) = &key {
             actor
                 .scope()
@@ -93,18 +76,17 @@ impl DirectTool {
                     if let Some(output) = key.prior(actor, mounts, &path).await? {
                         return Ok(WriteOutcome::Result(output));
                     }
-                    let output =
-                        Box::pin(self.write(actor, mounts, request, call, &mut objects)).await?;
+                    let output = Box::pin(self.write(actor, mounts, request, call, &mut objects)).await?;
                     key.remember(actor, request, &output).await?;
                     Ok(output)
                 })
                 .await
         } else {
-            Box::pin(actor.scope().serialize(async || {
-                self.write(actor, mounts, request, call, &mut objects)
-                    .boxed()
-                    .await
-            }))
+            Box::pin(
+                actor
+                    .scope()
+                    .serialize(async || self.write(actor, mounts, request, call, &mut objects).boxed().await),
+            )
             .await
         };
         if result.is_err() {
@@ -115,14 +97,7 @@ impl DirectTool {
         if let Err(error) = &result
             && let Some(error) = error.downcast_ref::<ShellError>()
         {
-            audit.failure(
-                actor,
-                operation.operation(),
-                &path,
-                start,
-                Some(class),
-                error,
-            )?;
+            audit.failure(actor, operation.operation(), &path, start, Some(class), error)?;
         }
         match result? {
             WriteOutcome::Result(output) => Ok(output),
@@ -147,22 +122,11 @@ impl DirectTool {
             class,
         } = request;
         if !staged_path(path) {
-            let applied = host::apply_write(
-                actor,
-                mounts,
-                self.events,
-                path,
-                operation,
-                mode,
-                class,
-                None,
-                None,
-            )
-            .await?;
+            let applied =
+                host::apply_write(actor, mounts, self.events, path, operation, mode, class, None, None).await?;
             return Ok(WriteOutcome::Result(applied.output));
         }
-        let (applied, changes) =
-            host::stage_single(actor, mounts, path, operation, class, mode).await?;
+        let (applied, changes) = host::stage_single(actor, mounts, path, operation, class, mode).await?;
         let Some(mut changes) = changes else {
             return Ok(WriteOutcome::Result(applied.output));
         };
@@ -201,29 +165,18 @@ impl DirectTool {
         let ciphertext = review["ciphertext"]
             .as_str()
             .ok_or_else(|| laravel::Error::msg("Missing approved VFS journal."))?;
-        let frozen: FrozenWrite =
-            serde_json::from_str(&self.encryption.decrypt_string(ciphertext)?)?;
+        let frozen: FrozenWrite = serde_json::from_str(&self.encryption.decrypt_string(ciphertext)?)?;
         if review["id"].as_str() != Some(frozen.changes.id.to_string().as_str())
             || frozen.changes.direct_tool.as_deref() != Some(&self.definition.name)
         {
-            return Err(laravel::Error::msg(
-                "Approved VFS journal does not match the card.",
-            ));
+            return Err(laravel::Error::msg("Approved VFS journal does not match the card."));
         }
         let approval_id = approval.id.clone();
         actor
             .scope()
             .serialize(async || {
                 let output = self
-                    .publish(
-                        actor,
-                        mounts,
-                        request.path,
-                        call,
-                        frozen,
-                        Some(approval),
-                        objects,
-                    )
+                    .publish(actor, mounts, request.path, call, frozen, Some(approval), objects)
                     .boxed()
                     .await?;
                 if let Some(key) = key {
@@ -247,10 +200,7 @@ impl DirectTool {
         approval: Option<RuntimeApproval>,
         objects: &mut Vec<StagedObject>,
     ) -> laravel::Result<WriteOutcome> {
-        let FrozenWrite {
-            changes,
-            mut output,
-        } = frozen;
+        let FrozenWrite { changes, mut output } = frozen;
         let id = changes.id;
         let items = changes.items();
         let approval_id = approval.as_ref().map(|row| row.id.clone());
@@ -278,9 +228,7 @@ impl DirectTool {
                     changes: *changes,
                     output,
                 };
-                let ciphertext = self
-                    .encryption
-                    .encrypt_string(&serde_json::to_string(&frozen)?)?;
+                let ciphertext = self.encryption.encrypt_string(&serde_json::to_string(&frozen)?)?;
                 let approval = call
                     .park_change_set(json!({
                         "id": id, "items": items, "required_tools": tools, "ciphertext": ciphertext,
@@ -294,13 +242,9 @@ impl DirectTool {
                 // versions for callers that immediately issue another edit.
                 if let Some(path) = output["canonical_path"].as_str() {
                     let version = if path.starts_with("/files/") {
-                        host::stat(actor, mounts, path)
-                            .await
-                            .map(|stat| stat.version)
+                        host::stat(actor, mounts, path).await.map(|stat| stat.version)
                     } else {
-                        host::read(actor, mounts, path, CEILING)
-                            .await
-                            .map(|body| body.version)
+                        host::read(actor, mounts, path, CEILING).await.map(|body| body.version)
                     };
                     if let Ok(version) = version {
                         output["version"] = json!(version);
@@ -391,12 +335,7 @@ impl<'a> Replay<'a> {
         Ok(Some(Self { key, signature }))
     }
 
-    async fn prior(
-        &self,
-        actor: &Binding<'_>,
-        mounts: &MountRegistry,
-        path: &str,
-    ) -> laravel::Result<Option<Value>> {
+    async fn prior(&self, actor: &Binding<'_>, mounts: &MountRegistry, path: &str) -> laravel::Result<Option<Value>> {
         let Some(receipt) = store::replay(actor.scope(), actor.agent, self.key).await? else {
             return Ok(None);
         };
@@ -456,12 +395,7 @@ impl<'a> Replay<'a> {
         .await
     }
 
-    async fn finish(
-        &self,
-        actor: &Binding<'_>,
-        approval: &str,
-        outcome: &WriteOutcome,
-    ) -> laravel::Result<()> {
+    async fn finish(&self, actor: &Binding<'_>, approval: &str, outcome: &WriteOutcome) -> laravel::Result<()> {
         if let WriteOutcome::Result(output) = outcome {
             store::finish_replay(
                 actor.scope(),

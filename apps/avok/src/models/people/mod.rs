@@ -35,11 +35,7 @@ pub(crate) async fn person(scope: &WorkspaceScope, id: &str) -> laravel::Result<
 }
 
 /// Update the human's shared account heartbeat through their scoped membership.
-pub(crate) async fn heartbeat(
-    scope: &WorkspaceScope,
-    actor: &str,
-    presence: &str,
-) -> laravel::Result<Option<bool>> {
+pub(crate) async fn heartbeat(scope: &WorkspaceScope, actor: &str, presence: &str) -> laravel::Result<Option<bool>> {
     global_tables::record_heartbeat(scope, actor, presence).await
 }
 

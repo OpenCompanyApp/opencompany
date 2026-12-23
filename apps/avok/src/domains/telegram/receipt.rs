@@ -18,11 +18,7 @@ use crate::{
 };
 
 /// Commit the authenticated update batch before publishing queue jobs.
-pub(super) async fn accept(
-    connection: &Connection,
-    events: Vec<Event>,
-    window: i64,
-) -> laravel::Result<()> {
+pub(super) async fn accept(connection: &Connection, events: Vec<Event>, window: i64) -> laravel::Result<()> {
     let scope = WorkspaceScope::new(connection.workspace);
     let accepted = scope
         .serialize(async || {
@@ -80,9 +76,7 @@ impl ProcessReceipt {
                             return Ok(None);
                         };
                         if let Some(due) = row.available_at.filter(|due| *due > Timestamp::now()) {
-                            return Ok(Some(
-                                (due.as_second() - Timestamp::now().as_second()).max(1),
-                            ));
+                            return Ok(Some((due.as_second() - Timestamp::now().as_second()).max(1)));
                         }
                         telegram::retry_failure(&scope, &row).await
                     })
@@ -94,9 +88,7 @@ impl ProcessReceipt {
             }
         };
         if let Some(due) = due {
-            attempt.release(
-                Span::new().seconds((due.as_second() - Timestamp::now().as_second()).max(1)),
-            );
+            attempt.release(Span::new().seconds((due.as_second() - Timestamp::now().as_second()).max(1)));
         }
         for run in runs {
             let _ = ProcessAgentRun::publish(&scope, run).await;
@@ -128,10 +120,7 @@ async fn process(
         state: "ignored",
         runs: Vec::new(),
     };
-    if let Some(connection) = StoredSettings
-        .connection(scope, &head.integration_setting_id)
-        .await?
-    {
+    if let Some(connection) = StoredSettings.connection(scope, &head.integration_setting_id).await? {
         let batch = batch
             .into_iter()
             .filter_map(|row| row.avok_event)
@@ -139,15 +128,11 @@ async fn process(
             .collect::<Result<Vec<Event>, _>>()?;
         // Roll back the entire post on permanent policy denial before settling
         // the receipts. Transient infrastructure errors leave them replayable.
-        let routed = crate::models::chat::transaction(|| {
-            Box::pin(route::route(scope, events, &connection, &batch))
-        })
-        .await;
+        let routed =
+            crate::models::chat::transaction(|| Box::pin(route::route(scope, events, &connection, &batch))).await;
         match routed {
             Ok(result) => outcome = result,
-            Err(error) if matches!(error.status().as_u16(), 403 | 404 | 422) => {
-                outcome.state = "rejected"
-            }
+            Err(error) if matches!(error.status().as_u16(), 403 | 404 | 422) => outcome.state = "rejected",
             Err(error) => return Err(error),
         }
     }

@@ -8,15 +8,15 @@ use crate::{
 };
 
 const SYMBOLS: &[&str] = &[
-    "//=", "|=", "+=", "-=", "*=", "/=", "%=", "==", "!=", "<=", ">=", "//", "?//", "..", ".", "|",
-    ",", "(", ")", "[", "]", "{", "}", ":", ";", "?", "+", "-", "*", "/", "%", "<", ">", "=",
+    "//=", "|=", "+=", "-=", "*=", "/=", "%=", "==", "!=", "<=", ">=", "//", "?//", "..", ".", "|", ",", "(", ")", "[",
+    "]", "{", "}", ":", ";", "?", "+", "-", "*", "/", "%", "<", ">", "=",
 ];
 const KEYWORDS: &[&str] = &[
-    "as", "def", "reduce", "foreach", "label", "import", "include", "catch", "or", "and", "then",
-    "elif", "else", "end",
+    "as", "def", "reduce", "foreach", "label", "import", "include", "catch", "or", "and", "then", "elif", "else", "end",
 ];
 const ASSIGNMENT: &str = "jq assignment operators (=, |=, +=, ...) are not supported in VFS jq.";
-const ASSIGNMENT_HINT: &str = "Build the new value with object construction ({a: .a, b: 1}) or use Code Mode (code_exec) for JSON rewrites.";
+const ASSIGNMENT_HINT: &str =
+    "Build the new value with object construction ({a: .a, b: 1}) or use Code Mode (code_exec) for JSON rewrites.";
 
 #[derive(Clone)]
 enum Token {
@@ -113,9 +113,7 @@ fn lex(source: &str, nodes: &mut Vec<Expr>, depth: usize) -> Result<Vec<Token>> 
             }
             b if name_start(b) => {
                 let mut len = ident_len(rest.as_bytes());
-                while rest[len..].starts_with("::")
-                    && rest.as_bytes().get(len + 2).is_some_and(|&b| name_start(b))
-                {
+                while rest[len..].starts_with("::") && rest.as_bytes().get(len + 2).is_some_and(|&b| name_start(b)) {
                     len += 2 + ident_len(&rest.as_bytes()[len + 2..]);
                 }
                 i += len;
@@ -358,8 +356,7 @@ impl Parser<'_> {
                 break;
             }
             self.i += 1;
-            let right =
-                self.nested(|p| p.binary(prec + u8::from(!matches!(op, "|" | "//")), no_comma))?;
+            let right = self.nested(|p| p.binary(prec + u8::from(!matches!(op, "|" | "//")), no_comma))?;
             compared |= prec == 6;
             left = self.node(Expr::Binary(op, left, right));
         }
@@ -375,10 +372,7 @@ impl Parser<'_> {
                     Expr::Field(root, name)
                 }
                 Token::Symbol(".")
-                    if matches!(
-                        self.tokens.get(self.i + 1),
-                        Some(Token::Text(_) | Token::Symbol("["))
-                    ) =>
+                    if matches!(self.tokens.get(self.i + 1), Some(Token::Text(_) | Token::Symbol("["))) =>
                 {
                     self.i += 1;
                     if let Token::Text(key) = self.token() {
@@ -460,10 +454,9 @@ impl Parser<'_> {
             }
             Token::Symbol("{") => Expr::Object(self.object()?),
             Token::Ident(name) => self.identifier(name)?,
-            Token::Keyword(
-                name @ ("as" | "def" | "reduce" | "foreach" | "label" | "import" | "include"
-                | "catch"),
-            ) => return Err(reject_keyword(name)),
+            Token::Keyword(name @ ("as" | "def" | "reduce" | "foreach" | "label" | "import" | "include" | "catch")) => {
+                return Err(reject_keyword(name));
+            }
             _ => return Err(syntax(format!("unexpected {}", token.describe()))),
         };
         Ok(self.node(expr))
@@ -522,14 +515,10 @@ impl Parser<'_> {
             let token = self.token().clone();
             self.i += 1;
             let (key, shorthand) = match token {
-                Token::Ident(name) | Token::Field(name) => (
-                    self.node(Expr::Literal(Value::text(name.clone()))),
-                    Some(name),
-                ),
-                Token::Keyword(name) => (
-                    self.node(Expr::Literal(Value::text(name))),
-                    Some(name.into()),
-                ),
+                Token::Ident(name) | Token::Field(name) => {
+                    (self.node(Expr::Literal(Value::text(name.clone()))), Some(name))
+                }
+                Token::Keyword(name) => (self.node(Expr::Literal(Value::text(name))), Some(name.into())),
                 Token::Text(id) => {
                     let name = match &self.nodes[id] {
                         Expr::Literal(Value::Text(s)) => Some(s.to_string()),

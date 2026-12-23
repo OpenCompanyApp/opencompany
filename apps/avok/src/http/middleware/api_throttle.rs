@@ -18,10 +18,7 @@ impl ApiThrottle {
     pub(crate) fn from_env(env: &Env) -> Self {
         Self {
             user_per_minute: env.get("RATE_LIMIT_API_PER_MINUTE").unwrap_or(600).max(1),
-            guest_per_minute: env
-                .get("RATE_LIMIT_API_GUEST_PER_MINUTE")
-                .unwrap_or(60)
-                .max(1),
+            guest_per_minute: env.get("RATE_LIMIT_API_GUEST_PER_MINUTE").unwrap_or(60).max(1),
         }
     }
 }
@@ -35,9 +32,6 @@ impl Middleware for ApiThrottle {
         } else {
             self.guest_per_minute
         };
-        Throttle::per_minute(limit)
-            .bucket("api-v1")
-            .handle(request, next)
-            .await
+        Throttle::per_minute(limit).bucket("api-v1").handle(request, next).await
     }
 }

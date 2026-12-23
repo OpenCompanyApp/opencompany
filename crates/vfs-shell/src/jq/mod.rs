@@ -98,9 +98,7 @@ impl Program {
         for value in values {
             let stream = state.eval(self.root, &value)?;
             if stream.len() > MAX_OUTPUTS {
-                return Err(ShellError::invalid(
-                    "jq produced too many results for the VFS budget.",
-                ));
+                return Err(ShellError::invalid("jq produced too many results for the VFS budget."));
             }
             for result in stream {
                 state.meter.work(1)?;
@@ -174,9 +172,7 @@ impl State<'_, '_> {
                 let mut out = Vec::new();
                 for value in self.eval(*target, input)? {
                     for key in self.eval(*index, input)? {
-                        push(&mut self.meter, &mut out, "expression", || {
-                            value.index(&key)
-                        })?;
+                        push(&mut self.meter, &mut out, "expression", || value.index(&key))?;
                     }
                 }
                 out
@@ -211,10 +207,7 @@ impl State<'_, '_> {
             }
             Expr::Try(id) => optional(self.eval(*id, input))?,
             Expr::Array(inner) => {
-                let items = inner
-                    .map(|id| self.eval(id, input))
-                    .transpose()?
-                    .unwrap_or_default();
+                let items = inner.map(|id| self.eval(id, input)).transpose()?.unwrap_or_default();
                 vec![Value::new_array(items, &mut self.meter)?]
             }
             Expr::Object(entries) => self.construct(entries, input)?,
@@ -224,10 +217,7 @@ impl State<'_, '_> {
                     if let Value::Num(n) = value {
                         *n = n.negated();
                     } else {
-                        return Err(ShellError::invalid(format!(
-                            "jq: cannot negate {}.",
-                            value.kind()
-                        )));
+                        return Err(ShellError::invalid(format!("jq: cannot negate {}.", value.kind())));
                     }
                 }
                 items
@@ -285,9 +275,7 @@ impl State<'_, '_> {
                 for value in self.eval(left, input)? {
                     let truth = value.truthy();
                     if truth == (op == "or") {
-                        push(&mut self.meter, &mut out, "expression", || {
-                            Ok(Value::Bool(truth))
-                        })?;
+                        push(&mut self.meter, &mut out, "expression", || Ok(Value::Bool(truth)))?;
                     } else {
                         let values = self.eval(right, input)?;
                         reserve(&mut self.meter, &mut out, values.len(), "expression")?;
@@ -319,10 +307,7 @@ impl State<'_, '_> {
         for entry in entries {
             let keys = self.eval(entry.key, input)?;
             let values = self.eval(entry.value, input)?;
-            let count = out
-                .len()
-                .saturating_mul(keys.len())
-                .saturating_mul(values.len());
+            let count = out.len().saturating_mul(keys.len()).saturating_mul(values.len());
             assert_items(count as u64, "expression")?;
             self.meter.work(count)?;
             let mut next = Vec::new();
@@ -335,9 +320,8 @@ impl State<'_, '_> {
                         )));
                     };
                     for value in &values {
-                        self.meter.allocate(
-                            (object.len() + 1).saturating_mul(64) + size_of::<Object>(),
-                        )?;
+                        self.meter
+                            .allocate((object.len() + 1).saturating_mul(64) + size_of::<Object>())?;
                         self.meter.work(object.len())?;
                         let mut copy = object.clone();
                         copy.insert(key.clone(), value.clone());
@@ -373,12 +357,8 @@ impl State<'_, '_> {
             self.scan(&text)?;
             let range = range(text.chars().count());
             let (start, end) = (
-                text.char_indices()
-                    .nth(range.start)
-                    .map_or(text.len(), |(i, _)| i),
-                text.char_indices()
-                    .nth(range.end)
-                    .map_or(text.len(), |(i, _)| i),
+                text.char_indices().nth(range.start).map_or(text.len(), |(i, _)| i),
+                text.char_indices().nth(range.end).map_or(text.len(), |(i, _)| i),
             );
             return self.text(&text[start..end], "slice");
         }
@@ -387,8 +367,7 @@ impl State<'_, '_> {
         }
         let items = value.array("slice")?;
         let items = &items[range(items.len())];
-        self.meter
-            .allocate(items.len().saturating_mul(size_of::<Value>()))?;
+        self.meter.allocate(items.len().saturating_mul(size_of::<Value>()))?;
         Value::new_array(items.to_vec(), &mut self.meter)
     }
 
@@ -411,8 +390,7 @@ impl State<'_, '_> {
             let count = prefixes.len().saturating_mul(values.len());
             assert_items(count as u64, "expression")?;
             self.meter.work(count)?;
-            self.meter
-                .allocate(count.saturating_mul(size_of::<Rc<str>>()))?;
+            self.meter.allocate(count.saturating_mul(size_of::<Rc<str>>()))?;
             for prefix in &prefixes {
                 for value in &values {
                     let part = match value {
@@ -479,9 +457,7 @@ impl State<'_, '_> {
                 }
                 Value::new_array(out, &mut self.meter)?
             }
-            ("+" | "*", Value::Object(l), Value::Object(r)) => {
-                self.merge(&l.members, &r.members, op == "*")?
-            }
+            ("+" | "*", Value::Object(l), Value::Object(r)) => self.merge(&l.members, &r.members, op == "*")?,
             ("%", _, _) => return Err(modulo_error()),
             (op, _, _) => {
                 let action = match op {
@@ -506,9 +482,7 @@ impl State<'_, '_> {
         let mut merged = left.clone();
         for (key, value) in right {
             let value = match (merged.get(key), value) {
-                (Some(Value::Object(a)), Value::Object(b)) if deep => {
-                    self.merge(&a.members, &b.members, true)?
-                }
+                (Some(Value::Object(a)), Value::Object(b)) if deep => self.merge(&a.members, &b.members, true)?,
                 _ => value.clone(),
             };
             merged.insert(key.clone(), value);
@@ -606,20 +580,13 @@ fn assert_items(count: u64, what: &str) -> Result<()> {
 
 fn optional(result: Result<Vec<Value>>) -> Result<Vec<Value>> {
     match result {
-        Err(error) if error.code == "invalid_request" && error.message.starts_with("jq: ") => {
-            Ok(Vec::new())
-        }
+        Err(error) if error.code == "invalid_request" && error.message.starts_with("jq: ") => Ok(Vec::new()),
         other => other,
     }
 }
 
 /// Check the next complete batch before attempting to allocate its slots.
-fn reserve(
-    meter: &mut Meter<'_>,
-    out: &mut Vec<Value>,
-    additional: usize,
-    what: &str,
-) -> Result<()> {
+fn reserve(meter: &mut Meter<'_>, out: &mut Vec<Value>, additional: usize, what: &str) -> Result<()> {
     assert_items(out.len().saturating_add(additional) as u64, what)?;
     meter.work(additional)?;
     meter.allocate(additional.saturating_mul(size_of::<Value>()))?;
@@ -627,23 +594,13 @@ fn reserve(
     Ok(())
 }
 
-fn push(
-    meter: &mut Meter<'_>,
-    out: &mut Vec<Value>,
-    what: &str,
-    value: impl FnOnce() -> Result<Value>,
-) -> Result<()> {
+fn push(meter: &mut Meter<'_>, out: &mut Vec<Value>, what: &str, value: impl FnOnce() -> Result<Value>) -> Result<()> {
     reserve(meter, out, 1, what)?;
     out.push(value()?);
     Ok(())
 }
 
-fn extend(
-    meter: &mut Meter<'_>,
-    out: &mut Vec<Value>,
-    values: Vec<Value>,
-    what: &str,
-) -> Result<()> {
+fn extend(meter: &mut Meter<'_>, out: &mut Vec<Value>, values: Vec<Value>, what: &str) -> Result<()> {
     reserve(meter, out, values.len(), what)?;
     out.extend(values);
     Ok(())

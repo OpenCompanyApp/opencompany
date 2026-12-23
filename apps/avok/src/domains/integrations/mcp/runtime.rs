@@ -17,9 +17,7 @@ use serde_json::{Value, json};
 
 use crate::{
     domains::runtime::tools::{Tool, ToolContext, ToolRegistry, ToolSource, ToolSpec},
-    models::{
-        agents::grants, global_tables, integrations::mcp_vault, workspace_scope::WorkspaceScope,
-    },
+    models::{agents::grants, global_tables, integrations::mcp_vault, workspace_scope::WorkspaceScope},
 };
 
 use super::{Input, Mcp, mcp, mutable, pins, snake};
@@ -119,12 +117,10 @@ impl Tool for RemoteTool {
     async fn execute(&self, context: &ToolContext<'_>, arguments: Value) -> laravel::Result<Value> {
         match self.invoke(context, arguments).await {
             Ok(output) => Ok(output),
-            Err(CallFailure::Blocked) => Ok(
-                json!({"success": false, "text": "The MCP tool is unavailable or needs renewed approval."}),
-            ),
-            Err(CallFailure::Ambiguous) => Err(laravel::Error::msg(
-                "The MCP call did not return a confirmed result.",
-            )),
+            Err(CallFailure::Blocked) => {
+                Ok(json!({"success": false, "text": "The MCP tool is unavailable or needs renewed approval."}))
+            }
+            Err(CallFailure::Ambiguous) => Err(laravel::Error::msg("The MCP call did not return a confirmed result.")),
         }
     }
 }
@@ -137,16 +133,10 @@ enum CallFailure {
 impl RemoteTool {
     /// Fetch current definitions on the same connection as the call. A cache or
     /// approval for an old schema cannot authorize a different remote operation.
-    async fn invoke(
-        &self,
-        context: &ToolContext<'_>,
-        arguments: Value,
-    ) -> Result<Value, CallFailure> {
+    async fn invoke(&self, context: &ToolContext<'_>, arguments: Value) -> Result<Value, CallFailure> {
         let scope = context.scope;
         let blocked = |_| CallFailure::Blocked;
-        let row = mcp::load_server(scope, &self.server)
-            .await
-            .map_err(blocked)?;
+        let row = mcp::load_server(scope, &self.server).await.map_err(blocked)?;
         if !self.matches(&row) {
             return Err(CallFailure::Blocked);
         }
@@ -244,11 +234,7 @@ pub(crate) async fn queue_refresh() -> laravel::Result<()> {
     for workspace in global_tables::mcp_maintenance_workspaces().await? {
         let scope = WorkspaceScope::new(workspace);
         mcp_vault::purge_expired(&scope).await?;
-        for row in mcp::enabled_servers(&scope)
-            .await?
-            .into_iter()
-            .filter(stale)
-        {
+        for row in mcp::enabled_servers(&scope).await?.into_iter().filter(stale) {
             RefreshTools {
                 workspace,
                 server: row.id,

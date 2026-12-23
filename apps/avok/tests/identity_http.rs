@@ -97,12 +97,10 @@ async fn login_accepts_php_bcrypt_and_logout_invalidates_that_session(app: Appli
     conforms(&login, "post", "/auth/login", 200).assert_json_path("user.id", "php-human");
     assert_ne!(csrf(&cookies), csrf(&login));
     assert!(login.cookie("remember_web").is_some());
-    let stored = laravel::db::query!(
-        "SELECT count(*)::bigint FROM web_sessions WHERE user_id = 'php-human'"
-    )
-    .scalar::<i64>()
-    .await
-    .unwrap();
+    let stored = laravel::db::query!("SELECT count(*)::bigint FROM web_sessions WHERE user_id = 'php-human'")
+        .scalar::<i64>()
+        .await
+        .unwrap();
     assert_eq!(stored, Some(1));
     app.get("/api/v1/me")
         .with_cookies_from(&login)
@@ -116,10 +114,7 @@ async fn login_accepts_php_bcrypt_and_logout_invalidates_that_session(app: Appli
         .await;
     conforms(&logout, "post", "/auth/logout", 204);
     assert_ne!(csrf(&login), csrf(&logout));
-    app.get("/api/v1/me")
-        .with_cookies_from(&login)
-        .await
-        .assert_status(401);
+    app.get("/api/v1/me").with_cookies_from(&login).await.assert_status(401);
 }
 
 /// A request that still carries the cookie from before a sign-out gets a new
@@ -169,10 +164,7 @@ async fn signed_out_session_id_is_never_stored_again(app: Application) {
         .await
         .assert_ok();
     assert_eq!(stored_sessions(&old_id).await, 0);
-    app.get("/api/v1/me")
-        .with_cookies_from(&login)
-        .await
-        .assert_status(401);
+    app.get("/api/v1/me").with_cookies_from(&login).await.assert_status(401);
 }
 
 /// Count the stored sessions with exactly this ID.
@@ -239,23 +231,14 @@ async fn registration_verification_profile_and_delete(app: Application) {
         .header("x-xsrf-token", csrf(&register))
         .json(json!({"email": "updated@example.test"}))
         .await;
-    conforms(&profile, "patch", "/me", 200)
-        .assert_json_path("email_verified_at", serde_json::Value::Null);
-    app.get(&signed)
-        .with_cookies_from(&register)
-        .await
-        .assert_status(403);
+    conforms(&profile, "patch", "/me", 200).assert_json_path("email_verified_at", serde_json::Value::Null);
+    app.get(&signed).with_cookies_from(&register).await.assert_status(403);
     let verification = app
         .post("/api/v1/auth/email/verification-notification")
         .with_cookies_from(&register)
         .header("x-xsrf-token", csrf(&register))
         .await;
-    conforms(
-        &verification,
-        "post",
-        "/auth/email/verification-notification",
-        202,
-    );
+    conforms(&verification, "post", "/auth/email/verification-notification", 202);
     mail.assert_sent_times::<laravel::mail::Message>(3);
 
     let confirm = app
@@ -293,11 +276,7 @@ async fn forgot_password_does_not_enumerate_and_reset_consumes_token(app: Applic
     .unwrap();
     let mail = laravel::mail::fake();
     let cookies = app.get("/api/v1/auth/csrf").await;
-    for email in [
-        "recover@example.test",
-        "missing@example.test",
-        "recover@example.test",
-    ] {
+    for email in ["recover@example.test", "missing@example.test", "recover@example.test"] {
         let response = app
             .post("/api/v1/auth/password/forgot")
             .with_cookies_from(&cookies)
@@ -364,32 +343,22 @@ async fn workspace_creation_and_keyset_pagination_conceal_other_tenants(app: App
         .get(format!("/api/v1/workspaces/{id}"))
         .with_cookies_from(&session)
         .await;
-    conforms(&details, "get", "/workspaces/{workspace}", 200)
-        .assert_json_path("owner_id", "verified-human");
+    conforms(&details, "get", "/workspaces/{workspace}", 200).assert_json_path("owner_id", "verified-human");
     let denied = app
         .get(format!("/api/v1/workspaces/{foreign}"))
         .with_cookies_from(&session)
         .await;
     conforms(&denied, "get", "/workspaces/{workspace}", 404).assert_json_path("code", "not_found");
 
-    let first = app
-        .get("/api/v1/workspaces?limit=1")
-        .with_cookies_from(&session)
-        .await;
+    let first = app.get("/api/v1/workspaces?limit=1").with_cookies_from(&session).await;
     conforms(&first, "get", "/workspaces", 200).assert_json_path("meta.has_more", true);
-    let cursor = first.json()["meta"]["next_cursor"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let cursor = first.json()["meta"]["next_cursor"].as_str().unwrap().to_owned();
     let second = app
         .get(format!("/api/v1/workspaces?limit=1&cursor={cursor}"))
         .with_cookies_from(&session)
         .await;
     conforms(&second, "get", "/workspaces", 200).assert_json_path("meta.has_more", false);
-    let prev = second.json()["meta"]["prev_cursor"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let prev = second.json()["meta"]["prev_cursor"].as_str().unwrap().to_owned();
     let back = app
         .get(format!("/api/v1/workspaces?limit=1&cursor={prev}"))
         .with_cookies_from(&session)
@@ -404,19 +373,24 @@ async fn invitation_registers_one_guest_in_only_its_workspace(app: Application) 
         .await
         .unwrap();
     let id = uuid::Uuid::new_v4();
-    laravel::db::query!("INSERT INTO workspace_invitations
+    laravel::db::query!(
+        "INSERT INTO workspace_invitations
         (id, workspace_id, email, inviter_id, token, created_at)
-        VALUES ({id}, {workspace}, 'invitee@example.test', 'inviter', 'invite-test', CURRENT_TIMESTAMP)")
-        .insert().await.unwrap();
+        VALUES ({id}, {workspace}, 'invitee@example.test', 'inviter', 'invite-test', CURRENT_TIMESTAMP)"
+    )
+    .insert()
+    .await
+    .unwrap();
     let invitation = app.get("/api/v1/invitations/invite-test").await;
-    conforms(&invitation, "get", "/invitations/{token}", 200)
-        .assert_json_path("workspace.id", workspace.to_string());
+    conforms(&invitation, "get", "/invitations/{token}", 200).assert_json_path("workspace.id", workspace.to_string());
     let path = "/api/v1/invitations/invite-test/accept";
-    let response = app.post(path).with_cookies_from(&invitation)
+    let response = app
+        .post(path)
+        .with_cookies_from(&invitation)
         .header("x-xsrf-token", csrf(&invitation))
-        .json(json!({"name": "Invited", "password": "invite-password", "password_confirmation": "invite-password"})).await;
-    conforms(&response, "post", "/invitations/{token}/accept", 200)
-        .assert_json_path("me.memberships.0.role", "member");
+        .json(json!({"name": "Invited", "password": "invite-password", "password_confirmation": "invite-password"}))
+        .await;
+    conforms(&response, "post", "/invitations/{token}/accept", 200).assert_json_path("me.memberships.0.role", "member");
     assert!(response.json()["me"]["user"]["email_verified_at"].is_string());
     let repeated = app
         .post(path)
@@ -475,10 +449,7 @@ async fn bad_login_is_throttled_and_completed_setup_stays_closed(app: Applicatio
     identity::actor_in_workspace("already-present", uuid::Uuid::new_v4(), "admin")
         .await
         .unwrap();
-    for (path, code) in [
-        ("/setup", "setup_complete"),
-        ("/auth/register", "registration_closed"),
-    ] {
+    for (path, code) in [("/setup", "setup_complete"), ("/auth/register", "registration_closed")] {
         let response = app
             .post(format!("/api/v1{path}"))
             .with_cookies_from(&cookies)
@@ -490,9 +461,7 @@ async fn bad_login_is_throttled_and_completed_setup_stays_closed(app: Applicatio
 }
 
 #[laravel::test]
-async fn invitation_never_switches_a_signed_in_account_or_replaces_membership_role(
-    app: Application,
-) {
+async fn invitation_never_switches_a_signed_in_account_or_replaces_membership_role(app: Application) {
     let workspace = uuid::Uuid::new_v4();
     identity::actor_in_workspace("already-member", workspace, "admin")
         .await
@@ -520,9 +489,12 @@ async fn invitation_never_switches_a_signed_in_account_or_replaces_membership_ro
     conforms(&expired, "get", "/invitations/{token}", 404);
     let path = "/api/v1/invitations/member-invite/accept";
     let guest = app.get("/api/v1/auth/csrf").await;
-    let response = app.post(path).with_cookies_from(&guest)
+    let response = app
+        .post(path)
+        .with_cookies_from(&guest)
         .header("x-xsrf-token", csrf(&guest))
-        .json(json!({"name": "Duplicate", "password": "valid-password", "password_confirmation": "valid-password"})).await;
+        .json(json!({"name": "Duplicate", "password": "valid-password", "password_confirmation": "valid-password"}))
+        .await;
     conforms(&response, "post", "/invitations/{token}/accept", 409);
 
     let wrong = app
@@ -544,8 +516,7 @@ async fn invitation_never_switches_a_signed_in_account_or_replaces_membership_ro
         .with_cookies_from(&member)
         .header("x-xsrf-token", csrf(&member))
         .await;
-    conforms(&response, "post", "/invitations/{token}/accept", 200)
-        .assert_json_path("me.memberships.0.role", "admin");
+    conforms(&response, "post", "/invitations/{token}/accept", 200).assert_json_path("me.memberships.0.role", "admin");
 }
 
 /// Without mail, the server's operator can finish one account's setup. Every
@@ -566,13 +537,11 @@ async fn an_operator_verifies_one_named_account(app: Application) {
         .await
         .unwrap();
     let verified = async || {
-        laravel::db::query!(
-            "SELECT coalesce(string_agg(id, ','), '') FROM users WHERE email_verified_at IS NOT NULL"
-        )
-        .scalar::<String>()
-        .await
-        .unwrap()
-        .unwrap()
+        laravel::db::query!("SELECT coalesce(string_agg(id, ','), '') FROM users WHERE email_verified_at IS NOT NULL")
+            .scalar::<String>()
+            .await
+            .unwrap()
+            .unwrap()
     };
 
     app.command("accounts:verify-email nobody@example.test")

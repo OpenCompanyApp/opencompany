@@ -39,22 +39,15 @@ impl ScratchDatabase {
         T: Send + 'static,
     {
         let env = app::testing::environment(Vec::new());
-        let base = env
-            .get::<String>("DATABASE_URL")
-            .expect("tests require DATABASE_URL");
-        let mut url =
-            app::config::database::validate_url(&base, true).expect("unsafe test database URL");
+        let base = env.get::<String>("DATABASE_URL").expect("tests require DATABASE_URL");
+        let mut url = app::config::database::validate_url(&base, true).expect("unsafe test database URL");
         let admin = connect(&url);
 
         let random = Uuid::new_v4().simple().to_string();
         let name = format!("avok_scratch_{}_test", &random[..20]);
         // The identifier is wholly generated from a fixed prefix and hex UUID.
         let create = AssertSqlSafe(format!("CREATE DATABASE {name} TEMPLATE template0"));
-        admin
-            .query(create)
-            .unprepared()
-            .await
-            .expect("create scratch database");
+        admin.query(create).unprepared().await.expect("create scratch database");
 
         url.set_path(&name);
         let scratch = Self {
@@ -64,11 +57,7 @@ impl ScratchDatabase {
         let result = tokio::spawn(operation(scratch)).await;
 
         let drop = AssertSqlSafe(format!("DROP DATABASE {name} WITH (FORCE)"));
-        admin
-            .query(drop)
-            .unprepared()
-            .await
-            .expect("drop scratch database");
+        admin.query(drop).unprepared().await.expect("drop scratch database");
         match result {
             Ok(_) => (),
             Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
@@ -120,8 +109,7 @@ impl ScratchDatabase {
     pub fn migrate_as(&self, role: &str, password: &str) -> Output {
         let mut url = self.url.clone();
         url.set_username(role).expect("scratch role name");
-        url.set_password(Some(password))
-            .expect("scratch role password");
+        url.set_password(Some(password)).expect("scratch role password");
         Self::migrate_url(&url)
     }
 

@@ -7,9 +7,7 @@ use std::{collections::BTreeMap, time::Duration};
 use async_trait::async_trait;
 use laravel::{config::Env, crypt::Encrypter};
 use net::{RedirectPolicy, SafeClient};
-use opencompany_ai::{
-    AuthMode, Catalog, ChatClient, Credentials, ModelInfo, Provider, ProviderInfo, Timeouts,
-};
+use opencompany_ai::{AuthMode, Catalog, ChatClient, Credentials, ModelInfo, Provider, ProviderInfo, Timeouts};
 use serde::Deserialize;
 use serde_json::Value;
 use url::Url;
@@ -48,9 +46,7 @@ impl ProviderDefaults {
             brain: env
                 .get("AI_DEFAULT_FOR_AGENTS")
                 .unwrap_or_else(|| crate::config::runtime_ai::DEFAULT_AGENT_PROVIDER.into()),
-            timeout: Duration::from_secs(
-                env.get::<u64>("AI_REQUEST_TIMEOUT").unwrap_or(300).max(1),
-            ),
+            timeout: Duration::from_secs(env.get::<u64>("AI_REQUEST_TIMEOUT").unwrap_or(300).max(1)),
             providers,
         }
     }
@@ -74,8 +70,7 @@ impl ProviderDefaults {
     /// workspace that chose another endpoint never gets it.
     pub(crate) fn lends_key(&self, provider: &ProviderInfo, settings: &WorkspaceSettings) -> bool {
         self.has_key(&provider.id)
-            && nonempty(settings.url.as_deref())
-                .is_none_or(|url| same_endpoint(self.endpoint(provider), url))
+            && nonempty(settings.url.as_deref()).is_none_or(|url| same_endpoint(self.endpoint(provider), url))
     }
 }
 
@@ -117,10 +112,7 @@ pub(crate) async fn workspace_settings(
             let fields = crate::domains::integrations::decrypt_config(encrypter, &row.config)?;
             let config: WorkspaceSettings = serde_json::from_value(Value::Object(fields))
                 .map_err(|_| laravel::Error::msg("Provider settings are invalid."))?;
-            Ok(Some(WorkspaceSettings {
-                saved: true,
-                ..config
-            }))
+            Ok(Some(WorkspaceSettings { saved: true, ..config }))
         }
         None => Ok(Some(WorkspaceSettings::default())),
     }
@@ -131,11 +123,7 @@ pub(crate) async fn workspace_settings(
 ///
 /// A provider without a key counts once an admin saved it or the operator set
 /// its URL. Its address in the catalog says nothing about a running server.
-pub(crate) fn configured(
-    provider: &ProviderInfo,
-    defaults: &ProviderDefaults,
-    settings: &WorkspaceSettings,
-) -> bool {
+pub(crate) fn configured(provider: &ProviderInfo, defaults: &ProviderDefaults, settings: &WorkspaceSettings) -> bool {
     match provider.auth {
         AuthMode::None => {
             settings.saved
@@ -145,10 +133,7 @@ pub(crate) fn configured(
                     .is_some_and(|entry| nonempty(entry.url.as_deref()).is_some())
         }
         AuthMode::Oauth => false,
-        AuthMode::ApiKey => {
-            nonempty(settings.api_key.as_deref()).is_some()
-                || defaults.lends_key(provider, settings)
-        }
+        AuthMode::ApiKey => nonempty(settings.api_key.as_deref()).is_some() || defaults.lends_key(provider, settings),
     }
 }
 
@@ -179,11 +164,7 @@ pub struct ProviderResolver<'a> {
 impl ProviderResolver<'_> {
     /// Read the PHP-compatible encrypted settings and build an isolated client
     /// for the active workspace. Errors do not include secret or URL values.
-    pub async fn resolve(
-        &self,
-        scope: &WorkspaceScope,
-        brain: Option<&str>,
-    ) -> laravel::Result<ResolvedProvider> {
+    pub async fn resolve(&self, scope: &WorkspaceScope, brain: Option<&str>) -> laravel::Result<ResolvedProvider> {
         self.resolve_model(scope, brain, true).await
     }
 
@@ -215,14 +196,8 @@ impl ProviderResolver<'_> {
         let settings = workspace_settings(scope, &provider.id, self.encrypter)
             .await?
             .ok_or_else(|| laravel::Error::msg("Agent provider is disabled."))?;
-        self.resolve_account(
-            scope,
-            provider_key,
-            model_hint,
-            settings,
-            restrict_to_chat_models,
-        )
-        .await
+        self.resolve_account(scope, provider_key, model_hint, settings, restrict_to_chat_models)
+            .await
     }
 
     /// Build a client for an authorized, already scoped account snapshot.
@@ -253,14 +228,7 @@ impl ProviderResolver<'_> {
         let requested_model = nonempty(Some(model_hint))
             .or_else(|| nonempty(settings.default_model.as_deref()))
             .or_else(|| settings.enabled_models.first().map(String::as_str))
-            .or_else(|| {
-                settings
-                    .models
-                    .as_object()?
-                    .keys()
-                    .next()
-                    .map(String::as_str)
-            })
+            .or_else(|| settings.models.as_object()?.keys().next().map(String::as_str))
             .or(provider.default_model.as_deref())
             .ok_or_else(|| laravel::Error::msg("Agent provider has no default model."))?;
         let (_, model_id, model_info) = self
@@ -270,14 +238,9 @@ impl ProviderResolver<'_> {
         if restrict_to_chat_models
             && !settings.enabled_models.is_empty()
             && !settings.enabled_models.contains(&model_id)
-            && !settings
-                .enabled_models
-                .iter()
-                .any(|id| id == requested_model)
+            && !settings.enabled_models.iter().any(|id| id == requested_model)
         {
-            return Err(laravel::Error::msg(
-                "Agent model is disabled in this workspace.",
-            ));
+            return Err(laravel::Error::msg("Agent model is disabled in this workspace."));
         }
 
         let (client, endpoint) = self.build_client(scope, provider, &settings).await?;
@@ -320,20 +283,18 @@ impl ProviderResolver<'_> {
         let target = nonempty(settings.url.as_deref())
             .or(install_url)
             .ok_or_else(|| laravel::Error::msg("Agent provider has no configured endpoint."))?;
-        let target_url = Url::parse(target)
-            .map_err(|_| laravel::Error::msg("Agent provider endpoint is invalid."))?;
-        self.network.policy().check_url(&target_url).map_err(|_| {
-            laravel::Error::msg("Agent provider endpoint is blocked by network policy.")
-        })?;
+        let target_url = Url::parse(target).map_err(|_| laravel::Error::msg("Agent provider endpoint is invalid."))?;
+        self.network
+            .policy()
+            .check_url(&target_url)
+            .map_err(|_| laravel::Error::msg("Agent provider endpoint is blocked by network policy."))?;
         let same_endpoint = same_endpoint(install_url, target);
         let workspace_key = nonempty(settings.api_key.as_deref());
         let credentials = match provider.auth {
             AuthMode::Oauth => {
                 // A workspace-customized endpoint cannot receive an OAuth token.
                 if !same_endpoint {
-                    return Err(laravel::Error::msg(
-                        "OAuth provider endpoint cannot be overridden.",
-                    ));
+                    return Err(laravel::Error::msg("OAuth provider endpoint cannot be overridden."));
                 }
                 self.codex
                     .credentials(scope)
@@ -354,13 +315,11 @@ impl ProviderResolver<'_> {
                 }
             }
         };
-        let transport = Provider::new(provider.clone(), credentials, Some(target))
-            .map_err(laravel::Error::from)?;
-        let client = ChatClient::new(self.network.reqwest_client().clone(), transport)
-            .with_timeouts(Timeouts {
-                chat: self.defaults.timeout,
-                ..Timeouts::default()
-            });
+        let transport = Provider::new(provider.clone(), credentials, Some(target)).map_err(laravel::Error::from)?;
+        let client = ChatClient::new(self.network.reqwest_client().clone(), transport).with_timeouts(Timeouts {
+            chat: self.defaults.timeout,
+            ..Timeouts::default()
+        });
         Ok((client, target_url))
     }
 }

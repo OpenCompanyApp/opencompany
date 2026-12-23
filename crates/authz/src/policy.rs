@@ -141,10 +141,7 @@ const ROLES: &[(&str, &[Capability])] = &[
 ];
 
 /// Concatenates the fixed role lists while preserving their fingerprint order.
-const fn append<const N: usize, const M: usize>(
-    base: [Capability; N],
-    extra: Capability,
-) -> [Capability; M] {
+const fn append<const N: usize, const M: usize>(base: [Capability; N], extra: Capability) -> [Capability; M] {
     let mut result = [extra; M];
     let mut i = 0;
     while i < N {
@@ -157,9 +154,9 @@ const fn append<const N: usize, const M: usize>(
 /// Reports whether the effective human role carries a capability.
 pub fn has(role: Option<Role>, capability: Capability) -> bool {
     role.is_some_and(|role| {
-        ROLES.iter().any(|(name, capabilities)| {
-            *name == role.as_str() && capabilities.contains(&capability)
-        })
+        ROLES
+            .iter()
+            .any(|(name, capabilities)| *name == role.as_str() && capabilities.contains(&capability))
     })
 }
 
@@ -603,10 +600,7 @@ pub(crate) fn spec(action: &str) -> Option<Spec> {
                 audit: AuditMode::Always,
             });
     }
-    ACTIONS
-        .iter()
-        .find(|(name, _)| *name == action)
-        .map(|(_, spec)| *spec)
+    ACTIONS.iter().find(|(name, _)| *name == action).map(|(_, spec)| *spec)
 }
 
 /// Preset defaults do not confer workspace access or waive engine invariants.
@@ -709,10 +703,7 @@ pub const fn approval_requirement(class: ActionClass, preset: Preset) -> Approva
     };
     ApprovalRequirement {
         count,
-        requires_admin: matches!(
-            (class, preset),
-            (ExposureWidening, Preset::Team | Preset::Company)
-        ),
+        requires_admin: matches!((class, preset), (ExposureWidening, Preset::Team | Preset::Company)),
     }
 }
 
@@ -749,14 +740,12 @@ pub fn classify(tool: &str, metadata: ToolMetadata, install_floor: &[String]) ->
     if let Some(class) = metadata.declared_class {
         return class;
     }
-    TOOL_CLASSES.iter().find(|(name, _)| *name == tool).map_or(
-        if metadata.read_only {
-            Read
-        } else {
-            ExternalSend
-        },
-        |(_, class)| *class,
-    )
+    TOOL_CLASSES
+        .iter()
+        .find(|(name, _)| *name == tool)
+        .map_or(if metadata.read_only { Read } else { ExternalSend }, |(_, class)| {
+            *class
+        })
 }
 
 /// Recognizes the PHP MCP slug pattern without compiling a regex on each call.

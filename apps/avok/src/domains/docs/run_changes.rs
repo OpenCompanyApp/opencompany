@@ -47,9 +47,7 @@ impl Documents {
         if recursive && root.is_folder {
             for child in tree.descendants(root, |child| {
                 child.deleted_at.is_some() == trashed
-                    && (!trashed
-                        || root.trash_batch_id.is_some()
-                            && root.trash_batch_id == child.trash_batch_id)
+                    && (!trashed || root.trash_batch_id.is_some() && root.trash_batch_id == child.trash_batch_id)
             }) {
                 self.authorize(&tree, child, "document.read")?;
                 let revision = match &child.content_token {
@@ -101,11 +99,7 @@ impl Documents {
 
     /// Apply a shell inverse against its exact current footprint. The Work
     /// coordinator holds the workspace mutation lock until stamping.
-    pub(crate) async fn undo_shell_change(
-        &self,
-        record: &ChangeRecord,
-        chain: &mut InverseChain,
-    ) -> Result<bool> {
+    pub(crate) async fn undo_shell_change(&self, record: &ChangeRecord, chain: &mut InverseChain) -> Result<bool> {
         let id = record.subject_id.as_str();
         let Some(after) = decode(record.after.as_ref()) else {
             return Ok(false);
@@ -148,12 +142,8 @@ impl Documents {
             }
             ("restored", Some(before)) if before.revisions.keys().eq(current.revisions.keys()) => {
                 let revision = new_token();
-                let batch = before
-                    .trash_batch
-                    .clone()
-                    .unwrap_or_else(|| Uuid::new_v4().to_string());
-                self.change_trash_at(id, false, Some((&revision, &batch)))
-                    .await?;
+                let batch = before.trash_batch.clone().unwrap_or_else(|| Uuid::new_v4().to_string());
+                self.change_trash_at(id, false, Some((&revision, &batch))).await?;
             }
             _ => return Ok(false),
         }

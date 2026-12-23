@@ -49,10 +49,7 @@ const LOOK_AROUND: i64 = 7200;
 
 /// PHP `new DateTime($wall, $tz)`: converts a wall clock in `tz` to an instant.
 pub(crate) fn fresh(wall: DateTime, tz: &TimeZone) -> Result<Zdt> {
-    Ok(ZonedDateTime::new(
-        adjust_timezone(wall, None, tz)?,
-        tz.clone(),
-    ))
+    Ok(ZonedDateTime::new(adjust_timezone(wall, None, tz)?, tz.clone()))
 }
 
 /// PHP `modify()`, `setTime()` and calendar-unit `DateInterval`s: moves the wall clock of
@@ -130,8 +127,7 @@ pub(crate) fn plus_days_clock(current: &Zdt, days: i64) -> Result<Zdt> {
 /// March, as PHP's normalisation does; jiff's own year arithmetic clamps instead.
 pub(crate) fn plus_years_clock(current: &Zdt, years: i64) -> Result<Zdt> {
     let dt = current.datetime();
-    let year =
-        i32::from(dt.year()) + i32::try_from(years).map_err(|_| out_of_range("year offset"))?;
+    let year = i32::from(dt.year()) + i32::try_from(years).map_err(|_| out_of_range("year offset"))?;
     let year = i16::try_from(year).map_err(|_| out_of_range("year"))?;
     let first_of_month = Date::new(year, dt.month(), 1)?;
     let wall = first_of_month
@@ -216,10 +212,7 @@ pub(crate) fn weekday_iso(date: &Zdt) -> i64 {
 
 /// The latest offset transition of `tz` at or before `ts`, or `None` when the zone has had
 /// none.
-pub(crate) fn last_transition_at_or_before(
-    tz: &TimeZone,
-    ts: Timestamp,
-) -> Option<TimeZoneTransition<'_>> {
+pub(crate) fn last_transition_at_or_before(tz: &TimeZone, ts: Timestamp) -> Option<TimeZoneTransition<'_>> {
     // `preceding` yields transitions strictly before its argument, so one second of slack
     // includes a transition that starts exactly at `ts`.
     let after = ts.checked_add(1.second()).ok()?;

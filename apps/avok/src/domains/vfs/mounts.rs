@@ -20,12 +20,7 @@ pub(super) trait Mount: Send + Sync {
     /// Tell people what agents can do here. Keep it in step with `write`.
     fn reach(&self) -> Reach;
 
-    async fn stat(
-        &self,
-        actor: &Binding<'_>,
-        path: &str,
-        relative: &str,
-    ) -> Result<Entry, ShellError>;
+    async fn stat(&self, actor: &Binding<'_>, path: &str, relative: &str) -> Result<Entry, ShellError>;
 
     async fn list(
         &self,
@@ -78,13 +73,7 @@ pub(super) trait Mount: Send + Sync {
     /// against that view. The runner alone can publish the complete set after
     /// the program finishes. Adapters keep storage and external side effects
     /// out of staging.
-    async fn write(
-        &self,
-        _: &Binding<'_>,
-        path: &str,
-        _: &str,
-        _: &Write,
-    ) -> Result<Changed, ShellError> {
+    async fn write(&self, _: &Binding<'_>, path: &str, _: &str, _: &Write) -> Result<Changed, ShellError> {
         Err(not_writable(path))
     }
 }
@@ -236,35 +225,18 @@ pub(super) struct ListChunk {
 
 pub(super) fn pretty_json(path: &str, value: &Value) -> Result<Vec<u8>, ShellError> {
     let mut buffer = Vec::new();
-    let mut serializer = serde_json::Serializer::with_formatter(
-        &mut buffer,
-        serde_json::ser::PrettyFormatter::with_indent(b"    "),
-    );
+    let mut serializer =
+        serde_json::Serializer::with_formatter(&mut buffer, serde_json::ser::PrettyFormatter::with_indent(b"    "));
     serde::Serialize::serialize(value, &mut serializer).map_err(|_| not_readable(path))?;
     Ok(buffer)
 }
 
-pub(super) fn listing_content(
-    path: &str,
-    entries: Vec<Entry>,
-    ceiling: usize,
-) -> Result<Content, ShellError> {
-    let names = entries
-        .into_iter()
-        .map(|item| item.name)
-        .collect::<Vec<_>>()
-        .join("\n");
+pub(super) fn listing_content(path: &str, entries: Vec<Entry>, ceiling: usize) -> Result<Content, ShellError> {
+    let names = entries.into_iter().map(|item| item.name).collect::<Vec<_>>().join("\n");
     content(path, names.into_bytes(), None, ceiling)
 }
 
-pub(super) fn generated_entry(
-    path: &str,
-    kind: &str,
-    id: &str,
-    reason: &str,
-    tool: &str,
-    hint: &str,
-) -> Entry {
+pub(super) fn generated_entry(path: &str, kind: &str, id: &str, reason: &str, tool: &str, hint: &str) -> Entry {
     let mut item = entry(path, FileKind::File);
     item.capabilities = vec!["read".into()];
     item.metadata.extend([
@@ -283,15 +255,9 @@ pub(super) fn generated_entry(
 pub(super) struct MountRegistry(BTreeMap<&'static str, Arc<dyn Mount>>);
 
 impl MountRegistry {
-    pub(super) fn register(
-        &mut self,
-        prefix: &'static str,
-        mount: impl Mount + 'static,
-    ) -> Result<(), ShellError> {
+    pub(super) fn register(&mut self, prefix: &'static str, mount: impl Mount + 'static) -> Result<(), ShellError> {
         if prefix == "/" || !valid_path(prefix) || self.0.contains_key(prefix) {
-            return Err(ShellError::invalid(
-                "Invalid or duplicate VFS mount prefix.",
-            ));
+            return Err(ShellError::invalid("Invalid or duplicate VFS mount prefix."));
         }
         self.0.insert(prefix, Arc::new(mount));
         Ok(())
@@ -347,9 +313,7 @@ impl MountRegistry {
                 }
                 let mut entry = entry(path, FileKind::Directory);
                 entry.alias = *path == "/me";
-                entry
-                    .metadata
-                    .insert("description".into(), json!(mount.description()));
+                entry.metadata.insert("description".into(), json!(mount.description()));
                 Some(entry)
             })
     }
@@ -376,9 +340,7 @@ impl MountRegistry {
             search.max_depth -= 1;
             for root in self.roots().filter(|root| !root.alias) {
                 let (mount, relative) = self.resolve(&root.path)?;
-                let hints = mount
-                    .literal_candidates(actor, &root.path, relative, &search)
-                    .await?;
+                let hints = mount.literal_candidates(actor, &root.path, relative, &search).await?;
                 search.max_files = search.max_files.saturating_sub(hints.len());
                 candidates.extend(hints);
                 if search.max_files == 0 {
@@ -387,9 +349,7 @@ impl MountRegistry {
             }
         } else {
             let (mount, relative) = self.resolve(path)?;
-            candidates = mount
-                .literal_candidates(actor, path, relative, &search)
-                .await?;
+            candidates = mount.literal_candidates(actor, path, relative, &search).await?;
         }
         Ok(candidates)
     }
@@ -397,10 +357,7 @@ impl MountRegistry {
 
 /// All dispatch paths are normalized virtual paths. OS paths are never used.
 pub(super) fn valid_path(path: &str) -> bool {
-    path.starts_with('/')
-        && !path.contains('\0')
-        && path.len() <= 4096
-        && vfs_shell::normalize_path(path, "/") == path
+    path.starts_with('/') && !path.contains('\0') && path.len() <= 4096 && vfs_shell::normalize_path(path, "/") == path
 }
 
 pub(super) fn entry(path: &str, kind: FileKind) -> Entry {
@@ -421,11 +378,7 @@ pub(super) fn entry(path: &str, kind: FileKind) -> Entry {
 }
 
 pub(super) fn not_found(path: &str) -> ShellError {
-    ShellError::new(
-        "not_found",
-        format!("Path not found: {path}"),
-        json!({"path": path}),
-    )
+    ShellError::new("not_found", format!("Path not found: {path}"), json!({"path": path}))
 }
 
 pub(super) fn not_readable(path: &str) -> ShellError {
@@ -463,11 +416,7 @@ pub(super) fn domain_error(path: &str, error: laravel::Error) -> ShellError {
                 message.clone(),
                 json!({"path": path, "reason": reason}),
             ),
-            _ => ShellError::new(
-                "permission_denied",
-                "VFS access denied.",
-                json!({"path": path}),
-            ),
+            _ => ShellError::new("permission_denied", "VFS access denied.", json!({"path": path})),
         },
         404 => not_found(path),
         409 | 412 | 428 => ShellError::new(

@@ -116,9 +116,7 @@ impl CommandContext<'_, '_> {
         self.run.filesystem.set_item_key(Some(key));
         let result = execute(self);
         self.run.item_key = previous;
-        self.run
-            .filesystem
-            .set_item_key(self.run.item_key.as_deref());
+        self.run.filesystem.set_item_key(self.run.item_key.as_deref());
         let outcome = match &result {
             Ok(_) => ItemOutcome::Ok,
             Err(error) if error.code == "approval_required" => ItemOutcome::NeedsApproval,
@@ -185,12 +183,7 @@ pub struct CommandRegistry<'a> {
 
 impl<'a> CommandRegistry<'a> {
     /// Register one app-provided command. Built-in and alias names are reserved.
-    pub fn register(
-        &mut self,
-        name: &str,
-        help: CommandHelp,
-        command: &'a dyn Command,
-    ) -> Result<(), ShellError> {
+    pub fn register(&mut self, name: &str, help: CommandHelp, command: &'a dyn Command) -> Result<(), ShellError> {
         if name.is_empty()
             || name.contains('/')
             || matches!(name, "." | "..")
@@ -201,8 +194,7 @@ impl<'a> CommandRegistry<'a> {
                 "Invalid or already registered command name: {name}."
             )));
         }
-        self.additional
-            .insert(name.to_owned(), AppCommand { help, command });
+        self.additional.insert(name.to_owned(), AppCommand { help, command });
         Ok(())
     }
 
@@ -233,14 +225,10 @@ impl<'a> CommandRegistry<'a> {
         let Ok(groups) = crate::parse(source) else {
             return crate::Effect::Write;
         };
-        if groups
-            .iter()
-            .flat_map(|group| &group.pipeline)
-            .any(|command| {
-                self.app_command(&command.words[0])
-                    .is_some_and(|command| command.effect() == crate::Effect::Write)
-            })
-        {
+        if groups.iter().flat_map(|group| &group.pipeline).any(|command| {
+            self.app_command(&command.words[0])
+                .is_some_and(|command| command.effect() == crate::Effect::Write)
+        }) {
             crate::Effect::Write
         } else {
             effect
@@ -253,9 +241,7 @@ impl<'a> CommandRegistry<'a> {
     }
 
     pub(super) fn app_command(&self, name: &str) -> Option<&dyn Command> {
-        self.additional
-            .get(bin_name(name))
-            .map(|entry| entry.command)
+        self.additional.get(bin_name(name)).map(|entry| entry.command)
     }
 }
 
@@ -297,21 +283,17 @@ fn command_cd(context: &mut CommandContext<'_, '_>) -> Result<Segment, ShellErro
         context.argv.first().map_or("/", String::as_str),
         &context.run.session.cwd,
     );
-    context
-        .run
-        .filesystem
-        .check_directory(&path)
-        .map_err(|error| {
-            if error.code == "not_readable" {
-                ShellError::new(
-                    "invalid_request",
-                    format!("cd: {path}: Not a directory"),
-                    serde_json::json!({ "path": path }),
-                )
-            } else {
-                error
-            }
-        })?;
+    context.run.filesystem.check_directory(&path).map_err(|error| {
+        if error.code == "not_readable" {
+            ShellError::new(
+                "invalid_request",
+                format!("cd: {path}: Not a directory"),
+                serde_json::json!({ "path": path }),
+            )
+        } else {
+            error
+        }
+    })?;
     context.run.session.cwd = path;
     Ok(Segment::default())
 }

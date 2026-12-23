@@ -23,9 +23,7 @@ use serde_json::{Value, json};
 
 /// Resolve a run through both its workspace and its governing conversation.
 pub(crate) async fn visible(access: &WorkAccess<'_>, id: Uuid) -> laravel::Result<AgentRun> {
-    let run = runtime::find_run(access.scope(), id)
-        .await?
-        .ok_or_else(not_found)?;
+    let run = runtime::find_run(access.scope(), id).await?.ok_or_else(not_found)?;
     access.require_visible(run.channel_id.as_deref()).await?;
     // Historical relationships can disagree; do not reveal a newer private task.
     super::tasks::visible(access, run.task_id).await?;
@@ -50,8 +48,7 @@ fn may_revert(access: &WorkAccess<'_>, run: &AgentRun) -> bool {
     let role = access.workspace.role();
     has(role, Capability::WorkspaceWrite)
         && access.principal.require_scope("workspace.write").is_ok()
-        && (role.is_some_and(Role::is_admin)
-            || run.on_behalf_of_user_id.as_deref() == Some(access.principal.id()))
+        && (role.is_some_and(Role::is_admin) || run.on_behalf_of_user_id.as_deref() == Some(access.principal.id()))
 }
 
 /// Public run status excludes lease state, journal and represented principal.
@@ -91,53 +88,32 @@ async fn revert_locked(access: &WorkAccess<'_>, run: AgentRun) -> laravel::Resul
     let mut reverted = list_table.reverted;
     let mut conflicts = Vec::new();
     for left in list_table.conflicts {
-        conflicts.push(
-            conflict(
-                access,
-                &service,
-                left.subject_type,
-                &left.subject_id,
-                &left.operation,
-            )
-            .await?,
-        );
+        conflicts.push(conflict(access, &service, left.subject_type, &left.subject_id, &left.operation).await?);
     }
     let mut inverse_chain = run_changes::InverseChain::default();
-    for candidate in changes::pending(
-        scope,
-        run.id,
-        &[r"App\Models\Document", run_changes::SUBJECT],
-    )
-    .await?
-    {
+    for candidate in changes::pending(scope, run.id, &[r"App\Models\Document", run_changes::SUBJECT]).await? {
         let Some(change) = changes::lock(scope, candidate.id).await? else {
             continue;
         };
         if change.reverted_at.is_some() {
             continue;
         }
-        let subject = change
-            .subject_type
-            .rsplit('\\')
-            .next()
-            .unwrap_or(&change.subject_type);
+        let subject = change.subject_type.rsplit('\\').next().unwrap_or(&change.subject_type);
         let applied = match subject {
-            "Document" => {
-                match undo_for_subject(scope, &service, &change, &mut inverse_chain).await {
-                    Err(error)
-                        if matches!(
-                            error.status(),
-                            StatusCode::NOT_FOUND
-                                | StatusCode::FORBIDDEN
-                                | StatusCode::CONFLICT
-                                | StatusCode::UNPROCESSABLE_ENTITY
-                        ) =>
-                    {
-                        false
-                    }
-                    result => result?,
+            "Document" => match undo_for_subject(scope, &service, &change, &mut inverse_chain).await {
+                Err(error)
+                    if matches!(
+                        error.status(),
+                        StatusCode::NOT_FOUND
+                            | StatusCode::FORBIDDEN
+                            | StatusCode::CONFLICT
+                            | StatusCode::UNPROCESSABLE_ENTITY
+                    ) =>
+                {
+                    false
                 }
-            }
+                result => result?,
+            },
             _ => false,
         };
         if applied {
@@ -147,16 +123,7 @@ async fn revert_locked(access: &WorkAccess<'_>, run: AgentRun) -> laravel::Resul
             change.operation.as_str(),
             "created" | "updated" | "deleted" | "restored"
         ) {
-            conflicts.push(
-                conflict(
-                    access,
-                    &service,
-                    subject,
-                    &change.subject_id,
-                    &change.operation,
-                )
-                .await?,
-            );
+            conflicts.push(conflict(access, &service, subject, &change.subject_id, &change.operation).await?);
         }
     }
     let audience = match run.channel_id.as_deref() {
@@ -201,8 +168,7 @@ async fn conflict(
     let title = match subject {
         "Document" => readable(Box::pin(service.read(id)).await)?.map(|row| row.title),
         "ListItem" => match list_item(scope, id).await? {
-            Some(item) => readable(access.require_visible(item.channel_id.as_deref()).await)?
-                .map(|()| item.title),
+            Some(item) => readable(access.require_visible(item.channel_id.as_deref()).await)?.map(|()| item.title),
             None => None,
         },
         "DataTableRow" => {
@@ -211,12 +177,10 @@ async fn conflict(
                 Err(_) => None,
             };
             match row {
-                Some(row) => {
-                    readable(tables::live_table(scope, row.table_id).await)?.map(|found| {
-                        table = Some(found.id);
-                        found.name
-                    })
-                }
+                Some(row) => readable(tables::live_table(scope, row.table_id).await)?.map(|found| {
+                    table = Some(found.id);
+                    found.name
+                }),
                 None => None,
             }
         }
@@ -232,14 +196,7 @@ async fn conflict(
 fn readable<T>(result: laravel::Result<T>) -> laravel::Result<Option<T>> {
     match result {
         Ok(value) => Ok(Some(value)),
-        Err(error)
-            if matches!(
-                error.status(),
-                StatusCode::NOT_FOUND | StatusCode::FORBIDDEN
-            ) =>
-        {
-            Ok(None)
-        }
+        Err(error) if matches!(error.status(), StatusCode::NOT_FOUND | StatusCode::FORBIDDEN) => Ok(None),
         Err(error) => Err(error),
     }
 }
@@ -272,11 +229,10 @@ async fn undo_document(
         let row = docs::document(scope, id).await?;
         if row.is_folder
             || row.deleted_at.is_none()
-            || row.deleted_at.map(|timestamp| {
-                timestamp
-                    .to_zoned_datetime(laravel::time::tz::TimeZone::UTC)
-                    .datetime()
-            }) != change.created_on
+            || row
+                .deleted_at
+                .map(|timestamp| timestamp.to_zoned_datetime(laravel::time::tz::TimeZone::UTC).datetime())
+                != change.created_on
         {
             return Ok(false);
         }

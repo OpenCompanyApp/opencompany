@@ -37,10 +37,7 @@ fn acting(request: TestRequest, actor: &str) -> TestRequest {
 }
 
 fn id(response: &TestResponse) -> String {
-    response.json()["id"]
-        .as_str()
-        .expect("resource ID")
-        .to_owned()
+    response.json()["id"].as_str().expect("resource ID").to_owned()
 }
 
 async fn insert_agent(workspace: Uuid, status: &str) -> String {
@@ -71,12 +68,8 @@ async fn definitions_use_scoped_idempotency_versions_and_bidirectional_cursors(a
     let workspace = Uuid::new_v4();
     let foreign = Uuid::new_v4();
     actor_in_workspace(OWNER, workspace, "admin").await.unwrap();
-    actor_in_workspace("outsider", foreign, "member")
-        .await
-        .unwrap();
-    actor_in_workspace("viewer", workspace, "viewer")
-        .await
-        .unwrap();
+    actor_in_workspace("outsider", foreign, "member").await.unwrap();
+    actor_in_workspace("viewer", workspace, "viewer").await.unwrap();
     let agent = insert_agent(workspace, "offline").await;
     let foreign_agent = insert_agent(foreign, "offline").await;
     let base = format!("/api/v1/workspaces/{workspace}");
@@ -89,28 +82,15 @@ async fn definitions_use_scoped_idempotency_versions_and_bidirectional_cursors(a
     assert_eq!(created.json(), repeated.json());
     let conflict = create(&app, &base, "create-alpha", input(&agent, "Different")).await;
     conforms(&conflict, "post", COLLECTION, 409);
-    let bad_assignment = create(
-        &app,
-        &base,
-        "foreign-agent",
-        input(&foreign_agent, "Foreign"),
-    )
-    .await;
+    let bad_assignment = create(&app, &base, "foreign-agent", input(&foreign_agent, "Foreign")).await;
     conforms(&bad_assignment, "post", COLLECTION, 404);
     let other = create(&app, &base, "create-bravo", input(&agent, "Bravo")).await;
     conforms(&other, "post", COLLECTION, 201);
 
     let url = format!("{base}/routines/{alpha}");
     conforms(&app.get(&url).await, "get", ROUTINE, 401);
-    conforms(
-        &acting(app.get(&url), "outsider").await,
-        "get",
-        ROUTINE,
-        404,
-    );
-    let forbidden = acting(app.patch(&url), "viewer")
-        .json(json!({"name": "Blocked"}))
-        .await;
+    conforms(&acting(app.get(&url), "outsider").await, "get", ROUTINE, 404);
+    let forbidden = acting(app.patch(&url), "viewer").json(json!({"name": "Blocked"})).await;
     conforms(&forbidden, "patch", ROUTINE, 403).assert_json_path("code", "role_read_only");
     let show = acting(app.get(&url), OWNER).await;
     conforms(&show, "get", ROUTINE, 200).assert_json_path("agent.name", "Test Agent");
@@ -129,25 +109,11 @@ async fn definitions_use_scoped_idempotency_versions_and_bidirectional_cursors(a
 
     let first = acting(app.get(format!("{base}/routines?limit=1")), OWNER).await;
     conforms(&first, "get", COLLECTION, 200).assert_json_path("data.0.id", &alpha);
-    let next = first.json()["meta"]["next_cursor"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    let second = acting(
-        app.get(format!("{base}/routines?limit=1&cursor={next}")),
-        OWNER,
-    )
-    .await;
+    let next = first.json()["meta"]["next_cursor"].as_str().unwrap().to_owned();
+    let second = acting(app.get(format!("{base}/routines?limit=1&cursor={next}")), OWNER).await;
     conforms(&second, "get", COLLECTION, 200).assert_json_path("data.0.id", id(&other));
-    let previous = second.json()["meta"]["prev_cursor"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    let back = acting(
-        app.get(format!("{base}/routines?limit=1&cursor={previous}")),
-        OWNER,
-    )
-    .await;
+    let previous = second.json()["meta"]["prev_cursor"].as_str().unwrap().to_owned();
+    let back = acting(app.get(format!("{base}/routines?limit=1&cursor={previous}")), OWNER).await;
     assert_eq!(back.json(), first.json());
     let invalid = acting(app.get(format!("{base}/routines?cursor=junk")), OWNER).await;
     conforms(&invalid, "get", COLLECTION, 422);
@@ -157,9 +123,7 @@ async fn definitions_use_scoped_idempotency_versions_and_bidirectional_cursors(a
 async fn dispatch_history_and_trash_preserve_the_owner_and_work_tasks(app: Application) {
     let workspace = Uuid::new_v4();
     actor_in_workspace(OWNER, workspace, "admin").await.unwrap();
-    actor_in_workspace("runner", workspace, "member")
-        .await
-        .unwrap();
+    actor_in_workspace("runner", workspace, "member").await.unwrap();
     let agent = insert_agent(workspace, "offline").await;
     let base = format!("/api/v1/workspaces/{workspace}");
     let first = id(&create(&app, &base, "run-first", input(&agent, "First")).await);
@@ -197,10 +161,7 @@ async fn dispatch_history_and_trash_preserve_the_owner_and_work_tasks(app: Appli
     .unwrap();
     let page = acting(app.get(format!("{runs}?limit=1")), OWNER).await;
     conforms(&page, "get", RUNS, 200).assert_json_path("data.0.run_number", 2);
-    let cursor = page.json()["meta"]["next_cursor"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let cursor = page.json()["meta"]["next_cursor"].as_str().unwrap().to_owned();
     let next = acting(app.get(format!("{runs}?limit=1&cursor={cursor}")), OWNER).await;
     conforms(&next, "get", RUNS, 200).assert_json_path("data.0.run_number", 1);
 
@@ -212,11 +173,12 @@ async fn dispatch_history_and_trash_preserve_the_owner_and_work_tasks(app: Appli
     let task: Uuid = rows[0]["id"].as_str().unwrap().parse().unwrap();
     let principal = laravel::db::query!(
         "SELECT on_behalf_of_user_id FROM public.agent_runs WHERE workspace_id = {workspace} AND task_id = {task}"
-    ).select_one().await.unwrap().unwrap();
-    assert_eq!(
-        principal.try_get::<String>("on_behalf_of_user_id").unwrap(),
-        OWNER
-    );
+    )
+    .select_one()
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(principal.try_get::<String>("on_behalf_of_user_id").unwrap(), OWNER);
     let builtin = "telegram-digest-fixture";
     laravel::db::query!(
         "INSERT INTO public.routines (id, workspace_id, name, kind, built_in_key, cron_expression)
@@ -231,12 +193,7 @@ async fn dispatch_history_and_trash_preserve_the_owner_and_work_tasks(app: Appli
         ROUTINE,
         422,
     );
-    conforms(
-        &acting(app.delete(&first_url), OWNER).await,
-        "delete",
-        ROUTINE,
-        204,
-    );
+    conforms(&acting(app.delete(&first_url), OWNER).await, "delete", ROUTINE, 204);
     let batch_delete = acting(app.post(format!("{base}/routines/bulk-trash")), OWNER)
         .json(json!({"routine_ids": [builtin, paused]}))
         .await;
@@ -250,10 +207,7 @@ async fn dispatch_history_and_trash_preserve_the_owner_and_work_tasks(app: Appli
         RESTORE,
         204,
     );
-    assert_eq!(
-        acting(app.get(&runs), OWNER).await.json()["data"],
-        json!(rows)
-    );
+    assert_eq!(acting(app.get(&runs), OWNER).await.json()["data"], json!(rows));
 
     let purge = format!("{paused_url}/purge");
     let requested = acting(app.delete(&purge), OWNER)
@@ -263,15 +217,10 @@ async fn dispatch_history_and_trash_preserve_the_owner_and_work_tasks(app: Appli
     let response = requested.json();
     assert_eq!(response["approval"]["purge"]["area"], "routines");
     let reviewer = "routine-purge-reviewer";
-    actor_in_workspace(reviewer, workspace, "approver")
-        .await
-        .unwrap();
-    let review = acting(
-        app.post(response["decision_url"].as_str().unwrap()),
-        reviewer,
-    )
-    .json(json!({"decision":"approved"}))
-    .await;
+    actor_in_workspace(reviewer, workspace, "approver").await.unwrap();
+    let review = acting(app.post(response["decision_url"].as_str().unwrap()), reviewer)
+        .json(json!({"decision":"approved"}))
+        .await;
     conforms(
         &review,
         "post",
@@ -280,15 +229,11 @@ async fn dispatch_history_and_trash_preserve_the_owner_and_work_tasks(app: Appli
     );
     assert!(review.json()["purge"]["completed_at"].is_string());
 
-    laravel::db::query!(
-        "UPDATE public.workspaces SET governance_preset = 'personal' WHERE id = {workspace}"
-    )
-    .update()
-    .await
-    .unwrap();
-    acting(app.delete(&first_url), OWNER)
+    laravel::db::query!("UPDATE public.workspaces SET governance_preset = 'personal' WHERE id = {workspace}")
+        .update()
         .await
-        .assert_status(204);
+        .unwrap();
+    acting(app.delete(&first_url), OWNER).await.assert_status(204);
     let direct = format!("{first_url}/purge");
     for _ in 0..2 {
         let response = acting(app.delete(&direct), OWNER)
@@ -334,10 +279,7 @@ async fn tick_records_each_slot_once_even_if_the_same_slot_is_encountered_again(
         event.try_get::<Uuid>("run_causality").unwrap()
     );
     assert_eq!(event.try_get::<i16>("causality_depth").unwrap(), 1);
-    assert_eq!(
-        event.try_get::<String>("on_behalf_of_user_id").unwrap(),
-        OWNER
-    );
+    assert_eq!(event.try_get::<String>("on_behalf_of_user_id").unwrap(), OWNER);
     assert_eq!(
         event.try_get::<Value>("context").unwrap()["trigger_event_id"],
         json!(event.try_get::<Uuid>("id").unwrap())
@@ -410,10 +352,7 @@ async fn cron_and_developer_diagnostics_follow_the_contract(app: Application) {
     .await;
     conforms(&preview, "get", SCHEDULE, 200);
     assert_eq!(preview.json()["next_runs"].as_array().unwrap().len(), 5);
-    for invalid in [
-        "cron_expression=bad&timezone=bad",
-        "cron_expression=0+9+31+2+*",
-    ] {
+    for invalid in ["cron_expression=bad&timezone=bad", "cron_expression=0+9+31+2+*"] {
         conforms(
             &acting(app.get(format!("{schedule}?{invalid}")), OWNER).await,
             "get",
@@ -448,8 +387,7 @@ async fn cron_and_developer_diagnostics_follow_the_contract(app: Application) {
     conforms(&executed, "post", CONSOLE, 200).assert_json_path("return_value", 42);
     // A validation failure supplies a repair hint while keeping prior lines
     // from running, even if they would have written to the console.
-    let syntax =
-        invoke(json!({"code": "puts 'before error'\n[1, ,2]\n", "mode": "validate"})).await;
+    let syntax = invoke(json!({"code": "puts 'before error'\n[1, ,2]\n", "mode": "validate"})).await;
     conforms(&syntax, "post", CONSOLE, 200)
         .assert_json_path("output", "")
         .assert_json_path("error.line", 2)
@@ -519,13 +457,12 @@ async fn script_revisions_are_immutable_and_a_callback_uses_the_run_principal(ap
         .header("idempotency-key", "delayed-script")
         .await;
     conforms(&queued, "post", START, 202);
-    let waiting = laravel::db::query!(
-        "SELECT id FROM public.agent_runs WHERE workspace_id = {workspace} AND status = 'waiting'"
-    )
-    .select_one()
-    .await
-    .unwrap()
-    .unwrap();
+    let waiting =
+        laravel::db::query!("SELECT id FROM public.agent_runs WHERE workspace_id = {workspace} AND status = 'waiting'")
+            .select_one()
+            .await
+            .unwrap()
+            .unwrap();
     let run = waiting.try_get::<Uuid>("id").unwrap();
 
     let edit = acting(app.patch(&url), OWNER)
@@ -542,10 +479,7 @@ async fn script_revisions_are_immutable_and_a_callback_uses_the_run_principal(ap
             .await
             .unwrap()
     );
-    let fenced = app::models::runtime::find_run(&scope, run)
-        .await
-        .unwrap()
-        .unwrap();
+    let fenced = app::models::runtime::find_run(&scope, run).await.unwrap().unwrap();
     assert_eq!(fenced.status, "cancelled");
     assert_eq!(fenced.attempt_count, 0);
 
@@ -553,9 +487,7 @@ async fn script_revisions_are_immutable_and_a_callback_uses_the_run_principal(ap
     conforms(&snapshot, "get", REVISION, 200).assert_json_path("source", original);
     let other = id(&create(&app, &base, "other-routine", input(&agent, "Other")).await);
     let wrong = acting(
-        app.get(format!(
-            "{base}/routines/{other}/script-revisions/{revision_id}"
-        )),
+        app.get(format!("{base}/routines/{other}/script-revisions/{revision_id}")),
         OWNER,
     )
     .await;
@@ -593,59 +525,26 @@ async fn routine_definitions_and_source_revisions_deny_foreign_workspace_access(
 
     let denied = WorkspaceScope::new(workspace);
     let allowed = WorkspaceScope::new(foreign);
-    assert!(
-        allowed
-            .find::<Routine>(routine.clone())
-            .await
-            .unwrap()
-            .is_some()
-    );
-    assert!(
-        denied
-            .find::<Routine>(routine.clone())
-            .await
-            .unwrap()
-            .is_none()
-    );
+    assert!(allowed.find::<Routine>(routine.clone()).await.unwrap().is_some());
+    assert!(denied.find::<Routine>(routine.clone()).await.unwrap().is_none());
     assert_eq!(
         WorkspaceScope::update::<Routine>(
             &denied,
             routine.clone(),
-            ScopedChanges::default()
-                .set(Routine::name, "forged")
-                .unwrap()
+            ScopedChanges::default().set(Routine::name, "forged").unwrap()
         )
         .await
         .unwrap(),
         0
     );
-    assert_eq!(
-        WorkspaceScope::delete::<Routine>(&denied, routine)
-            .await
-            .unwrap(),
-        0
-    );
-    assert!(
-        allowed
-            .find::<ScriptRevision>(revision)
-            .await
-            .unwrap()
-            .is_some()
-    );
-    assert!(
-        denied
-            .find::<ScriptRevision>(revision)
-            .await
-            .unwrap()
-            .is_none()
-    );
+    assert_eq!(WorkspaceScope::delete::<Routine>(&denied, routine).await.unwrap(), 0);
+    assert!(allowed.find::<ScriptRevision>(revision).await.unwrap().is_some());
+    assert!(denied.find::<ScriptRevision>(revision).await.unwrap().is_none());
     assert_eq!(
         WorkspaceScope::update::<ScriptRevision>(
             &denied,
             revision,
-            ScopedChanges::default()
-                .set(ScriptRevision::source, "forged")
-                .unwrap()
+            ScopedChanges::default().set(ScriptRevision::source, "forged").unwrap()
         )
         .await
         .unwrap(),
@@ -663,12 +562,8 @@ async fn routine_definitions_and_source_revisions_deny_foreign_workspace_access(
 async fn every_route_resolves_workspace_authority_before_the_operation(app: Application) {
     let workspace = Uuid::new_v4();
     let foreign = Uuid::new_v4();
-    actor_in_workspace("viewer", workspace, "viewer")
-        .await
-        .unwrap();
-    actor_in_workspace("outsider", foreign, "member")
-        .await
-        .unwrap();
+    actor_in_workspace("viewer", workspace, "viewer").await.unwrap();
+    actor_in_workspace("outsider", foreign, "member").await.unwrap();
     let base = format!("/api/v1/workspaces/{workspace}");
     let operations = [
         ("get", COLLECTION, "/routines"),

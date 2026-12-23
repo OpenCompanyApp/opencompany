@@ -6,9 +6,7 @@ use laravel::{
     time::Timestamp,
 };
 
-use crate::models::workspace_scope::{
-    Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope,
-};
+use crate::models::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
 
 /// The runtime reads the ciphertext from the legacy Laravel encrypted column.
 #[model(table = "integration_settings")]
@@ -51,10 +49,7 @@ pub(crate) async fn account(
         .query::<ProviderSettings>()
         .filter(ProviderSettings::integration_id.eq(provider));
     if let Some(alias) = alias {
-        query
-            .filter(ProviderSettings::account_alias.eq(alias))
-            .first()
-            .await
+        query.filter(ProviderSettings::account_alias.eq(alias)).first().await
     } else {
         query
             .filter(ProviderSettings::is_default.eq(true))
@@ -65,10 +60,7 @@ pub(crate) async fn account(
 }
 
 /// All accounts in alias order, including the legacy unnamed account.
-pub(crate) async fn accounts(
-    scope: &WorkspaceScope,
-    provider: &str,
-) -> laravel::Result<Vec<ProviderSettings>> {
+pub(crate) async fn accounts(scope: &WorkspaceScope, provider: &str) -> laravel::Result<Vec<ProviderSettings>> {
     scope
         .query::<ProviderSettings>()
         .filter(ProviderSettings::integration_id.eq(provider))

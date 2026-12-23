@@ -72,9 +72,7 @@ fn page_params(query: &BTreeMap<String, String>) -> Result<CursorQuery> {
     })
 }
 
-fn parse_page<K: DeserializeOwned, I: DeserializeOwned>(
-    query: &BTreeMap<String, String>,
-) -> Result<PageRequest<K, I>> {
+fn parse_page<K: DeserializeOwned, I: DeserializeOwned>(query: &BTreeMap<String, String>) -> Result<PageRequest<K, I>> {
     let params = page_params(query)?;
     PageRequest::parse(params.validated_limit()?, params.cursor.as_deref())
 }
@@ -102,10 +100,7 @@ fn bounded(field: &str, value: &str, max: usize) -> Result<String> {
     if !value.trim().is_empty() && value.chars().count() <= max && !value.contains('\0') {
         Ok(value.to_owned())
     } else {
-        Err(invalid(
-            field,
-            "Enter nonempty text within the field length limit.",
-        ))
+        Err(invalid(field, "Enter nonempty text within the field length limit."))
     }
 }
 
@@ -188,8 +183,7 @@ impl Input {
         self.value
             .get(field)
             .map(|value| {
-                serde_json::from_value(value.clone())
-                    .map_err(|_| self.error(field, "The field has an invalid value."))
+                serde_json::from_value(value.clone()).map_err(|_| self.error(field, "The field has an invalid value."))
             })
             .transpose()
     }
@@ -231,11 +225,7 @@ impl Input {
                 } else {
                     None
                 };
-                Ok(Position {
-                    id,
-                    position,
-                    status,
-                })
+                Ok(Position { id, position, status })
             })
             .collect()
     }

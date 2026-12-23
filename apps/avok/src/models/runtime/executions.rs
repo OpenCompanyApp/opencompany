@@ -100,11 +100,7 @@ pub enum Claim {
 
 /// Claim a slot or recover its encrypted result. The lease and workspace
 /// predicate are checked inside the same transaction that writes the claim.
-pub async fn claim_tool(
-    scope: &WorkspaceScope,
-    lease: Lease,
-    call: ToolPosition<'_>,
-) -> laravel::Result<Claim> {
+pub async fn claim_tool(scope: &WorkspaceScope, lease: Lease, call: ToolPosition<'_>) -> laravel::Result<Claim> {
     scope
         .serialize(async || {
             let now = Timestamp::now();
@@ -241,10 +237,7 @@ pub async fn finish_tool(
             )
             .await?;
             let step = ScopedChanges::default()
-                .set(
-                    ToolStep::description,
-                    format!("Executed {}", execution.tool_name),
-                )?
+                .set(ToolStep::description, format!("Executed {}", execution.tool_name))?
                 .set(ToolStep::status, "completed")?
                 .set(ToolStep::step_type, "tool_call")?
                 .set(ToolStep::tool_invocation_id, execution.tool_invocation_id)?
@@ -258,14 +251,7 @@ pub async fn finish_tool(
             {
                 return Err(laravel::Error::msg("Tool step task is unavailable."));
             }
-            super::events::tool_completed(
-                scope,
-                &run,
-                id,
-                &execution.tool_name,
-                execution.sequence,
-            )
-            .await?;
+            super::events::tool_completed(scope, &run, id, &execution.tool_name, execution.sequence).await?;
             Ok(true)
         })
         .await
@@ -297,10 +283,7 @@ async fn mark_ambiguous(scope: &WorkspaceScope, id: Uuid, now: Timestamp) -> lar
         id,
         ScopedChanges::default()
             .set(Execution::status, "ambiguous")?
-            .set(
-                Execution::error,
-                "The tool outcome could not be safely replayed.",
-            )?
+            .set(Execution::error, "The tool outcome could not be safely replayed.")?
             .set(Execution::finished_at, now)?
             .set(Execution::updated_at, now)?,
     )

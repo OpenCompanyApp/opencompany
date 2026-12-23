@@ -10,8 +10,7 @@ use crate::{
 };
 
 const CHAT_IDENTITY: &str = "chat@system.gserviceaccount.com";
-const CHAT_JWKS: &str =
-    "https://www.googleapis.com/service_accounts/v1/jwk/chat@system.gserviceaccount.com";
+const CHAT_JWKS: &str = "https://www.googleapis.com/service_accounts/v1/jwk/chat@system.gserviceaccount.com";
 const GOOGLE_JWKS: &str = "https://www.googleapis.com/oauth2/v3/certs";
 
 /// OAuth scope for app-authenticated messages and cards.
@@ -30,9 +29,7 @@ impl Audience {
     /// Validate trusted configuration without changing the exact JWT audience.
     pub(super) fn validate(&self) -> Result<(), Error> {
         match self {
-            Self::ProjectNumber(number)
-                if !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()) =>
-            {
+            Self::ProjectNumber(number) if !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()) => {
                 Ok(())
             }
             Self::EndpointUrl(endpoint)
@@ -46,11 +43,7 @@ impl Audience {
 
     /// Check the signature against the selected trust root and bind the token to
     /// the configured audience and Chat system identity.
-    pub(super) async fn verify(
-        &self,
-        request: &Webhook<'_>,
-        keys: &Arc<dyn KeySource>,
-    ) -> Result<(), Error> {
+    pub(super) async fn verify(&self, request: &Webhook<'_>, keys: &Arc<dyn KeySource>) -> Result<(), Error> {
         match self {
             Self::ProjectNumber(number) => {
                 connector_jwt::verify(request, keys, &[CHAT_IDENTITY], number).await?;
@@ -63,9 +56,7 @@ impl Audience {
                     url,
                 )
                 .await?;
-                if claims.email.as_deref() != Some(CHAT_IDENTITY)
-                    || claims.email_verified != Some(true)
-                {
+                if claims.email.as_deref() != Some(CHAT_IDENTITY) || claims.email_verified != Some(true) {
                     return Err(Error::Unauthorized);
                 }
             }

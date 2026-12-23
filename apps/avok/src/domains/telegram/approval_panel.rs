@@ -23,21 +23,16 @@ pub(super) async fn panel(session: &Session, target: Option<&str>) -> laravel::R
     let scope = session.workspace.scope();
     let access = ChatAccess::human(&session.workspace, &session.human);
     if let Some(id) = target {
-        let row = runtime::find_approval(scope, id)
-            .await?
-            .ok_or_else(not_found)?;
+        let row = runtime::find_approval(scope, id).await?.ok_or_else(not_found)?;
         if let Some(channel) = row.channel_id.as_deref() {
             access.readable_channel(channel).await?;
         }
-        crate::domains::work::trash::require_visible(&session.workspace, &session.human, &row)
-            .await?;
+        crate::domains::work::trash::require_visible(&session.workspace, &session.human, &row).await?;
         let requester = workspaces::participant(scope, &row.requester_id)
             .await?
             .map(|person| person.name);
         let responder = match row.responded_by_id.as_deref() {
-            Some(id) => workspaces::participant(scope, id)
-                .await?
-                .map(|person| person.name),
+            Some(id) => workspaces::participant(scope, id).await?.map(|person| person.name),
             None => None,
         };
         let (_, slug) = global_tables::telegram_workspace_label(scope).await?;
@@ -80,8 +75,10 @@ pub(super) async fn panel(session: &Session, target: Option<&str>) -> laravel::R
         let requester = workspaces::participant(scope, &row.requester_id)
             .await?
             .map(|person| person.name);
-        items.push(json!({"id": row.id, "title": work::redact(&row.title), "type": row.kind,
-            "requester": requester, "amount": row.amount.map(|number| number.to_string()), "audit_id": row.id}));
+        items.push(
+            json!({"id": row.id, "title": work::redact(&row.title), "type": row.kind,
+            "requester": requester, "amount": row.amount.map(|number| number.to_string()), "audit_id": row.id}),
+        );
     }
     let (_, slug) = global_tables::telegram_workspace_label(scope).await?;
     let spa = laravel::resolve::<crate::http::handlers::spa::Spa>().await?;
@@ -110,12 +107,7 @@ mod contract {
         let spec = serde_json::to_value(oas3::from_yaml(bundle).unwrap()).unwrap();
         let item = json!({"id":"approval-1", "title":"Review request", "type":"action", "requester":null,
             "amount":null, "audit_id":"approval-1"});
-        let body = super::approval_list(
-            17,
-            vec![item; super::PREVIEW_LIMIT as usize],
-            "/next",
-            "team",
-        );
+        let body = super::approval_list(17, vec![item; super::PREVIEW_LIMIT as usize], "/next", "team");
         assert_eq!(body["pending_count"], 17);
         assert_eq!(body["items"].as_array().unwrap().len(), 10);
         assert_eq!(body["web_url"], "/next/w/team/approvals");

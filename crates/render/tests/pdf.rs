@@ -62,10 +62,7 @@ fn compiles_a_document_from_memory() {
         !info.contains_key("CreationDate"),
         "no date without a request: {info:?}"
     );
-    assert_eq!(
-        info.get("Creator").map(String::as_str),
-        Some("Typst 0.15.1")
-    );
+    assert_eq!(info.get("Creator").map(String::as_str), Some("Typst 0.15.1"));
 }
 
 // The JSON data, the string inputs and the extra files are the only things a
@@ -89,9 +86,7 @@ Rows: #rows.len(), first: #rows.at(0).name
 #image("logo.png")
 "#
             .to_owned(),
-            data: Some(
-                serde_json::json!({"lines": [{"qty": 3, "price": 12.5}, {"qty": 2, "price": 40}]}),
-            ),
+            data: Some(serde_json::json!({"lines": [{"qty": 3, "price": 12.5}, {"qty": 2, "price": 40}]})),
             files: vec![
                 InputFile {
                     path: "/rows.csv".into(),
@@ -114,12 +109,7 @@ Rows: #rows.len(), first: #rows.at(0).name
     .unwrap();
     assert!(document.warnings.is_empty(), "{:?}", document.warnings);
     let text = page_text(&document).join(" ");
-    for expected in [
-        "Chapter one.",
-        "Region: EMEA",
-        "Total: 117.5",
-        "Rows: 2, first: Ada",
-    ] {
+    for expected in ["Chapter one.", "Region: EMEA", "Total: 117.5", "Rows: 2, first: Ada"] {
         assert!(support::has(&text, expected), "{expected:?}: {text}");
     }
     // The logo was decoded and embedded as an image, not dropped.
@@ -197,11 +187,7 @@ fn errors_carry_the_file_the_line_and_the_column() {
         Some("/bad.toml"),
         "{diagnostic}"
     );
-    assert_eq!(
-        diagnostic.location.as_ref().map(|l| l.line),
-        Some(3),
-        "{diagnostic}"
-    );
+    assert_eq!(diagnostic.location.as_ref().map(|l| l.line), Some(3), "{diagnostic}");
 }
 
 // Typst warns about a font it does not have instead of failing. The warning
@@ -214,10 +200,7 @@ fn warnings_come_back_located_and_do_not_fail_the_render() {
     let warning = &document.warnings[0];
     assert_eq!(warning.severity, Severity::Warning);
     assert_eq!(warning.message, "unknown font family: libertinus serif");
-    assert_eq!(
-        warning.location.as_ref().map(|l| (l.line, l.column)),
-        Some((1, 17))
-    );
+    assert_eq!(warning.location.as_ref().map(|l| (l.line, l.column)), Some((1, 17)));
     // The bundled font is used instead.
     assert_eq!(support::pdf_fonts(&document.bytes), ["OpenSans-Regular"]);
 }
@@ -268,10 +251,7 @@ fn the_document_cannot_reach_beyond_its_request() {
         ..PdfInput::default()
     });
     let diagnostic = &error.diagnostics()[0];
-    assert_eq!(
-        diagnostic.message,
-        "file not found (searched at /etc/passwd)"
-    );
+    assert_eq!(diagnostic.message, "file not found (searched at /etc/passwd)");
     assert!(
         diagnostic
             .hints
@@ -302,21 +282,14 @@ fn output_is_reproducible() {
     .unwrap();
     assert_ne!(dated.bytes, first.bytes);
     let info = support::pdf_info(&dated.bytes);
-    assert_eq!(
-        info.get("CreationDate").map(String::as_str),
-        Some("D:20261202102030Z")
-    );
-    assert_eq!(
-        info.get("ModDate").map(String::as_str),
-        Some("D:20261202102030Z")
-    );
+    assert_eq!(info.get("CreationDate").map(String::as_str), Some("D:20261202102030Z"));
+    assert_eq!(info.get("ModDate").map(String::as_str), Some("D:20261202102030Z"));
     assert!(!support::pdf_info(&first.bytes).contains_key("ModDate"));
 
     // A document that names its day keeps it, whatever the request says.
     let own = pdf::compile(
         &PdfInput {
-            source: "#set document(date: datetime(year: 2024, month: 3, day: 5))\nOwn date.\n"
-                .into(),
+            source: "#set document(date: datetime(year: 2024, month: 3, day: 5))\nOwn date.\n".into(),
             creation_date: Some(date::DateTime::parse("2026-12-02T10:20:30").unwrap()),
             ..PdfInput::default()
         },
@@ -324,9 +297,7 @@ fn output_is_reproducible() {
     )
     .unwrap();
     assert_eq!(
-        support::pdf_info(&own.bytes)
-            .get("CreationDate")
-            .map(String::as_str),
+        support::pdf_info(&own.bytes).get("CreationDate").map(String::as_str),
         Some("D:20240305000000Z")
     );
 }
@@ -342,10 +313,7 @@ fn today_is_the_requests_day() {
     let diagnostic = &error.diagnostics()[0];
     assert_eq!(diagnostic.message, "unable to get the current date");
     assert!(
-        diagnostic
-            .hints
-            .iter()
-            .any(|hint| hint.contains("pass `today`")),
+        diagnostic.hints.iter().any(|hint| hint.contains("pass `today`")),
         "{diagnostic}"
     );
 
@@ -376,11 +344,7 @@ fn equations_and_code_have_their_own_fonts() {
     assert!(document.warnings.is_empty(), "{:?}", document.warnings);
     assert_eq!(
         support::pdf_fonts(&document.bytes),
-        [
-            "DejaVuSansMono",
-            "NewCMMath-Regular",
-            "NewCMMath-Regular-Identity-H"
-        ]
+        ["DejaVuSansMono", "NewCMMath-Regular", "NewCMMath-Regular-Identity-H"]
     );
     assert!(
         support::has(&page_text(&document)[0], "letx=1;"),
@@ -408,16 +372,8 @@ fn the_request_is_validated() {
             "reserved for the data file",
         ),
         ("root", vec![file("/", "")], "not a valid virtual path"),
-        (
-            "escape",
-            vec![file("/../secret", "")],
-            "not a valid virtual path",
-        ),
-        (
-            "backslash",
-            vec![file("/etc\\passwd", "")],
-            "not a valid virtual path",
-        ),
+        ("escape", vec![file("/../secret", "")], "not a valid virtual path"),
+        ("backslash", vec![file("/etc\\passwd", "")], "not a valid virtual path"),
         (
             "duplicate",
             vec![file("/a/b.typ", ""), file("/a/./b.typ", "")],
@@ -467,9 +423,7 @@ fn the_request_is_validated() {
 // Limits bound the source, the pages and the file.
 #[test]
 fn limits_bound_the_source_the_pages_and_the_file() {
-    let source =
-        "#set page(paper: \"a6\")\n#for i in range(8) [\n  Paragraph #i\n  #pagebreak()\n]\n"
-            .to_owned();
+    let source = "#set page(paper: \"a6\")\n#for i in range(8) [\n  Paragraph #i\n  #pagebreak()\n]\n".to_owned();
     let plain = PdfInput {
         source: source.clone(),
         ..PdfInput::default()
@@ -577,8 +531,7 @@ fn images_respect_the_requested_pixel_limits() {
         ..PdfInput::default()
     };
     let generated = PdfInput {
-        source: "#image(bytes((0,) * 8 * 6), format: (encoding: \"luma8\", width: 8, height: 6))"
-            .into(),
+        source: "#image(bytes((0,) * 8 * 6), format: (encoding: \"luma8\", width: 8, height: 6))".into(),
         ..PdfInput::default()
     };
     for input in [supplied, generated] {
@@ -587,13 +540,7 @@ fn images_respect_the_requested_pixel_limits() {
             ..Limits::DEFAULT
         };
         let error = pdf::compile(&input, &limits).unwrap_err();
-        assert_eq!(
-            error,
-            PdfError::Limit(LimitError::ImageWidth {
-                limit: 7,
-                actual: 8
-            })
-        );
+        assert_eq!(error, PdfError::Limit(LimitError::ImageWidth { limit: 7, actual: 8 }));
     }
 }
 
@@ -612,10 +559,8 @@ fn json_loader_preserves_numbers_and_encode() {
 // A JSON null remains data even when the request came over the wire.
 #[test]
 fn explicit_null_is_a_json_file() {
-    let input: PdfInput = serde_json::from_str(
-        r##"{"source":"#if json(\"data.json\") == none [No value]","data":null}"##,
-    )
-    .unwrap();
+    let input: PdfInput =
+        serde_json::from_str(r##"{"source":"#if json(\"data.json\") == none [No value]","data":null}"##).unwrap();
     let document = pdf::compile(&input, &Limits::DEFAULT).unwrap();
     assert!(support::has(&page_text(&document)[0], "No value"));
 }

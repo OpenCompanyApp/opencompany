@@ -212,8 +212,7 @@ impl State<'_, '_> {
                 if matches!(input, Value::Num(_)) {
                     input.clone()
                 } else if let Value::Text(text) = input
-                    && let Ok(value) =
-                        Value::parse_number(text.trim_matches(|c: char| c.is_ascii_whitespace()))
+                    && let Ok(value) = Value::parse_number(text.trim_matches(|c: char| c.is_ascii_whitespace()))
                 {
                     value
                 } else {
@@ -270,10 +269,7 @@ impl State<'_, '_> {
                 }
             }
             ("test" | "sub" | "gsub", [_, ..])
-                if matches!(
-                    (name, args.len()),
-                    ("test", 1 | 2) | ("sub" | "gsub", 2 | 3)
-                ) =>
+                if matches!((name, args.len()), ("test", 1 | 2) | ("sub" | "gsub", 2 | 3)) =>
             {
                 self.regex_builtin(name, args, input)?
             }
@@ -316,13 +312,9 @@ impl State<'_, '_> {
             }
             ("first" | "last", []) => {
                 let items = input.array(name)?;
-                (if name == "first" {
-                    items.first()
-                } else {
-                    items.last()
-                })
-                .cloned()
-                .unwrap_or_default()
+                (if name == "first" { items.first() } else { items.last() })
+                    .cloned()
+                    .unwrap_or_default()
             }
             ("first" | "last", [filter]) => {
                 let items = self.eval(*filter, input)?;
@@ -336,11 +328,7 @@ impl State<'_, '_> {
             }
             ("nth", [filter]) => {
                 let index = self.one(Some(*filter), input)?.cast_int();
-                input
-                    .array(name)?
-                    .get(index as usize)
-                    .cloned()
-                    .unwrap_or_default()
+                input.array(name)?.get(index as usize).cloned().unwrap_or_default()
             }
             ("limit", [n, filter]) => {
                 let mut items = self.eval(*filter, input)?;
@@ -363,15 +351,13 @@ impl State<'_, '_> {
             }
             ("fromjson", []) => {
                 let mut values =
-                    input::decode(input.string(name)?.as_bytes(), &mut self.meter, false).map_err(
-                        |error| {
-                            if error.message.starts_with("jq input is not valid JSON") {
-                                ShellError::invalid("jq: fromjson input is not valid JSON.")
-                            } else {
-                                error
-                            }
-                        },
-                    )?;
+                    input::decode(input.string(name)?.as_bytes(), &mut self.meter, false).map_err(|error| {
+                        if error.message.starts_with("jq input is not valid JSON") {
+                            ShellError::invalid("jq: fromjson input is not valid JSON.")
+                        } else {
+                            error
+                        }
+                    })?;
                 let [value] = values.as_mut_slice() else {
                     return Err(ShellError::invalid("jq: fromjson input is not valid JSON."));
                 };
@@ -390,11 +376,7 @@ impl State<'_, '_> {
                 };
                 return Err(ShellError::invalid(format!("jq: error: {text}")));
             }
-            (
-                "numbers" | "strings" | "booleans" | "nulls" | "arrays" | "objects" | "iterables"
-                | "scalars",
-                [],
-            ) => {
+            ("numbers" | "strings" | "booleans" | "nulls" | "arrays" | "objects" | "iterables" | "scalars", []) => {
                 let matches = match name {
                     "numbers" => matches!(input, Value::Num(_)),
                     "strings" => matches!(input, Value::Text(_)),
@@ -410,10 +392,7 @@ impl State<'_, '_> {
             _ => {
                 return Err(ShellError::new(
                     "unsupported",
-                    format!(
-                        "jq function {name}/{} is not supported in VFS jq.",
-                        args.len()
-                    ),
+                    format!("jq function {name}/{} is not supported in VFS jq.", args.len()),
                     serde_json::json!({"supported_functions": BUILTINS, "hint": "Use Code Mode (code_exec) for JSON rewrites (del, assignment, reduce, variables)."}),
                 ));
             }
@@ -426,11 +405,7 @@ impl State<'_, '_> {
         for value in input.members(name)? {
             self.meter.work(1)?;
             if let Some(filter) = filter {
-                if self
-                    .eval(filter, value)?
-                    .iter()
-                    .any(|value| value.truthy() == any)
-                {
+                if self.eval(filter, value)?.iter().any(|value| value.truthy() == any) {
                     return Ok(any);
                 }
             } else if value.truthy() == any {
@@ -457,10 +432,7 @@ impl State<'_, '_> {
         let mut out = String::new();
         for (i, value) in input.members("join")?.enumerate() {
             if matches!(value, Value::Array(_) | Value::Object(_)) {
-                return Err(ShellError::invalid(format!(
-                    "jq: cannot join {}.",
-                    value.kind()
-                )));
+                return Err(ShellError::invalid(format!("jq: cannot join {}.", value.kind())));
             }
             let part = if matches!(value, Value::Null) {
                 String::new()
@@ -488,17 +460,13 @@ impl State<'_, '_> {
         };
         let pattern = self.one(args.first().copied(), input)?;
         let pattern = self.scalar(&pattern, false)?;
-        self.meter
-            .allocate(pattern.len().saturating_mul(32) + 128)?;
-        let compiled = regex(&pattern, &flags).map_err(|_| {
-            ShellError::invalid(format!("jq: invalid regular expression {pattern}."))
-        })?;
+        self.meter.allocate(pattern.len().saturating_mul(32) + 128)?;
+        let compiled = regex(&pattern, &flags)
+            .map_err(|_| ShellError::invalid(format!("jq: invalid regular expression {pattern}.")))?;
         let text = input.string(name)?;
         self.scan(text)?;
         if name == "test" {
-            return Ok(Value::Bool(
-                compiled.is_match(text.as_bytes()).unwrap_or(false),
-            ));
+            return Ok(Value::Bool(compiled.is_match(text.as_bytes()).unwrap_or(false)));
         }
         let mut out = String::new();
         let mut end = 0;
@@ -506,9 +474,7 @@ impl State<'_, '_> {
         for matched in matches(&compiled, text) {
             self.meter.step()?;
             let matched = matched.map_err(|_| {
-                ShellError::invalid(format!(
-                    "jq: {name} regex failed to run (too complex or invalid)."
-                ))
+                ShellError::invalid(format!("jq: {name} regex failed to run (too complex or invalid)."))
             })?;
             size = size
                 .saturating_sub(matched.as_bytes().len())
@@ -524,11 +490,7 @@ impl State<'_, '_> {
                 break;
             }
         }
-        self.append(
-            &mut out,
-            &String::from_utf8_lossy(&text.as_bytes()[end..]),
-            name,
-        )?;
+        self.append(&mut out, &String::from_utf8_lossy(&text.as_bytes()[end..]), name)?;
         Ok(Value::text(out))
     }
 
@@ -537,8 +499,7 @@ impl State<'_, '_> {
     fn order(&mut self, name: &str, filter: Option<Id>, input: &Value) -> Result<Value> {
         let items = input.array(name)?;
         let count = items.len();
-        self.meter
-            .allocate(count.saturating_mul(size_of::<(Value, Value)>()))?;
+        self.meter.allocate(count.saturating_mul(size_of::<(Value, Value)>()))?;
         let mut keyed = Vec::with_capacity(count);
         for item in items {
             let key = if let Some(id) = filter {
@@ -595,12 +556,7 @@ impl State<'_, '_> {
 
     fn entries(&mut self, input: &Value) -> Result<Vec<Value>> {
         let keys: Box<dyn Iterator<Item = (Value, &Value)>> = match input {
-            Value::Array(a) => Box::new(
-                a.members
-                    .iter()
-                    .enumerate()
-                    .map(|(i, v)| (Value::count(i), v)),
-            ),
+            Value::Array(a) => Box::new(a.members.iter().enumerate().map(|(i, v)| (Value::count(i), v))),
             _ => Box::new(
                 input
                     .object("to_entries")?
@@ -823,9 +779,7 @@ fn stable_order(items: &[(Value, Value)], meter: &mut Meter<'_>) -> Result<Vec<u
             for slot in &mut scratch[start..end] {
                 meter.work(1)?;
                 if l == middle
-                    || (r < end
-                        && items[order[l]].0.compare(&items[order[r]].0, meter)?
-                            == Ordering::Greater)
+                    || (r < end && items[order[l]].0.compare(&items[order[r]].0, meter)? == Ordering::Greater)
                 {
                     *slot = order[r];
                     r += 1;

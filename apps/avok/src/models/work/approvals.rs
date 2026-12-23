@@ -4,9 +4,7 @@ use serde_json::Value;
 
 use crate::models::{
     runtime::RuntimeApproval,
-    workspace_scope::{
-        OwnedThrough, ScopedChanges, ScopedModel, ScopedQuery, Through, WorkspaceScope,
-    },
+    workspace_scope::{OwnedThrough, ScopedChanges, ScopedModel, ScopedQuery, Through, WorkspaceScope},
     workspaces::list_participants,
 };
 use laravel::{
@@ -38,10 +36,7 @@ impl OwnedThrough<RuntimeApproval> for ApprovalDecision {
 }
 
 /// Read the decision snapshots in deterministic chronological order.
-pub(crate) async fn decisions(
-    scope: &WorkspaceScope,
-    approval: &str,
-) -> laravel::Result<Vec<ApprovalDecision>> {
+pub(crate) async fn decisions(scope: &WorkspaceScope, approval: &str) -> laravel::Result<Vec<ApprovalDecision>> {
     scope
         .query::<ApprovalDecision>()
         .filter(ApprovalDecision::approval_id.eq(approval))
@@ -99,11 +94,7 @@ pub(crate) async fn trash_proposals(
         .query::<RuntimeApproval>()
         .filter(RuntimeApproval::kind.eq("trash"));
     if let Some(area) = area {
-        query = query.filter(
-            RuntimeApproval::tool_execution_context
-                .path("area")
-                .eq(area),
-        );
+        query = query.filter(RuntimeApproval::tool_execution_context.path("area").eq(area));
     }
     if active {
         query = query.filter(open_status());
@@ -170,8 +161,7 @@ async fn search(
     search: &str,
 ) -> laravel::Result<ScopedQuery<RuntimeApproval>> {
     let pattern = format!("%{search}%");
-    let mut matched =
-        RuntimeApproval::title.like(&pattern) | RuntimeApproval::description.like(&pattern);
+    let mut matched = RuntimeApproval::title.like(&pattern) | RuntimeApproval::description.like(&pattern);
     let search = search.to_lowercase();
     let requesters = list_participants(scope)
         .await?
@@ -279,14 +269,8 @@ pub(crate) async fn insert_pending(
         (),
         ScopedChanges::default()
             .set(RuntimeApproval::kind, kind)?
-            .set(
-                RuntimeApproval::required_approvals,
-                requirement.count.max(1),
-            )?
-            .set(
-                RuntimeApproval::requires_admin_approval,
-                requirement.requires_admin,
-            )?
+            .set(RuntimeApproval::required_approvals, requirement.count.max(1))?
+            .set(RuntimeApproval::requires_admin_approval, requirement.requires_admin)?
             .set(RuntimeApproval::title, title)?
             .set(RuntimeApproval::description, description)?
             .set(RuntimeApproval::requester_id, actor)?
@@ -300,10 +284,7 @@ pub(crate) async fn insert_pending(
 }
 
 /// Retire an overdue pending card while its decision row is locked.
-pub(crate) async fn expire(
-    scope: &WorkspaceScope,
-    row: &mut RuntimeApproval,
-) -> laravel::Result<()> {
+pub(crate) async fn expire(scope: &WorkspaceScope, row: &mut RuntimeApproval) -> laravel::Result<()> {
     WorkspaceScope::update::<RuntimeApproval>(
         scope,
         row.id.clone(),
@@ -317,10 +298,7 @@ pub(crate) async fn expire(
 }
 
 /// Store completion only after a successful transactional purge.
-pub(crate) async fn complete_purge(
-    scope: &WorkspaceScope,
-    row: &mut RuntimeApproval,
-) -> laravel::Result<()> {
+pub(crate) async fn complete_purge(scope: &WorkspaceScope, row: &mut RuntimeApproval) -> laravel::Result<()> {
     let now = Timestamp::now();
     WorkspaceScope::update::<RuntimeApproval>(
         scope,
@@ -350,11 +328,7 @@ pub(crate) async fn record_imported_outcome(
 }
 
 /// Install the E2E-only legacy VFS scope preview used by the SPA tests.
-pub(crate) async fn seed_preview(
-    scope: &WorkspaceScope,
-    agent: &str,
-    title: &str,
-) -> laravel::Result<()> {
+pub(crate) async fn seed_preview(scope: &WorkspaceScope, agent: &str, title: &str) -> laravel::Result<()> {
     if scope
         .query::<RuntimeApproval>()
         .filter(RuntimeApproval::title.eq(title))
@@ -441,10 +415,7 @@ pub(crate) struct ApprovalCounts {
     expired: u64,
 }
 
-fn exclude_hidden(
-    query: ScopedQuery<RuntimeApproval>,
-    hidden: &[String],
-) -> ScopedQuery<RuntimeApproval> {
+fn exclude_hidden(query: ScopedQuery<RuntimeApproval>, hidden: &[String]) -> ScopedQuery<RuntimeApproval> {
     if hidden.is_empty() {
         query
     } else {
@@ -461,26 +432,11 @@ pub(crate) async fn counts(
     let visible = || exclude_hidden(visible_approvals(scope, readable), hidden);
     Ok(ApprovalCounts {
         total: visible().count().await?,
-        pending: visible()
-            .filter(effective_status("pending"))
-            .count()
-            .await?,
-        partially_approved: visible()
-            .filter(effective_status("partially_approved"))
-            .count()
-            .await?,
-        approved: visible()
-            .filter(RuntimeApproval::status.eq("approved"))
-            .count()
-            .await?,
-        expired: visible()
-            .filter(effective_status("expired"))
-            .count()
-            .await?,
-        rejected: visible()
-            .filter(RuntimeApproval::status.eq("rejected"))
-            .count()
-            .await?,
+        pending: visible().filter(effective_status("pending")).count().await?,
+        partially_approved: visible().filter(effective_status("partially_approved")).count().await?,
+        approved: visible().filter(RuntimeApproval::status.eq("approved")).count().await?,
+        expired: visible().filter(effective_status("expired")).count().await?,
+        rejected: visible().filter(RuntimeApproval::status.eq("rejected")).count().await?,
     })
 }
 
@@ -497,9 +453,6 @@ pub(crate) async fn pending_count(
 }
 
 /// Lock the tenant's pending-target row before authorizing a decision.
-pub(crate) async fn lock_approval(
-    scope: &WorkspaceScope,
-    id: &str,
-) -> laravel::Result<Option<RuntimeApproval>> {
+pub(crate) async fn lock_approval(scope: &WorkspaceScope, id: &str) -> laravel::Result<Option<RuntimeApproval>> {
     scope.lock::<RuntimeApproval>(id.to_owned()).await
 }

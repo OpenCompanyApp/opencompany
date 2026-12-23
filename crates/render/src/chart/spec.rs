@@ -174,9 +174,7 @@ impl<'de> Deserialize<'de> for X {
                 .as_f64()
                 .map(Self::Number)
                 .ok_or_else(|| serde::de::Error::custom("x must fit a finite number")),
-            _ => Err(serde::de::Error::custom(
-                "x must be a category string or a number",
-            )),
+            _ => Err(serde::de::Error::custom("x must be a category string or a number")),
         }
     }
 }
@@ -279,9 +277,7 @@ impl<'de> Deserialize<'de> for Background {
                 if value.eq_ignore_ascii_case("transparent") {
                     Ok(Background::Transparent)
                 } else {
-                    Colour::parse(value)
-                        .map(Background::Colour)
-                        .map_err(E::custom)
+                    Colour::parse(value).map(Background::Colour).map_err(E::custom)
                 }
             }
         }
@@ -354,9 +350,7 @@ pub enum ChartProblem {
         series: usize,
     },
     /// A value that is not a finite number within the plain range.
-    #[error(
-        "series {series}, point {point}: {value} cannot be plotted; values must be finite numbers within ±1e15"
-    )]
+    #[error("series {series}, point {point}: {value} cannot be plotted; values must be finite numbers within ±1e15")]
     Unplottable {
         /// Index of the series, counting from 1.
         series: usize,
@@ -444,10 +438,7 @@ pub(crate) fn validate(spec: &ChartSpec, limits: &Limits) -> Result<Chart, Chart
             points.push((point.x.clone(), point.y));
         }
         series.push(SeriesData {
-            name: input
-                .name
-                .clone()
-                .unwrap_or_else(|| format!("Series {}", index + 1)),
+            name: input.name.clone().unwrap_or_else(|| format!("Series {}", index + 1)),
             color: input.color.unwrap_or(palette[index % palette.len()]),
             points,
         });
@@ -548,10 +539,9 @@ mod tests {
         assert_eq!(spec.background, Background::Transparent);
         assert_eq!((spec.width, spec.height), (DEFAULT_WIDTH, DEFAULT_HEIGHT));
 
-        let spec: ChartSpec = serde_json::from_str(
-            r#"{"type": "pie", "series": [{"data": [["A", 1], ["B", 2]]}], "legend": false}"#,
-        )
-        .unwrap();
+        let spec: ChartSpec =
+            serde_json::from_str(r#"{"type": "pie", "series": [{"data": [["A", 1], ["B", 2]]}], "legend": false}"#)
+                .unwrap();
         assert_eq!(spec.legend, Legend::NONE);
         assert_eq!(spec.background, Background::default());
         // A `"#` inside would end the raw string, hence the hashes.
@@ -591,10 +581,7 @@ mod tests {
             }
         ));
         assert_eq!(
-            rejected(&spec(
-                ChartKind::Pie,
-                vec![point("a", 1.0), point("b", -1.0)]
-            )),
+            rejected(&spec(ChartKind::Pie, vec![point("a", 1.0), point("b", -1.0)])),
             ChartProblem::NegativeSlice {
                 series: 1,
                 point: 2,

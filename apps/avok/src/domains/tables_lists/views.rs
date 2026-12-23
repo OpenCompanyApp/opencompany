@@ -8,9 +8,7 @@ use crate::{
     domains::workspace_view::WorkspaceView,
     models::{
         lists::{ListItem, repository as lists},
-        tables::{
-            DataTable, DataTableColumn, DataTableRow, repository as tables, row_query::RowQuery,
-        },
+        tables::{DataTable, DataTableColumn, DataTableRow, repository as tables, row_query::RowQuery},
         tables_lists_page::{Page, PageRequest, decode_cursor},
         workspaces,
     },
@@ -18,11 +16,9 @@ use crate::{
 
 /// Load a bounded page in the catalog's stable name order.
 pub(crate) async fn tables(view: &WorkspaceView, limit: u32) -> Result<Vec<DataTable>> {
-    Ok(
-        tables::table_page(view.scope(), PageRequest::parse(limit, None)?)
-            .await?
-            .data,
-    )
+    Ok(tables::table_page(view.scope(), PageRequest::parse(limit, None)?)
+        .await?
+        .data)
 }
 
 /// Resolve a live table by its authorized opaque ID.
@@ -64,40 +60,24 @@ pub(crate) async fn row_page(
     .await
 }
 
-pub(crate) async fn columns(
-    view: &WorkspaceView,
-    table: &DataTable,
-) -> Result<Vec<DataTableColumn>> {
+pub(crate) async fn columns(view: &WorkspaceView, table: &DataTable) -> Result<Vec<DataTableColumn>> {
     tables::columns(view.scope(), table.id).await
 }
 
-pub(crate) async fn row(
-    view: &WorkspaceView,
-    table: &DataTable,
-    id: Uuid,
-    trashed: bool,
-) -> Result<DataTableRow> {
+pub(crate) async fn row(view: &WorkspaceView, table: &DataTable, id: Uuid, trashed: bool) -> Result<DataTableRow> {
     tables::row(view.scope(), table.id, id, trashed).await
 }
 
 /// Format one row with names for display and stable UUID keys for changes.
 /// The caller picks the version because a staged row has its own.
-pub(crate) fn render_row(
-    table: &DataTable,
-    row: &DataTableRow,
-    columns: &[DataTableColumn],
-    version: &str,
-) -> Value {
+pub(crate) fn render_row(table: &DataTable, row: &DataTableRow, columns: &[DataTableColumn], version: &str) -> Value {
     let mut duplicates = std::collections::BTreeSet::new();
     let mut data = serde_json::Map::new();
     for column in columns {
         if data
             .insert(
                 column.name.clone(),
-                row.data
-                    .get(column.id.to_string())
-                    .cloned()
-                    .unwrap_or(Value::Null),
+                row.data.get(column.id.to_string()).cloned().unwrap_or(Value::Null),
             )
             .is_some()
         {
@@ -151,15 +131,11 @@ pub(crate) async fn items(
     trashed: bool,
     limit: u32,
 ) -> Result<Vec<ListItem>> {
-    Ok(lists::item_page(
-        view.scope(),
-        trashed,
-        folder,
-        parent,
-        PageRequest::parse(limit, None)?,
+    Ok(
+        lists::item_page(view.scope(), trashed, folder, parent, PageRequest::parse(limit, None)?)
+            .await?
+            .data,
     )
-    .await?
-    .data)
 }
 
 /// Identity of a list record revision, including mutable metadata.

@@ -17,9 +17,7 @@ pub(super) async fn seed(workspace: &AuthorizedWorkspace, owner: &str) -> larave
         .serialize(async || {
             let agent = agents::fixture_agent(scope, "Test Agent")
                 .await?
-                .ok_or_else(|| {
-                    laravel::Error::msg("The Work fixture requires the seeded Test Agent.")
-                })?;
+                .ok_or_else(|| laravel::Error::msg("The Work fixture requires the seeded Test Agent."))?;
             for mode in ["Light", "Dark"] {
                 let root = task_fixture(
                     scope,
@@ -54,11 +52,7 @@ pub(super) async fn seed(workspace: &AuthorizedWorkspace, owner: &str) -> larave
 }
 
 /// Reuse the named fixture, keeping its ID stable between browser launches.
-async fn task_fixture(
-    scope: &WorkspaceScope,
-    owner: &str,
-    draft: TaskDraft,
-) -> laravel::Result<RunTask> {
+async fn task_fixture(scope: &WorkspaceScope, owner: &str, draft: TaskDraft) -> laravel::Result<RunTask> {
     if let Some(title) = draft.title.as_deref()
         && let Some(row) = tasks::find_title(scope, title).await?
     {

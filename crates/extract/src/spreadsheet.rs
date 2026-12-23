@@ -27,23 +27,15 @@ use calamine::{Data, DataType, Reader, Sheets, Xls, open_workbook_auto_from_rs};
 use chrono::{Datelike, Timelike};
 use std::io::Cursor;
 
-pub(crate) fn extract(
-    bytes: &[u8],
-    budget: OutputBudget,
-    caps: ArchiveCaps,
-) -> Result<ExtractionBody, ExtractError> {
+pub(crate) fn extract(bytes: &[u8], budget: OutputBudget, caps: ArchiveCaps) -> Result<ExtractionBody, ExtractError> {
     // Only the concrete XLS reader may open an OLE2 input. Every path to a ZIP
     // reader must pass preflight, including archives with a non-ZIP prefix.
     let cursor = Cursor::new(bytes);
     let mut workbook = if sniff(bytes) == Magic::Ole2 {
-        Sheets::Xls(
-            Xls::new(cursor)
-                .map_err(|error| malformed("the XLS workbook could not be opened", &error))?,
-        )
+        Sheets::Xls(Xls::new(cursor).map_err(|error| malformed("the XLS workbook could not be opened", &error))?)
     } else {
         Archive::open(bytes, caps)?.preflight()?;
-        open_workbook_auto_from_rs(cursor)
-            .map_err(|error| malformed("the workbook could not be opened", &error))?
+        open_workbook_auto_from_rs(cursor).map_err(|error| malformed("the workbook could not be opened", &error))?
     };
     let kind = match &workbook {
         Sheets::Xlsx(_) => DocumentKind::Xlsx,
@@ -206,13 +198,7 @@ mod tests {
     #[test]
     fn fields_are_quoted_per_rfc_4180() {
         let mut csv = String::new();
-        for text in [
-            "plain",
-            "a,b",
-            "say \"hi\"",
-            "two\nlines",
-            "carriage\rreturn",
-        ] {
+        for text in ["plain", "a,b", "say \"hi\"", "two\nlines", "carriage\rreturn"] {
             push_field(&mut csv, text);
             csv.push('\n');
         }
@@ -252,20 +238,14 @@ mod tests {
     // end of its used range; they must not become empty records.
     #[test]
     fn trailing_empty_rows_and_columns_are_dropped() {
-        let range = range(&[
-            (0, 1, Data::Int(1)),
-            (2, 1, Data::Int(3)),
-            (1, 2, Data::Int(2)),
-        ]);
+        let range = range(&[(0, 1, Data::Int(1)), (2, 1, Data::Int(3)), (1, 2, Data::Int(2))]);
         assert_eq!(used_extent(&range), (3, 3));
         let rendered = sheet("S".into(), &range, OutputBudget::new(u64::MAX), 0).unwrap();
         assert_eq!(rendered.csv, ",1,\n,,2\n,3,\n");
         let empty = calamine::Range::<Data>::new((0, 0), (9, 9));
         assert_eq!(used_extent(&empty), (0, 0));
         assert_eq!(
-            sheet("E".into(), &empty, OutputBudget::new(u64::MAX), 0)
-                .unwrap()
-                .csv,
+            sheet("E".into(), &empty, OutputBudget::new(u64::MAX), 0).unwrap().csv,
             ""
         );
     }
@@ -314,10 +294,7 @@ mod tests {
             date_time_text(&serial(0.5, ExcelDateTimeType::DateTime)),
             "1899-12-31 12:00:00"
         );
-        assert_eq!(
-            date_time_text(&serial(1.5, ExcelDateTimeType::TimeDelta)),
-            "36:00:00"
-        );
+        assert_eq!(date_time_text(&serial(1.5, ExcelDateTimeType::TimeDelta)), "36:00:00");
         assert_eq!(
             date_time_text(&serial(-0.25, ExcelDateTimeType::TimeDelta)),
             "-06:00:00"

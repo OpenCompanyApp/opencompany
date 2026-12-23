@@ -53,9 +53,10 @@ pub(crate) fn matches(routine: &Routine, engine: &str) -> bool {
         && routine.script_runtime.as_deref() == Some(RUNTIME)
         && routine.script_validated_at.is_some()
         && routine.script_engine_digest.as_deref() == Some(engine)
-        && routine.script.as_ref().is_some_and(|source| {
-            routine.script_digest.as_deref() == Some(digest(source.as_bytes()).as_str())
-        })
+        && routine
+            .script
+            .as_ref()
+            .is_some_and(|source| routine.script_digest.as_deref() == Some(digest(source.as_bytes()).as_str()))
 }
 
 /// Safe diagnostic projection. Engine transport details never reach the caller.
@@ -150,9 +151,7 @@ pub(crate) async fn console(source: String, validate: bool) -> laravel::Result<O
     let code = laravel::resolve::<Code>().await?;
     let request = request(source, validate);
     let Ok((client, _)) = code.verified().await else {
-        return Ok(
-            Outcome::new(&request).failure("The configured Ruby engine is unavailable.", "none")
-        );
+        return Ok(Outcome::new(&request).failure("The configured Ruby engine is unavailable.", "none"));
     };
     Ok(execute(&client, request, &NoCapabilities).await)
 }
@@ -183,9 +182,8 @@ pub(crate) async fn execute(client: &Client, request: Request, host: &impl Async
                 effects
             };
             result.error = error.map(|error| Diagnostic {
-                suggestion: (error.kind == "syntax_error" && effect_status == "none").then(|| {
-                    "Check the highlighted source and validate again before running.".into()
-                }),
+                suggestion: (error.kind == "syntax_error" && effect_status == "none")
+                    .then(|| "Check the highlighted source and validate again before running.".into()),
                 r#type: error.kind,
                 message: error.message,
                 line: error.line.filter(|position| *position >= 0),
@@ -241,10 +239,7 @@ pub(crate) fn catalog(with_agents: bool) -> Value {
     ]
     .into_iter()
     .map(|(slug, content)| {
-        let title = content
-            .lines()
-            .find_map(|line| line.strip_prefix("# "))
-            .unwrap_or(slug);
+        let title = content.lines().find_map(|line| line.strip_prefix("# ")).unwrap_or(slug);
         json!({"slug": slug, "title": title, "content": content})
     })
     .collect();
@@ -269,12 +264,7 @@ mod tests {
         assert!(run.error.is_none());
         assert_eq!(run.return_value, json!(42));
         assert_eq!(run.output.trim(), "hello");
-        let denied = execute(
-            &client,
-            request("app.routine.context()".into(), false),
-            &NoCapabilities,
-        )
-        .await;
+        let denied = execute(&client, request("app.routine.context()".into(), false), &NoCapabilities).await;
         assert_eq!(denied.error.unwrap().effect_status, "none");
     }
 }

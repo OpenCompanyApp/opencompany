@@ -53,10 +53,7 @@ pub(crate) async fn overview(access: &AgentAccess<'_>, id: &str) -> laravel::Res
 
     let chat = ChatAccess::human(access.workspace, access.principal.id());
     let readable = chat.readable_channels(None, None).await?;
-    let channel_ids = readable
-        .iter()
-        .map(|channel| channel.id.clone())
-        .collect::<Vec<_>>();
+    let channel_ids = readable.iter().map(|channel| channel.id.clone()).collect::<Vec<_>>();
     let mut channels = Vec::new();
     for channel in readable {
         if membership(scope, &channel.id, id).await?.is_some() {
@@ -153,14 +150,16 @@ fn file_tree(rows: Vec<WorkspaceFile>) -> Vec<Value> {
     for row in rows {
         grouped.entry(row.parent_id.clone()).or_default().push(row);
     }
-    fn children(
-        grouped: &mut BTreeMap<Option<String>, Vec<WorkspaceFile>>,
-        parent: Option<String>,
-    ) -> Vec<Value> {
-        grouped.remove(&parent).unwrap_or_default().into_iter().map(|folder| {
-            let items = children(grouped, Some(folder.id.clone()));
-            json!({"id": folder.id, "name": folder.name, "parent_id": folder.parent_id, "children": items})
-        }).collect()
+    fn children(grouped: &mut BTreeMap<Option<String>, Vec<WorkspaceFile>>, parent: Option<String>) -> Vec<Value> {
+        grouped
+            .remove(&parent)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|folder| {
+                let items = children(grouped, Some(folder.id.clone()));
+                json!({"id": folder.id, "name": folder.name, "parent_id": folder.parent_id, "children": items})
+            })
+            .collect()
     }
     children(&mut grouped, None)
 }

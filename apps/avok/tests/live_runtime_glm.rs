@@ -17,9 +17,7 @@ use app::{
         chat_tools::{ChatToolAccess, register_chat_tools},
         prompt::{FrameBudget, FrameInput},
         providers::{CodexCredentials, ProviderDefaults, ProviderResolver},
-        tools::{
-            Approval, ApprovalHook, RunBudgets, ToolContext, ToolPolicy, ToolRegistry, ToolSpec,
-        },
+        tools::{Approval, ApprovalHook, RunBudgets, ToolContext, ToolPolicy, ToolRegistry, ToolSpec},
         turns::{DeltaKind, DeltaSink, ProviderTurn, TurnIdentity, TurnProvider},
         worker::{PreparedRun, ProcessAgentRun, RuntimeHost, RuntimeWorker},
     },
@@ -38,8 +36,8 @@ use laravel::{
 };
 use net::{NetPolicy, SafeClient};
 use opencompany_ai::{
-    AiError, Catalog, ChatRequest, Credentials, Event, Message, ResponseCollector, StopReason,
-    Thinking, ToolCall, Usage,
+    AiError, Catalog, ChatRequest, Credentials, Event, Message, ResponseCollector, StopReason, Thinking, ToolCall,
+    Usage,
 };
 use opencompany_authz::{Decision, facts::ToolContext as PolicyContext};
 use serde_json::{Value, json};
@@ -140,9 +138,9 @@ impl TurnProvider for FakeProvider {
                 .map(ProviderTurn::Collected)
                 .ok_or(AiError::Interrupted);
         }
-        Ok(ProviderTurn::Streaming(Box::pin(
-            futures_util::stream::iter(events.into_iter().map(Ok)),
-        )))
+        Ok(ProviderTurn::Streaming(Box::pin(futures_util::stream::iter(
+            events.into_iter().map(Ok),
+        ))))
     }
 }
 
@@ -153,11 +151,7 @@ impl ChatToolAccess for LiveChat {
     async fn read_current_channel(&self, context: &ToolContext<'_>) -> laravel::Result<Value> {
         let workspace = context.scope.id();
         let channel = context.run.channel_id.as_deref().unwrap_or_default();
-        let trigger = context
-            .run
-            .trigger_message_id
-            .as_deref()
-            .unwrap_or_default();
+        let trigger = context.run.trigger_message_id.as_deref().unwrap_or_default();
         let rows = laravel::db::query!(
             "SELECT messages.content FROM messages
              JOIN channels ON channels.id = messages.channel_id
@@ -198,12 +192,7 @@ impl DeltaSink for LiveHost {
 
 #[async_trait]
 impl ToolPolicy for LiveHost {
-    async fn context(
-        &self,
-        _: &ToolContext<'_>,
-        _: &ToolSpec,
-        _: &ToolCall,
-    ) -> laravel::Result<PolicyContext> {
+    async fn context(&self, _: &ToolContext<'_>, _: &ToolSpec, _: &ToolCall) -> laravel::Result<PolicyContext> {
         Ok(PolicyContext::default())
     }
 }
@@ -224,11 +213,7 @@ impl ApprovalHook for LiveHost {
 
 #[async_trait]
 impl RuntimeHost for LiveHost {
-    async fn prepare(
-        &self,
-        scope: &WorkspaceScope,
-        run: &AgentRun,
-    ) -> laravel::Result<PreparedRun> {
+    async fn prepare(&self, scope: &WorkspaceScope, run: &AgentRun) -> laravel::Result<PreparedRun> {
         let resolver = ProviderResolver {
             catalog: &self.catalog,
             defaults: &self.defaults,
@@ -248,7 +233,10 @@ impl RuntimeHost for LiveHost {
             "SELECT messages.content FROM messages
              JOIN channels ON channels.id = messages.channel_id
              WHERE channels.workspace_id = {workspace} AND channels.id = {channel} AND messages.id = {trigger}"
-        ).select_one().await?.ok_or_else(|| laravel::Error::msg("DM prompt fixture missing."))?;
+        )
+        .select_one()
+        .await?
+        .ok_or_else(|| laravel::Error::msg("DM prompt fixture missing."))?;
         let prompt: String = row.try_get("content")?;
         let mut frame = FrameInput {
             identity: Vec::new(),
@@ -282,11 +270,7 @@ impl RuntimeHost for LiveHost {
         })
     }
 
-    async fn delivered(
-        &self,
-        scope: &WorkspaceScope,
-        run: &AgentRun,
-    ) -> laravel::Result<Option<String>> {
+    async fn delivered(&self, scope: &WorkspaceScope, run: &AgentRun) -> laravel::Result<Option<String>> {
         let workspace = scope.id();
         let run_id = run.id;
         let row = laravel::db::query!(
@@ -299,12 +283,7 @@ impl RuntimeHost for LiveHost {
         row.map(|row| row.try_get("content")).transpose()
     }
 
-    async fn deliver(
-        &self,
-        scope: &WorkspaceScope,
-        run: &AgentRun,
-        text: &str,
-    ) -> laravel::Result<()> {
+    async fn deliver(&self, scope: &WorkspaceScope, run: &AgentRun, text: &str) -> laravel::Result<()> {
         let workspace = scope.id();
         let message = Uuid::new_v4().to_string();
         let now = Timestamp::now();
@@ -356,11 +335,7 @@ async fn collected_dm_emits_one_text_update_through_database_worker() {
 }
 
 /// All providers enter through the same physical queue and chat trigger.
-async fn verify_queued_dm(
-    catalog: Catalog,
-    credentials: Option<(String, String)>,
-    mode: FixtureMode,
-) {
+async fn verify_queued_dm(catalog: Catalog, credentials: Option<(String, String)>, mode: FixtureMode) {
     support::ScratchDatabase::run(move |db| async move {
         assert!(db.migrate().status.success(), "Scratch database migrations failed");
         let key_material = Encrypter::generate_key(Cipher::Aes256Cbc);
@@ -435,9 +410,7 @@ async fn verify_queued_dm(
 /// Seed an isolated, existing-schema DM with a trigger and an earlier message.
 async fn sql_seed(db: &support::ScratchDatabase, workspace: Uuid, credentials: Option<String>) {
     db.connection
-        .query(
-            "INSERT INTO workspaces (id, name, slug) VALUES ($1, 'Runtime live', 'runtime-live')",
-        )
+        .query("INSERT INTO workspaces (id, name, slug) VALUES ($1, 'Runtime live', 'runtime-live')")
         .bind(workspace)
         .statement()
         .await
@@ -482,15 +455,16 @@ async fn sql_seed(db: &support::ScratchDatabase, workspace: Uuid, credentials: O
         .await
         .unwrap();
     if let Some(credentials) = credentials {
-        db.connection.query(
-            "INSERT INTO integration_settings (id, workspace_id, integration_id, config, enabled)
+        db.connection
+            .query(
+                "INSERT INTO integration_settings (id, workspace_id, integration_id, config, enabled)
             VALUES ('glm-provider', $1, $2, $3, true)",
-        )
-        .bind(workspace)
-        .bind(MODEL_PROVIDER)
-        .bind(credentials)
-        .statement()
-        .await
-        .unwrap();
+            )
+            .bind(workspace)
+            .bind(MODEL_PROVIDER)
+            .bind(credentials)
+            .statement()
+            .await
+            .unwrap();
     }
 }

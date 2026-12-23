@@ -192,8 +192,7 @@ mod tests {
     #[test]
     fn whitespace_and_nesting_do_not_change_the_form() {
         let value: Value =
-            serde_json::from_str(" { \"a\" : [ 1 , { \"b\" : null } ] , \"c\": true } ")
-                .expect("parses");
+            serde_json::from_str(" { \"a\" : [ 1 , { \"b\" : null } ] , \"c\": true } ").expect("parses");
         assert_eq!(
             canonical_json(&value),
             Ok(r#"{"a":[1,{"b":null}],"c":true}"#.to_owned())
@@ -212,11 +211,7 @@ mod tests {
         for (spellings, expected) in groups {
             for spelling in *spellings {
                 let value: Value = serde_json::from_str(spelling).expect("parses");
-                assert_eq!(
-                    canonical_json(&value),
-                    Ok((*expected).to_owned()),
-                    "{spelling}"
-                );
+                assert_eq!(canonical_json(&value), Ok((*expected).to_owned()), "{spelling}");
             }
         }
     }
@@ -224,8 +219,7 @@ mod tests {
     #[test]
     fn integers_beyond_f64_precision_are_written_exactly() {
         let value: Value =
-            serde_json::from_str("[9007199254740992, 9007199254740993, 18446744073709551615]")
-                .expect("parses");
+            serde_json::from_str("[9007199254740992, 9007199254740993, 18446744073709551615]").expect("parses");
 
         assert_eq!(
             canonical_json(&value),
@@ -256,10 +250,8 @@ mod tests {
     fn the_domain_separates_one_hash_purpose_from_another() {
         let value = json!({"a": 1});
 
-        let first =
-            to_hex(&sha256_canonical("opencompany.test/one", &value).expect("finite numbers"));
-        let second =
-            to_hex(&sha256_canonical("opencompany.test/two", &value).expect("finite numbers"));
+        let first = to_hex(&sha256_canonical("opencompany.test/one", &value).expect("finite numbers"));
+        let second = to_hex(&sha256_canonical("opencompany.test/two", &value).expect("finite numbers"));
 
         assert_eq!(first.len(), 64);
         assert_ne!(first, second);

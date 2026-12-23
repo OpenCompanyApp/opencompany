@@ -75,10 +75,7 @@ async fn format_only_write_invalidates_base_and_restores_snapshot(app: Applicati
     let current = app.get(&url).with_cookies_from(&cookies).await;
     conforms(&current, "get", DOCUMENT, 200).assert_json_path("content_format", "markdown");
     assert_eq!(current.header("ETag"), stale.header("ETag"));
-    let history = app
-        .get(format!("{url}/versions"))
-        .with_cookies_from(&cookies)
-        .await;
+    let history = app.get(format!("{url}/versions")).with_cookies_from(&cookies).await;
     conforms(
         &history,
         "get",
@@ -156,13 +153,8 @@ async fn tree_search_comments_and_batch_restore(app: Application) {
         .get(format!("{base}/search?query=lighthouse"))
         .with_cookies_from(&cookies)
         .await;
-    conforms(
-        &search,
-        "get",
-        "/workspaces/{workspace}/documents/search",
-        200,
-    )
-    .assert_json_path("data.0.title", "Roadmap");
+    conforms(&search, "get", "/workspaces/{workspace}/documents/search", 200)
+        .assert_json_path("data.0.title", "Roadmap");
 
     // A stemmed query cannot pass the literal fallback. Indexing and full
     // text search are available on installations without an embedding model.
@@ -170,13 +162,8 @@ async fn tree_search_comments_and_batch_restore(app: Application) {
         .get(format!("{base}/search?query=lighthouses"))
         .with_cookies_from(&cookies)
         .await;
-    conforms(
-        &stemmed,
-        "get",
-        "/workspaces/{workspace}/documents/search",
-        200,
-    )
-    .assert_json_path("data.0.title", "Roadmap");
+    conforms(&stemmed, "get", "/workspaces/{workspace}/documents/search", 200)
+        .assert_json_path("data.0.title", "Roadmap");
 
     const COMMENTS: &str = "/workspaces/{workspace}/documents/{document}/comments";
     const COMMENT: &str = "/workspaces/{workspace}/documents/{document}/comments/{comment}";
@@ -241,12 +228,11 @@ async fn tree_search_comments_and_batch_restore(app: Application) {
     conforms(&child, "get", DOCUMENT, 200).assert_json_path("parent_id", &folder_id);
 
     // Every affected child has an event in the same workspace transaction.
-    let events = laravel::db::query!(
-        "SELECT count(*)::bigint FROM public.workspace_events WHERE type = 'document.trashed'"
-    )
-    .scalar::<i64>()
-    .await
-    .unwrap();
+    let events =
+        laravel::db::query!("SELECT count(*)::bigint FROM public.workspace_events WHERE type = 'document.trashed'")
+            .scalar::<i64>()
+            .await
+            .unwrap();
     assert_eq!(events, Some(2));
 }
 
@@ -262,15 +248,10 @@ async fn attachment_download_rechecks_the_document_and_file_placement(app: Appli
         .header("x-xsrf-token", &xsrf)
         .json(json!({"title": "Notes"}))
         .await;
-    let path = format!(
-        "{base}/{}/attachments",
-        created.json()["id"].as_str().unwrap()
-    );
+    let path = format!("{base}/{}/attachments", created.json()["id"].as_str().unwrap());
     const ATTACHMENTS: &str = "/workspaces/{workspace}/documents/{document}/attachments";
-    const ATTACHMENT: &str =
-        "/workspaces/{workspace}/documents/{document}/attachments/{attachment}";
-    const GRANT: &str =
-        "/workspaces/{workspace}/documents/{document}/attachments/{attachment}/download-url";
+    const ATTACHMENT: &str = "/workspaces/{workspace}/documents/{document}/attachments/{attachment}";
+    const GRANT: &str = "/workspaces/{workspace}/documents/{document}/attachments/{attachment}/download-url";
     let uploaded = app
         .post(&path)
         .with_cookies_from(&cookies)
@@ -302,12 +283,7 @@ async fn attachment_download_rechecks_the_document_and_file_placement(app: Appli
     assert_eq!(bytes.text(), "private notes");
     assert_eq!(bytes.header("x-content-type-options"), Some("nosniff"));
     assert_eq!(bytes.header("cache-control"), Some("private, no-store"));
-    assert!(
-        bytes
-            .header("content-disposition")
-            .unwrap()
-            .contains("notes.txt")
-    );
+    assert!(bytes.header("content-disposition").unwrap().contains("notes.txt"));
 
     let grant = app
         .post(format!("{detail}/download-url"))
@@ -327,9 +303,7 @@ async fn attachment_download_rechecks_the_document_and_file_placement(app: Appli
         200,
     );
     assert_eq!(bytes.text(), "private notes");
-    app.get(format!("{request}&tamper=yes"))
-        .await
-        .assert_status(403);
+    app.get(format!("{request}&tamper=yes")).await.assert_status(403);
 
     let deleted = app
         .delete(&detail)
@@ -338,10 +312,7 @@ async fn attachment_download_rechecks_the_document_and_file_placement(app: Appli
         .await;
     conforms(&deleted, "delete", ATTACHMENT, 204);
     app.get(&request).await.assert_status(404);
-    app.get(download)
-        .with_cookies_from(&cookies)
-        .await
-        .assert_status(404);
+    app.get(download).with_cookies_from(&cookies).await.assert_status(404);
 }
 
 fn acting(request: TestRequest, actor: &str) -> TestRequest {
@@ -361,9 +332,7 @@ async fn sharing_is_inherited_and_admin_cannot_bypass_it(app: Application) {
         ("doc-admin", "admin"),
         ("doc-reader", "member"),
     ] {
-        identity::actor_in_workspace(actor, workspace, role)
-            .await
-            .unwrap();
+        identity::actor_in_workspace(actor, workspace, role).await.unwrap();
     }
     let base = format!("/api/v1/workspaces/{workspace}/documents");
     let folder = acting(app.post(&base), "doc-owner")
@@ -372,9 +341,7 @@ async fn sharing_is_inherited_and_admin_cannot_bypass_it(app: Application) {
     conforms(&folder, "post", COLLECTION, 201);
     let folder_id = folder.json()["id"].as_str().unwrap().to_owned();
     let document = acting(app.post(&base), "doc-owner")
-        .json(
-            json!({"title": "Hidden match", "parent_id": folder_id, "viewer_ids": ["doc-reader"]}),
-        )
+        .json(json!({"title": "Hidden match", "parent_id": folder_id, "viewer_ids": ["doc-reader"]}))
         .await;
     conforms(&document, "post", COLLECTION, 201);
     let url = format!("{base}/{}", document.json()["id"].as_str().unwrap());
@@ -384,8 +351,7 @@ async fn sharing_is_inherited_and_admin_cannot_bypass_it(app: Application) {
     let denied_edit = acting(app.patch(&url), "doc-reader")
         .json(json!({"title": "Cannot edit"}))
         .await;
-    conforms(&denied_edit, "patch", DOCUMENT, 403)
-        .assert_json_path("code", "document_editor_required");
+    conforms(&denied_edit, "patch", DOCUMENT, 403).assert_json_path("code", "document_editor_required");
 
     let concealed = acting(app.get(&url), "doc-admin").await;
     conforms(&concealed, "get", DOCUMENT, 404).assert_json_path("code", "not_found");
@@ -395,19 +361,11 @@ async fn sharing_is_inherited_and_admin_cannot_bypass_it(app: Application) {
             .assert_status(404);
     }
     let search = acting(app.get(format!("{base}/search?query=match")), "doc-admin").await;
-    conforms(
-        &search,
-        "get",
-        "/workspaces/{workspace}/documents/search",
-        200,
-    )
-    .assert_json_path("data", json!([]));
+    conforms(&search, "get", "/workspaces/{workspace}/documents/search", 200).assert_json_path("data", json!([]));
     let folder_url = format!("{base}/{folder_id}");
     let denied_trash = acting(app.delete(&folder_url), "doc-admin").await;
     conforms(&denied_trash, "delete", DOCUMENT, 404);
-    acting(app.get(&folder_url), "doc-admin")
-        .await
-        .assert_status(200);
+    acting(app.get(&folder_url), "doc-admin").await.assert_status(200);
     acting(app.get(&url), "doc-owner").await.assert_status(200);
 }
 
@@ -427,11 +385,7 @@ fn with_fake_embeddings() -> Application {
             &self.space
         }
 
-        async fn embed(
-            &self,
-            _: &WorkspaceScope,
-            texts: &[String],
-        ) -> laravel::Result<Vec<Vec<f32>>> {
+        async fn embed(&self, _: &WorkspaceScope, texts: &[String]) -> laravel::Result<Vec<Vec<f32>>> {
             Ok(texts
                 .iter()
                 .map(|text| {
@@ -469,19 +423,12 @@ async fn hybrid_search_keeps_unindexed_text_and_isolates_cache_and_vectors(app: 
     let second = Uuid::new_v4();
     let author = "index-owner";
     let other = "index-foreign";
-    identity::actor_in_workspace(author, first, "admin")
-        .await
-        .unwrap();
-    identity::actor_in_workspace(other, second, "admin")
-        .await
-        .unwrap();
+    identity::actor_in_workspace(author, first, "admin").await.unwrap();
+    identity::actor_in_workspace(other, second, "admin").await.unwrap();
 
     let create = |workspace, actor: &str, title, content| {
-        acting(
-            app.post(format!("/api/v1/workspaces/{workspace}/documents")),
-            actor,
-        )
-        .json(json!({"title":title,"content":content}))
+        acting(app.post(format!("/api/v1/workspaces/{workspace}/documents")), actor)
+            .json(json!({"title":title,"content":content}))
     };
     let indexed = create(first, author, "Ranked", "fleet deployment").await;
     conforms(&indexed, "post", COLLECTION, 201);
@@ -492,12 +439,10 @@ async fn hybrid_search_keeps_unindexed_text_and_isolates_cache_and_vectors(app: 
 
     // Per-workspace dedupe shares one cache entry between the two first
     // documents, while the same content in the other workspace has its own.
-    let cached = laravel::db::query!(
-        "SELECT count(*) FROM embedding_cache WHERE workspace_id IN ({first}, {second})"
-    )
-    .scalar::<i64>()
-    .await
-    .unwrap();
+    let cached = laravel::db::query!("SELECT count(*) FROM embedding_cache WHERE workspace_id IN ({first}, {second})")
+        .scalar::<i64>()
+        .await
+        .unwrap();
     assert_eq!(cached, Some(2));
 
     let index_id = indexed.json()["id"].as_str().unwrap().to_owned();
@@ -516,12 +461,7 @@ async fn hybrid_search_keeps_unindexed_text_and_isolates_cache_and_vectors(app: 
         ))
         .with_session(app::testing::acting_as(author))
         .await;
-    conforms(
-        &results,
-        "get",
-        "/workspaces/{workspace}/documents/search",
-        200,
-    );
+    conforms(&results, "get", "/workspaces/{workspace}/documents/search", 200);
     let results = results.json();
     let rows = results["data"].as_array().unwrap();
     assert!(rows.iter().any(|row| row["id"] == index_id));
@@ -541,6 +481,9 @@ async fn hybrid_search_keeps_unindexed_text_and_isolates_cache_and_vectors(app: 
     assert_eq!(dimensions, Some(2));
     let owned = laravel::db::query!(
         "SELECT count(*) FROM document_chunks WHERE workspace_id = {first} AND vector_dims(embedding) = 2"
-    ).scalar::<i64>().await.unwrap();
+    )
+    .scalar::<i64>()
+    .await
+    .unwrap();
     assert_eq!(owned, Some(2));
 }

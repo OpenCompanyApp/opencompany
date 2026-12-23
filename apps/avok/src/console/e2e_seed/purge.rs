@@ -12,8 +12,7 @@ use crate::{
 /// expired trash item for each Playwright color scheme.
 pub(super) async fn seed() -> laravel::Result<()> {
     let (owner, workspace) = global_tables::seed_purge_workspace().await?;
-    let authorized =
-        AuthorizedWorkspace::read_for_human(&owner, Uuid::parse_str(&workspace)?).await?;
+    let authorized = AuthorizedWorkspace::read_for_human(&owner, Uuid::parse_str(&workspace)?).await?;
     let scope = authorized.scope();
     scope
         .serialize(async || repository::seed_retired_inventory(scope, &owner, now()).await)

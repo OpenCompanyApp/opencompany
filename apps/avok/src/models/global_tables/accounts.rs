@@ -15,29 +15,32 @@ pub(crate) async fn account_flags() -> laravel::Result<(bool, bool)> {
     .select_one()
     .await?
     .ok_or_else(|| laravel::Error::msg("Account flag query returned no result."))?;
-    Ok((
-        row.try_get("setup_required")?,
-        row.try_get("registration_open")?,
-    ))
+    Ok((row.try_get("setup_required")?, row.try_get("registration_open")?))
 }
 
 /// Load one human account by the installation-wide authenticated ID.
 pub(crate) async fn account(id: &str) -> laravel::Result<Option<Account>> {
-    db::query!("SELECT id, name, email, avatar, password, remember_token,
+    db::query!(
+        "SELECT id, name, email, avatar, password, remember_token,
                 to_char(email_verified_at, 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS verified,
                 to_char(COALESCE(created_at, TIMESTAMP '1970-01-01'), 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created
-                FROM public.users WHERE type = 'human' AND id = {id}")
-        .select_one_as().await
+                FROM public.users WHERE type = 'human' AND id = {id}"
+    )
+    .select_one_as()
+    .await
 }
 
 /// Login and invitation discovery may look up a human by normalized email.
 pub(crate) async fn account_by_email(email: &str) -> laravel::Result<Option<Account>> {
-    db::query!("SELECT id, name, email, avatar, password, remember_token,
+    db::query!(
+        "SELECT id, name, email, avatar, password, remember_token,
                 to_char(email_verified_at, 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS verified,
                 to_char(COALESCE(created_at, TIMESTAMP '1970-01-01'), 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created
                 FROM public.users WHERE type = 'human' AND lower(email) = lower({email})
-                ORDER BY CASE WHEN email = {email} THEN 0 ELSE 1 END, id LIMIT 1")
-        .select_one_as().await
+                ORDER BY CASE WHEN email = {email} THEN 0 ELSE 1 END, id LIMIT 1"
+    )
+    .select_one_as()
+    .await
 }
 
 /// Update a human credential, invalidating the old remember token.
@@ -53,26 +56,22 @@ pub(crate) async fn set_password(id: &str, hash: &str) -> laravel::Result<()> {
 
 /// Persist a fresh remember token for the framework guard.
 pub(crate) async fn set_remember_token(id: &str, token: &str) -> laravel::Result<()> {
-    db::query!(
-        "UPDATE public.users SET remember_token = {token} WHERE type = 'human' AND id = {id}"
-    )
-    .update()
-    .await?;
+    db::query!("UPDATE public.users SET remember_token = {token} WHERE type = 'human' AND id = {id}")
+        .update()
+        .await?;
     Ok(())
 }
 
 /// Create a normalized account inside the caller's transaction.
-pub(crate) async fn create_account(
-    name: &str,
-    email: &str,
-    hash: &str,
-    verified: bool,
-) -> laravel::Result<Account> {
+pub(crate) async fn create_account(name: &str, email: &str, hash: &str, verified: bool) -> laravel::Result<Account> {
     let id = format!("h{}", laravel::str::ulid());
-    db::query!("INSERT INTO public.users (id, name, type, email, password, email_verified_at, created_at, updated_at)
+    db::query!(
+        "INSERT INTO public.users (id, name, type, email, password, email_verified_at, created_at, updated_at)
                 VALUES ({id}, {name}, 'human', {email}, {hash}, CASE WHEN {verified} THEN timezone('UTC', now()) END,
-                timezone('UTC', now()), timezone('UTC', now()))")
-        .insert().await?;
+                timezone('UTC', now()), timezone('UTC', now()))"
+    )
+    .insert()
+    .await?;
     account(&id)
         .await?
         .ok_or_else(|| laravel::Error::msg("Account insert returned no human."))
@@ -87,30 +86,34 @@ pub(crate) async fn edit_account(
 ) -> laravel::Result<(Account, bool)> {
     db::transaction(async move |_| {
         let old_email = db::query!("SELECT email FROM public.users WHERE type = 'human' AND id = {id} FOR UPDATE")
-            .select_one().await?.ok_or_else(|| laravel::abort(401))?
+            .select_one()
+            .await?
+            .ok_or_else(|| laravel::abort(401))?
             .try_get::<Option<String>>("email")?;
         let changed = email.is_some() && email != old_email.as_deref();
-        db::query!("UPDATE public.users SET name = COALESCE({name}, name), email = COALESCE({email}, email),
+        db::query!(
+            "UPDATE public.users SET name = COALESCE({name}, name), email = COALESCE({email}, email),
                     email_verified_at = CASE WHEN {changed} THEN NULL ELSE email_verified_at END,
                     remember_token = CASE WHEN {changed} THEN NULL ELSE remember_token END,
-                    updated_at = timezone('UTC', now()) WHERE type = 'human' AND id = {id}")
-            .update().await?;
+                    updated_at = timezone('UTC', now()) WHERE type = 'human' AND id = {id}"
+        )
+        .update()
+        .await?;
         if changed && let Some(previous) = old_email.as_deref() {
             remove_reset_token(previous).await?;
         }
         let account = account(id).await?.ok_or_else(|| laravel::abort(401))?;
         Ok((account, changed))
-    }).await
+    })
+    .await
 }
 
 /// Delete only the confirmed human. Foreign keys keep the deletion atomic.
 pub(crate) async fn delete_account(id: &str) -> laravel::Result<()> {
     db::transaction(async move |_| {
-        let deleted = db::query!(
-            "DELETE FROM public.users WHERE type = 'human' AND id = {id} RETURNING email"
-        )
-        .delete_returning()
-        .await?;
+        let deleted = db::query!("DELETE FROM public.users WHERE type = 'human' AND id = {id} RETURNING email")
+            .delete_returning()
+            .await?;
         if let Some(deleted) = deleted
             && let Some(email) = deleted.try_get::<Option<String>>("email")?
         {
@@ -126,17 +129,17 @@ pub(crate) async fn delete_account(id: &str) -> laravel::Result<()> {
 
 /// Verify only the address the link signed, even if it changed concurrently.
 pub(crate) async fn verify_account(id: &str, email: &str) -> laravel::Result<bool> {
-    Ok(db::query!("UPDATE public.users SET email_verified_at = COALESCE(email_verified_at, timezone('UTC', now())),
-                   updated_at = timezone('UTC', now()) WHERE type = 'human' AND id = {id} AND email = {email}")
-        .update().await? == 1)
+    Ok(db::query!(
+        "UPDATE public.users SET email_verified_at = COALESCE(email_verified_at, timezone('UTC', now())),
+                   updated_at = timezone('UTC', now()) WHERE type = 'human' AND id = {id} AND email = {email}"
+    )
+    .update()
+    .await?
+        == 1)
 }
 
 /// Atomically register a human if the installation is still open to signups.
-pub(crate) async fn register_account(
-    name: &str,
-    email: &str,
-    hash: &str,
-) -> laravel::Result<Option<Account>> {
+pub(crate) async fn register_account(name: &str, email: &str, hash: &str) -> laravel::Result<Option<Account>> {
     db::transaction(async move |_| {
         lock_onboarding().await?;
         if !account_flags().await?.1 {
@@ -162,16 +165,25 @@ pub(crate) async fn save_reset_token(id: &str, email: &str, hash: &str) -> larav
         // Lock the account before the broker row. Email changes and deletion
         // take the same lock order so codes cannot outlive an email assignment.
         if db::query!("SELECT id FROM public.users WHERE id = {id} AND type = 'human' AND email = {email} FOR UPDATE")
-            .select_one().await?.is_none() {
+            .select_one()
+            .await?
+            .is_none()
+        {
             return Ok(false);
         }
-        Ok(db::query!("INSERT INTO public.password_reset_tokens (email, token, created_at)
+        Ok(db::query!(
+            "INSERT INTO public.password_reset_tokens (email, token, created_at)
             VALUES ({email}, {hash}, timezone('UTC', now()))
             ON CONFLICT (email) DO UPDATE SET token = EXCLUDED.token, created_at = EXCLUDED.created_at
             WHERE public.password_reset_tokens.created_at IS NULL
-              OR public.password_reset_tokens.created_at <= timezone('UTC', now()) - INTERVAL '1 minute'")
-            .insert().await?.rows_affected() == 1)
-    }).await
+              OR public.password_reset_tokens.created_at <= timezone('UTC', now()) - INTERVAL '1 minute'"
+        )
+        .insert()
+        .await?
+        .rows_affected()
+            == 1)
+    })
+    .await
 }
 
 /// Invalidate recovery links when the old address no longer belongs to the account.
@@ -262,11 +274,9 @@ pub(crate) async fn revoke_account_session(
         .scalar::<bool>()
         .await?;
         if deleted.is_some() {
-            db::query!(
-                "UPDATE public.users SET remember_token = NULL WHERE id = {user} AND type = 'human'"
-            )
-            .update()
-            .await?;
+            db::query!("UPDATE public.users SET remember_token = NULL WHERE id = {user} AND type = 'human'")
+                .update()
+                .await?;
         }
         Ok(deleted)
     })

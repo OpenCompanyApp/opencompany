@@ -34,8 +34,7 @@ pub(crate) fn escape(text: &str) -> Cow<'_, str> {
 }
 
 fn needs_escaping(ch: char) -> bool {
-    matches!(ch, '&' | '<' | '>' | '"' | '\'')
-        || !(is_xml_char(ch) || matches!(ch, '\t' | '\n' | '\r'))
+    matches!(ch, '&' | '<' | '>' | '"' | '\'') || !(is_xml_char(ch) || matches!(ch, '\t' | '\n' | '\r'))
 }
 
 /// Whether XML 1.0 can carry the character.
@@ -123,10 +122,7 @@ pub(crate) fn one_line(text: &str) -> String {
     if flat.chars().count() <= MAX_TEXT_CHARS {
         return flat;
     }
-    flat.chars()
-        .take(MAX_TEXT_CHARS)
-        .chain(std::iter::once('…'))
-        .collect()
+    flat.chars().take(MAX_TEXT_CHARS).chain(std::iter::once('…')).collect()
 }
 
 #[cfg(test)]
@@ -171,9 +167,6 @@ mod tests {
         assert_eq!(escape("it's"), "it&apos;s");
         assert_eq!(escape("tab\there\nnewline"), "tab\there\nnewline");
         assert_eq!(escape("bad\u{1}char\u{0}"), "bad\u{FFFD}char\u{FFFD}");
-        assert_eq!(
-            escape("ok\u{FFFD}\u{7F}\u{1F600}"),
-            "ok\u{FFFD}\u{7F}\u{1F600}"
-        );
+        assert_eq!(escape("ok\u{FFFD}\u{7F}\u{1F600}"), "ok\u{FFFD}\u{7F}\u{1F600}");
     }
 }

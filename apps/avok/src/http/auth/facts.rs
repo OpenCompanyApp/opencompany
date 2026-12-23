@@ -60,8 +60,7 @@ impl AuthorizationScopes {
         for resource in candidates {
             let id = resource.id.clone();
             facts.resource = Some(resource);
-            if opencompany_authz::decide(request, &facts).effect == opencompany_authz::Effect::Allow
-            {
+            if opencompany_authz::decide(request, &facts).effect == opencompany_authz::Effect::Allow {
                 allowed.push(id);
             }
         }

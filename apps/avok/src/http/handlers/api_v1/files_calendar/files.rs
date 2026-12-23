@@ -3,10 +3,7 @@
 use axum::extract::{OriginalUri, Query, rejection::QueryRejection};
 use laravel::{
     container::Inject,
-    http::{
-        Download, HeaderMap, HeaderValue, Json, NoContent, Request, Response, StatusCode,
-        UploadedFile, header,
-    },
+    http::{Download, HeaderMap, HeaderValue, Json, NoContent, Request, Response, StatusCode, UploadedFile, header},
     routing::Params,
     time::{SignedDuration, Timestamp},
     validation::Valid,
@@ -22,10 +19,7 @@ use crate::{
         files::{self as service, FilePatch, Upload, disks, trash},
     },
     http::{
-        api_v1::{
-            CursorMeta, CursorPage, CursorQuery, ErrorCode, download_grant, download_grant_actor,
-            problem,
-        },
+        api_v1::{CursorMeta, CursorPage, CursorQuery, ErrorCode, download_grant, download_grant_actor, problem},
         auth::{AuthorizedWorkspace, Principal},
     },
     models::{
@@ -72,14 +66,8 @@ pub(crate) struct ListFiles {
     mime_type: Option<String>,
 }
 
-fn validate_optional<'a>(
-    field: &str,
-    value: Option<&'a str>,
-    max: usize,
-) -> laravel::Result<Option<&'a str>> {
-    if value
-        .is_some_and(|text| text.is_empty() || text.chars().count() > max || text.contains('\0'))
-    {
+fn validate_optional<'a>(field: &str, value: Option<&'a str>, max: usize) -> laravel::Result<Option<&'a str>> {
+    if value.is_some_and(|text| text.is_empty() || text.chars().count() > max || text.contains('\0')) {
         return Err(invalid(
             field,
             "Supply a non-empty string within the field length limit.",
@@ -88,20 +76,12 @@ fn validate_optional<'a>(
     Ok(value)
 }
 
-fn optional<'a>(
-    input: &'a Map<String, Value>,
-    field: &str,
-    max: usize,
-) -> laravel::Result<Option<&'a str>> {
+fn optional<'a>(input: &'a Map<String, Value>, field: &str, max: usize) -> laravel::Result<Option<&'a str>> {
     match input.get(field) {
         None | Some(Value::Null) => Ok(None),
         Some(value) => validate_optional(
             field,
-            Some(
-                value
-                    .as_str()
-                    .ok_or_else(|| invalid(field, "Supply a string."))?,
-            ),
+            Some(value.as_str().ok_or_else(|| invalid(field, "Supply a string."))?),
             max,
         ),
     }
@@ -113,9 +93,7 @@ fn required<'a>(input: &'a Map<String, Value>, field: &str) -> laravel::Result<&
 
 fn id_page(query: &CursorQuery) -> laravel::Result<PageRequest<String, String>> {
     let page = PageRequest::parse(query.validated_limit()?, query.cursor.as_deref())?;
-    page.check_cursor(|key: &Option<String>, id: &String| {
-        key.as_ref() == Some(id) && service::valid_id(id)
-    })?;
+    page.check_cursor(|key: &Option<String>, id: &String| key.as_ref() == Some(id) && service::valid_id(id))?;
     Ok(page)
 }
 
@@ -128,9 +106,7 @@ fn page_meta<T>(page: &Page<T>) -> CursorMeta {
 }
 
 async fn resource(scope: &WorkspaceScope, row: WorkspaceFile) -> laravel::Result<Value> {
-    let owner = workspaces::participant(scope, &row.owner_id)
-        .await?
-        .map(person);
+    let owner = workspaces::participant(scope, &row.owner_id).await?.map(person);
     let count = if row.is_folder {
         Some(rows::child_count(scope, &row.id).await?)
     } else {
@@ -141,10 +117,7 @@ async fn resource(scope: &WorkspaceScope, row: WorkspaceFile) -> laravel::Result
     } else {
         let url = laravel::url::route(
             download_file,
-            [
-                ("workspace", scope.id().to_string()),
-                ("file", row.id.clone()),
-            ],
+            [("workspace", scope.id().to_string()), ("file", row.id.clone())],
         )?;
         Some(url::Url::parse(&url)?.path().to_owned())
     };
@@ -290,9 +263,7 @@ pub(crate) async fn upload_file(
 /// Keep the framework's byte-detected media type. For formats it does not
 /// recognize, allow UTF-8 text previews without trusting the client header.
 fn upload_mime<'a>(detected: Option<&'a str>, bytes: &[u8]) -> &'a str {
-    if let Some(media) =
-        detected.filter(|value| value.len() <= 255 && HeaderValue::from_str(value).is_ok())
-    {
+    if let Some(media) = detected.filter(|value| value.len() <= 255 && HeaderValue::from_str(value).is_ok()) {
         return media;
     }
     if !bytes.is_empty()
@@ -476,11 +447,7 @@ pub(crate) async fn redeem_download(
     let scope = workspace.scope();
     let row = service::item(scope, &path.file, Some(false)).await?;
     let bytes = service::contents(scope, &settings, &row).await?;
-    if !bool::from(
-        service::content_hash(&bytes)
-            .as_bytes()
-            .ct_eq(path.version.as_bytes()),
-    ) {
+    if !bool::from(service::content_hash(&bytes).as_bytes().ct_eq(path.version.as_bytes())) {
         return Err(laravel::abort(404));
     }
     Ok(attachment(row, bytes))
@@ -498,19 +465,12 @@ pub(crate) async fn list_trash(
         .into_iter()
         .filter(trash::is_root)
         .collect();
-    let page = pagination::page(
-        roots,
-        &query,
-        |row| row.id.clone(),
-        |id| service::valid_id(id),
-    )?;
+    let page = pagination::page(roots, &query, |row| row.id.clone(), |id| service::valid_id(id))?;
     let mut data = Vec::new();
     let cutoff = Timestamp::now().checked_sub(SignedDuration::from_secs(30 * 86_400))?;
     let requires_review = crate::domains::work::purge::requires_approval(&workspace);
     for row in page.data {
-        let active =
-            crate::domains::work::purge::active_file(scope, row.purge_approval_id.as_deref())
-                .await?;
+        let active = crate::domains::work::purge::active_file(scope, row.purge_approval_id.as_deref()).await?;
         let started = row.purge_started_at.is_some();
         data.push(json!({
             "id": row.id, "name": trash::original_name(&row).unwrap_or(&row.name),
@@ -520,10 +480,7 @@ pub(crate) async fn list_trash(
             "purge_approval_id": active.map(|approval| approval.id),
         }));
     }
-    Ok(Json(CursorPage {
-        data,
-        meta: page.meta,
-    }))
+    Ok(Json(CursorPage { data, meta: page.meta }))
 }
 
 /// Apply the workspace delete preset and move the live subtree to trash.
@@ -576,13 +533,9 @@ pub(crate) async fn purge_file(
     headers: laravel::http::HeaderMap,
 ) -> laravel::Result<axum::response::Response> {
     use axum::response::IntoResponse;
-    let (status, body) = crate::domains::work::purge::request_file(
-        &workspace,
-        &actor,
-        &path.file,
-        super::super::work::key(&headers)?,
-    )
-    .await?;
+    let (status, body) =
+        crate::domains::work::purge::request_file(&workspace, &actor, &path.file, super::super::work::key(&headers)?)
+            .await?;
     if status == 204 {
         return Ok(StatusCode::NO_CONTENT.into_response());
     }
@@ -590,11 +543,7 @@ pub(crate) async fn purge_file(
 }
 
 /// Disk mutation additionally requires the shared settings capability.
-fn disk_admin(
-    workspace: &AuthorizedWorkspace,
-    actor: &Principal,
-    disk: Option<&str>,
-) -> laravel::Result<()> {
+fn disk_admin(workspace: &AuthorizedWorkspace, actor: &Principal, disk: Option<&str>) -> laravel::Result<()> {
     use opencompany_authz::{
         Effect, Request,
         facts::{Resource, ResourceKind},
@@ -657,9 +606,7 @@ pub(crate) async fn get_disk(
     Params(path): Params<DiskPath>,
 ) -> laravel::Result<Json<Value>> {
     let scope = workspace.scope();
-    Ok(Json(
-        disk_resource(scope, disks::disk(scope, &path.disk).await?).await?,
-    ))
+    Ok(Json(disk_resource(scope, disks::disk(scope, &path.disk).await?).await?))
 }
 
 /// Create one private workspace disk and record the idempotent response.
@@ -712,11 +659,7 @@ pub(crate) async fn update_disk(
         .transpose()?;
     let enabled = input
         .get("enabled")
-        .map(|value| {
-            value
-                .as_bool()
-                .ok_or_else(|| invalid("enabled", "Supply a boolean."))
-        })
+        .map(|value| value.as_bool().ok_or_else(|| invalid("enabled", "Supply a boolean.")))
         .transpose()?;
     let config = input
         .get("config")
@@ -778,15 +721,9 @@ mod mime_tests {
     /// valid UTF-8 containing binary control characters stay opaque.
     #[test]
     fn upload_fallback_recognizes_text_without_promoting_binary() {
-        assert_eq!(
-            upload_mime(None, "Résumé\t2026\r\n".as_bytes()),
-            "text/plain"
-        );
+        assert_eq!(upload_mime(None, "Résumé\t2026\r\n".as_bytes()), "text/plain");
         assert_eq!(upload_mime(None, b"notes\0"), "application/octet-stream");
         assert_eq!(upload_mime(None, &[0xff]), "application/octet-stream");
-        assert_eq!(
-            upload_mime(Some("application/pdf"), b"%PDF-1.7"),
-            "application/pdf"
-        );
+        assert_eq!(upload_mime(Some("application/pdf"), b"%PDF-1.7"), "application/pdf");
     }
 }

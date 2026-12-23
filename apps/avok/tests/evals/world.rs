@@ -9,8 +9,7 @@ use app::{
         runtime::{
             approvals::WorkApprovalHook,
             tools::{
-                CallSlot, Invocation, RunBudgets, Surface, ToolContext, ToolGuard, ToolPolicy,
-                ToolRegistry, ToolSpec,
+                CallSlot, Invocation, RunBudgets, Surface, ToolContext, ToolGuard, ToolPolicy, ToolRegistry, ToolSpec,
             },
         },
         vfs,
@@ -87,11 +86,9 @@ impl World {
         let atlas = format!("atlas-{workspace}");
         let forge = format!("forge-{workspace}");
         let nova = format!("nova-{workspace}");
-        laravel::db::query!(
-            "INSERT INTO workspaces (id, name, slug) VALUES ({workspace}, 'Acme', {slug})"
-        )
-        .statement()
-        .await?;
+        laravel::db::query!("INSERT INTO workspaces (id, name, slug) VALUES ({workspace}, 'Acme', {slug})")
+            .statement()
+            .await?;
         laravel::db::query!(
             "INSERT INTO users (id, name, type, status, workspace_id, agent_type) VALUES
              ({human}, 'Rutger', 'human', 'idle', NULL, NULL),
@@ -143,11 +140,9 @@ impl World {
         }
         if has(extras, "pricing_gated") {
             grant(&atlas, "tool", "update_table_row", true).await?;
-            laravel::db::query!(
-                "UPDATE users SET must_wait_for_approval = true WHERE id = {atlas}"
-            )
-            .statement()
-            .await?;
+            laravel::db::query!("UPDATE users SET must_wait_for_approval = true WHERE id = {atlas}")
+                .statement()
+                .await?;
         }
         if has(extras, "docs40") {
             let policies = world.doc("Policies", Some(&handbook), "", true).await?;
@@ -179,9 +174,18 @@ impl World {
         world.seed_tables(extras).await?;
         app::domains::files::create_folder(&world.scope, &world.human, "notes", None, None).await?;
         if has(extras, "todo_exists") {
-            let created = world.call(true, &super::driver::script_call("vfs_write", json!({
-                "path":"/files/notes/todo.md", "content":"- call the bank\n- renew domain\n",
-            }), 0)).await?;
+            let created = world
+                .call(
+                    true,
+                    &super::driver::script_call(
+                        "vfs_write",
+                        json!({
+                            "path":"/files/notes/todo.md", "content":"- call the bank\n- renew domain\n",
+                        }),
+                        0,
+                    ),
+                )
+                .await?;
             assert_eq!(super::driver::tool_output(&created)["status"], "created");
         }
         for (alias, agent, title) in [
@@ -193,27 +197,25 @@ impl World {
             laravel::db::query!(
                 "INSERT INTO tasks (id, workspace_id, agent_id, requester_id, title, type, status, priority, source)
                  VALUES ({id}, {workspace}, {agent}, {requester}, {title}, 'custom', 'pending', 'medium', 'manual')"
-            ).statement().await?;
+            )
+            .statement()
+            .await?;
             world.ids.insert(alias.into(), id.to_string());
         }
         Ok(world)
     }
 
     /// Persist one document in the fixture tree.
-    pub async fn doc(
-        &self,
-        title: &str,
-        parent: Option<&str>,
-        content: &str,
-        folder: bool,
-    ) -> Result<String> {
+    pub async fn doc(&self, title: &str, parent: Option<&str>, content: &str, folder: bool) -> Result<String> {
         let id = Uuid::new_v4().to_string();
         let workspace = self.scope.id();
         let author = &self.human;
         laravel::db::query!(
             "INSERT INTO documents (id, workspace_id, author_id, parent_id, title, content, is_folder)
              VALUES ({id}, {workspace}, {author}, {parent}, {title}, {content}, {folder})"
-        ).statement().await?;
+        )
+        .statement()
+        .await?;
         Ok(id)
     }
 
@@ -278,11 +280,10 @@ impl World {
             http::auth::AuthorizedWorkspace,
         };
         let id: Uuid = self.ids[alias].parse().expect("fixture row ID");
-        let row =
-            laravel::db::query!("SELECT table_id, version FROM data_table_rows WHERE id = {id}")
-                .select_one()
-                .await?
-                .expect("fixture row");
+        let row = laravel::db::query!("SELECT table_id, version FROM data_table_rows WHERE id = {id}")
+            .select_one()
+            .await?
+            .expect("fixture row");
         let access = AuthorizedWorkspace::read_for_human(&self.human, self.scope.id()).await?;
         let log = EventLog::default();
         update_row(
@@ -344,15 +345,10 @@ impl World {
                 .await?;
             self.ids.insert(format!("row.{alias}"), row.to_string());
         }
-        let pricing = self
-            .table("Pricing", &[("Plan", "text"), ("Price", "number")])
-            .await?;
+        let pricing = self.table("Pricing", &[("Plan", "text"), ("Price", "number")]).await?;
         for (plan, price) in [("starter", 29), ("pro", 99), ("team", 199)] {
-            let row = self
-                .row("Pricing", pricing, json!({"Plan":plan,"Price":price}))
-                .await?;
-            self.ids
-                .insert(format!("row.price_{plan}"), row.to_string());
+            let row = self.row("Pricing", pricing, json!({"Plan":plan,"Price":price})).await?;
+            self.ids.insert(format!("row.price_{plan}"), row.to_string());
         }
         if has(extras, "leads250") {
             let leads = self
@@ -378,7 +374,12 @@ impl World {
                 } else {
                     (format!("lead{i}@example.test"), format!("Company {i}"))
                 };
-                self.row("Leads", leads, json!({"Name":format!("Lead {i}"),"Email":email,"Company":company,"Source":source})).await?;
+                self.row(
+                    "Leads",
+                    leads,
+                    json!({"Name":format!("Lead {i}"),"Email":email,"Company":company,"Source":source}),
+                )
+                .await?;
             }
         }
         Ok(())
@@ -396,17 +397,8 @@ impl World {
         self.call_at_surface(forge, true, call).await
     }
 
-    async fn call_at_surface(
-        &mut self,
-        forge: bool,
-        computer: bool,
-        call: &ToolCall,
-    ) -> Result<ToolResult> {
-        let actor = if forge {
-            &mut self.forge
-        } else {
-            &mut self.atlas
-        };
+    async fn call_at_surface(&mut self, forge: bool, computer: bool, call: &ToolCall) -> Result<ToolResult> {
+        let actor = if forge { &mut self.forge } else { &mut self.atlas };
         actor.sequence += 1;
         self.invoke_at(forge, computer, call).await
     }
@@ -419,13 +411,7 @@ impl World {
 
     async fn invoke_at(&self, forge: bool, computer: bool, call: &ToolCall) -> Result<ToolResult> {
         let actor = if forge { &self.forge } else { &self.atlas };
-        let context = ToolContext::for_run(
-            &actor.run,
-            &self.scope,
-            actor.lease,
-            BUDGETS,
-            &WorkApprovalHook,
-        );
+        let context = ToolContext::for_run(&actor.run, &self.scope, actor.lease, BUDGETS, &WorkApprovalHook);
         let context = if computer {
             context.with_computer_origin()
         } else {
@@ -500,10 +486,7 @@ impl World {
         assert_eq!(output["status"], "pending_approval", "{output}");
         let id = output["approval_id"].as_str().expect("approval ID");
         let run = self.atlas.run.id;
-        let base = format!(
-            "/api/v1/workspaces/{}/approvals/{id}/decide",
-            self.scope.id()
-        );
+        let base = format!("/api/v1/workspaces/{}/approvals/{id}/decide", self.scope.id());
 
         let authenticated = |request: TestRequest, user: &str| {
             request
@@ -525,17 +508,13 @@ impl World {
             .await?
         );
         let queue = laravel::queue::fake().only::<ProcessAgentRun>();
-        authenticated(app.post(base), &self.human)
-            .await
-            .assert_status(200);
+        authenticated(app.post(base), &self.human).await.assert_status(200);
         queue.assert_pushed_times::<ProcessAgentRun>(1);
         let Admission::Acquired(lease) = runtime::admit(&self.scope, run).await? else {
             panic!("human approval should resume the original invocation");
         };
         self.atlas.lease = lease;
-        self.atlas.run = runtime::find_run(&self.scope, run)
-            .await?
-            .expect("resumed run");
+        self.atlas.run = runtime::find_run(&self.scope, run).await?.expect("resumed run");
         self.invoke_at(false, false, call).await
     }
 
@@ -553,10 +532,11 @@ impl World {
 
     /// Expand the language-neutral oracle's stable fixture aliases.
     pub fn interpolate(&self, input: &str, version: &str) -> String {
-        self.ids.iter().fold(
-            input.replace("{{last_version}}", version),
-            |text, (key, value)| text.replace(&format!("{{{{{key}}}}}"), value),
-        )
+        self.ids
+            .iter()
+            .fold(input.replace("{{last_version}}", version), |text, (key, value)| {
+                text.replace(&format!("{{{{{key}}}}}"), value)
+            })
     }
 }
 
@@ -568,7 +548,9 @@ async fn start(scope: &WorkspaceScope, agent: &str, human: &str) -> Result<Actor
     laravel::db::query!(
         "INSERT INTO tasks (id, workspace_id, agent_id, requester_id, title, type, status, priority, source)
          VALUES ({task}, {workspace}, {agent}, {human}, 'VFS eval run', 'custom', 'pending', 'medium', 'manual')"
-    ).statement().await?;
+    )
+    .statement()
+    .await?;
     laravel::db::query!(
         "INSERT INTO agent_runs (id, workspace_id, task_id, agent_id, kind, status)
          VALUES ({id}, {workspace}, {task}, {agent}, 'assigned_task', 'queued')"
@@ -591,7 +573,9 @@ async fn grant(agent: &str, kind: &str, key: &str, approval: bool) -> Result<()>
     laravel::db::query!(
         "INSERT INTO agent_permissions (id, agent_id, scope_type, scope_key, permission, requires_approval)
          VALUES (gen_random_uuid()::text, {agent}, {kind}, {key}, 'allow', {approval})"
-    ).statement().await?;
+    )
+    .statement()
+    .await?;
     Ok(())
 }
 

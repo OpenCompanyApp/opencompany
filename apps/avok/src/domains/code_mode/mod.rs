@@ -28,11 +28,7 @@ use spec::Operation;
 
 /// Expose the three Code Mode operations through the same provider registry
 /// as direct tools. Each application run gets its own permission snapshot.
-pub fn register(
-    registry: &mut ToolRegistry,
-    events: EventLog,
-    encryption: Encrypter,
-) -> Result<()> {
+pub fn register(registry: &mut ToolRegistry, events: EventLog, encryption: Encrypter) -> Result<()> {
     for operation in Operation::ALL {
         registry.register(Arc::new(CodeTool {
             operation,
@@ -62,14 +58,11 @@ impl Tool for CodeTool {
     }
 
     fn stages_approval(&self, args: &Value) -> bool {
-        matches!(self.operation, Operation::Execute)
-            && args["mode"].as_str().unwrap_or("execute") == "execute"
+        matches!(self.operation, Operation::Execute) && args["mode"].as_str().unwrap_or("execute") == "execute"
     }
 
     async fn execute(&self, _: &ToolContext<'_>, _: Value) -> Result<Value> {
-        Err(laravel::Error::msg(
-            "Code Mode must execute inside the tool registry.",
-        ))
+        Err(laravel::Error::msg("Code Mode must execute inside the tool registry."))
     }
 
     async fn execute_registered(
@@ -84,9 +77,7 @@ impl Tool for CodeTool {
                 let definitions = call.discover().await?;
                 let catalog = catalog::build(&definitions, |slug| call.read_only(slug))?;
                 let result = match operation {
-                    Operation::ReadDoc => {
-                        catalog::read(&catalog, args["page"].as_str().unwrap_or_default())
-                    }
+                    Operation::ReadDoc => catalog::read(&catalog, args["page"].as_str().unwrap_or_default()),
                     Operation::SearchDocs => catalog::search(
                         &catalog,
                         args["query"].as_str().unwrap_or_default(),
@@ -103,12 +94,7 @@ impl Tool for CodeTool {
 impl CodeTool {
     /// A pending card contains the exact frozen batch. A resumed run starts
     /// no guest and cannot reinterpret the source or acquire new effects.
-    async fn execute_code(
-        &self,
-        context: &ToolContext<'_>,
-        args: Value,
-        call: &RegistryCall<'_>,
-    ) -> Result<Value> {
+    async fn execute_code(&self, context: &ToolContext<'_>, args: Value, call: &RegistryCall<'_>) -> Result<Value> {
         if let Some(approval) = call.approved_change_set().await? {
             return Box::pin(CodeStage::resume(
                 context,
@@ -129,9 +115,7 @@ impl CodeTool {
             "validate" => true,
             "execute" => false,
             _ => {
-                return Ok(
-                    json!({"error": {"code": "invalid_mode", "message": "Use validate or execute."}}),
-                );
+                return Ok(json!({"error": {"code": "invalid_mode", "message": "Use validate or execute."}}));
             }
         };
         let engine = laravel::resolve::<Code>().await?;
@@ -140,21 +124,13 @@ impl CodeTool {
                 json!({"error": {"code": "engine_unavailable", "message": "The configured Ruby engine is unavailable."}}),
             );
         };
-        let definitions = if validate {
-            Vec::new()
-        } else {
-            call.discover().await?
-        };
+        let definitions = if validate { Vec::new() } else { call.discover().await? };
         let catalog = catalog::build(&definitions, |slug| call.read_only(slug))?;
         let host = host::Host::new(context, call, &catalog, self.events, source);
         let output = host.execute(&client, source.into(), validate).await;
         if validate || !output["error"].is_null() {
             return Ok(output);
         }
-        Box::pin(
-            host.stage
-                .finish(context, self.events, &self.encryption, call, output),
-        )
-        .await
+        Box::pin(host.stage.finish(context, self.events, &self.encryption, call, output)).await
     }
 }

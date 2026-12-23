@@ -103,19 +103,11 @@ async fn telegram_commands_use_the_normalized_paths() {
         ("APP_KEY", key.as_str()),
         ("SESSION_DRIVER", "memory"),
         ("CACHE_STORE", "memory"),
-        (
-            "DATABASE_URL",
-            "postgres://fixture@localhost/telegram_contract_test",
-        ),
+        ("DATABASE_URL", "postgres://fixture@localhost/telegram_contract_test"),
     ]);
     let app = app::configure(env).unwrap().create();
     let workspace = uuid::Uuid::nil();
-    for command in [
-        "check-health",
-        "sync-profile",
-        "webhook/rotate-secret",
-        "repair",
-    ] {
+    for command in ["check-health", "sync-profile", "webhook/rotate-secret", "repair"] {
         let response = app
             .post(format!("/api/v1/workspaces/{workspace}/telegram/{command}"))
             .await;
@@ -129,16 +121,9 @@ async fn telegram_commands_use_the_normalized_paths() {
             );
         }
     }
-    for previous in [
-        "health-check",
-        "profile-sync",
-        "webhook/secret-rotation",
-        "repairs",
-    ] {
-        app.post(format!(
-            "/api/v1/workspaces/{workspace}/telegram/{previous}"
-        ))
-        .await
-        .assert_status(404);
+    for previous in ["health-check", "profile-sync", "webhook/secret-rotation", "repairs"] {
+        app.post(format!("/api/v1/workspaces/{workspace}/telegram/{previous}"))
+            .await
+            .assert_status(404);
     }
 }

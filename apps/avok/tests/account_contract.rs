@@ -67,9 +67,7 @@ async fn inbox_keeps_events_and_read_state_private(app: Application) {
     let old = "historic-notification";
     // Existing PHP rows with missing time are still readable. An imported
     // actor who is outside this workspace is concealed from the recipient.
-    actor_in_workspace("former-member", foreign, "member")
-        .await
-        .unwrap();
+    actor_in_workspace("former-member", foreign, "member").await.unwrap();
     laravel::db::query!(
         "INSERT INTO public.notifications (id, workspace_id, user_id, type, title, message, actor_id)
          VALUES ({old}, {workspace}, 'ada', 'mention', 'Imported', 'Historic', 'former-member')"
@@ -86,18 +84,12 @@ async fn inbox_keeps_events_and_read_state_private(app: Application) {
     let first = acting(app.get(&query), "ada").await;
     assert_response(&first, "get", INBOX, 200);
     assert_eq!(first.json()["data"][0]["id"], own);
-    let next = first.json()["meta"]["next_cursor"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let next = first.json()["meta"]["next_cursor"].as_str().unwrap().to_owned();
     let last = acting(app.get(format!("{query}&cursor={next}")), "ada").await;
     assert_response(&last, "get", INBOX, 200);
     assert_eq!(last.json()["data"][0]["id"], old);
     assert_eq!(last.json()["data"][0]["actor"], json!(null));
-    let previous = last.json()["meta"]["prev_cursor"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let previous = last.json()["meta"]["prev_cursor"].as_str().unwrap().to_owned();
     let back = acting(app.get(format!("{query}&cursor={previous}")), "ada").await;
     assert_eq!(back.json(), first.json());
 
@@ -115,53 +107,36 @@ async fn inbox_keeps_events_and_read_state_private(app: Application) {
         assert_response(&concealed, "patch", ITEM, 404).assert_json_path("code", "not_found");
     }
     let item = format!("{path}/{own}");
-    let invalid = acting(app.patch(&item), "ada")
-        .json(json!({"is_read": "1"}))
-        .await;
+    let invalid = acting(app.patch(&item), "ada").json(json!({"is_read": "1"})).await;
     assert_response(&invalid, "patch", ITEM, 422);
-    let changed = acting(app.patch(&item), "ada")
-        .json(json!({"is_read": true}))
-        .await;
+    let changed = acting(app.patch(&item), "ada").json(json!({"is_read": true})).await;
     assert_response(&changed, "patch", ITEM, 200);
     assert_eq!(changed.json()["is_read"], true);
     // Mirror the browser's read, unread, then bulk-read sequence as a viewer.
-    let restored = acting(app.patch(&item), "ada")
-        .json(json!({"is_read": false}))
-        .await;
+    let restored = acting(app.patch(&item), "ada").json(json!({"is_read": false})).await;
     assert_response(&restored, "patch", ITEM, 200);
     assert_eq!(restored.json()["is_read"], false);
 
     let mark = format!("{path}/mark-all-read");
     let denied = acting(
-        app.post(format!(
-            "/api/v1/workspaces/{foreign}/notifications/mark-all-read"
-        )),
+        app.post(format!("/api/v1/workspaces/{foreign}/notifications/mark-all-read")),
         "ben",
     )
     .await;
     assert_response(&denied, "post", MARK, 404).assert_json_path("code", "not_found");
     assert_response(&acting(app.post(&mark), "ada").await, "post", MARK, 204);
     let token = acting(
-        app.post(format!(
-            "/api/v1/workspaces/{workspace}/personal-access-tokens"
-        )),
+        app.post(format!("/api/v1/workspaces/{workspace}/personal-access-tokens")),
         "ada",
     )
     .await;
-    assert_response(
-        &token,
-        "post",
-        "/workspaces/{workspace}/personal-access-tokens",
-        403,
-    )
-    .assert_json_path("code", "role_read_only");
+    assert_response(&token, "post", "/workspaces/{workspace}/personal-access-tokens", 403)
+        .assert_json_path("code", "role_read_only");
     assert_eq!(acting(app.get(&count), "ada").await.json()["count"], 0);
     assert_eq!(acting(app.get(&count), "ben").await.json()["count"], 1);
     assert_eq!(
         acting(
-            app.get(format!(
-                "/api/v1/workspaces/{foreign}/notifications/unread-count"
-            )),
+            app.get(format!("/api/v1/workspaces/{foreign}/notifications/unread-count")),
             "ada"
         )
         .await
@@ -185,15 +160,9 @@ async fn inbox_keeps_events_and_read_state_private(app: Application) {
 async fn search_filters_literal_queries_and_visibility_before_pagination(app: Application) {
     let workspace = Uuid::new_v4();
     let foreign = Uuid::new_v4();
-    actor_in_workspace("ada", workspace, "member")
-        .await
-        .unwrap();
-    actor_in_workspace("ben", workspace, "member")
-        .await
-        .unwrap();
-    actor_in_workspace("foreign", foreign, "member")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace, "member").await.unwrap();
+    actor_in_workspace("ben", workspace, "member").await.unwrap();
+    actor_in_workspace("foreign", foreign, "member").await.unwrap();
     for (id, title) in [
         ("doc-1", "Port % first"),
         ("doc-3", "Port % last"),
@@ -239,17 +208,11 @@ async fn search_filters_literal_queries_and_visibility_before_pagination(app: Ap
     let first = acting(app.get(&query), "ada").await;
     assert_response(&first, "get", SEARCH, 200);
     assert_eq!(first.json()["data"][0]["id"], "doc-1");
-    let next = first.json()["meta"]["next_cursor"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let next = first.json()["meta"]["next_cursor"].as_str().unwrap().to_owned();
     let last = acting(app.get(format!("{query}&cursor={next}")), "ada").await;
     assert_eq!(last.json()["data"][0]["id"], "doc-3");
     assert_eq!(last.json()["meta"]["has_more"], false);
-    let previous = last.json()["meta"]["prev_cursor"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let previous = last.json()["meta"]["prev_cursor"].as_str().unwrap().to_owned();
     assert_eq!(
         acting(app.get(format!("{query}&cursor={previous}")), "ada")
             .await
@@ -259,9 +222,7 @@ async fn search_filters_literal_queries_and_visibility_before_pagination(app: Ap
     let hidden = acting(app.get(format!("{path}?q=port&type=channels")), "ada").await;
     assert_eq!(hidden.json()["data"], json!([]));
     let foreign = acting(
-        app.get(format!(
-            "/api/v1/workspaces/{foreign}/search?q=port&type=documents"
-        )),
+        app.get(format!("/api/v1/workspaces/{foreign}/search?q=port&type=documents")),
         "ada",
     )
     .await;
@@ -273,9 +234,7 @@ async fn search_filters_literal_queries_and_visibility_before_pagination(app: Ap
 async fn leaving_a_channel_hides_its_content_from_search_and_activity(app: Application) {
     let workspace = Uuid::new_v4();
     for actor in ["ada", "ben"] {
-        actor_in_workspace(actor, workspace, "member")
-            .await
-            .unwrap();
+        actor_in_workspace(actor, workspace, "member").await.unwrap();
     }
     let base = format!("/api/v1/workspaces/{workspace}");
     let channel = acting(app.post(format!("{base}/channels")), "ada")
@@ -283,13 +242,10 @@ async fn leaving_a_channel_hides_its_content_from_search_and_activity(app: Appli
         .await;
     channel.assert_status(201);
     let channel = channel.json()["id"].as_str().unwrap().to_owned();
-    acting(
-        app.post(format!("{base}/channels/{channel}/messages")),
-        "ada",
-    )
-    .json(json!({"content": "The harbour opens in May."}))
-    .await
-    .assert_status(201);
+    acting(app.post(format!("{base}/channels/{channel}/messages")), "ada")
+        .json(json!({"content": "The harbour opens in May."}))
+        .await
+        .assert_status(201);
     laravel::db::query!(
         "INSERT INTO public.tasks (id, workspace_id, title, priority, requester_id, channel_id)
          VALUES (gen_random_uuid(), {workspace}, 'Harbour permit', 'medium', 'ada', {channel})"
@@ -313,12 +269,9 @@ async fn leaving_a_channel_hides_its_content_from_search_and_activity(app: Appli
         counts
     };
     assert_eq!(counts().await, [1, 1, 1, 1]);
-    acting(
-        app.delete(format!("{base}/channels/{channel}/members/ben")),
-        "ada",
-    )
-    .await
-    .assert_status(204);
+    acting(app.delete(format!("{base}/channels/{channel}/members/ben")), "ada")
+        .await
+        .assert_status(204);
     assert_eq!(counts().await, [0, 0, 0, 0]);
 }
 
@@ -343,9 +296,7 @@ async fn removing_a_member_ends_their_tokens_in_that_workspace(app: Application)
     let mut secrets = Vec::new();
     for workspace in [workspace, other_workspace] {
         let issued = acting(
-            app.post(format!(
-                "/api/v1/workspaces/{workspace}/personal-access-tokens"
-            )),
+            app.post(format!("/api/v1/workspaces/{workspace}/personal-access-tokens")),
             "ada",
         )
         .header("idempotency-key", "issue-cli")
@@ -376,9 +327,7 @@ async fn removing_a_member_ends_their_tokens_in_that_workspace(app: Application)
     .await
     .assert_status(204);
     inbox(workspace, &secrets[0], 401).await;
-    actor_in_workspace("ada", workspace, "member")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace, "member").await.unwrap();
     inbox(workspace, &secrets[0], 401).await;
     inbox(other_workspace, &secrets[1], 200).await;
 }
@@ -387,15 +336,9 @@ async fn removing_a_member_ends_their_tokens_in_that_workspace(app: Application)
 async fn personal_access_tokens_reuse_identity_and_never_repeat_the_secret(app: Application) {
     let workspace = Uuid::new_v4();
     let other_workspace = Uuid::new_v4();
-    actor_in_workspace("ada", workspace, "member")
-        .await
-        .unwrap();
-    actor_in_workspace("ben", workspace, "member")
-        .await
-        .unwrap();
-    actor_in_workspace("ada", other_workspace, "member")
-        .await
-        .unwrap();
+    actor_in_workspace("ada", workspace, "member").await.unwrap();
+    actor_in_workspace("ben", workspace, "member").await.unwrap();
+    actor_in_workspace("ada", other_workspace, "member").await.unwrap();
     let path = format!("/api/v1/workspaces/{workspace}/personal-access-tokens");
     let payload = json!({"name": "CLI", "scopes": ["workspace.read"], "expires_in_seconds": 3600});
     let create = || {
@@ -430,23 +373,18 @@ async fn personal_access_tokens_reuse_identity_and_never_repeat_the_secret(app: 
     .await;
     assert_response(&foreign, "delete", TOKEN, 404);
     let inbox = format!("/api/v1/workspaces/{workspace}/notifications");
-    let bearer = || {
-        app.get(&inbox)
-            .header("Authorization", format!("Bearer {secret}"))
-    };
+    let bearer = || app.get(&inbox).header("Authorization", format!("Bearer {secret}"));
     bearer().await.assert_ok();
 
     // Losing the write role may reduce rights, but still allows the owner to
     // revoke an existing token. The same bearer then ceases to authenticate.
     laravel::db::query!(
         "UPDATE public.workspace_members SET role = 'viewer' WHERE workspace_id = {workspace} AND user_id = 'ada'"
-    ).update().await.unwrap();
-    assert_response(
-        &acting(app.delete(&target), "ada").await,
-        "delete",
-        TOKEN,
-        204,
-    );
+    )
+    .update()
+    .await
+    .unwrap();
+    assert_response(&acting(app.delete(&target), "ada").await, "delete", TOKEN, 204);
     assert_response(&bearer().await, "get", INBOX, 401);
 }
 
@@ -479,16 +417,12 @@ async fn sessions_list_and_revoke_only_the_callers_devices(app: Application) {
     // reject the persistent remember cookie from the revoked browser.
     let workspace = Uuid::new_v4();
     for (actor, email) in [("ada", "ada@example.test"), ("ben", "ben@example.test")] {
-        actor_in_workspace(actor, workspace, "member")
+        actor_in_workspace(actor, workspace, "member").await.unwrap();
+        let hash = "$2y$04$dMtttkFdOa.4he9XlfQEaOOePW9/6pOjiP7dpTHqTmEnFP3rpELh2";
+        laravel::db::query!("UPDATE public.users SET email = {email}, password = {hash} WHERE id = {actor}")
+            .update()
             .await
             .unwrap();
-        let hash = "$2y$04$dMtttkFdOa.4he9XlfQEaOOePW9/6pOjiP7dpTHqTmEnFP3rpELh2";
-        laravel::db::query!(
-            "UPDATE public.users SET email = {email}, password = {hash} WHERE id = {actor}"
-        )
-        .update()
-        .await
-        .unwrap();
     }
 
     let first = login(&app, "ada@example.test", "First Browser").await;
@@ -524,10 +458,7 @@ async fn sessions_list_and_revoke_only_the_callers_devices(app: Application) {
         .with_cookies_from(&second)
         .await
         .assert_status(401);
-    app.get("/api/v1/me")
-        .with_cookies_from(&first)
-        .await
-        .assert_ok();
+    app.get("/api/v1/me").with_cookies_from(&first).await.assert_ok();
 
     let id = current["id"].as_str().unwrap();
     let logged_out = app
@@ -546,9 +477,7 @@ async fn sessions_list_and_revoke_only_the_callers_devices(app: Application) {
 async fn chat_mentions_project_recipient_only_notifications(app: Application) {
     let workspace = Uuid::new_v4();
     for actor in ["ada", "ben", "cam"] {
-        actor_in_workspace(actor, workspace, "member")
-            .await
-            .unwrap();
+        actor_in_workspace(actor, workspace, "member").await.unwrap();
     }
     let base = format!("/api/v1/workspaces/{workspace}");
     let created = acting(app.post(format!("{base}/channels")), "ada")
@@ -556,13 +485,10 @@ async fn chat_mentions_project_recipient_only_notifications(app: Application) {
         .await;
     created.assert_status(201);
     let channel = created.json()["id"].as_str().unwrap().to_owned();
-    acting(
-        app.post(format!("{base}/channels/{channel}/messages")),
-        "ada",
-    )
-    .json(json!({"content": "Hello @ben and @cam. Private message text."}))
-    .await
-    .assert_status(201);
+    acting(app.post(format!("{base}/channels/{channel}/messages")), "ada")
+        .json(json!({"content": "Hello @ben and @cam. Private message text."}))
+        .await
+        .assert_status(201);
 
     // Ben is a recipient of the source event. Cam has workspace access but
     // can't read the channel, so a textual mention can't generate a notice.

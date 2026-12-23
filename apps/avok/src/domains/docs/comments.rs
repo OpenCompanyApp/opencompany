@@ -56,20 +56,14 @@ impl Documents {
                 docs::comment(&self.scope, id, parent).await?;
             }
             let comment = docs::insert_comment(&self.scope, id, input, &self.actor).await?;
-            self.event("document.comment_created", id, &comment.id)
-                .await?;
+            self.event("document.comment_created", id, &comment.id).await?;
             Ok(comment)
         })
         .await
     }
 
     /// Update a comment with the author/editor decision checked under lock.
-    pub async fn edit_comment(
-        &self,
-        id: &str,
-        comment: &str,
-        input: EditComment,
-    ) -> laravel::Result<Comment> {
+    pub async fn edit_comment(&self, id: &str, comment: &str, input: EditComment) -> laravel::Result<Comment> {
         optional_length("content", input.content.as_deref(), 1, 20000)?;
         if input.content.is_none() && input.resolved.is_none() {
             return Err(InvalidInput::new()
@@ -78,8 +72,7 @@ impl Documents {
         }
         docs::mutate(&self.scope, async || {
             self.manage_comment(id, comment).await?;
-            let updated =
-                docs::update_comment(&self.scope, id, comment, input, &self.actor).await?;
+            let updated = docs::update_comment(&self.scope, id, comment, input, &self.actor).await?;
             self.event("document.comment_updated", id, comment).await?;
             Ok(updated)
         })

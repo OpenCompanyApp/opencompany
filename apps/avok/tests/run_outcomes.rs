@@ -13,8 +13,8 @@ use app::{
         runtime::{
             approvals::WorkApprovalHook,
             tools::{
-                Approval, ApprovalHook, CallPin, RunBudgets, Tool, ToolContext, ToolPolicy,
-                ToolRegistry, ToolSource, ToolSpec,
+                Approval, ApprovalHook, CallPin, RunBudgets, Tool, ToolContext, ToolPolicy, ToolRegistry, ToolSource,
+                ToolSpec,
             },
             turns::{DeltaKind, DeltaSink, ProviderTurn, TurnIdentity, TurnProvider},
             worker::{PreparedRun, ProcessAgentRun, RuntimeHost, RuntimeWorker},
@@ -29,8 +29,8 @@ use app::{
 use async_trait::async_trait;
 use laravel::{crypt::Encrypter, str::Uuid, testing::prelude::*};
 use opencompany_ai::{
-    AiError, AssistantPart, ChatRequest, ChatResponse, InputPart, Message, ResponseMetadata,
-    StopReason, ToolCall, ToolDefinition, ToolResult, Usage,
+    AiError, AssistantPart, ChatRequest, ChatResponse, InputPart, Message, ResponseMetadata, StopReason, ToolCall,
+    ToolDefinition, ToolResult, Usage,
 };
 use opencompany_authz::{Decision, facts::ToolContext as PolicyContext, policy::ActionClass};
 use serde_json::{Value, json};
@@ -55,12 +55,7 @@ struct Host {
 
 #[async_trait]
 impl ToolPolicy for Host {
-    async fn context(
-        &self,
-        _: &ToolContext<'_>,
-        _: &ToolSpec,
-        _: &ToolCall,
-    ) -> laravel::Result<PolicyContext> {
+    async fn context(&self, _: &ToolContext<'_>, _: &ToolSpec, _: &ToolCall) -> laravel::Result<PolicyContext> {
         Ok(PolicyContext::default())
     }
 }
@@ -75,9 +70,7 @@ impl ApprovalHook for Host {
         pin: &CallPin,
         decision: &Decision,
     ) -> laravel::Result<Approval> {
-        WorkApprovalHook
-            .resolve(context, call, position, pin, decision)
-            .await
+        WorkApprovalHook.resolve(context, call, position, pin, decision).await
     }
 }
 
@@ -108,12 +101,7 @@ impl RuntimeHost for Host {
         Ok(None)
     }
 
-    async fn deliver(
-        &self,
-        scope: &WorkspaceScope,
-        run: &AgentRun,
-        text: &str,
-    ) -> laravel::Result<()> {
+    async fn deliver(&self, scope: &WorkspaceScope, run: &AgentRun, text: &str) -> laravel::Result<()> {
         chat::post_message(
             &EventLog::default(),
             MessageActor::Agent {
@@ -243,11 +231,9 @@ const CHANNEL: &str = "outcome-chat";
 /// Seed one direct chat between a member and an agent with an unanswered message.
 async fn conversation() -> laravel::Result<WorkspaceScope> {
     let workspace = Uuid::new_v4();
-    laravel::db::query!(
-        "INSERT INTO workspaces (id, name, slug) VALUES ({workspace}, 'Outcome', 'outcome')"
-    )
-    .statement()
-    .await?;
+    laravel::db::query!("INSERT INTO workspaces (id, name, slug) VALUES ({workspace}, 'Outcome', 'outcome')")
+        .statement()
+        .await?;
     laravel::db::query!(
         "INSERT INTO users (id, name, type, status, workspace_id) VALUES
          ({AGENT}, 'Agent', 'agent', 'idle', {workspace}), ({HUMAN}, 'Human', 'human', 'idle', NULL)"
@@ -327,12 +313,7 @@ async fn answer(
 
 #[laravel::test]
 async fn step_limit_ends_with_the_models_own_report(app: Application) -> laravel::Result<()> {
-    let outcome = answer(
-        &app,
-        Script::KeepCalling(1, "I checked two of the five."),
-        (2, 50),
-    )
-    .await?;
+    let outcome = answer(&app, Script::KeepCalling(1, "I checked two of the five."), (2, 50)).await?;
     assert_eq!(outcome.run.status, "completed");
     assert_eq!(outcome.executed, 2);
     assert_eq!(outcome.requests.len(), 3);
@@ -349,9 +330,7 @@ async fn step_limit_ends_with_the_models_own_report(app: Application) -> laravel
 }
 
 #[laravel::test]
-async fn tool_call_limit_runs_what_fits_and_answers_the_rest(
-    app: Application,
-) -> laravel::Result<()> {
+async fn tool_call_limit_runs_what_fits_and_answers_the_rest(app: Application) -> laravel::Result<()> {
     // The model ignores the request to stop, so the runtime writes the reply.
     let outcome = answer(&app, Script::KeepCalling(3, ""), (50, 4)).await?;
     assert_eq!(outcome.run.status, "completed");
@@ -410,9 +389,7 @@ async fn failed_runs_answer_in_the_conversation(app: Application) -> laravel::Re
         let said = outcome.reply.expect("the agent answers");
         assert!(said.contains(reply), "{said}");
         // Every case starts from the same fresh conversation.
-        laravel::db::query!("DELETE FROM workspaces")
-            .delete()
-            .await?;
+        laravel::db::query!("DELETE FROM workspaces").delete().await?;
         laravel::db::query!("DELETE FROM users").delete().await?;
     }
     Ok(())

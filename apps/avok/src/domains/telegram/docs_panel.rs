@@ -23,18 +23,24 @@ pub(super) async fn panel(session: &Session, target: Option<&str>) -> laravel::R
     docs::inspect(scope, async || {
         let mut visible = documents.list(None, false).await?;
         if target.is_none() {
-            visible.sort_unstable_by(|a, b| {
-                b.created_at.cmp(&a.created_at).then_with(|| b.id.cmp(&a.id))
-            });
+            visible.sort_unstable_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| b.id.cmp(&a.id)));
         }
-        let titles: BTreeMap<_, _> = visible.iter().map(|row| (row.id.as_str(), row.title.as_str())).collect();
+        let titles: BTreeMap<_, _> = visible
+            .iter()
+            .map(|row| (row.id.as_str(), row.title.as_str()))
+            .collect();
         let parent = |id: Option<&str>| id.and_then(|id| titles.get(id).copied());
         if let Some(id) = target {
             // Reuse the same concealment and ancestry checks as the main Docs API.
             let row = documents.read(id).await?;
             let (attachments, comments) = docs::preview_counts(scope, &row.id).await?;
-            let author = workspaces::participant(scope, &row.author_id).await?.map(|user| user.name);
-            let children = visible.iter().filter(|child| child.parent_id.as_deref() == Some(id)).count();
+            let author = workspaces::participant(scope, &row.author_id)
+                .await?
+                .map(|user| user.name);
+            let children = visible
+                .iter()
+                .filter(|child| child.parent_id.as_deref() == Some(id))
+                .count();
             let updated = row.updated_at.map(|timestamp| timestamp.to_string());
             let (_, slug) = global_tables::telegram_workspace_label(scope).await?;
             let spa = laravel::resolve::<Spa>().await?;
@@ -54,19 +60,28 @@ pub(super) async fn panel(session: &Session, target: Option<&str>) -> laravel::R
 
         let rows = &visible[..visible.len().min(PREVIEW_LIMIT)];
         let author_ids = rows.iter().map(|row| row.author_id.clone()).collect::<Vec<_>>();
-        let authors = workspaces::participants(scope, &author_ids).await?.into_iter()
-            .map(|user| (user.id, user.name)).collect::<BTreeMap<_, _>>();
-        let items: Vec<_> = rows.iter().map(|row| json!({
-            "id": row.id, "title": row.title, "is_folder": row.is_folder, "is_system": row.is_system,
-            "parent": parent(row.parent_id.as_deref()), "author": authors.get(&row.author_id),
-            "type": if row.is_folder { "folder" } else { &row.content_format },
-            "updated_at": row.updated_at.map(|timestamp| timestamp.to_string())
-        })).collect();
+        let authors = workspaces::participants(scope, &author_ids)
+            .await?
+            .into_iter()
+            .map(|user| (user.id, user.name))
+            .collect::<BTreeMap<_, _>>();
+        let items: Vec<_> = rows
+            .iter()
+            .map(|row| {
+                json!({
+                    "id": row.id, "title": row.title, "is_folder": row.is_folder, "is_system": row.is_system,
+                    "parent": parent(row.parent_id.as_deref()), "author": authors.get(&row.author_id),
+                    "type": if row.is_folder { "folder" } else { &row.content_format },
+                    "updated_at": row.updated_at.map(|timestamp| timestamp.to_string())
+                })
+            })
+            .collect();
         Ok(json!({
             "type": "document_list", "total_count": visible.len(),
             "folder_count": visible.iter().filter(|row| row.is_folder).count(), "items": items
         }))
-    }).await
+    })
+    .await
 }
 
 /// Return bounded plain text using the same tag stripping as the PHP panel.

@@ -13,17 +13,12 @@ use web::php_compat::{
 
 #[test]
 fn recorded_php_value_formats() {
-    let suite: Value =
-        serde_json::from_str(include_str!("../../../tests/conformance/web/compat.json")).unwrap();
+    let suite: Value = serde_json::from_str(include_str!("../../../tests/conformance/web/compat.json")).unwrap();
     let cases = |key| suite[key].as_array().unwrap().iter();
     for case in cases("casts") {
         assert_eq!(json!(string_cast(&case["value"])), case["string"], "{case}");
         let parsed = numeric_float(&case["value"]);
-        assert_eq!(
-            parsed.is_some(),
-            case["is_numeric"].as_bool().unwrap(),
-            "{case}"
-        );
+        assert_eq!(parsed.is_some(), case["is_numeric"].as_bool().unwrap(), "{case}");
         assert_eq!(
             parsed.filter(|value| value.is_finite()),
             case["float"].as_f64(),
@@ -51,19 +46,10 @@ fn recorded_php_value_formats() {
             .clone()
             .into_iter()
             .collect::<Vec<_>>();
-        assert_eq!(
-            http_build_query(&params),
-            case["output"],
-            "{}",
-            case["name"]
-        );
+        assert_eq!(http_build_query(&params), case["output"], "{}", case["name"]);
     }
     for case in cases("rawurlencode") {
-        assert_eq!(
-            rawurlencode(case["input"].as_str().unwrap()),
-            case["output"],
-            "{case}"
-        );
+        assert_eq!(rawurlencode(case["input"].as_str().unwrap()), case["output"], "{case}");
     }
     for case in cases("urls") {
         let url = case["url"].as_str().unwrap();
@@ -72,18 +58,10 @@ fn recorded_php_value_formats() {
             case["host"],
             "{case}"
         );
-        assert_eq!(
-            filter_validate_url(url),
-            case["valid"].as_bool().unwrap(),
-            "{case}"
-        );
+        assert_eq!(filter_validate_url(url), case["valid"].as_bool().unwrap(), "{case}");
     }
     for case in cases("strip_tags") {
-        assert_eq!(
-            strip_tags(case["input"].as_str().unwrap()),
-            case["output"],
-            "{case}"
-        );
+        assert_eq!(strip_tags(case["input"].as_str().unwrap()), case["output"], "{case}");
     }
     for case in cases("entities") {
         assert_eq!(
@@ -112,8 +90,7 @@ fn hex_bytes(hex: &str) -> Vec<u8> {
 
 #[test]
 fn recorded_named_entity_table() {
-    let suite: Value =
-        serde_json::from_str(include_str!("../../../tests/conformance/web/entities.json")).unwrap();
+    let suite: Value = serde_json::from_str(include_str!("../../../tests/conformance/web/entities.json")).unwrap();
     for (entity, result) in suite["entities"].as_object().unwrap() {
         assert_eq!(html_entity_decode(entity), *result, "{entity}");
     }

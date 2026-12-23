@@ -25,9 +25,7 @@ pub(crate) async fn visible(access: &WorkAccess<'_>, task: Uuid) -> laravel::Res
 pub(crate) async fn references(access: &WorkAccess<'_>, draft: &TaskDraft) -> laravel::Result<()> {
     let scope = access.scope();
     if let Some(Some(agent)) = draft.agent.as_ref()
-        && !participant(scope, agent)
-            .await?
-            .is_some_and(|p| p.kind == "agent")
+        && !participant(scope, agent).await?.is_some_and(|p| p.kind == "agent")
     {
         return Err(not_found());
     }
@@ -38,20 +36,14 @@ pub(crate) async fn references(access: &WorkAccess<'_>, draft: &TaskDraft) -> la
         visible(access, parent).await?;
     }
     if let Some(id) = draft.item.as_deref() {
-        let item = repository::list_item(scope, id)
-            .await?
-            .ok_or_else(not_found)?;
+        let item = repository::list_item(scope, id).await?.ok_or_else(not_found)?;
         access.require_visible(item.channel_id.as_deref()).await?;
     }
     Ok(())
 }
 
 /// Apply reassignment fences under the workspace's runtime lock.
-pub(crate) async fn edit_task(
-    access: &WorkAccess<'_>,
-    id: Uuid,
-    draft: &TaskDraft,
-) -> laravel::Result<RunTask> {
+pub(crate) async fn edit_task(access: &WorkAccess<'_>, id: Uuid, draft: &TaskDraft) -> laravel::Result<RunTask> {
     let scope = access.scope();
     scope
         .serialize(async || {
@@ -62,9 +54,7 @@ pub(crate) async fn edit_task(
                     || row.status != "pending"
                     || repository::task_run(scope, id).await?.is_some())
             {
-                return Err(conflict(
-                    "Only a pending manual task without a run may be reassigned.",
-                ));
+                return Err(conflict("Only a pending manual task without a run may be reassigned."));
             }
             let row = repository::update_task(scope, id, draft).await?;
             emit(access, &row, "updated").await?;
@@ -117,9 +107,7 @@ pub(crate) async fn transition(
         || (action == "start" && task.status != "pending")
         || (action == "resume" && !matches!(task.status.as_str(), "pending" | "paused"))
     {
-        return Err(conflict(
-            "This transition is unavailable in the current task state.",
-        ));
+        return Err(conflict("This transition is unavailable in the current task state."));
     }
     let run = repository::task_run(scope, id).await?;
     let runtime_settles = run.is_some() && matches!(action, "complete" | "fail");
@@ -133,22 +121,12 @@ pub(crate) async fn transition(
         }
         ("cancel", _) => Box::pin(cancel_tree(access, task.id)).await?,
         ("complete" | "fail", Some(run)) => {
-            if !Box::pin(runtime::finish_from_work(
-                scope,
-                run.id,
-                action == "complete",
-                result,
-            ))
-            .await?
-            {
-                return Err(conflict(
-                    "The run has an active lease or is already terminal.",
-                ));
+            if !Box::pin(runtime::finish_from_work(scope, run.id, action == "complete", result)).await? {
+                return Err(conflict("The run has an active lease or is already terminal."));
             }
         }
         ("start" | "resume", Some(run)) => {
-            let queued = matches!(run.status.as_str(), "queued" | "retrying")
-                && run.cancel_requested_at.is_none();
+            let queued = matches!(run.status.as_str(), "queued" | "retrying") && run.cancel_requested_at.is_none();
             if !queued && !Box::pin(runtime::resume(scope, run.id)).await? {
                 return Err(conflict("This run cannot resume."));
             }
@@ -172,15 +150,7 @@ pub(crate) async fn transition(
                 },
             )
             .await?;
-            dispatch = Some(
-                Box::pin(runtime::ensure_run(
-                    scope,
-                    id,
-                    RunKind::AssignedTask,
-                    Uuid::new_v4(),
-                ))
-                .await?,
-            );
+            dispatch = Some(Box::pin(runtime::ensure_run(scope, id, RunKind::AssignedTask, Uuid::new_v4())).await?);
             repository::set_state(scope, &task, state, result).await?;
         }
         _ => repository::set_state(scope, &task, state, result).await?,
@@ -189,12 +159,7 @@ pub(crate) async fn transition(
     // The runtime records the start at admission and terminal events when it
     // settles a run. Keep one activity entry for each actual transition.
     if !runtime_settles {
-        emit(
-            access,
-            &row,
-            if dispatch.is_some() { "queued" } else { event },
-        )
-        .await?;
+        emit(access, &row, if dispatch.is_some() { "queued" } else { event }).await?;
     }
     Ok((row, dispatch))
 }
@@ -234,11 +199,7 @@ fn terminal(status: &str) -> bool {
 }
 
 /// Publish only task metadata. A channel-bound task retains its channel scope.
-pub(crate) async fn emit(
-    access: &WorkAccess<'_>,
-    row: &RunTask,
-    action: &str,
-) -> laravel::Result<()> {
+pub(crate) async fn emit(access: &WorkAccess<'_>, row: &RunTask, action: &str) -> laravel::Result<()> {
     let event_type = if action == "deleted" {
         "task.deleted"
     } else {
@@ -252,11 +213,7 @@ pub(crate) async fn emit(
 }
 
 /// Project progress and related actors through the same visibility boundary.
-pub(crate) async fn summary(
-    access: &WorkAccess<'_>,
-    readable: &[String],
-    task: &RunTask,
-) -> laravel::Result<Value> {
+pub(crate) async fn summary(access: &WorkAccess<'_>, readable: &[String], task: &RunTask) -> laravel::Result<Value> {
     let scope = access.scope();
     let (subtasks, steps, completed_steps) = repository::progress(scope, readable, task.id).await?;
     Ok(json!({
@@ -302,11 +259,7 @@ pub(crate) async fn detail(access: &WorkAccess<'_>, task: RunTask) -> laravel::R
         Some(id) => repository::list_item(scope, id).await?,
         None => None,
     }
-    .filter(|item| {
-        item.channel_id
-            .as_ref()
-            .is_none_or(|id| readable.contains(id))
-    })
+    .filter(|item| item.channel_id.as_ref().is_none_or(|id| readable.contains(id)))
     .map(|item| json!({"id":item.id,"title":item.title}));
     let run = repository::related_run(scope, &readable, task.id).await?;
     let steps = runtime::response_steps(scope, task.id).await?;

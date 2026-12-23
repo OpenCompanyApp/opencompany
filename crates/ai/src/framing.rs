@@ -71,9 +71,7 @@ impl Framing {
 
     fn end_line(&mut self) -> Result<Option<Vec<u8>>, AiError> {
         let line = if std::mem::take(&mut self.first_line) {
-            self.line
-                .strip_prefix(b"\xef\xbb\xbf")
-                .unwrap_or(&self.line)
+            self.line.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&self.line)
         } else {
             &self.line
         };
@@ -86,11 +84,7 @@ impl Framing {
             if line == b"data" {
                 extend(&mut self.data, b"\n", self.limit)?;
             } else if let Some(data) = line.strip_prefix(b"data:") {
-                extend(
-                    &mut self.data,
-                    data.strip_prefix(b" ").unwrap_or(data),
-                    self.limit,
-                )?;
+                extend(&mut self.data, data.strip_prefix(b" ").unwrap_or(data), self.limit)?;
                 extend(&mut self.data, b"\n", self.limit)?;
             }
             None

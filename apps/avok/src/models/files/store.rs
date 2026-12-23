@@ -3,9 +3,7 @@
 use super::WorkspaceFile;
 use crate::models::{
     tables_lists_page::{Page, PageRequest, page_by},
-    workspace_scope::{
-        Direct, ScopedChanges, ScopedModel, ScopedQuery, WorkspaceOwned, WorkspaceScope,
-    },
+    workspace_scope::{Direct, ScopedChanges, ScopedModel, ScopedQuery, WorkspaceOwned, WorkspaceScope},
     workspaces::WorkspaceDisk,
 };
 use laravel::{
@@ -38,21 +36,14 @@ impl WorkspaceOwned for WorkspaceFileVersion {
 }
 
 /// Resolve a private File or folder that is available to the workspace Files surface.
-pub(crate) async fn item(
-    scope: &WorkspaceScope,
-    id: &str,
-    deleted: bool,
-) -> laravel::Result<Option<WorkspaceFile>> {
+pub(crate) async fn item(scope: &WorkspaceScope, id: &str, deleted: bool) -> laravel::Result<Option<WorkspaceFile>> {
     list_query(scope, deleted)
         .filter(WorkspaceFile::id.eq(id))
         .first()
         .await
 }
 
-fn list_query(
-    scope: &WorkspaceScope,
-    deleted: bool,
-) -> crate::models::workspace_scope::ScopedQuery<WorkspaceFile> {
+fn list_query(scope: &WorkspaceScope, deleted: bool) -> crate::models::workspace_scope::ScopedQuery<WorkspaceFile> {
     let query = scope
         .query::<WorkspaceFile>()
         .filter(WorkspaceFile::chat_attachment_only.eq(false))
@@ -74,11 +65,7 @@ pub(crate) struct Filters<'a> {
     pub mime: Option<&'a str>,
 }
 
-fn filtered_query(
-    scope: &WorkspaceScope,
-    filters: Filters<'_>,
-    deleted: bool,
-) -> ScopedQuery<WorkspaceFile> {
+fn filtered_query(scope: &WorkspaceScope, filters: Filters<'_>, deleted: bool) -> ScopedQuery<WorkspaceFile> {
     let mut query = list_query(scope, deleted);
     if let Some(parent) = filters.parent {
         query = query.filter(WorkspaceFile::parent_id.eq(parent.map(str::to_owned)));
@@ -135,11 +122,7 @@ pub(crate) async fn directory_after(
     } else {
         query
     };
-    query
-        .order_by(WorkspaceFile::id.asc())
-        .limit(limit)
-        .get()
-        .await
+    query.order_by(WorkspaceFile::id.asc()).limit(limit).get().await
 }
 
 /// Return only the visible page and its neighboring cursors.
@@ -166,14 +149,9 @@ pub(crate) async fn page_disks(
     request: PageRequest<String, String>,
 ) -> laravel::Result<Page<WorkspaceDisk>> {
     let id = WorkspaceDisk::id.expr();
-    page_by(
-        scope.query::<WorkspaceDisk>(),
-        request,
-        id.clone(),
-        id,
-        false,
-        |row| (Some(row.id.clone()), row.id.clone()),
-    )
+    page_by(scope.query::<WorkspaceDisk>(), request, id.clone(), id, false, |row| {
+        (Some(row.id.clone()), row.id.clone())
+    })
     .await
 }
 
@@ -199,10 +177,7 @@ pub(crate) async fn sibling(
 }
 
 /// Return all children, including independent trash batches, for cascade checks.
-pub(crate) async fn children(
-    scope: &WorkspaceScope,
-    parent: &str,
-) -> laravel::Result<Vec<WorkspaceFile>> {
+pub(crate) async fn children(scope: &WorkspaceScope, parent: &str) -> laravel::Result<Vec<WorkspaceFile>> {
     scope
         .query::<WorkspaceFile>()
         .filter(WorkspaceFile::parent_id.eq(parent))
@@ -220,21 +195,14 @@ pub(crate) async fn disks(scope: &WorkspaceScope) -> laravel::Result<Vec<Workspa
 }
 
 /// Count a disk's files, optionally including trash that still owns bytes.
-pub(crate) async fn disk_count(
-    scope: &WorkspaceScope,
-    id: &str,
-    include_trash: bool,
-) -> laravel::Result<u64> {
+pub(crate) async fn disk_count(scope: &WorkspaceScope, id: &str, include_trash: bool) -> laravel::Result<u64> {
     let query = scope
         .query::<WorkspaceFile>()
         .filter(WorkspaceFile::workspace_disk_id.eq(id));
     if include_trash {
         query.count().await
     } else {
-        query
-            .filter(WorkspaceFile::deleted_at.is_null())
-            .count()
-            .await
+        query.filter(WorkspaceFile::deleted_at.is_null()).count().await
     }
 }
 
@@ -300,10 +268,7 @@ pub(crate) async fn record_version(
 }
 
 /// Load only versions belonging to a scoped file.
-pub(crate) async fn versions(
-    scope: &WorkspaceScope,
-    item: &str,
-) -> laravel::Result<Vec<WorkspaceFileVersion>> {
+pub(crate) async fn versions(scope: &WorkspaceScope, item: &str) -> laravel::Result<Vec<WorkspaceFileVersion>> {
     scope
         .query::<WorkspaceFileVersion>()
         .filter(WorkspaceFileVersion::workspace_file_id.eq(item))
@@ -313,11 +278,7 @@ pub(crate) async fn versions(
 }
 
 /// Apply changes to one file inside the workspace.
-async fn change_item(
-    scope: &WorkspaceScope,
-    id: &str,
-    changes: ScopedChanges<WorkspaceFile>,
-) -> laravel::Result<()> {
+async fn change_item(scope: &WorkspaceScope, id: &str, changes: ScopedChanges<WorkspaceFile>) -> laravel::Result<()> {
     if WorkspaceScope::update(scope, id.to_owned(), changes).await? == 0 {
         return Err(laravel::abort(404));
     }
@@ -331,10 +292,7 @@ pub(crate) async fn delete_item(scope: &WorkspaceScope, id: &str) -> laravel::Re
 }
 
 /// Select a disk by authorized workspace and ID.
-pub(crate) async fn disk(
-    scope: &WorkspaceScope,
-    id: &str,
-) -> laravel::Result<Option<WorkspaceDisk>> {
+pub(crate) async fn disk(scope: &WorkspaceScope, id: &str) -> laravel::Result<Option<WorkspaceDisk>> {
     scope.find(id.to_owned()).await
 }
 
@@ -350,8 +308,7 @@ pub(crate) struct DiskChanges<'a> {
 
 impl DiskChanges<'_> {
     fn changes(self) -> laravel::Result<ScopedChanges<WorkspaceDisk>> {
-        let mut changes =
-            ScopedChanges::default().set(WorkspaceDisk::updated_at, Timestamp::now())?;
+        let mut changes = ScopedChanges::default().set(WorkspaceDisk::updated_at, Timestamp::now())?;
         if let Some(value) = self.name {
             changes = changes.set(WorkspaceDisk::name, value)?;
         }
@@ -372,28 +329,19 @@ impl DiskChanges<'_> {
 }
 
 /// Create one disk in a serialized workspace transition.
-pub(crate) async fn insert_disk(
-    scope: &WorkspaceScope,
-    changes: DiskChanges<'_>,
-) -> laravel::Result<WorkspaceDisk> {
+pub(crate) async fn insert_disk(scope: &WorkspaceScope, changes: DiskChanges<'_>) -> laravel::Result<WorkspaceDisk> {
     WorkspaceScope::create(
         scope,
         Uuid::new_v4().to_string(),
         (),
-        changes
-            .changes()?
-            .set(WorkspaceDisk::created_at, Timestamp::now())?,
+        changes.changes()?.set(WorkspaceDisk::created_at, Timestamp::now())?,
     )
     .await?
     .ok_or_else(|| laravel::Error::msg("Storage disk insert did not return a row."))
 }
 
 /// Mutate the disk owned by this workspace.
-pub(crate) async fn change_disk(
-    scope: &WorkspaceScope,
-    id: &str,
-    changes: DiskChanges<'_>,
-) -> laravel::Result<()> {
+pub(crate) async fn change_disk(scope: &WorkspaceScope, id: &str, changes: DiskChanges<'_>) -> laravel::Result<()> {
     if WorkspaceScope::update(scope, id.to_owned(), changes.changes()?).await? == 0 {
         return Err(laravel::abort(404));
     }
@@ -442,10 +390,7 @@ pub(crate) struct NewStoredFile<'a> {
 }
 
 /// Register written bytes as one workspace File.
-pub(crate) async fn insert_stored(
-    scope: &WorkspaceScope,
-    file: NewStoredFile<'_>,
-) -> laravel::Result<WorkspaceFile> {
+pub(crate) async fn insert_stored(scope: &WorkspaceScope, file: NewStoredFile<'_>) -> laravel::Result<WorkspaceFile> {
     insert_item(
         scope,
         file.id,
@@ -471,11 +416,7 @@ pub(crate) struct FileFields<'a> {
 }
 
 /// Update metadata after the domain validates ancestry and the destination.
-pub(crate) async fn move_item(
-    scope: &WorkspaceScope,
-    id: &str,
-    file: FileFields<'_>,
-) -> laravel::Result<()> {
+pub(crate) async fn move_item(scope: &WorkspaceScope, id: &str, file: FileFields<'_>) -> laravel::Result<()> {
     let mut changes = ScopedChanges::default()
         .set(WorkspaceFile::name, file.name)?
         .set(WorkspaceFile::parent_id, file.parent.map(str::to_owned))?
@@ -487,11 +428,7 @@ pub(crate) async fn move_item(
 }
 
 /// Assign a SHA-256 hash to just-staged attachment metadata.
-pub(crate) async fn set_content_hash(
-    scope: &WorkspaceScope,
-    id: &str,
-    hash: String,
-) -> laravel::Result<()> {
+pub(crate) async fn set_content_hash(scope: &WorkspaceScope, id: &str, hash: String) -> laravel::Result<()> {
     change_item(
         scope,
         id,
@@ -588,10 +525,7 @@ pub(crate) async fn set_purge_approval(
     change_item(
         scope,
         id,
-        ScopedChanges::default().set(
-            WorkspaceFile::purge_approval_id,
-            approval.map(str::to_owned),
-        )?,
+        ScopedChanges::default().set(WorkspaceFile::purge_approval_id, approval.map(str::to_owned))?,
     )
     .await
 }
@@ -641,27 +575,19 @@ pub(crate) async fn replace_storage(
 }
 
 /// Fetch a batch of expired trash candidates for the trusted retention command.
-pub(crate) async fn expired(
-    cutoff: Timestamp,
-    after: &str,
-) -> laravel::Result<Vec<(Uuid, String)>> {
+pub(crate) async fn expired(cutoff: Timestamp, after: &str) -> laravel::Result<Vec<(Uuid, String)>> {
     super::super::global_tables::expired_files(cutoff, after).await
 }
 
 /// Recheck the tenant's effective preset during the claim transaction.
-pub(crate) async fn preset(
-    scope: &WorkspaceScope,
-) -> laravel::Result<opencompany_authz::policy::Preset> {
+pub(crate) async fn preset(scope: &WorkspaceScope) -> laravel::Result<opencompany_authz::policy::Preset> {
     Ok(super::super::global_tables::scoped_workspace_policy(scope)
         .await?
         .preset)
 }
 
 /// Retention can see revoked attachment rows; interactive Files never exposes them.
-pub(crate) async fn any_trashed(
-    scope: &WorkspaceScope,
-    id: &str,
-) -> laravel::Result<Option<WorkspaceFile>> {
+pub(crate) async fn any_trashed(scope: &WorkspaceScope, id: &str) -> laravel::Result<Option<WorkspaceFile>> {
     scope
         .query::<WorkspaceFile>()
         .filter(WorkspaceFile::id.eq(id))

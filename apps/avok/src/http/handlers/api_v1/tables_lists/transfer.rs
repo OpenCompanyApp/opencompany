@@ -77,44 +77,27 @@ pub(crate) async fn import(
     let log = laravel::resolve::<EventLog>().await?;
     replay::command(scope, principal.id(), &request, &payload, || {
         Box::pin(async {
-            let count = rows::import_rows(
-                &Editor::human(&workspace, principal.id(), &log),
-                table,
-                format,
-                &bytes,
-            )
-            .await?;
+            let count =
+                rows::import_rows(&Editor::human(&workspace, principal.id(), &log), table, format, &bytes).await?;
             Ok(response(json!({"imported_count": count})))
         })
     })
     .await
 }
 
-pub(crate) async fn download(
-    workspace: AuthorizedWorkspace,
-    path: Path,
-    request: Request,
-) -> Result<Response> {
+pub(crate) async fn download(workspace: AuthorizedWorkspace, path: Path, request: Request) -> Result<Response> {
     let format = query_format(&request)?;
     attachment(*workspace.scope(), uuid(&path, "table")?, format).await
 }
 
 /// A read operation on POST so viewer accounts can also export. The returned
 /// credential expires in five minutes and binds the exact table and format.
-pub(crate) async fn issue_url(
-    principal: Principal,
-    path: Path,
-    request: Request,
-) -> Result<Response> {
+pub(crate) async fn issue_url(principal: Principal, path: Path, request: Request) -> Result<Response> {
     let workspace_id = uuid(&path, "workspace")?;
     let workspace = AuthorizedWorkspace::read(&principal, workspace_id).await?;
     let table = uuid(&path, "table")?;
     let body: Value = request.json()?;
-    let format = Format::parse(
-        body.get("format")
-            .and_then(Value::as_str)
-            .unwrap_or_default(),
-    )?;
+    let format = Format::parse(body.get("format").and_then(Value::as_str).unwrap_or_default())?;
     repository::live_table(workspace.scope(), table).await?;
     download_grant(
         redeem,
@@ -136,11 +119,7 @@ pub(crate) async fn redeem(path: Path, request: Request) -> Result<Response> {
 }
 
 fn query_format(request: &Request) -> Result<Format> {
-    Format::parse(
-        query_fields(request)
-            .get("format")
-            .map_or("", String::as_str),
-    )
+    Format::parse(query_fields(request).get("format").map_or("", String::as_str))
 }
 
 struct Export {
@@ -162,9 +141,7 @@ async fn attachment(scope: WorkspaceScope, id: Uuid, format: Format) -> Result<R
     let file = format!("{name}.{}", format.extension());
     let columns = repository::columns(&scope, id).await?;
     let prefix = match format {
-        Format::Csv => {
-            transfer::csv_bytes([columns.iter().map(|column| column.name.clone()).collect()])?
-        }
+        Format::Csv => transfer::csv_bytes([columns.iter().map(|column| column.name.clone()).collect()])?,
         Format::Json => {
             let column_resources = repository::columns(&scope, id)
                 .await?
@@ -179,8 +156,7 @@ async fn attachment(scope: WorkspaceScope, id: Uuid, format: Format) -> Result<R
             .into_bytes()
         }
     };
-    let context =
-        Context::current().ok_or_else(|| laravel::Error::msg("Missing export context."))?;
+    let context = Context::current().ok_or_else(|| laravel::Error::msg("Missing export context."))?;
     let state = Export {
         context,
         scope,
@@ -228,11 +204,7 @@ async fn export_chunk(mut export: Export) -> std::io::Result<Option<(Vec<u8>, Ex
     let rows = export
         .context
         .clone()
-        .scope(repository::rows_after(
-            &export.scope,
-            export.table,
-            export.after,
-        ))
+        .scope(repository::rows_after(&export.scope, export.table, export.after))
         .await
         .map_err(failed)?;
     let initial = export.after.is_none();

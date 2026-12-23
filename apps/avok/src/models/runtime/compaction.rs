@@ -94,19 +94,11 @@ pub(crate) async fn save_summary(
 ) -> laravel::Result<bool> {
     scope
         .serialize(async || {
-            if chat::lock_channel(scope, channel).await?.is_none()
-                || !agent_exists(scope, agent).await?
-            {
+            if chat::lock_channel(scope, channel).await?.is_none() || !agent_exists(scope, agent).await? {
                 return Ok(false);
             }
             let current = conversation_summary(scope, channel, agent).await?;
-            if current
-                .as_ref()
-                .map(ConversationSummary::record)
-                .transpose()?
-                .as_ref()
-                != expected
-            {
+            if current.as_ref().map(ConversationSummary::record).transpose()?.as_ref() != expected {
                 return Ok(false);
             }
             let now = Timestamp::now();
@@ -124,26 +116,17 @@ pub(crate) async fn save_summary(
                     ConversationSummary::tokens_before,
                     i32::try_from(updated.tokens_before)?,
                 )?
-                .set(
-                    ConversationSummary::tokens_after,
-                    i32::try_from(updated.tokens_after)?,
-                )?
+                .set(ConversationSummary::tokens_after, i32::try_from(updated.tokens_after)?)?
                 .set(
                     ConversationSummary::compaction_count,
                     i32::try_from(updated.compaction_count)?,
                 )?
-                .set(
-                    ConversationSummary::flush_count,
-                    i32::try_from(updated.flush_count)?,
-                )?
+                .set(ConversationSummary::flush_count, i32::try_from(updated.flush_count)?)?
                 .set(
                     ConversationSummary::messages_summarized,
                     i32::try_from(updated.messages_summarized)?,
                 )?
-                .set(
-                    ConversationSummary::last_message_id,
-                    updated.last_message_id.clone(),
-                )?
+                .set(ConversationSummary::last_message_id, updated.last_message_id.clone())?
                 .set(
                     ConversationSummary::compaction_failure_count,
                     i32::try_from(updated.compaction_failure_count)?,

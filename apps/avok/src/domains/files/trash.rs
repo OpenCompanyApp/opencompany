@@ -29,10 +29,7 @@ pub(crate) fn is_root(row: &WorkspaceFile) -> bool {
 
 /// The pre-trash name is retained for listing and conflict-aware restore.
 pub(crate) fn original_name(row: &WorkspaceFile) -> Option<&str> {
-    row.metadata
-        .as_ref()?
-        .pointer("/trash/original_name")?
-        .as_str()
+    row.metadata.as_ref()?.pointer("/trash/original_name")?.as_str()
 }
 
 /// Resolve a trashed file only when it is itself a restorable root.
@@ -155,11 +152,7 @@ async fn event(
     Ok(())
 }
 
-async fn batch(
-    scope: &WorkspaceScope,
-    first: WorkspaceFile,
-    live: bool,
-) -> laravel::Result<Vec<WorkspaceFile>> {
+async fn batch(scope: &WorkspaceScope, first: WorkspaceFile, live: bool) -> laravel::Result<Vec<WorkspaceFile>> {
     let mut identifiers = BTreeSet::from([first.id.clone()]);
     let mark = first.trash_batch_id.clone();
     let mut rows = vec![first];
@@ -173,9 +166,7 @@ async fn batch(
             };
             if member && identifiers.insert(child.id.clone()) {
                 if child.chat_attachment_only || child.document_attachment_only {
-                    return Err(conflict(
-                        "A folder contains an entry outside the Files tree.",
-                    ));
+                    return Err(conflict("A folder contains an entry outside the Files tree."));
                 }
                 rows.push(child);
             }
@@ -187,10 +178,7 @@ async fn batch(
 
 /// Enumerate a live subtree inside the scoped Files repository. VFS checks
 /// every row's grant before staging and again under the hierarchy lock.
-pub(crate) async fn live_tree(
-    scope: &WorkspaceScope,
-    first: WorkspaceFile,
-) -> laravel::Result<Vec<WorkspaceFile>> {
+pub(crate) async fn live_tree(scope: &WorkspaceScope, first: WorkspaceFile) -> laravel::Result<Vec<WorkspaceFile>> {
     batch(scope, first, true).await
 }
 
@@ -259,12 +247,7 @@ async fn move_to_trash_inner(
 }
 
 /// Restore only the named batch. A purged original parent falls back to root.
-pub(crate) async fn restore(
-    scope: &WorkspaceScope,
-    log: &EventLog,
-    actor: &str,
-    id: &str,
-) -> laravel::Result<()> {
+pub(crate) async fn restore(scope: &WorkspaceScope, log: &EventLog, actor: &str, id: &str) -> laravel::Result<()> {
     mutate(scope, || async {
         let first = root(scope, id).await?;
         if first.purge_started_at.is_some() {
@@ -288,10 +271,7 @@ pub(crate) async fn restore(
         } else {
             None
         };
-        if rows::sibling(scope, parent.as_deref(), name)
-            .await?
-            .is_some()
-        {
+        if rows::sibling(scope, parent.as_deref(), name).await?.is_some() {
             return Err(name_conflict());
         }
         let mut metadata = first
@@ -317,10 +297,7 @@ pub(crate) async fn restore(
     .await
 }
 
-async fn detach_independent(
-    scope: &WorkspaceScope,
-    batch: &[WorkspaceFile],
-) -> laravel::Result<()> {
+async fn detach_independent(scope: &WorkspaceScope, batch: &[WorkspaceFile]) -> laravel::Result<()> {
     let ids: BTreeSet<_> = batch.iter().map(|row| row.id.as_str()).collect();
     for row in batch {
         for child in rows::children(scope, &row.id).await? {
@@ -328,9 +305,7 @@ async fn detach_independent(
                 continue;
             }
             if child.deleted_at.is_none() {
-                return Err(conflict(
-                    "The folder contains entries outside its trash batch.",
-                ));
+                return Err(conflict("The folder contains entries outside its trash batch."));
             }
             rows::detach(scope, &child.id).await?;
         }
@@ -339,10 +314,7 @@ async fn detach_independent(
 }
 
 /// Number of entries in exactly this independent deletion batch.
-pub(crate) async fn count_purge_items(
-    scope: &WorkspaceScope,
-    root: WorkspaceFile,
-) -> laravel::Result<u32> {
+pub(crate) async fn count_purge_items(scope: &WorkspaceScope, root: WorkspaceFile) -> laravel::Result<u32> {
     Ok(u32::try_from(batch(scope, root, false).await?.len())?)
 }
 
@@ -406,8 +378,7 @@ pub(crate) async fn finish_purge(
 /// Run the 30-day Files retention sweep and retire expired idempotency receipts.
 /// Presets allowing automatic purge are rechecked with age during the claim.
 pub(crate) async fn sweep(log: &EventLog, settings: &FileSettings) -> laravel::Result<()> {
-    let cutoff =
-        Timestamp::now().checked_sub(laravel::time::SignedDuration::from_secs(30 * 86_400))?;
+    let cutoff = Timestamp::now().checked_sub(laravel::time::SignedDuration::from_secs(30 * 86_400))?;
     let mut after = String::new();
     let mut failed = false;
     loop {
@@ -417,10 +388,7 @@ pub(crate) async fn sweep(log: &EventLog, settings: &FileSettings) -> laravel::R
         }
         for (workspace, id) in page {
             let scope = WorkspaceScope::new(workspace);
-            if purge_expired(&scope, log, settings, &id, cutoff)
-                .await
-                .is_err()
-            {
+            if purge_expired(&scope, log, settings, &id, cutoff).await.is_err() {
                 failed = true;
             }
             after = id;
@@ -443,14 +411,10 @@ async fn purge_expired(
     let claimed = scope
         .serialize(async || {
             mutate(scope, || async {
-                let Some(first) =
-                    rows::any_trashed(scope, id)
-                        .await?
-                        .filter(is_root)
-                        .filter(|row| {
-                            row.deleted_at
-                                .is_some_and(|deleted_at| deleted_at <= cutoff)
-                        })
+                let Some(first) = rows::any_trashed(scope, id)
+                    .await?
+                    .filter(is_root)
+                    .filter(|row| row.deleted_at.is_some_and(|deleted_at| deleted_at <= cutoff))
                 else {
                     return Ok(false);
                 };

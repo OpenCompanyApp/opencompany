@@ -83,13 +83,7 @@ pub(crate) fn save_spec() -> ToolSpec {
     )
 }
 
-fn spec(
-    name: &str,
-    description: &str,
-    properties: Value,
-    required: &[&str],
-    action_class: ActionClass,
-) -> ToolSpec {
+fn spec(name: &str, description: &str, properties: Value, required: &[&str], action_class: ActionClass) -> ToolSpec {
     ToolSpec {
         definition: ToolDefinition {
             name: name.into(),
@@ -191,11 +185,7 @@ async fn allowed(context: &ToolContext<'_>, agent: &str) -> laravel::Result<bool
 
 /// Return direct loads immediately, and use the indexed results plus direct
 /// lexical fallback for agent files that have not passed through the queue.
-async fn recall(
-    scope: &WorkspaceScope,
-    agent: &str,
-    input: RecallInput,
-) -> laravel::Result<String> {
+async fn recall(scope: &WorkspaceScope, agent: &str, input: RecallInput) -> laravel::Result<String> {
     let Some(agent) = find_agent(scope, agent).await? else {
         return Err(laravel::abort(404));
     };
@@ -208,11 +198,7 @@ async fn recall(
             .find(|(path, _)| path == &["memory", "topics", name.as_str()])
             .filter(|(_, doc)| !doc.content.trim().is_empty())
             .map_or_else(
-                || {
-                    format!(
-                        "Topic '{topic}' not found. Check MEMORY.md index for available topics."
-                    )
-                },
+                || format!("Topic '{topic}' not found. Check MEMORY.md index for available topics."),
                 |(_, doc)| format!("[Topic: {name}]\n\n{}", bounded(&doc.content, max)),
             ));
     }
@@ -232,11 +218,7 @@ async fn recall(
         let doc = files
             .iter()
             .find(|(path, _)| path == &["memory", "logs", name.as_str()])
-            .or_else(|| {
-                files
-                    .iter()
-                    .find(|(path, _)| path == &["memory", name.as_str()])
-            });
+            .or_else(|| files.iter().find(|(path, _)| path == &["memory", name.as_str()]));
         let Some((_, doc)) = doc.filter(|(_, doc)| !doc.content.trim().is_empty()) else {
             return Ok(format!("No memory log found for {date}."));
         };
@@ -261,10 +243,7 @@ async fn recall(
     }
     if let Some(query) = input.query.filter(|value| !value.trim().is_empty()) {
         let limit = input.limit.unwrap_or(6).clamp(1, 50) as usize;
-        let allowed = files
-            .iter()
-            .map(|(_, doc)| doc.id.clone())
-            .collect::<Vec<_>>();
+        let allowed = files.iter().map(|(_, doc)| doc.id.clone()).collect::<Vec<_>>();
         let query = bounded(&query, 1024);
         let mut entries = Vec::new();
         let mut seen = BTreeSet::new();
@@ -301,10 +280,7 @@ async fn recall(
             )
         });
     }
-    Ok(
-        "Error: Provide \"query\", \"topic\", \"peer\", or \"date\" (YYYY-MM-DD) to recall memory."
-            .into(),
-    )
+    Ok("Error: Provide \"query\", \"topic\", \"peer\", or \"date\" (YYYY-MM-DD) to recall memory.".into())
 }
 
 fn bounded(value: &str, max: usize) -> String {
@@ -324,12 +300,8 @@ pub(crate) struct SaveInput {
 /// Validate runtime and maintenance inputs alike. The silent turn may write
 /// only the two targets explicitly authorized by the flush prompt.
 pub(crate) fn parse_save(value: Value, flush: bool) -> Result<SaveInput, &'static str> {
-    let input: SaveInput =
-        serde_json::from_value(value).map_err(|_| "Invalid memory arguments.")?;
-    if input.content.trim().is_empty()
-        || input.content.len() > 24_000
-        || input.content.contains('\0')
-    {
+    let input: SaveInput = serde_json::from_value(value).map_err(|_| "Invalid memory arguments.")?;
+    if input.content.trim().is_empty() || input.content.len() > 24_000 || input.content.contains('\0') {
         return Err("Supply memory content of at most 24000 bytes.");
     }
     let valid_name = |name: &str| {
@@ -361,18 +333,11 @@ pub(crate) async fn save(
     channel: Option<&str>,
     input: SaveInput,
 ) -> laravel::Result<String> {
-    let agent = find_agent(scope, agent)
-        .await?
-        .ok_or_else(|| laravel::abort(404))?;
+    let agent = find_agent(scope, agent).await?.ok_or_else(|| laravel::abort(404))?;
     let category = input
         .category
         .as_deref()
-        .filter(|value| {
-            matches!(
-                *value,
-                "preference" | "decision" | "learning" | "fact" | "general"
-            )
-        })
+        .filter(|value| matches!(*value, "preference" | "decision" | "learning" | "fact" | "general"))
         .unwrap_or("general");
     let target = input.target.as_deref().unwrap_or("log");
     let doc = match target {
@@ -395,21 +360,12 @@ pub(crate) async fn save(
                     .await?
                     .ok_or_else(|| laravel::abort(404))?
             } else {
-                identity::write_memory(scope, &agent, &["memory"], "MEMORY.md", &body, false)
-                    .await?
+                identity::write_memory(scope, &agent, &["memory"], "MEMORY.md", &body, false).await?
             }
         }
         "topic" => {
             let name = format!("{}.md", input.topic.as_deref().unwrap_or_default());
-            identity::write_memory(
-                scope,
-                &agent,
-                &["memory", "topics"],
-                &name,
-                &input.content,
-                false,
-            )
-            .await?
+            identity::write_memory(scope, &agent, &["memory", "topics"], &name, &input.content, false).await?
         }
         "peer" => {
             let peer = input.peer_id.as_deref().unwrap_or_default();
@@ -425,15 +381,7 @@ pub(crate) async fn save(
             } else {
                 "users"
             };
-            identity::write_memory(
-                scope,
-                &agent,
-                &["memory", "peers", kind],
-                &name,
-                &input.content,
-                false,
-            )
-            .await?
+            identity::write_memory(scope, &agent, &["memory", "peers", kind], &name, &input.content, false).await?
         }
         _ => {
             let now = Timestamp::now().to_string();
@@ -455,9 +403,7 @@ pub(crate) async fn save(
         },
         EventAudience::Internal,
     );
-    event.payload = Some(
-        json!({"agent_id":agent.id,"document_id":doc.id,"channel_id":channel,"target":target}),
-    );
+    event.payload = Some(json!({"agent_id":agent.id,"document_id":doc.id,"channel_id":channel,"target":target}));
     EventLog::default().append_current(scope, event).await?;
     Ok(format!("Memory saved to {}.", doc.title))
 }

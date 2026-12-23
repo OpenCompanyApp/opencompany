@@ -22,14 +22,7 @@ use super::approvals::redact;
 
 pub(crate) use repository::TaskSelection;
 
-pub(crate) const STATES: [&str; 6] = [
-    "active",
-    "cancelled",
-    "completed",
-    "failed",
-    "paused",
-    "pending",
-];
+pub(crate) const STATES: [&str; 6] = ["active", "cancelled", "completed", "failed", "paused", "pending"];
 
 /// Live workspace and channel visibility shared by point, suffix and collection reads.
 pub(crate) struct AgentTasks<'a> {
@@ -53,11 +46,7 @@ impl<'a> AgentTasks<'a> {
             .into_iter()
             .map(|channel| channel.id)
             .collect();
-        Ok(Self {
-            scope,
-            agent,
-            readable,
-        })
+        Ok(Self { scope, agent, readable })
     }
 
     pub(crate) async fn task(&self, id: Uuid) -> laravel::Result<Option<RunTask>> {
@@ -98,11 +87,7 @@ impl<'a> AgentTasks<'a> {
             .scope
             .lock::<RunTask>(change.before.id)
             .await?
-            .filter(|row| {
-                row.channel_id
-                    .as_ref()
-                    .is_none_or(|id| self.readable.contains(id))
-            })
+            .filter(|row| row.channel_id.as_ref().is_none_or(|id| self.readable.contains(id)))
             .ok_or_else(not_found)?;
         if live.agent_id.as_deref() != Some(self.agent) {
             return Err(laravel::abort(403));
@@ -116,9 +101,7 @@ impl<'a> AgentTasks<'a> {
             || live.channel_id != before.channel_id
             || live.completed_at != before.completed_at
         {
-            return Err(super::conflict(
-                "The task changed while the VFS change was pending.",
-            ));
+            return Err(super::conflict("The task changed while the VFS change was pending."));
         }
         let after = change.after;
         repository::save_agent_patch(self.scope, &after, change.status_changed).await?;

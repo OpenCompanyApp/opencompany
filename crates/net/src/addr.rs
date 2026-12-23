@@ -117,11 +117,7 @@ const fn v6(head: &[u16], fill: u16) -> u128 {
     let mut address = 0u128;
     let mut index = 0;
     while index < 8 {
-        let segment = if index < head.len() {
-            head[index]
-        } else {
-            fill
-        };
+        let segment = if index < head.len() { head[index] } else { fill };
         address = (address << 16) | segment as u128;
         index += 1;
     }
@@ -182,28 +178,16 @@ const FORBIDDEN_V4: &[Span<u32>] = &[
 /// IPv6 addresses an operator may allowlist. Exactly the set classified [`AddressClass::Private`].
 const PRIVATE_V6: &[Span<u128>] = &[
     // ::1/128: Loopback (RFC 4291).
-    Span::new(
-        v6(&[0, 0, 0, 0, 0, 0, 0, 1], 0),
-        v6(&[0, 0, 0, 0, 0, 0, 0, 1], 0),
-    ),
+    Span::new(v6(&[0, 0, 0, 0, 0, 0, 0, 1], 0), v6(&[0, 0, 0, 0, 0, 0, 0, 1], 0)),
     // fc00::/7: Unique-Local (RFC 4193), cut around the two AWS metadata addresses below.
-    Span::new(
-        v6(&[0xfc00], 0),
-        v6(&[0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x22], 0),
-    ),
+    Span::new(v6(&[0xfc00], 0), v6(&[0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x22], 0)),
     Span::new(
         v6(&[0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x24], 0),
         v6(&[0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x253], 0),
     ),
-    Span::new(
-        v6(&[0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x255], 0),
-        v6(&[0xfdff], 0xffff),
-    ),
+    Span::new(v6(&[0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x255], 0), v6(&[0xfdff], 0xffff)),
     // 64:ff9b:1::/48: the local-use IPv4/IPv6 translation prefix (RFC 8215).
-    Span::new(
-        v6(&[0x0064, 0xff9b, 0x0001], 0),
-        v6(&[0x0064, 0xff9b, 0x0001], 0xffff),
-    ),
+    Span::new(v6(&[0x0064, 0xff9b, 0x0001], 0), v6(&[0x0064, 0xff9b, 0x0001], 0xffff)),
 ];
 
 /// IPv6 addresses that are never dialled. Together with the default-deny rule in
@@ -230,10 +214,7 @@ const FORBIDDEN_V6: &[Span<u128>] = &[
     // 6to4 address can name a private IPv4 target.
     Span::new(v6(&[0x2002], 0), v6(&[0x2002], 0xffff)),
     // 2620:4f:8000::/48: Direct Delegation AS112 Service (RFC 7534).
-    Span::new(
-        v6(&[0x2620, 0x004f, 0x8000], 0),
-        v6(&[0x2620, 0x004f, 0x8000], 0xffff),
-    ),
+    Span::new(v6(&[0x2620, 0x004f, 0x8000], 0), v6(&[0x2620, 0x004f, 0x8000], 0xffff)),
     // 3fff::/20: Documentation (RFC 9637).
     Span::new(v6(&[0x3fff, 0x0000], 0), v6(&[0x3fff, 0x0fff], 0xffff)),
 ];
@@ -264,8 +245,7 @@ pub(crate) fn embedded_ipv4(ip: IpAddr) -> Option<Ipv4Addr> {
     let IpAddr::V6(v6) = ip else {
         return None;
     };
-    v6.to_ipv4_mapped()
-        .or_else(|| nat64_embedded(u128::from(v6)))
+    v6.to_ipv4_mapped().or_else(|| nat64_embedded(u128::from(v6)))
 }
 
 fn classify_v6(ip: Ipv6Addr) -> AddressClass {
@@ -376,19 +356,9 @@ mod tests {
 
     /// The IANA IPv4 Special-Purpose Address Registry: the class inside each range, and the
     /// class expected of the address just before and just after it.
-    const V4_RANGES: &[(
-        &str,
-        AddressClass,
-        Option<AddressClass>,
-        Option<AddressClass>,
-    )] = &[
+    const V4_RANGES: &[(&str, AddressClass, Option<AddressClass>, Option<AddressClass>)] = &[
         //  CIDR                       inside                  before       after
-        (
-            "0.0.0.0/8",
-            AddressClass::Forbidden,
-            None,
-            Some(AddressClass::Global),
-        ),
+        ("0.0.0.0/8", AddressClass::Forbidden, None, Some(AddressClass::Global)),
         (
             "10.0.0.0/8",
             AddressClass::Private,
@@ -508,11 +478,7 @@ mod tests {
             let first = u128::from(u32::from(net.network()));
             let last = u128::from(u32::from(net.broadcast()));
             for n in sample(first, last, 64) {
-                assert_eq!(
-                    classify_v4(Ipv4Addr::from(n as u32)),
-                    *inside,
-                    "{cidr}: {n}"
-                );
+                assert_eq!(classify_v4(Ipv4Addr::from(n as u32)), *inside, "{cidr}: {n}");
             }
             if let Some(expected) = before {
                 assert_eq!(
@@ -579,10 +545,7 @@ mod tests {
         assert_eq!(class("4000::"), AddressClass::Forbidden);
         // The ends of global unicast itself.
         assert_eq!(class("2000::"), AddressClass::Global);
-        assert_eq!(
-            class("3fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"),
-            AddressClass::Global
-        );
+        assert_eq!(class("3fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"), AddressClass::Global);
         assert_eq!(
             class("1fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"),
             AddressClass::Forbidden
@@ -617,25 +580,25 @@ mod tests {
     #[test]
     fn obsolete_and_transitional_ipv6_forms_are_refused() {
         for text in [
-            "::10.0.0.1",        // IPv4-compatible (deprecated, RFC 4291 section 2.5.5.1)
-            "::8.8.8.8",         // IPv4-compatible with a public IPv4 address
-            "::ffff:0:10.0.0.1", // IPv4-translated (RFC 2765)
-            "::ffff:0:8.8.8.8",  // IPv4-translated with a public IPv4 address
-            "2002:0808:0808::",  // 6to4 naming a public IPv4 address
-            "2002:0a00:0001::",  // 6to4 naming 10.0.0.1
+            "::10.0.0.1",                           // IPv4-compatible (deprecated, RFC 4291 section 2.5.5.1)
+            "::8.8.8.8",                            // IPv4-compatible with a public IPv4 address
+            "::ffff:0:10.0.0.1",                    // IPv4-translated (RFC 2765)
+            "::ffff:0:8.8.8.8",                     // IPv4-translated with a public IPv4 address
+            "2002:0808:0808::",                     // 6to4 naming a public IPv4 address
+            "2002:0a00:0001::",                     // 6to4 naming 10.0.0.1
             "2001:0:4136:e378:8000:63bf:3fff:fdd2", // Teredo
-            "fec0::1",           // site-local (deprecated, RFC 3879)
-            "100::1",            // discard-only
-            "5f00::1",           // SRv6 SIDs
-            "2001:10::1",        // ORCHID
-            "2001:20::1",        // ORCHIDv2
-            "2001:30::1",        // Drone Remote ID
-            "ff02::1",           // multicast
-            "4000::1",           // outside 2000::/3
-            "7fff::1",           // outside 2000::/3
-            "8000::1",           // outside 2000::/3
-            "fe00::1",           // between unique-local and link-local
-            "::2",               // low addresses without a meaning
+            "fec0::1",                              // site-local (deprecated, RFC 3879)
+            "100::1",                               // discard-only
+            "5f00::1",                              // SRv6 SIDs
+            "2001:10::1",                           // ORCHID
+            "2001:20::1",                           // ORCHIDv2
+            "2001:30::1",                           // Drone Remote ID
+            "ff02::1",                              // multicast
+            "4000::1",                              // outside 2000::/3
+            "7fff::1",                              // outside 2000::/3
+            "8000::1",                              // outside 2000::/3
+            "fe00::1",                              // between unique-local and link-local
+            "::2",                                  // low addresses without a meaning
         ] {
             assert_eq!(class(text), AddressClass::Forbidden, "{text}");
         }
@@ -707,52 +670,24 @@ mod tests {
             (v4(10, 0, 0, 1), v4(10, 0, 0, 1), true),
             (v4(128, 0, 0, 0), v4(168, 255, 255, 255), false),
         ] {
-            assert_eq!(
-                contains_private_v4(first, last),
-                expected,
-                "{first}..{last}"
-            );
+            assert_eq!(contains_private_v4(first, last), expected, "{first}..{last}");
         }
 
         for (first, last, expected) in [
             (n6("fd00:ec2::254"), n6("fd00:ec2::254"), false),
             (n6("fd00:ec2::23"), n6("fd00:ec2::23"), false),
             (n6("fd00:ec2::24"), n6("fd00:ec2::253"), true),
-            (
-                n6("fd00:ec2::255"),
-                n6("fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"),
-                true,
-            ),
+            (n6("fd00:ec2::255"), n6("fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"), true),
             (n6("fd00:ec2::253"), n6("fd00:ec2::254"), true),
-            (
-                n6("::ffff:100.100.100.200"),
-                n6("::ffff:100.100.100.200"),
-                false,
-            ),
-            (
-                n6("::ffff:100.100.100.199"),
-                n6("::ffff:100.100.100.201"),
-                true,
-            ),
-            (
-                n6("64:ff9b::100.100.100.200"),
-                n6("64:ff9b::100.100.100.200"),
-                false,
-            ),
+            (n6("::ffff:100.100.100.200"), n6("::ffff:100.100.100.200"), false),
+            (n6("::ffff:100.100.100.199"), n6("::ffff:100.100.100.201"), true),
+            (n6("64:ff9b::100.100.100.200"), n6("64:ff9b::100.100.100.200"), false),
             (n6("64:ff9b::10.0.0.0"), n6("64:ff9b::10.255.255.255"), true),
             (n6("::"), n6("::"), false),
             (n6("::"), n6("::1"), true),
-            (
-                n6("fe80::"),
-                n6("febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff"),
-                false,
-            ),
+            (n6("fe80::"), n6("febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff"), false),
         ] {
-            assert_eq!(
-                contains_private_v6(first, last),
-                expected,
-                "{first:x}..{last:x}"
-            );
+            assert_eq!(contains_private_v6(first, last), expected, "{first:x}..{last:x}");
         }
     }
 
@@ -809,8 +744,7 @@ mod tests {
             if last > u128::from(u32::MAX) {
                 continue;
             }
-            let expected = (first..=last)
-                .any(|n| classify_v4(Ipv4Addr::from(n as u32)) == AddressClass::Private);
+            let expected = (first..=last).any(|n| classify_v4(Ipv4Addr::from(n as u32)) == AddressClass::Private);
             assert_eq!(
                 contains_private_v4(first as u32, last as u32),
                 expected,
@@ -828,13 +762,8 @@ mod tests {
             let Some(last) = start.checked_add(u128::from(rng.below(64))) else {
                 continue;
             };
-            let expected =
-                (start..=last).any(|n| classify_v6(Ipv6Addr::from(n)) == AddressClass::Private);
-            assert_eq!(
-                contains_private_v6(start, last),
-                expected,
-                "{start:x}..{last:x}"
-            );
+            let expected = (start..=last).any(|n| classify_v6(Ipv6Addr::from(n)) == AddressClass::Private);
+            assert_eq!(contains_private_v6(start, last), expected, "{start:x}..{last:x}");
         }
     }
 
@@ -886,9 +815,7 @@ mod tests {
                 Ipv4Addr::from(rng.next_u64() as u32)
             } else {
                 let (net, _) = reference[rng.below(reference.len() as u64) as usize];
-                Ipv4Addr::from(
-                    u32::from(net.network()) | (rng.next_u64() as u32 & u32::from(net.hostmask())),
-                )
+                Ipv4Addr::from(u32::from(net.network()) | (rng.next_u64() as u32 & u32::from(net.hostmask())))
             };
             // The most specific matching entry wins (100.100.100.200/32 over 100.64.0.0/10).
             let expected = reference
@@ -924,11 +851,7 @@ mod tests {
         for _ in 0..200_000 {
             let address = match rng.below(4) {
                 // Around the cut-out addresses inside unique-local space.
-                0 => Ipv6Addr::from(
-                    n6("fd00:ec2::")
-                        .wrapping_add(u128::from(rng.below(16)))
-                        .wrapping_sub(8),
-                ),
+                0 => Ipv6Addr::from(n6("fd00:ec2::").wrapping_add(u128::from(rng.below(16))).wrapping_sub(8)),
                 // Anywhere in fc00::/7.
                 1 => Ipv6Addr::from(
                     u128::from(unique_local.network())
@@ -940,9 +863,7 @@ mod tests {
                         | (u128::from(rng.next_u64()) & u128::from(global_unicast.hostmask())),
                 ),
                 // Anywhere at all.
-                _ => {
-                    Ipv6Addr::from((u128::from(rng.next_u64()) << 64) | u128::from(rng.next_u64()))
-                }
+                _ => Ipv6Addr::from((u128::from(rng.next_u64()) << 64) | u128::from(rng.next_u64())),
             };
             if address.to_ipv4_mapped().is_some() || nat64_embedded(u128::from(address)).is_some() {
                 continue;
@@ -1018,13 +939,7 @@ mod tests {
         for text in ["8.8.8.8", "2606:4700::1111"] {
             assert!(is_global(ip(text)), "{text}");
         }
-        for text in [
-            "10.0.0.1",
-            "::1",
-            "169.254.169.254",
-            "fe80::1",
-            "::ffff:10.0.0.1",
-        ] {
+        for text in ["10.0.0.1", "::1", "169.254.169.254", "fe80::1", "::ffff:10.0.0.1"] {
             assert!(!is_global(ip(text)), "{text}");
         }
         assert_eq!(class("8.8.8.8").to_string(), "global");

@@ -18,9 +18,7 @@ fn fixture(contents: &str) -> Value {
 
 #[tokio::test]
 async fn signed_webhooks_match_php_wire_snapshots() {
-    let wire = fixture(include_str!(
-        "../../../tests/conformance/slack/inbound.json"
-    ));
+    let wire = fixture(include_str!("../../../tests/conformance/slack/inbound.json"));
     let mut config = Config::new(string(&wire["secret"]), "fixture");
     config.bot_user_id = Some(string(&wire["bot_user_id"]).into());
     let slack = Slack::new(config).unwrap();
@@ -30,10 +28,7 @@ async fn signed_webhooks_match_php_wire_snapshots() {
         let expected = case["expected_fix"].get("output").unwrap_or(&case["php"]);
         let mut headers = HeaderMap::new();
         for (key, value) in request["headers"].as_object().unwrap() {
-            headers.insert(
-                key.parse::<http::HeaderName>().unwrap(),
-                string(value).parse().unwrap(),
-            );
+            headers.insert(key.parse::<http::HeaderName>().unwrap(), string(value).parse().unwrap());
         }
         let webhook = || Webhook {
             method: &Method::POST,
@@ -74,11 +69,7 @@ async fn signed_webhooks_match_php_wire_snapshots() {
                         let (channel, root) = address.split_once(':').unwrap();
                         let actual = event.destination.as_ref().unwrap();
                         assert_eq!(actual.channel, channel, "{name}");
-                        assert_eq!(
-                            actual.thread.as_deref(),
-                            (!root.is_empty()).then_some(root),
-                            "{name}"
-                        );
+                        assert_eq!(actual.thread.as_deref(), (!root.is_empty()).then_some(root), "{name}");
                     };
                     match &event.kind {
                         EventKind::Message { message } | EventKind::File { message } => {
@@ -91,14 +82,8 @@ async fn signed_webhooks_match_php_wire_snapshots() {
                             route(&record["threadId"]);
                             if name == "message_with_files" {
                                 assert_eq!(message.files[0].file_id, "F0RDC39U1");
-                                assert_eq!(
-                                    json!(message.files[0].size),
-                                    php["attachments"][0]["size"]
-                                );
-                                assert_eq!(
-                                    json!(message.files[0].mime_type),
-                                    php["attachments"][0]["mimeType"]
-                                );
+                                assert_eq!(json!(message.files[0].size), php["attachments"][0]["size"]);
+                                assert_eq!(json!(message.files[0].mime_type), php["attachments"][0]["mimeType"]);
                             }
                             if name == "app_mention" {
                                 assert_eq!(event.provider_kind, "app_mention");
@@ -128,21 +113,13 @@ async fn signed_webhooks_match_php_wire_snapshots() {
                                 _ => panic!("{name}"),
                             };
                             assert_eq!(json!(changes), json!([record["emoji"]]));
-                            assert_eq!(
-                                json!(event.actor.as_ref().unwrap().id),
-                                record["user"]["userId"]
-                            );
+                            assert_eq!(json!(event.actor.as_ref().unwrap().id), record["user"]["userId"]);
                         }
-                        EventKind::Button {
-                            action, message_id, ..
-                        } => {
+                        EventKind::Button { action, message_id, .. } => {
                             assert_eq!(record["handler"], "action");
                             assert_eq!(json!(action), record["value"]);
                             assert_eq!(message_id.as_deref(), Some("1548261231.000200"));
-                            assert_eq!(
-                                event.payload["actions"][0]["action_id"],
-                                record["actionId"]
-                            );
+                            assert_eq!(event.payload["actions"][0]["action_id"], record["actionId"]);
                             route(&record["threadId"]);
                         }
                         EventKind::Command { name, argument, .. } => {
@@ -151,24 +128,16 @@ async fn signed_webhooks_match_php_wire_snapshots() {
                             assert_eq!(json!(argument), record["text"]);
                         }
                         EventKind::Provider => {
-                            assert_eq!(
-                                event.payload["view"]["callback_id"], record["callbackId"],
-                                "{name}"
-                            );
+                            assert_eq!(event.payload["view"]["callback_id"], record["callbackId"], "{name}");
                             if name == "view_submission" {
-                                assert_eq!(
-                                    event.payload["view"]["state"]["values"],
-                                    record["values"]
-                                );
+                                assert_eq!(event.payload["view"]["state"]["values"], record["values"]);
                             }
                         }
                         other => panic!("{name}: {other:?}"),
                     }
                 } else {
                     match name {
-                        "member_joined_channel"
-                        | "member_left_channel"
-                        | "channel_join_subtype" => {
+                        "member_joined_channel" | "member_left_channel" | "channel_join_subtype" => {
                             let event = &inbound.events[0];
                             let EventKind::MemberChange { new_status, .. } = &event.kind else {
                                 panic!("{name}")
@@ -182,14 +151,8 @@ async fn signed_webhooks_match_php_wire_snapshots() {
                                 }
                             );
                         }
-                        "app_rate_limited"
-                        | "unknown_envelope"
-                        | "channel_name_subtype"
-                        | "pinned_item_subtype" => {
-                            assert!(
-                                matches!(inbound.events[0].kind, EventKind::Provider),
-                                "{name}"
-                            );
+                        "app_rate_limited" | "unknown_envelope" | "channel_name_subtype" | "pinned_item_subtype" => {
+                            assert!(matches!(inbound.events[0].kind, EventKind::Provider), "{name}");
                         }
                         _ => assert!(inbound.events.is_empty(), "{name}"),
                     }
@@ -238,12 +201,7 @@ fn rich_text_and_cards_match_recorded_wire_format() {
     for case in wire["cards"].as_array().unwrap() {
         let expected = case["expected_fix"].get("blocks").unwrap_or(&case["php"]);
         let card: Card = serde_json::from_value(case["card"].clone()).unwrap();
-        assert_eq!(
-            json!(render_card(&card).unwrap()),
-            *expected,
-            "{}",
-            case["name"]
-        );
+        assert_eq!(json!(render_card(&card).unwrap()), *expected, "{}", case["name"]);
     }
 }
 
@@ -259,16 +217,11 @@ async fn live_auth_test_when_configured() {
 async fn verifies_original_bytes_and_installation_before_accepting_events() {
     // All installations can share an app signing secret. A valid signature
     // from a different installation must never get a receipt on this one.
-    let wire = fixture(include_str!(
-        "../../../tests/conformance/slack/inbound.json"
-    ));
+    let wire = fixture(include_str!("../../../tests/conformance/slack/inbound.json"));
     let request = &wire["cases"][1]["request"];
     let mut headers = HeaderMap::new();
     for (key, value) in request["headers"].as_object().unwrap() {
-        headers.insert(
-            key.parse::<http::HeaderName>().unwrap(),
-            string(value).parse().unwrap(),
-        );
+        headers.insert(key.parse::<http::HeaderName>().unwrap(), string(value).parse().unwrap());
     }
     let body = string(&request["body"]).as_bytes();
     let now = wire["now"].as_i64().unwrap();
@@ -290,29 +243,17 @@ async fn verifies_original_bytes_and_installation_before_accepting_events() {
     let mut config = Config::new(string(&wire["secret"]), "fixture");
     config.team_id = Some("T123ABC456".into());
     let slack = Slack::new(config).unwrap();
-    let accepted = slack
-        .verify_and_parse(signed(body, now + 300))
-        .await
-        .unwrap();
+    let accepted = slack.verify_and_parse(signed(body, now + 300)).await.unwrap();
+    assert_eq!(accepted.events[0].idempotency_key, "slack:event:Ev123ABC456");
     assert_eq!(
-        accepted.events[0].idempotency_key,
-        "slack:event:Ev123ABC456"
-    );
-    assert_eq!(
-        slack
-            .verify_and_parse(signed(body, now + 301))
-            .await
-            .unwrap_err(),
+        slack.verify_and_parse(signed(body, now + 301)).await.unwrap_err(),
         Error::Unauthorized
     );
 
     let mut rewritten = body.to_vec();
     rewritten.push(b' ');
     assert_eq!(
-        slack
-            .verify_and_parse(signed(&rewritten, now))
-            .await
-            .unwrap_err(),
+        slack.verify_and_parse(signed(&rewritten, now)).await.unwrap_err(),
         Error::Unauthorized
     );
 }

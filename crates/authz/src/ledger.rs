@@ -131,8 +131,7 @@ fn limit_string(value: &str) -> String {
     for (offset, ch) in value.char_indices() {
         width += ch.width().unwrap_or(1).max(1);
         if width > LIMIT {
-            let truncated =
-                value[..offset].trim_end_matches([' ', '\t', '\n', '\r', '\0', '\u{b}']);
+            let truncated = value[..offset].trim_end_matches([' ', '\t', '\n', '\r', '\0', '\u{b}']);
             return format!("{truncated}...");
         }
     }
@@ -226,9 +225,7 @@ fn encode_php_value(value: &Value, out: &mut String) -> Result<(), HashError> {
             // PHP comparison is non-transitive, without a Rust sort panic.
             for index in 1..entries.len() {
                 let mut current = index;
-                while current > 0
-                    && compare_keys(entries[current - 1].0, entries[current].0).is_gt()
-                {
+                while current > 0 && compare_keys(entries[current - 1].0, entries[current].0).is_gt() {
                     entries.swap(current - 1, current);
                     current -= 1;
                 }

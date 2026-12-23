@@ -7,9 +7,7 @@ use laravel::{
     time::{Timestamp, ToSpan},
 };
 use laravel_core::context::Context;
-use mcp_client::{
-    Authentication, Client, ClientIdentity, ClientOptions, OAuth, OAuthOptions, PinnedSet, Server,
-};
+use mcp_client::{Authentication, Client, ClientIdentity, ClientOptions, OAuth, OAuthOptions, PinnedSet, Server};
 use net::{NetPolicy, SafeClient};
 use reqwest::header::{HeaderName, HeaderValue};
 use serde::Deserialize;
@@ -58,18 +56,13 @@ impl Mcp {
     /// cannot widen this network policy.
     pub fn from_env(env: &Env, vault: Arc<Vault>) -> Result<Self, Box<dyn std::error::Error>> {
         let mut policy = NetPolicy::new();
-        let private = env
-            .get::<String>("MCP_ALLOWED_PRIVATE_HOSTS")
-            .unwrap_or_default();
+        let private = env.get::<String>("MCP_ALLOWED_PRIVATE_HOSTS").unwrap_or_default();
         policy.allow_private_hosts(private.split(',').map(str::trim).filter(|s| !s.is_empty()))?;
         policy.any_port();
         let oauth_http = SafeClient::new(policy.clone())?;
         policy.total_timeout(Duration::from_secs(300));
         let mut options = ClientOptions::default();
-        if let Some(cap) = env
-            .get::<u64>("MCP_MAX_RESPONSE_BYTES")
-            .filter(|cap| *cap > 0)
-        {
+        if let Some(cap) = env.get::<u64>("MCP_MAX_RESPONSE_BYTES").filter(|cap| *cap > 0) {
             options.limits.max_response_bytes = cap;
             options.limits.max_sse_event_bytes = cap;
         }
@@ -112,12 +105,7 @@ impl Mcp {
 
     /// Keep a discovery cache only while the trusted destination and credentials
     /// match. A changed target must be reviewed independently.
-    pub async fn edit(
-        &self,
-        scope: &WorkspaceScope,
-        id: &str,
-        input: Input,
-    ) -> laravel::Result<Value> {
+    pub async fn edit(&self, scope: &WorkspaceScope, id: &str, input: Input) -> laravel::Result<Value> {
         mcp::mutate(scope, async move || {
             let row = mcp::load_server(scope, id).await?;
             let prior = mutable(&row)?;
@@ -132,21 +120,12 @@ impl Mcp {
     }
 
     /// Check a local record or draft without storing overrides or discovery.
-    pub async fn check(
-        &self,
-        scope: &WorkspaceScope,
-        row: Option<&McpServer>,
-        input: Input,
-    ) -> laravel::Result<()> {
+    pub async fn check(&self, scope: &WorkspaceScope, row: Option<&McpServer>, input: Input) -> laravel::Result<()> {
         let prior = row.map(mutable).transpose()?;
         let (draft, server) = self.definition(input, prior.clone())?;
         let client = if draft.auth_type == "oauth" {
             let saved = row
-                .filter(|_| {
-                    prior
-                        .as_ref()
-                        .is_some_and(|prior| prior.same_target(&draft))
-                })
+                .filter(|_| prior.as_ref().is_some_and(|prior| prior.same_target(&draft)))
                 .ok_or_else(|| invalid("auth_type", "Authorize the saved MCP server first."))?;
             self.scoped_client(scope, saved, &draft, &server).await?
         } else {
@@ -163,9 +142,7 @@ impl Mcp {
     pub async fn discover(&self, scope: &WorkspaceScope, id: &str) -> laravel::Result<Value> {
         let original = mcp::load_server(scope, id).await?;
         let (draft, server) = self.definition(Input::default(), Some(mutable(&original)?))?;
-        let client = self
-            .scoped_client(scope, &original, &draft, &server)
-            .await?;
+        let client = self.scoped_client(scope, &original, &draft, &server).await?;
         let discovery = Self::inspect(&client, &server, true)
             .await
             .map_err(|_| invalid("url", "Could not discover tools on the MCP server."))?;
@@ -176,8 +153,7 @@ impl Mcp {
             if original.url != current.url || original.trust_revision != current.trust_revision {
                 return Err(laravel::abort(409));
             }
-            let listed =
-                mcp::store_tools(scope, id, discovery.tools, discovery.server, false).await?;
+            let listed = mcp::store_tools(scope, id, discovery.tools, discovery.server, false).await?;
             let prior = pins::pinned(&listed)?;
             let tools = pins::listed(&listed);
             let diff = prior
@@ -188,9 +164,7 @@ impl Mcp {
                 retained.pin(unchanged);
             }
             if prior != retained {
-                return resource(
-                    &mcp::save_pins(scope, id, serde_json::to_value(retained)?).await?,
-                );
+                return resource(&mcp::save_pins(scope, id, serde_json::to_value(retained)?).await?);
             }
             resource(&listed)
         })
@@ -199,11 +173,7 @@ impl Mcp {
 
     /// Bound the complete remote probe and tool walk, regardless of how many
     /// pages the server returns. Keep upstream URLs and errors out of API data.
-    async fn inspect(
-        client: &Client,
-        server: &Server,
-        discover: bool,
-    ) -> laravel::Result<Discovery> {
+    async fn inspect(client: &Client, server: &Server, discover: bool) -> laravel::Result<Discovery> {
         let deadline = tokio::time::Instant::now() + server.timeout();
         let failure = || laravel::Error::msg("MCP server did not return usable metadata.");
         let connection = tokio::time::timeout_at(deadline, client.connect(server))
@@ -244,9 +214,7 @@ impl Mcp {
             if current.url != row.url || current.trust_revision != row.trust_revision {
                 return Err(laravel::abort(409));
             }
-            mcp_vault::connection(scope, &row.id)
-                .await?
-                .ok_or_else(oauth_failure)
+            mcp_vault::connection(scope, &row.id).await?.ok_or_else(oauth_failure)
         })
         .await?;
         Ok(self
@@ -264,12 +232,10 @@ impl Mcp {
         connection: laravel::str::Uuid,
         browser: Option<OAuthBrowser>,
     ) -> laravel::Result<OAuth> {
-        let mut options = self.oauth.clone().ok_or_else(|| {
-            invalid(
-                "oauth",
-                "MCP OAuth requires a public HTTPS application URL.",
-            )
-        })?;
+        let mut options = self
+            .oauth
+            .clone()
+            .ok_or_else(|| invalid("oauth", "MCP OAuth requires a public HTTPS application URL."))?;
         options.admin_client = draft
             .auth
             .get("client_id")
@@ -283,8 +249,7 @@ impl Mcp {
                     .map(str::to_owned),
             });
         let store = Arc::new(OAuthVault {
-            context: Context::current()
-                .ok_or_else(|| laravel::Error::msg("Missing MCP OAuth application context."))?,
+            context: Context::current().ok_or_else(|| laravel::Error::msg("Missing MCP OAuth application context."))?,
             key: Arc::clone(&self.vault),
             scope: *scope,
             connection,
@@ -292,12 +257,7 @@ impl Mcp {
             endpoint: server.url().clone(),
             browser,
         });
-        Ok(OAuth::new(
-            self.oauth_http.clone(),
-            store.clone(),
-            store,
-            options,
-        ))
+        Ok(OAuth::new(self.oauth_http.clone(), store.clone(), store, options))
     }
 
     /// Start a browser-bound exchange for a saved server, creating its vault
@@ -309,10 +269,7 @@ impl Mcp {
         browser: OAuthBrowser,
     ) -> laravel::Result<String> {
         if self.oauth.is_none() {
-            return Err(invalid(
-                "oauth",
-                "MCP OAuth requires a public HTTPS application URL.",
-            ));
+            return Err(invalid("oauth", "MCP OAuth requires a public HTTPS application URL."));
         }
         let actor = &browser.actor;
         let (draft, server, connection) = mcp::mutate(scope, async || {
@@ -326,14 +283,8 @@ impl Mcp {
         })
         .await?;
         let flow = self.flow(scope, id, &draft, &server, connection, Some(browser))?;
-        let probe = Server::new(server.url().as_str(), Authentication::None)
-            .map_err(|_| oauth_failure())?;
-        let challenge = match tokio::time::timeout(
-            Duration::from_secs(10),
-            self.client.connect(&probe),
-        )
-        .await
-        {
+        let probe = Server::new(server.url().as_str(), Authentication::None).map_err(|_| oauth_failure())?;
+        let challenge = match tokio::time::timeout(Duration::from_secs(10), self.client.connect(&probe)).await {
             Ok(Ok(connection)) => {
                 let _ = connection.close().await;
                 None
@@ -341,11 +292,7 @@ impl Mcp {
             Ok(Err(error)) => error.challenge().cloned(),
             Err(_) => None,
         };
-        let request = flow.authorize(
-            server.url(),
-            challenge.as_ref().map(mcp_client::Challenge::as_str),
-            &[],
-        );
+        let request = flow.authorize(server.url(), challenge.as_ref().map(mcp_client::Challenge::as_str), &[]);
         tokio::time::timeout(Duration::from_secs(60), request)
             .await
             .map_err(|_| oauth_failure())?
@@ -363,17 +310,12 @@ impl Mcp {
         state: &str,
         query: &str,
     ) -> laravel::Result<()> {
-        let lock = laravel::cache::lock(
-            &format!("mcp-oauth-callback:{}", digest(state)),
-            90.seconds(),
-        )?;
+        let lock = laravel::cache::lock(&format!("mcp-oauth-callback:{}", digest(state)), 90.seconds())?;
         lock.block(5.seconds())
             .get(|| async move {
                 let row = mcp::load_server(scope, id).await?;
                 let (draft, server) = self.definition(Input::default(), Some(mutable(&row)?))?;
-                let link = mcp_vault::connection(scope, id)
-                    .await?
-                    .ok_or_else(oauth_failure)?;
+                let link = mcp_vault::connection(scope, id).await?.ok_or_else(oauth_failure)?;
                 let flow = self.flow(scope, id, &draft, &server, link.id, Some(browser))?;
                 let callback = format!("{}?{query}", flow.options().redirect_uri);
                 tokio::time::timeout(Duration::from_secs(60), flow.complete(&callback))
@@ -394,8 +336,7 @@ impl Mcp {
             let base_slug = slug(&draft.name);
             let mut row = mcp::add_server(scope, &base_slug, draft.seal()?).await?;
             if let Some(discovery) = discovery {
-                row = mcp::store_tools(scope, &row.id, discovery.tools, discovery.server, true)
-                    .await?;
+                row = mcp::store_tools(scope, &row.id, discovery.tools, discovery.server, true).await?;
             }
             resource(&row)
         })
@@ -407,8 +348,7 @@ impl Mcp {
     fn definition(&self, input: Input, prior: Option<Draft>) -> laravel::Result<(Draft, Server)> {
         let mut draft = prior.unwrap_or_default();
         if let Some(url) = input.url {
-            let parsed =
-                endpoint(&url).ok_or_else(|| invalid("url", "Enter an HTTP or HTTPS URL."))?;
+            let parsed = endpoint(&url).ok_or_else(|| invalid("url", "Enter an HTTP or HTTPS URL."))?;
             if endpoint(&draft.url).is_some_and(|previous| previous.origin() != parsed.origin()) {
                 draft.auth.clear();
                 draft.headers.clear();
@@ -454,11 +394,7 @@ impl Mcp {
     /// Add the PHP fixture without any vendor network calls.
     pub async fn seed(&self, scope: &WorkspaceScope) -> laravel::Result<()> {
         mcp::mutate(scope, async || {
-            if mcp::list(scope)
-                .await?
-                .iter()
-                .any(|row| row.slug == "reference_mcp")
-            {
+            if mcp::list(scope).await?.iter().any(|row| row.slug == "reference_mcp") {
                 return Ok(());
             }
             let definition = Draft {
@@ -510,9 +446,7 @@ pub(crate) struct Input {
     enabled: Option<bool>,
 }
 
-fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
-    d: D,
-) -> Result<Option<T>, D::Error> {
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
     T::deserialize(d).map(Some)
 }
 
@@ -550,9 +484,7 @@ impl Input {
             ),
         ] {
             if value.is_some_and(|s| {
-                !(min..=max).contains(&s.chars().count())
-                    || s.contains('\0')
-                    || min > 0 && s.trim().is_empty()
+                !(min..=max).contains(&s.chars().count()) || s.contains('\0') || min > 0 && s.trim().is_empty()
             }) {
                 return Err(invalid(field, "Enter a valid server setting."));
             }
@@ -565,10 +497,7 @@ impl Input {
             .as_deref()
             .is_some_and(|s| !matches!(s, "none" | "bearer" | "header" | "oauth"))
         {
-            return Err(invalid(
-                "auth_type",
-                "Choose none, bearer, header or OAuth.",
-            ));
+            return Err(invalid("auth_type", "Choose none, bearer, header or OAuth."));
         }
         if let Some(auth) = &self.auth_config {
             for (field, value) in auth {
@@ -576,17 +505,12 @@ impl Input {
                     !text.is_empty()
                         && match field.as_str() {
                             "header_name" => {
-                                text.len() <= 128
-                                    && reqwest::header::HeaderName::from_bytes(text.as_bytes())
-                                        .is_ok()
+                                text.len() <= 128 && reqwest::header::HeaderName::from_bytes(text.as_bytes()).is_ok()
                             }
                             "token" | "header_value" => {
-                                text.len() <= 4096
-                                    && reqwest::header::HeaderValue::from_str(text).is_ok()
+                                text.len() <= 4096 && reqwest::header::HeaderValue::from_str(text).is_ok()
                             }
-                            "client_id" | "client_secret" => {
-                                text.len() <= 4096 && !text.chars().any(char::is_control)
-                            }
+                            "client_id" | "client_secret" => text.len() <= 4096 && !text.chars().any(char::is_control),
                             _ => false,
                         }
                 });
@@ -697,11 +621,7 @@ impl Draft {
 }
 
 /// Parse write-only header credentials. The client reserves its transport headers.
-fn header(
-    headers: &mut HashMap<HeaderName, HeaderValue>,
-    name: &str,
-    value: &str,
-) -> laravel::Result<()> {
+fn header(headers: &mut HashMap<HeaderName, HeaderValue>, name: &str, value: &str) -> laravel::Result<()> {
     let bad = || invalid("auth_config", "Enter a valid authentication header.");
     let name = HeaderName::from_bytes(name.as_bytes()).map_err(|_| bad())?;
     let value = HeaderValue::from_str(value).map_err(|_| bad())?;
@@ -713,12 +633,7 @@ fn mutable(row: &McpServer) -> laravel::Result<Draft> {
     let url = encrypter()?
         .decrypt_string(&row.url)
         .map_err(|_| laravel::Error::msg("MCP endpoint could not be decrypted."))?;
-    let auth = row
-        .auth_config
-        .as_deref()
-        .map(config)
-        .transpose()?
-        .unwrap_or_default();
+    let auth = row.auth_config.as_deref().map(config).transpose()?.unwrap_or_default();
     Ok(Draft {
         name: row.name.clone(),
         url,
@@ -764,12 +679,7 @@ pub(crate) fn resource(row: &McpServer) -> laravel::Result<Value> {
     let last_four = secret
         .and_then(Value::as_str)
         .filter(|value| value.chars().count() >= 8)
-        .map(|value| {
-            value
-                .chars()
-                .skip(value.chars().count() - 4)
-                .collect::<String>()
-        });
+        .map(|value| value.chars().skip(value.chars().count() - 4).collect::<String>());
     let url = public_url(&draft.url).then_some(draft.url);
     Ok(json!({
         "id": row.id, "name": row.name, "slug": row.slug, "url": url, "enabled": row.enabled,

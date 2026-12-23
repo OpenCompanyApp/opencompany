@@ -62,11 +62,7 @@ enum Data {
 impl Source {
     /// Supply pre-authorized batches, with an explicit schema for empty tables.
     pub fn rows(name: impl Into<String>, schema: SchemaRef, batches: Vec<RecordBatch>) -> Self {
-        Self::stream(
-            name,
-            schema,
-            futures::stream::iter(batches.into_iter().map(Ok)),
-        )
+        Self::stream(name, schema, futures::stream::iter(batches.into_iter().map(Ok)))
     }
 
     /// Supply a pre-authorized producer of bounded Arrow batches. The engine
@@ -92,11 +88,7 @@ impl Source {
     }
 
     /// Reject ambiguous names and charge raw files before any decoding starts.
-    pub(super) fn validate(
-        &self,
-        registered: &mut HashSet<String>,
-        budget: &mut Budget,
-    ) -> Result<(), Error> {
+    pub(super) fn validate(&self, registered: &mut HashSet<String>, budget: &mut Budget) -> Result<(), Error> {
         if !valid_identifier(&self.name) || !registered.insert(self.name.clone()) {
             return Err(invalid(&self.name, "invalid or duplicate table name"));
         }
@@ -120,10 +112,7 @@ impl Source {
                     control.check()?;
                     let batch = batch?;
                     if batch.schema() != schema {
-                        return Err(invalid(
-                            &name,
-                            "producer batch does not match the declared schema",
-                        ));
+                        return Err(invalid(&name, "producer batch does not match the declared schema"));
                     }
                     budget.input(batch_bytes(&batch))?;
                     if batch.num_rows() != 0 {
@@ -136,9 +125,7 @@ impl Source {
                 FileFormat::Csv => decode_csv(&name, &bytes, control, budget)?,
                 FileFormat::Json => decode_json(&name, &bytes, control, budget)?,
                 FileFormat::Parquet => decode_parquet(&name, bytes, control, budget)?,
-                FileFormat::Xlsx { sheet } => {
-                    xlsx::decode(&name, &bytes, sheet.as_deref(), control, budget)?
-                }
+                FileFormat::Xlsx { sheet } => xlsx::decode(&name, &bytes, sheet.as_deref(), control, budget)?,
             },
         };
         validate_columns(&name, &schema)?;
@@ -156,10 +143,7 @@ pub fn quote_identifier(name: &str) -> String {
 /// caller. The full path hash distinguishes directories and similarly named
 /// basenames. This is purely lexical and performs no path resolution.
 pub fn table_name_for_path(path: &str) -> String {
-    let basename = path
-        .rsplit('/')
-        .find(|part| !part.is_empty())
-        .unwrap_or("source");
+    let basename = path.rsplit('/').find(|part| !part.is_empty()).unwrap_or("source");
     let label: String = basename
         .chars()
         .take(32)
@@ -171,10 +155,7 @@ pub fn table_name_for_path(path: &str) -> String {
             }
         })
         .collect();
-    format!(
-        "vfs_{label}_{}",
-        hex::encode(Sha256::digest(path.as_bytes()))
-    )
+    format!("vfs_{label}_{}", hex::encode(Sha256::digest(path.as_bytes())))
 }
 
 /// SQL identifiers can contain arbitrary labels when quoted. Reject control
@@ -239,12 +220,7 @@ impl Read for CheckedRead<'_> {
 }
 
 /// Infer CSV types over the entire input, then decode with the same dialect.
-fn decode_csv(
-    name: &str,
-    bytes: &[u8],
-    control: &Cancellation,
-    budget: &mut Budget,
-) -> Result<Relation, Error> {
+fn decode_csv(name: &str, bytes: &[u8], control: &Cancellation, budget: &mut Budget) -> Result<Relation, Error> {
     let mut scratch = budget.scratch();
     scratch.grow(bytes.len())?;
     let read = || CheckedRead { bytes, control };
@@ -273,10 +249,7 @@ fn ordered_json_field(field: &Field) -> Field {
 }
 
 fn ordered_json_fields(fields: &[Arc<Field>]) -> Vec<Field> {
-    let mut fields: Vec<_> = fields
-        .iter()
-        .map(|field| ordered_json_field(field))
-        .collect();
+    let mut fields: Vec<_> = fields.iter().map(|field| ordered_json_field(field)).collect();
     fields.sort_unstable_by(|a, b| a.name().cmp(b.name()));
     fields
 }
@@ -284,12 +257,7 @@ fn ordered_json_fields(fields: &[Arc<Field>]) -> Vec<Field> {
 /// Infer from JSON objects without round-tripping exact JSON numbers through
 /// serde's serializer. Arrow receives the original bytes with either serde
 /// feature configuration.
-fn decode_json(
-    name: &str,
-    bytes: &[u8],
-    control: &Cancellation,
-    budget: &mut Budget,
-) -> Result<Relation, Error> {
+fn decode_json(name: &str, bytes: &[u8], control: &Cancellation, budget: &mut Budget) -> Result<Relation, Error> {
     let mut scratch = budget.scratch();
     scratch.grow(bytes.len())?;
 
@@ -300,12 +268,7 @@ fn decode_json(
     if bytes.iter().find(|byte| !byte.is_ascii_whitespace()) == Some(&b'[') {
         // Each valid object requires at least two bytes plus a separator. Allow
         // for the capacity growth of a vector of borrowed fat pointers.
-        scratch.grow(
-            bytes
-                .len()
-                .saturating_mul(2 * size_of::<&RawValue>())
-                .div_ceil(3),
-        )?;
+        scratch.grow(bytes.len().saturating_mul(2 * size_of::<&RawValue>()).div_ceil(3))?;
         array = serde_json::from_slice(bytes).map_err(|_| invalid(name, "invalid JSON array"))?;
         iter = Box::new(array.iter().copied().map(Ok));
     } else {
@@ -344,10 +307,7 @@ fn decode_json(
                 .decode(record.get().as_bytes())
                 .map_err(|_| invalid(name, "invalid JSON record"))?;
         }
-        if let Some(batch) = decoder
-            .flush()
-            .map_err(|_| invalid(name, "invalid JSON record"))?
-        {
+        if let Some(batch) = decoder.flush().map_err(|_| invalid(name, "invalid JSON record"))? {
             budget.reserve(batch_bytes(&batch))?;
             batches.push(batch);
         }
@@ -358,14 +318,9 @@ fn decode_json(
 /// Reserve a Parquet row group's expanded representation before decoding.
 /// Only in-memory byte readers are created, even for files with external
 /// column annotations.
-fn decode_parquet(
-    name: &str,
-    bytes: Bytes,
-    control: &Cancellation,
-    budget: &mut Budget,
-) -> Result<Relation, Error> {
-    let reader = ParquetRecordBatchReaderBuilder::try_new(bytes)
-        .map_err(|_| invalid(name, "invalid Parquet metadata"))?;
+fn decode_parquet(name: &str, bytes: Bytes, control: &Cancellation, budget: &mut Budget) -> Result<Relation, Error> {
+    let reader =
+        ParquetRecordBatchReaderBuilder::try_new(bytes).map_err(|_| invalid(name, "invalid Parquet metadata"))?;
     let schema = reader.schema().clone();
     let mut scratch = budget.scratch();
     let largest_group = reader

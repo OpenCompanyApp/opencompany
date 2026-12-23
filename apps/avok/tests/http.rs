@@ -15,15 +15,12 @@ async fn health_and_api_misses_use_their_own_response_contracts(app: Application
         .await
         .assert_status(404)
         .assert_json(json!({"message": "Not found.", "code": "not_found"}));
-    app.get("/api/v1/client-config")
-        .await
-        .assert_ok()
-        .assert_json(json!({
-            "spa_base_path": "/",
-            "auth": {"setup_required": true, "registration_open": true},
-            "realtime": {"driver": "stream", "url": "/api/v1/workspaces/"},
-            "uploads": {"max_file_size_bytes": 104857600}
-        }));
+    app.get("/api/v1/client-config").await.assert_ok().assert_json(json!({
+        "spa_base_path": "/",
+        "auth": {"setup_required": true, "registration_open": true},
+        "realtime": {"driver": "stream", "url": "/api/v1/workspaces/"},
+        "uploads": {"max_file_size_bytes": 104857600}
+    }));
     assert_eq!(app.config().queue.default, "sync");
 }
 
@@ -91,14 +88,8 @@ async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
             laravel::crypt::Encrypter::generate_key(laravel::crypt::Cipher::Aes256Cbc),
         ),
         ("SPA_BASE_PATH".into(), "/next".into()),
-        (
-            "SPA_DIST_DIR".into(),
-            fixture.to_string_lossy().into_owned(),
-        ),
-        (
-            "ARTIFACT_ORIGIN".into(),
-            "https://artifacts.example.test".into(),
-        ),
+        ("SPA_DIST_DIR".into(), fixture.to_string_lossy().into_owned()),
+        ("ARTIFACT_ORIGIN".into(), "https://artifacts.example.test".into()),
         ("FORM_ORIGIN".into(), "https://forms.example.test".into()),
     ]);
     let app = app::configure(env)
@@ -129,28 +120,20 @@ async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
         .assert_see("avokFixture");
     // An installation upgraded in place can contain files under the old storage path.
     app.get("/next/storage").await.assert_status(404);
-    app.get("/next/%73torage/legacy.txt")
-        .await
-        .assert_status(404);
+    app.get("/next/%73torage/legacy.txt").await.assert_status(404);
     app.get("/next/assets/missing.js").await.assert_status(404);
     app.get("/next/assets/missing").await.assert_status(404);
     app.get("/outside-next").await.assert_status(404);
-    app.get("/up")
-        .await
-        .assert_ok()
-        .assert_dont_see("Avok fixture");
+    app.get("/up").await.assert_ok().assert_dont_see("Avok fixture");
     app.get("/api/v1/missing")
         .await
         .assert_status(404)
         .assert_dont_see("Avok fixture");
-    app.get("/api/v1/invalid")
-        .await
-        .assert_status(422)
-        .assert_json(json!({
-            "message": "The name field is required.",
-            "code": "validation_failed",
-            "errors": {"name": ["The name field is required."]}
-        }));
+    app.get("/api/v1/invalid").await.assert_status(422).assert_json(json!({
+        "message": "The name field is required.",
+        "code": "validation_failed",
+        "errors": {"name": ["The name field is required."]}
+    }));
     app.get("/api/v1/invalid-session")
         .header("accept", "text/html")
         .await
@@ -175,18 +158,12 @@ async fn the_root_spa_serves_bookmark_redirects_and_avatar_assets() {
     let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spa");
     let env = app::testing::environment(vec![
         ("APP_ENV".into(), "testing".into()),
-        (
-            "DATABASE_URL".into(),
-            "postgres://test@localhost/avok_test".into(),
-        ),
+        ("DATABASE_URL".into(), "postgres://test@localhost/avok_test".into()),
         ("CACHE_STORE".into(), "memory".into()),
         ("SESSION_DRIVER".into(), "memory".into()),
         ("APP_URL".into(), "http://localhost".into()),
         ("SPA_BASE_PATH".into(), "/".into()),
-        (
-            "SPA_DIST_DIR".into(),
-            fixture.to_string_lossy().into_owned(),
-        ),
+        ("SPA_DIST_DIR".into(), fixture.to_string_lossy().into_owned()),
     ]);
     let app = app::configure(env).unwrap().try_create().unwrap();
 
@@ -197,10 +174,7 @@ async fn the_root_spa_serves_bookmark_redirects_and_avatar_assets() {
             "/next/w/test-workspace/docs?tag=a%2Bb&tag=a%20b",
             "http://localhost/w/test-workspace/docs?tag=a%2Bb&tag=a%20b",
         ),
-        (
-            "/next//foreign.example.test",
-            "http://localhost//foreign.example.test",
-        ),
+        ("/next//foreign.example.test", "http://localhost//foreign.example.test"),
     ] {
         let response = app.get(path).header("host", "localhost").await;
         response.assert_status(301);
@@ -226,11 +200,7 @@ async fn the_root_spa_serves_bookmark_redirects_and_avatar_assets() {
     assert!(avatar.text().starts_with("<svg "));
     avatar.assert_dont_see("Avok fixture");
 
-    for path in [
-        "/agent-avatars",
-        "/agent-avatars/invalid.svg",
-        "/agent-avatars/invalid",
-    ] {
+    for path in ["/agent-avatars", "/agent-avatars/invalid.svg", "/agent-avatars/invalid"] {
         let missing = app.get(path).header("accept", "text/html").await;
         missing.assert_status(404);
         assert!(missing.text().is_empty());
@@ -239,7 +209,5 @@ async fn the_root_spa_serves_bookmark_redirects_and_avatar_assets() {
 }
 
 async fn invalid_input() -> laravel::Result<()> {
-    Err(InvalidInput::new()
-        .with("name", "The name field is required.")
-        .into())
+    Err(InvalidInput::new().with("name", "The name field is required.").into())
 }

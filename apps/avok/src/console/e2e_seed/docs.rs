@@ -21,14 +21,7 @@ pub(super) async fn seed(workspace: &AuthorizedWorkspace, owner: &str) -> larave
             false,
         )
         .await?;
-        fixture(
-            &service,
-            "Nested Fixture",
-            "Nested content",
-            Some(folder.id),
-            false,
-        )
-        .await?;
+        fixture(&service, "Nested Fixture", "Nested content", Some(folder.id), false).await?;
         if docs::versions(scope, &document.id).await?.is_empty() {
             document.content = "The original lighthouse draft.".to_owned();
             docs::snapshot(scope, &document, owner, Some("Initial draft"), None).await?;

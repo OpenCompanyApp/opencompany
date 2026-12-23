@@ -43,12 +43,7 @@ fn an_invalid_rule_is_reported_and_yields_nothing() {
         event("a", "2026-05-19 09:00:00", Some("every day")),
         event("b", "2026-05-19 10:00:00", None),
     ];
-    let listing = list(
-        &events,
-        window("2026-05-19 00:00:00", "2026-05-21 00:00:00"),
-        &utc(),
-    )
-    .expect("listing");
+    let listing = list(&events, window("2026-05-19 00:00:00", "2026-05-21 00:00:00"), &utc()).expect("listing");
     assert_eq!(listing.occurrences.len(), 1);
     assert_eq!(listing.occurrences[0].event.id, "b");
     assert_eq!(listing.skipped.len(), 1);
@@ -75,10 +70,7 @@ fn a_rule_without_a_run_date_is_reported_with_the_php_reason() {
     );
 
     let negative_step = [event("b", "2026-01-01 00:00:00", Some("*/-2 * * * *"))];
-    assert!(
-        RecurrenceRule::parse("*/-2 * * * *").is_ok(),
-        "PHP validates it too"
-    );
+    assert!(RecurrenceRule::parse("*/-2 * * * *").is_ok(), "PHP validates it too");
     let listing = list(
         &negative_step,
         window("2026-01-01 00:00:00", "2026-01-02 00:00:00"),
@@ -102,25 +94,15 @@ fn a_rule_keeps_the_alias_it_was_written_with() {
         .in_tz("UTC")
         .expect("zoned");
     let next = rule.next_run(&start).expect("next run");
-    assert_eq!(
-        next.datetime(),
-        jiff::civil::date(2026, 5, 24).at(0, 0, 0, 0)
-    );
+    assert_eq!(next.datetime(), jiff::civil::date(2026, 5, 24).at(0, 0, 0, 0));
 }
 
 // The last supported year cannot produce a following month: an error, not a panic.
 #[test]
 fn a_series_running_past_the_last_supported_year_is_an_error() {
     let events = [event("a", "9999-12-31 00:00:00", Some("0 0 * * *"))];
-    let result = list(
-        &events,
-        window("9999-12-01 00:00:00", "9999-12-31 23:59:59"),
-        &utc(),
-    );
-    assert!(
-        matches!(result, Err(CalendarError::OutOfRange(_))),
-        "{result:?}"
-    );
+    let result = list(&events, window("9999-12-01 00:00:00", "9999-12-31 23:59:59"), &utc());
+    assert!(matches!(result, Err(CalendarError::OutOfRange(_))), "{result:?}");
 }
 
 // A feed's window is calendar arithmetic on the request time: a day the target year lacks
@@ -141,32 +123,20 @@ fn feed_occurrences_keep_their_series_timestamps() {
     series.updated_at = wall("2026-05-02 08:00:00");
     let events = [series];
 
-    let listed = list(
-        &events,
-        window("2026-05-19 00:00:00", "2026-05-20 00:00:00"),
-        &utc(),
-    )
-    .expect("listing");
+    let listed = list(&events, window("2026-05-19 00:00:00", "2026-05-20 00:00:00"), &utc()).expect("listing");
     assert_eq!(listed.occurrences[0].created_at, None);
     assert_eq!(listed.occurrences[0].updated_at, None);
 
     let fed = feed::listing(&events, wall("2026-06-15 12:00:00"), &utc()).expect("feed");
-    assert_eq!(
-        fed.occurrences[0].created_at,
-        Some(wall("2026-05-01 08:00:00"))
-    );
-    assert_eq!(
-        fed.occurrences[0].updated_at,
-        Some(wall("2026-05-02 08:00:00"))
-    );
+    assert_eq!(fed.occurrences[0].created_at, Some(wall("2026-05-01 08:00:00")));
+    assert_eq!(fed.occurrences[0].updated_at, Some(wall("2026-05-02 08:00:00")));
 }
 
 // PHP lets the database reject an all-day event whose date does not exist; the import says
 // so itself instead of handing the date on.
 #[test]
 fn an_imported_all_day_event_needs_a_real_date() {
-    let ics =
-        "BEGIN:VEVENT\r\nSUMMARY:No such day\r\nDTSTART;VALUE=DATE:20260230\r\nEND:VEVENT\r\n";
+    let ics = "BEGIN:VEVENT\r\nSUMMARY:No such day\r\nDTSTART;VALUE=DATE:20260230\r\nEND:VEVENT\r\n";
     assert!(
         matches!(
             ics::import(ics, &utc()),
@@ -210,10 +180,7 @@ fn an_export_reads_back_as_the_same_single_events() {
     assert!(text.contains("ATTENDEE;CN=Alice:mailto:noreply@opencompany\r\n"));
     let imported = ics::import(&text, &utc()).expect("import");
     assert_eq!(imported.len(), 2);
-    assert_eq!(
-        imported[0].title,
-        "Comma, semicolon; backslash \\ and\nnewline"
-    );
+    assert_eq!(imported[0].title, "Comma, semicolon; backslash \\ and\nnewline");
     assert_eq!(imported[0].location, "Room 1, 2nd floor");
     assert_eq!(imported[0].start_at, wall("2026-05-19 09:00:00"));
     assert_eq!(imported[0].end_at, Some(wall("2026-05-19 10:00:00")));

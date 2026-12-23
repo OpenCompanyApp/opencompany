@@ -6,13 +6,11 @@ use crate::models::workspace_scope::WorkspaceScope;
 
 /// Read current memory overrides from the selected workspace.
 pub(crate) async fn values(scope: &WorkspaceScope) -> laravel::Result<Map<String, Value>> {
-    Ok(
-        crate::models::workspace_admin::settings::category(scope, "memory")
-            .await?
-            .into_iter()
-            .map(|row| (row.key, row.value))
-            .collect(),
-    )
+    Ok(crate::models::workspace_admin::settings::category(scope, "memory")
+        .await?
+        .into_iter()
+        .map(|row| (row.key, row.value))
+        .collect())
 }
 
 /// Serialize the model swap and vector invalidation with other workspace writes.

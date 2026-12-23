@@ -51,22 +51,17 @@ pub(crate) async fn disk_configuration(
     principal: Principal,
     path: Path,
 ) -> Result<Json<Value>> {
-    let id = path
-        .0
-        .get("disk")
-        .cloned()
-        .ok_or_else(|| laravel::abort(404))?;
+    let id = path.0.get("disk").cloned().ok_or_else(|| laravel::abort(404))?;
     let disk = settings::disk(workspace.scope(), id).await?;
     authorize(&workspace, &principal, "settings.read").await?;
     let config: Value = match disk.config {
         None => Value::Null,
         Some(ciphertext) => {
             let encrypter = Encrypter::from_config(&laravel::config().app)?;
-            let plain = encrypter.decrypt_string(&ciphertext).map_err(|_| {
-                laravel::Error::msg("The disk configuration could not be decrypted.")
-            })?;
-            serde_json::from_str(&plain)
-                .map_err(|_| laravel::Error::msg("The disk configuration is invalid."))?
+            let plain = encrypter
+                .decrypt_string(&ciphertext)
+                .map_err(|_| laravel::Error::msg("The disk configuration could not be decrypted."))?;
+            serde_json::from_str(&plain).map_err(|_| laravel::Error::msg("The disk configuration is invalid."))?
         }
     };
     let text = |key: &str| match &config[key] {
@@ -83,11 +78,9 @@ pub(crate) async fn disk_configuration(
                 && url.password().is_none()
                 && url.query().is_none()
                 && url.fragment().is_none()
-                && !endpoint.split_once("://").is_some_and(|(_, rest)| {
-                    rest.split('/')
-                        .next()
-                        .is_some_and(|host| host.contains('@'))
-                })
+                && !endpoint
+                    .split_once("://")
+                    .is_some_and(|(_, rest)| rest.split('/').next().is_some_and(|host| host.contains('@')))
         })
     });
     Ok(Json(json!({
@@ -120,10 +113,7 @@ pub(crate) async fn diagnostics(
     // A bearer credential must also carry the platform capability explicitly.
     let action = "settings.diagnostics.platform";
     let platform = principal.require_scope(action).is_ok()
-        && admin::decide(&workspace, &principal, action, &facts)
-            .await?
-            .effect
-            == opencompany_authz::Effect::Allow;
+        && admin::decide(&workspace, &principal, action, &facts).await?.effect == opencompany_authz::Effect::Allow;
     let mut result = operations::diagnostics(workspace.scope()).await?;
     result["logs_scope"] = json!(if platform { "platform" } else { "hidden" });
     result["logs"] = if platform {

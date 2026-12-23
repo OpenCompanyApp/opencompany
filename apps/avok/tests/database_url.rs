@@ -27,11 +27,5 @@ fn rejects_aliases_malformed_urls_and_unsafe_test_names_without_echoing_values()
         assert!(!error.to_string().contains("hidden"));
     }
     assert!(validate_url("postgres://user@localhost/app", true).is_err());
-    assert!(
-        validate_url(
-            "postgres://user@localhost/app_test?application_name=avok",
-            true
-        )
-        .is_ok()
-    );
+    assert!(validate_url("postgres://user@localhost/app_test?application_name=avok", true).is_ok());
 }

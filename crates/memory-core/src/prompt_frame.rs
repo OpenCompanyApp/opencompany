@@ -12,8 +12,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The labels `PromptFrameBuilder` treats as volatile when no others are given.
-pub const DEFAULT_VOLATILE_SECTION_LABELS: [&str; 3] =
-    ["Current Time", "Current Context", "Current Task"];
+pub const DEFAULT_VOLATILE_SECTION_LABELS: [&str; 3] = ["Current Time", "Current Context", "Current Task"];
 
 /// One labelled part of a system prompt.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -129,18 +128,12 @@ mod tests {
         assert_eq!(frame.volatile_prompt, "Time\nTask\n");
         assert_eq!(frame.full_prompt, "You are Riv.\n\nTime\nApps\nTask\n");
         assert_eq!(frame.stable_breakdown[1].chars, 5);
-        assert_eq!(
-            frame.system_prompts(),
-            ["You are Riv.\n\nApps", "Time\nTask"]
-        );
+        assert_eq!(frame.system_prompts(), ["You are Riv.\n\nApps", "Time\nTask"]);
     }
 
     #[test]
     fn custom_labels_replace_the_defaults() {
-        let sections = [
-            section("Current Time", "now"),
-            section("Channel State", "dm"),
-        ];
+        let sections = [section("Current Time", "now"), section("Channel State", "dm")];
         let frame = split_sections(&sections, Some(&["Channel State".to_owned()]));
         assert_eq!(frame.stable_prompt, "now");
         assert_eq!(frame.volatile_prompt, "dm");

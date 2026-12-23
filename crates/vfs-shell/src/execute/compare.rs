@@ -1,8 +1,6 @@
 //! Byte comparison, sorted line merging, and checksums over complete VFS reads.
 
-use super::{
-    CommandContext, Result, Segment, normalize_path, read::natural, registry, search::byte_lines,
-};
+use super::{CommandContext, Result, Segment, normalize_path, read::natural, registry, search::byte_lines};
 use crate::{Options, ShellError};
 use sha2::Digest as _;
 use std::cmp::Ordering;
@@ -51,10 +49,7 @@ fn cmp(
             }
             Ok(raw.parse::<usize>().unwrap_or(usize::MAX))
         };
-        (
-            &a[offset(first)?.min(a.len())..],
-            &b[offset(second)?.min(b.len())..],
-        )
+        (&a[offset(first)?.min(a.len())..], &b[offset(second)?.min(b.len())..])
     } else {
         (a, b)
     };
@@ -74,9 +69,7 @@ fn cmp(
     let mut differences = a.iter().zip(b).enumerate().filter(|(_, (a, b))| a != b);
     if args.has("-l") {
         for (index, (a, b)) in differences {
-            output
-                .stdout
-                .extend(format!("{} {a:>3o} {b:>3o}\n", index + 1).bytes());
+            output.stdout.extend(format!("{} {a:>3o} {b:>3o}\n", index + 1).bytes());
             cx.run.check_pipe(output.stdout.len())?;
         }
         if a.len() != b.len() {
@@ -84,8 +77,7 @@ fn cmp(
         }
     } else if let Some((index, (&byte_a, &byte_b))) = differences.next() {
         let line = 1 + a[..index].iter().filter(|byte| **byte == b'\n').count();
-        output.stdout =
-            format!("{left} {right} differ: byte {}, line {line}", index + 1).into_bytes();
+        output.stdout = format!("{left} {right} differ: byte {}, line {line}", index + 1).into_bytes();
         if args.has("-b") {
             output.stdout.extend(format!(" is {byte_a:>3o} ").bytes());
             output.stdout.push(byte_a);
@@ -113,10 +105,7 @@ fn comm(
             for (index, line) in byte_lines(content).enumerate() {
                 if previous > line {
                     return Err(ShellError::hint(
-                        format!(
-                            "comm: file {path} is not in sorted order (line {}).",
-                            index + 1
-                        ),
+                        format!("comm: file {path} is not in sorted order (line {}).", index + 1),
                         "Sort both inputs first (sort a > /files/a.sorted).",
                     ));
                 }
@@ -144,12 +133,9 @@ fn comm(
             b.next();
         }
         if show[column] {
-            output.stdout.extend(
-                show[..column]
-                    .iter()
-                    .filter(|visible| **visible)
-                    .map(|_| b'\t'),
-            );
+            output
+                .stdout
+                .extend(show[..column].iter().filter(|visible| **visible).map(|_| b'\t'));
             output.stdout.extend_from_slice(line);
             output.stdout.push(b'\n');
             cx.run.check_pipe(output.stdout.len())?;
@@ -166,9 +152,7 @@ fn checksum(
     output: &mut Segment,
 ) -> Result<()> {
     let (width, hash): (usize, fn(&[u8]) -> String) = match cx.name {
-        "md5sum" => (32, |bytes| {
-            hex::encode(<md5::Md5 as md5::Digest>::digest(bytes))
-        }),
+        "md5sum" => (32, |bytes| hex::encode(<md5::Md5 as md5::Digest>::digest(bytes))),
         "sha1sum" => (40, |bytes| hex::encode(sha1::Sha1::digest(bytes))),
         _ => (64, |bytes| hex::encode(sha2::Sha256::digest(bytes))),
     };
@@ -180,9 +164,7 @@ fn checksum(
         cx.checkpoint()?;
         let bytes = cx.run.input_file(&path, cx.stdin)?;
         if !args.has("-c") {
-            output
-                .stdout
-                .extend(format!("{}  {path}\n", hash(&bytes)).bytes());
+            output.stdout.extend(format!("{}  {path}\n", hash(&bytes)).bytes());
             cx.run.check_pipe(output.stdout.len())?;
             continue;
         }
@@ -192,8 +174,7 @@ fn checksum(
                 continue;
             };
             let rest = &line[width..];
-            if !sum.bytes().all(|byte| byte.is_ascii_hexdigit())
-                || !rest.starts_with(|c: char| c.is_ascii_whitespace())
+            if !sum.bytes().all(|byte| byte.is_ascii_hexdigit()) || !rest.starts_with(|c: char| c.is_ascii_whitespace())
             {
                 continue;
             }
@@ -209,18 +190,13 @@ fn checksum(
                 Err(_) => "FAILED open or read",
             };
             failed += usize::from(status != "OK");
-            output
-                .stdout
-                .extend(format!("{target}: {status}\n").bytes());
+            output.stdout.extend(format!("{target}: {status}\n").bytes());
             cx.run.check_pipe(output.stdout.len())?;
         }
     }
     if failed > 0 {
         output.status = 1;
-        output.stderr = format!(
-            "{}: WARNING: {failed} computed checksum(s) did NOT match",
-            cx.name
-        );
+        output.stderr = format!("{}: WARNING: {failed} computed checksum(s) did NOT match", cx.name);
     }
     Ok(())
 }

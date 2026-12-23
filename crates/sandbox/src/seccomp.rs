@@ -30,8 +30,7 @@
 //! error instead of an opaque `SIGSYS` crash.
 
 use seccompiler::{
-    BpfProgram, SeccompAction, SeccompCmpArgLen, SeccompCmpOp, SeccompCondition, SeccompFilter,
-    SeccompRule, TargetArch,
+    BpfProgram, SeccompAction, SeccompCmpArgLen, SeccompCmpOp, SeccompCondition, SeccompFilter, SeccompRule, TargetArch,
 };
 use std::collections::BTreeMap;
 use std::io;
@@ -84,8 +83,7 @@ fn invalid(error: impl std::fmt::Display) -> io::Error {
 /// syscall number and the rules, any of which may match.
 pub(crate) fn conditional(self_pid: i32) -> io::Result<Vec<(i64, Vec<SeccompRule>)>> {
     let dword = |arg: u8, value: u64| {
-        SeccompCondition::new(arg, SeccompCmpArgLen::Dword, SeccompCmpOp::Eq, value)
-            .map_err(invalid)
+        SeccompCondition::new(arg, SeccompCmpArgLen::Dword, SeccompCmpOp::Eq, value).map_err(invalid)
     };
     let rule = |conditions: Vec<SeccompCondition>| SeccompRule::new(conditions).map_err(invalid);
     let own_pid = u64::try_from(self_pid).map_err(|_| io::Error::other("invalid process id"))?;
@@ -105,13 +103,8 @@ pub(crate) fn conditional(self_pid: i32) -> io::Result<Vec<(i64, Vec<SeccompRule
             libc::SYS_mmap,
             // The fourth argument is the flags: only anonymous memory, never a file.
             vec![rule(vec![
-                SeccompCondition::new(
-                    3,
-                    SeccompCmpArgLen::Dword,
-                    SeccompCmpOp::MaskedEq(ANONYMOUS),
-                    ANONYMOUS,
-                )
-                .map_err(invalid)?,
+                SeccompCondition::new(3, SeccompCmpArgLen::Dword, SeccompCmpOp::MaskedEq(ANONYMOUS), ANONYMOUS)
+                    .map_err(invalid)?,
             ])?],
         ),
         // A compromised parser must not signal the supervisor, which runs under the
@@ -123,10 +116,8 @@ pub(crate) fn conditional(self_pid: i32) -> io::Result<Vec<(i64, Vec<SeccompRule
 /// Builds the whole rule table. Exposed separately so tests can inspect the table
 /// without installing it.
 pub(crate) fn rules(self_pid: i32) -> io::Result<BTreeMap<i64, Vec<SeccompRule>>> {
-    let mut rules: BTreeMap<i64, Vec<SeccompRule>> = UNCONDITIONAL
-        .iter()
-        .map(|&syscall| (syscall, Vec::new()))
-        .collect();
+    let mut rules: BTreeMap<i64, Vec<SeccompRule>> =
+        UNCONDITIONAL.iter().map(|&syscall| (syscall, Vec::new())).collect();
     for (syscall, conditions) in conditional(self_pid)? {
         rules.insert(syscall, conditions);
     }
@@ -159,10 +150,7 @@ pub(crate) fn install(self_pid: i32, threads: bool) -> io::Result<()> {
 /// a different process group. clone3's flags are behind a pointer that BPF
 /// cannot inspect. Install a mandatory ENOSYS filter first so glibc falls
 /// back to the inspectable syscall rather than widening the allowlist.
-fn allow_threads(
-    allowlist: &mut BTreeMap<i64, Vec<SeccompRule>>,
-    arch: TargetArch,
-) -> io::Result<()> {
+fn allow_threads(allowlist: &mut BTreeMap<i64, Vec<SeccompRule>>, arch: TargetArch) -> io::Result<()> {
     let clone3_guard = SeccompFilter::new(
         BTreeMap::from([(libc::SYS_clone3, Vec::new())]),
         SeccompAction::Allow,
@@ -182,8 +170,7 @@ fn allow_threads(
         | libc::CLONE_PARENT_SETTID
         | libc::CLONE_CHILD_CLEARTID;
     let condition =
-        SeccompCondition::new(0, SeccompCmpArgLen::Qword, SeccompCmpOp::Eq, flags as u64)
-            .map_err(invalid)?;
+        SeccompCondition::new(0, SeccompCmpArgLen::Qword, SeccompCmpOp::Eq, flags as u64).map_err(invalid)?;
     allowlist.insert(
         libc::SYS_clone,
         vec![SeccompRule::new(vec![condition]).map_err(invalid)?],
@@ -209,9 +196,7 @@ fn verify() -> io::Result<()> {
         Err(error) => Err(io::Error::other(format!(
             "syscall filter is not refusing open: {error}"
         ))),
-        Ok(_) => Err(io::Error::other(
-            "syscall filter is not active: open succeeded",
-        )),
+        Ok(_) => Err(io::Error::other("syscall filter is not active: open succeeded")),
     }
 }
 
@@ -328,10 +313,7 @@ mod tests {
     fn every_denied_syscall_is_absent_from_the_rule_table() {
         let table = rules(4242).unwrap();
         for &syscall in DENIED {
-            assert!(
-                !table.contains_key(&syscall),
-                "syscall {syscall} must not be allowed"
-            );
+            assert!(!table.contains_key(&syscall), "syscall {syscall} must not be allowed");
         }
         for &syscall in UNCONDITIONAL {
             assert!(
@@ -346,12 +328,7 @@ mod tests {
     #[test]
     fn restricted_syscalls_carry_conditions_bound_to_the_child() {
         let table = rules(4242).unwrap();
-        for syscall in [
-            libc::SYS_read,
-            libc::SYS_write,
-            libc::SYS_writev,
-            libc::SYS_mmap,
-        ] {
+        for syscall in [libc::SYS_read, libc::SYS_write, libc::SYS_writev, libc::SYS_mmap] {
             assert!(
                 !table.get(&syscall).is_some_and(Vec::is_empty),
                 "syscall {syscall} must be conditional"
@@ -360,10 +337,7 @@ mod tests {
         let tgkill = &table[&libc::SYS_tgkill];
         assert_eq!(tgkill.len(), 1, "exactly one conditional rule");
         let other = rules(7).unwrap();
-        assert_ne!(
-            format!("{tgkill:?}"),
-            format!("{:?}", other[&libc::SYS_tgkill])
-        );
+        assert_ne!(format!("{tgkill:?}"), format!("{:?}", other[&libc::SYS_tgkill]));
         let table_size = table.len();
         assert_eq!(
             table_size,

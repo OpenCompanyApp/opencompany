@@ -56,12 +56,7 @@ fn keys(vectors: &Value) -> SigningKey {
     serde_json::from_value(vectors["key"].clone()).unwrap()
 }
 
-async fn receive(
-    adapter: &dyn Adapter,
-    jwt: &Value,
-    event: &Value,
-    now: i64,
-) -> Result<Inbound, Error> {
+async fn receive(adapter: &dyn Adapter, jwt: &Value, event: &Value, now: i64) -> Result<Inbound, Error> {
     let mut headers = HeaderMap::new();
     headers.insert(
         AUTHORIZATION,
@@ -81,9 +76,7 @@ async fn receive(
 /// an interaction payload.
 async fn check_jwt(adapter: &dyn Adapter, vectors: &Value, mode: &str, event: &Value) {
     let now = vectors["now"].as_i64().unwrap();
-    receive(adapter, &vectors[mode]["valid"], event, now)
-        .await
-        .unwrap();
+    receive(adapter, &vectors[mode]["valid"], event, now).await.unwrap();
     for (name, token) in vectors[mode].as_object().unwrap() {
         if name != "valid" {
             assert_eq!(
@@ -163,34 +156,21 @@ mod teams_wire {
 
     #[tokio::test]
     async fn connection_checks_and_activity_projection() {
-        let fixtures: Value = serde_json::from_str(include_str!(
-            "../../../tests/conformance/teams/inbound.json"
-        ))
-        .unwrap();
+        let fixtures: Value =
+            serde_json::from_str(include_str!("../../../tests/conformance/teams/inbound.json")).unwrap();
         let vectors = vectors();
         let adapter_instance = adapter(keys(&vectors));
         let jwt = &vectors["teams"]["valid"];
         let now = vectors["now"].as_i64().unwrap();
-        check_jwt(
-            &adapter_instance,
-            &vectors,
-            "teams",
-            &fixtures["events"]["message"],
-        )
-        .await;
+        check_jwt(&adapter_instance, &vectors, "teams", &fixtures["events"]["message"]).await;
 
         // A valid RSA signature does not establish a different channel,
         // service URL or a key without the Teams endorsement.
-        for (field, value) in [
-            ("channelId", "webchat"),
-            ("serviceUrl", "https://example.com/"),
-        ] {
+        for (field, value) in [("channelId", "webchat"), ("serviceUrl", "https://example.com/")] {
             let mut payload = fixtures["events"]["message"].clone();
             payload[field] = json!(value);
             assert_eq!(
-                receive(&adapter_instance, jwt, &payload, now)
-                    .await
-                    .unwrap_err(),
+                receive(&adapter_instance, jwt, &payload, now).await.unwrap_err(),
                 Error::Unauthorized
             );
         }
@@ -255,10 +235,7 @@ mod teams_wire {
                     }
                 ),
                 "execute" | "submit" | "submit_message" => {
-                    let EventKind::Button {
-                        action, message_id, ..
-                    } = &received.events[0].kind
-                    else {
+                    let EventKind::Button { action, message_id, .. } = &received.events[0].kind else {
                         panic!("expected button");
                     };
                     assert_eq!(action.as_deref(), Some("approve-123"));
@@ -291,8 +268,7 @@ mod teams_wire {
         ) else {
             return;
         };
-        let tenant = std::env::var("OPENCOMPANY_TEAMS_TEST_TENANT")
-            .unwrap_or_else(|_| "botframework.com".into());
+        let tenant = std::env::var("OPENCOMPANY_TEAMS_TEST_TENANT").unwrap_or_else(|_| "botframework.com".into());
         let provider = teams::ClientCredentials::new(&tenant, app_id, secret).unwrap();
         let token = provider.fetch().await.unwrap();
         assert!(!token.value.is_empty());
@@ -319,16 +295,11 @@ mod google_chat_wire {
 
     #[tokio::test]
     async fn both_audiences_and_interaction_projection() {
-        let fixtures: Value = serde_json::from_str(include_str!(
-            "../../../tests/conformance/google_chat/inbound.json"
-        ))
-        .unwrap();
+        let fixtures: Value =
+            serde_json::from_str(include_str!("../../../tests/conformance/google_chat/inbound.json")).unwrap();
         let vectors = vectors();
         for (audience, mode) in [
-            (
-                google_chat::Audience::ProjectNumber("12345678".into()),
-                "project",
-            ),
+            (google_chat::Audience::ProjectNumber("12345678".into()), "project"),
             (
                 google_chat::Audience::EndpointUrl("https://example.com/chat".into()),
                 "oidc",
@@ -366,19 +337,13 @@ mod google_chat_wire {
                         }
                     ),
                     "click" => {
-                        let EventKind::Button {
-                            action, message_id, ..
-                        } = &event.kind
-                        else {
+                        let EventKind::Button { action, message_id, .. } = &event.kind else {
                             panic!("expected button");
                         };
                         assert_eq!(action.as_deref(), Some("approve-123"));
                         assert_eq!(message_id.as_deref(), Some("spaces/AAA/messages/BBB.CCC"));
-                        let response = google_chat::synchronous_reply(
-                            event,
-                            &Content::Text(RichText::text("Received")),
-                        )
-                        .unwrap();
+                        let response =
+                            google_chat::synchronous_reply(event, &Content::Text(RichText::text("Received"))).unwrap();
                         let body: Value = serde_json::from_slice(response.body()).unwrap();
                         assert_eq!(
                             body,
@@ -399,10 +364,7 @@ mod google_chat_wire {
 
     #[test]
     fn cards_v2_snapshot() {
-        assert_eq!(
-            google_chat::render_card(&approval()),
-            snapshot("google_chat")
-        );
+        assert_eq!(google_chat::render_card(&approval()), snapshot("google_chat"));
     }
 
     #[tokio::test]
@@ -432,11 +394,7 @@ mod google_chat_wire {
             .await
             .map_err(|_| Error::Transport)
             .unwrap();
-        assert!(
-            response.status().is_success(),
-            "Chat API status {}",
-            response.status()
-        );
+        assert!(response.status().is_success(), "Chat API status {}", response.status());
         assert_eq!(
             response
                 .json::<Value>()

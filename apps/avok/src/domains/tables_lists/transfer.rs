@@ -41,8 +41,8 @@ pub(crate) fn import_cells<'a>(
 ) -> Result<Box<dyn Iterator<Item = Result<Cells>> + Send + 'a>> {
     match format {
         Format::Json => {
-            let value: Value = serde_json::from_slice(bytes)
-                .map_err(|_| invalid("file", "The file must contain valid JSON."))?;
+            let value: Value =
+                serde_json::from_slice(bytes).map_err(|_| invalid("file", "The file must contain valid JSON."))?;
             let rows = match value {
                 Value::Array(rows) => rows,
                 Value::Object(mut object) => match object.remove("rows") {
@@ -53,9 +53,7 @@ pub(crate) fn import_cells<'a>(
             };
             Ok(Box::new(rows.into_iter().map(|value| {
                 let cells = match value {
-                    Value::Object(mut object) => {
-                        object.remove("data").unwrap_or(Value::Object(object))
-                    }
+                    Value::Object(mut object) => object.remove("data").unwrap_or(Value::Object(object)),
                     other => other,
                 };
                 match cells {
@@ -66,9 +64,7 @@ pub(crate) fn import_cells<'a>(
             })))
         }
         Format::Csv => {
-            let mut reader = csv::ReaderBuilder::new()
-                .flexible(true)
-                .from_reader(Cursor::new(bytes));
+            let mut reader = csv::ReaderBuilder::new().flexible(true).from_reader(Cursor::new(bytes));
             let names: BTreeMap<_, _> = columns
                 .iter()
                 .map(|column| (column.name.as_str(), column.id.to_string()))

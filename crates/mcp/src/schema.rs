@@ -74,9 +74,7 @@ pub fn parameters(input_schema: &Value) -> Map<String, Value> {
         if required.iter().any(|entry| entry == name) {
             parameter.insert("required".to_owned(), Value::Bool(true));
         }
-        if let Some(description) = definition
-            .as_object()
-            .and_then(|object| object.get("description"))
+        if let Some(description) = definition.as_object().and_then(|object| object.get("description"))
             && !php_empty(description)
         {
             parameter.insert("description".to_owned(), description.clone());
@@ -94,8 +92,7 @@ pub fn parameters(input_schema: &Value) -> Map<String, Value> {
 /// Builds the object schema for one level: `{ type: object, properties, required }`.
 fn translate_object(schema: &Value, depth: usize) -> Value {
     let mut object = Map::new();
-    let properties =
-        member_object(schema, "properties").filter(|properties| !properties.is_empty());
+    let properties = member_object(schema, "properties").filter(|properties| !properties.is_empty());
     let Some(properties) = properties else {
         object.insert("type".to_owned(), Value::String("object".to_owned()));
         return Value::Object(object);
@@ -109,9 +106,7 @@ fn translate_object(schema: &Value, depth: usize) -> Value {
             if required.iter().any(|entry| entry == name) {
                 required_here.push(Value::String(name.clone()));
             }
-            if let Some(Value::String(description)) = property
-                .as_object()
-                .and_then(|object| object.get("description"))
+            if let Some(Value::String(description)) = property.as_object().and_then(|object| object.get("description"))
             {
                 fields.insert("description".to_owned(), Value::String(description.clone()));
             }
@@ -137,10 +132,9 @@ fn translate_property(schema: &Value, depth: usize) -> Value {
         None => string_type(schema),
         Some(Value::String(name)) => match name.as_str() {
             "string" => string_type(schema),
-            "integer" | "number" | "boolean" => Value::Object(Map::from_iter([(
-                "type".to_owned(),
-                Value::String(name.clone()),
-            )])),
+            "integer" | "number" | "boolean" => {
+                Value::Object(Map::from_iter([("type".to_owned(), Value::String(name.clone()))]))
+            }
             "array" => array_type(schema, depth),
             "object" => translate_object(schema, depth + 1),
             // An unknown type is a plain string; PHP's `match` skipped the enum arm.
@@ -155,8 +149,7 @@ fn translate_property(schema: &Value, depth: usize) -> Value {
 fn string_type(schema: &Value) -> Value {
     let mut value = plain_string();
     if let Some(fields) = value.as_object_mut()
-        && let Some(Value::Array(enum_values)) =
-            schema.as_object().and_then(|object| object.get("enum"))
+        && let Some(Value::Array(enum_values)) = schema.as_object().and_then(|object| object.get("enum"))
     {
         fields.insert("enum".to_owned(), Value::Array(enum_values.clone()));
     }
@@ -199,13 +192,7 @@ fn required_names(schema: &Value) -> Vec<String> {
         .as_object()
         .and_then(|object| object.get("required"))
         .and_then(Value::as_array)
-        .map(|names| {
-            names
-                .iter()
-                .filter_map(Value::as_str)
-                .map(str::to_owned)
-                .collect()
-        })
+        .map(|names| names.iter().filter_map(Value::as_str).map(str::to_owned).collect())
         .unwrap_or_default()
 }
 

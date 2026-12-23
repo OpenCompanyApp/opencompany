@@ -7,10 +7,7 @@ mod support;
 use opencompany_ai::*;
 use serde_json::{Value, json};
 
-const FIXTURES: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../tests/conformance/ai/php-parity"
-);
+const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/conformance/ai/php-parity");
 
 fn fixture(name: &str) -> Value {
     let path = format!("{FIXTURES}/{name}.json");
@@ -52,10 +49,7 @@ fn cost_estimates_match_the_php_ledger() {
         })
         .collect();
     let models = document["models"].as_array().expect("model rows");
-    assert!(
-        models.len() > 100,
-        "the matrix must cover every catalog model"
-    );
+    assert!(models.len() > 100, "the matrix must cover every catalog model");
     let mut failures = Vec::new();
     for row in models {
         let name = row["provider"].as_str().expect("provider");
@@ -74,14 +68,8 @@ fn cost_estimates_match_the_php_ledger() {
                 for (field, actual) in [
                     ("input_usd_per_million", pricing.input_usd_per_million),
                     ("output_usd_per_million", pricing.output_usd_per_million),
-                    (
-                        "cache_read_usd_per_million",
-                        pricing.cache_read_usd_per_million,
-                    ),
-                    (
-                        "cache_write_usd_per_million",
-                        pricing.cache_write_usd_per_million,
-                    ),
+                    ("cache_read_usd_per_million", pricing.cache_read_usd_per_million),
+                    ("cache_write_usd_per_million", pricing.cache_write_usd_per_million),
                 ] {
                     let expected = recorded[field].as_f64();
                     if actual != expected {
@@ -101,10 +89,7 @@ fn cost_estimates_match_the_php_ledger() {
             )),
         }
         for (label, usage) in &usages {
-            let actual = model
-                .pricing
-                .as_ref()
-                .and_then(|pricing| pricing.estimate(*usage));
+            let actual = model.pricing.as_ref().and_then(|pricing| pricing.estimate(*usage));
             let expected = row["estimates"][label].as_f64();
             if actual != expected {
                 failures.push(format!(
@@ -167,9 +152,7 @@ fn reply(format: ApiFormat) -> support::Reply {
 }
 
 fn system_message(call: &Value) -> Option<&str> {
-    call["instructions"]
-        .as_str()
-        .filter(|text| !text.is_empty())
+    call["instructions"].as_str().filter(|text| !text.is_empty())
 }
 
 /// Check the recorded gateway's policy and settings against live Rust encoding.
@@ -208,9 +191,7 @@ async fn prompt_cache_decoration_matches_php() {
         let label = turn["name"].as_str().expect("turn name");
         let history = turn["messages"].as_u64().expect("history length") as usize;
         for (id, call) in turn["gateway"].as_object().expect("gateway calls") {
-            let info = catalog
-                .provider(id)
-                .unwrap_or_else(|| panic!("provider {id}"));
+            let info = catalog.provider(id).unwrap_or_else(|| panic!("provider {id}"));
             let format = info.api_format;
             // Cohere is registered for reranking only; the PHP text call fails.
             if format == ApiFormat::Cohere {
@@ -219,9 +200,7 @@ async fn prompt_cache_decoration_matches_php() {
             // Rebuild the turn from what PHP handed the inner gateway.
             let mut messages = Vec::new();
             if let Some(text) = system_message(call) {
-                messages.push(Message::System {
-                    text: text.to_owned(),
-                });
+                messages.push(Message::System { text: text.to_owned() });
             }
             for index in 1..=history {
                 messages.push(if index % 2 == 1 {
@@ -238,10 +217,9 @@ async fn prompt_cache_decoration_matches_php() {
             let model = info.default_model.clone().unwrap_or_default();
             let mut request = ChatRequest::new(model, messages);
             if info.cache_options.cache_control.is_some() {
-                request.options.cache.conversation_prefix =
-                    turn["expected_fix"]["conversation_prefix"]
-                        .as_u64()
-                        .expect("fixed stable prefix") as usize;
+                request.options.cache.conversation_prefix = turn["expected_fix"]["conversation_prefix"]
+                    .as_u64()
+                    .expect("fixed stable prefix") as usize;
             }
             request.options.temperature = call["temperature"].as_f64();
             request.options.top_p = call["top_p"].as_f64();
@@ -256,16 +234,15 @@ async fn prompt_cache_decoration_matches_php() {
                 request.options.max_output_tokens = Some(u32::try_from(max).expect("max tokens"));
             }
             if let Some(thinking) = call["provider_options"].get("thinking") {
-                request.options.thinking =
-                    Some(match thinking["type"].as_str().unwrap_or_default() {
-                        "enabled" => Thinking::Enabled {
-                            budget_tokens: thinking["budget_tokens"]
-                                .as_u64()
-                                .map(|budget| u32::try_from(budget).expect("budget")),
-                        },
-                        "disabled" => Thinking::Disabled,
-                        other => panic!("{label}/{id}: unsupported PHP thinking type {other}"),
-                    });
+                request.options.thinking = Some(match thinking["type"].as_str().unwrap_or_default() {
+                    "enabled" => Thinking::Enabled {
+                        budget_tokens: thinking["budget_tokens"]
+                            .as_u64()
+                            .map(|budget| u32::try_from(budget).expect("budget")),
+                    },
+                    "disabled" => Thinking::Disabled,
+                    other => panic!("{label}/{id}: unsupported PHP thinking type {other}"),
+                });
             }
 
             let (endpoint, captured) = support::server(reply(format));
@@ -303,10 +280,7 @@ async fn prompt_cache_decoration_matches_php() {
                 // accident. Rust requires capability on the actual provider/model.
                 assert!(found.is_empty(), "{case}: provider has no cache support");
             }
-            assert!(
-                body.get("cache_control").is_none(),
-                "{case}: no top-level marker"
-            );
+            assert!(body.get("cache_control").is_none(), "{case}: no top-level marker");
 
             // The system text is what the PHP gateway produced from the bag and fallback.
             let system = system_message(call);
@@ -319,10 +293,7 @@ async fn prompt_cache_decoration_matches_php() {
                             "{case}: system message {}",
                             first
                         ),
-                        None => assert!(
-                            first["role"] != "system",
-                            "{case}: unexpected system message"
-                        ),
+                        None => assert!(first["role"] != "system", "{case}: unexpected system message"),
                     }
                 }
                 ApiFormat::Responses => assert_eq!(
@@ -330,11 +301,7 @@ async fn prompt_cache_decoration_matches_php() {
                     Some(system.unwrap_or("You are a helpful assistant.")),
                     "{case}: Responses instructions"
                 ),
-                ApiFormat::Anthropic => assert_eq!(
-                    body["system"][0]["text"].as_str(),
-                    system,
-                    "{case}: system block"
-                ),
+                ApiFormat::Anthropic => assert_eq!(body["system"][0]["text"].as_str(), system, "{case}: system block"),
                 ApiFormat::Gemini => assert_eq!(
                     body["systemInstruction"]["parts"][0]["text"].as_str(),
                     system,
@@ -345,33 +312,26 @@ async fn prompt_cache_decoration_matches_php() {
             // Only Anthropic requires a default in the request. Rust uses the
             // configured model limit, while other codecs can omit the field.
             let expected_max = match format {
-                ApiFormat::Anthropic => {
-                    Some(u64::from(request.options.max_output_tokens.unwrap_or_else(
-                        || info.model(&request.model).max_output_tokens,
-                    )))
-                }
+                ApiFormat::Anthropic => Some(u64::from(
+                    request
+                        .options
+                        .max_output_tokens
+                        .unwrap_or_else(|| info.model(&request.model).max_output_tokens),
+                )),
                 ApiFormat::Responses => None,
                 _ => call["max_tokens"].as_u64(),
             };
             let actual_max = match format {
-                ApiFormat::ChatCompletions => body
-                    .get("max_tokens")
-                    .or_else(|| body.get("max_completion_tokens")),
+                ApiFormat::ChatCompletions => body.get("max_tokens").or_else(|| body.get("max_completion_tokens")),
                 ApiFormat::Anthropic => body.get("max_tokens"),
                 ApiFormat::Gemini => body["generationConfig"].get("maxOutputTokens"),
                 ApiFormat::Ollama => body["options"].get("num_predict"),
                 ApiFormat::Responses => None,
                 ApiFormat::Cohere => unreachable!("skipped above"),
             };
-            assert_eq!(
-                actual_max.and_then(Value::as_u64),
-                expected_max,
-                "{case}: max tokens"
-            );
+            assert_eq!(actual_max.and_then(Value::as_u64), expected_max, "{case}: max tokens");
             let (temperature, top_p) = match format {
-                ApiFormat::ChatCompletions | ApiFormat::Anthropic => {
-                    (&body["temperature"], &body["top_p"])
-                }
+                ApiFormat::ChatCompletions | ApiFormat::Anthropic => (&body["temperature"], &body["top_p"]),
                 ApiFormat::Gemini => (
                     &body["generationConfig"]["temperature"],
                     &body["generationConfig"]["topP"],
@@ -392,11 +352,7 @@ async fn prompt_cache_decoration_matches_php() {
                 "{case}: top_p"
             );
             if format == ApiFormat::Anthropic {
-                assert_eq!(
-                    body.get("thinking"),
-                    options.get("thinking"),
-                    "{case}: thinking option"
-                );
+                assert_eq!(body.get("thinking"), options.get("thinking"), "{case}: thinking option");
             }
         }
     }

@@ -44,11 +44,7 @@ static MATH_LICENCE: &str = include_str!("../fonts/NewComputerModernMath/LICENSE
 
 /// Licence notices for the bundled fonts, as `(family, licence text)` pairs.
 /// An application that lists its licences shows these.
-pub const LICENCES: [(&str, &str); 3] = [
-    (SANS, SANS_LICENCE),
-    (MONO, MONO_LICENCE),
-    (MATH, MATH_LICENCE),
-];
+pub const LICENCES: [(&str, &str); 3] = [(SANS, SANS_LICENCE), (MONO, MONO_LICENCE), (MATH, MATH_LICENCE)];
 
 /// The bundled font files, as `(family, file name, bytes)` in load order.
 const FILES: [(&str, &str, &[u8]); 4] = [
@@ -129,11 +125,7 @@ pub(crate) fn sans_data() -> &'static [u8] {
 impl std::fmt::Debug for Fonts {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_list()
-            .entries(
-                FILES
-                    .iter()
-                    .map(|(family, file, _)| format!("{family} ({file})")),
-            )
+            .entries(FILES.iter().map(|(family, file, _)| format!("{family} ({file})")))
             .finish()
     }
 }
@@ -151,26 +143,16 @@ mod tests {
         let fonts = Fonts::load().unwrap();
         let book = fonts.book();
         assert_eq!(book.families().count(), 3);
-        assert_eq!(
-            book.families().map(|(_, ids)| ids.count()).sum::<usize>(),
-            4
-        );
+        assert_eq!(book.families().map(|(_, ids)| ids.count()).sum::<usize>(), 4);
         for family in [SANS, MONO, MATH] {
             assert!(book.contains_family(&family.to_lowercase()), "{family}");
             assert!(
-                book.select(&family.to_lowercase(), Default::default())
-                    .is_some(),
+                book.select(&family.to_lowercase(), Default::default()).is_some(),
                 "{family}"
             );
         }
-        for style in [
-            typst::text::FontStyle::Normal,
-            typst::text::FontStyle::Italic,
-        ] {
-            for weight in [
-                typst::text::FontWeight::REGULAR,
-                typst::text::FontWeight::BOLD,
-            ] {
+        for style in [typst::text::FontStyle::Normal, typst::text::FontStyle::Italic] {
+            for weight in [typst::text::FontWeight::REGULAR, typst::text::FontWeight::BOLD] {
                 assert!(
                     book.select(
                         &SANS.to_lowercase(),

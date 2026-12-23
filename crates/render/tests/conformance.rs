@@ -20,15 +20,11 @@ use opencompany_render::pdf::{self, PdfInput};
 use opencompany_render::xlsx::{self, Workbook};
 use serde_json::Value;
 
-const ROOT: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../tests/conformance/render"
-);
+const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/conformance/render");
 
 fn fixture(name: &str) -> Value {
     let path = PathBuf::from(ROOT).join(name);
-    let text = std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
     serde_json::from_str(&text).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }
 
@@ -38,12 +34,7 @@ fn cases(fixture: &Value, format: &str) -> Vec<(String, Value)> {
         .as_array()
         .expect("cases")
         .iter()
-        .map(|case| {
-            (
-                case["name"].as_str().expect("a case name").to_owned(),
-                case.clone(),
-            )
-        })
+        .map(|case| (case["name"].as_str().expect("a case name").to_owned(), case.clone()))
         .collect()
 }
 
@@ -63,14 +54,12 @@ fn limits(case: &Value) -> Limits {
 fn charts_render_to_their_golden_svg() {
     let fixture = fixture("charts.json");
     for (name, case) in cases(&fixture, "opencompany.render.charts/v1") {
-        let spec: ChartSpec = serde_json::from_value(case["spec"].clone())
-            .unwrap_or_else(|error| panic!("{name}: {error}"));
-        let chart =
-            render_svg(&spec, &limits(&case)).unwrap_or_else(|error| panic!("{name}: {error}"));
+        let spec: ChartSpec =
+            serde_json::from_value(case["spec"].clone()).unwrap_or_else(|error| panic!("{name}: {error}"));
+        let chart = render_svg(&spec, &limits(&case)).unwrap_or_else(|error| panic!("{name}: {error}"));
         let golden = PathBuf::from(ROOT).join(case["svg"].as_str().expect("the golden file"));
         if recording() {
-            std::fs::write(&golden, &chart.svg)
-                .unwrap_or_else(|error| panic!("{}: {error}", golden.display()));
+            std::fs::write(&golden, &chart.svg).unwrap_or_else(|error| panic!("{}: {error}", golden.display()));
             continue;
         }
         let expected = std::fs::read_to_string(&golden).unwrap_or_else(|error| {
@@ -101,11 +90,7 @@ fn charts_that_cannot_be_drawn_are_refused() {
             matches!(error, ChartError::Problem(_) | ChartError::Limit(_)),
             "{name}: {error:?}"
         );
-        assert_eq!(
-            serde_json::to_value(&error).unwrap(),
-            case["refused"],
-            "{name}"
-        );
+        assert_eq!(serde_json::to_value(&error).unwrap(), case["refused"], "{name}");
     }
 }
 // A spreadsheet is what a reader sees in it: the sheets by name, and every
@@ -115,18 +100,9 @@ fn workbooks_read_back_with_their_cells() {
     let fixture = fixture("xlsx.json");
     for (name, case) in cases(&fixture, "opencompany.render.xlsx/v1") {
         let workbook: Workbook = serde_json::from_value(case["workbook"].clone()).unwrap();
-        let spreadsheet = xlsx::build(&workbook, &limits(&case))
-            .unwrap_or_else(|error| panic!("{name}: {error}"));
-        assert_eq!(
-            support::xlsx_sheets(&spreadsheet.bytes),
-            case["sheets"],
-            "{name}"
-        );
-        assert_eq!(
-            spreadsheet.rows as u64,
-            case["rows"].as_u64().expect("rows"),
-            "{name}"
-        );
+        let spreadsheet = xlsx::build(&workbook, &limits(&case)).unwrap_or_else(|error| panic!("{name}: {error}"));
+        assert_eq!(support::xlsx_sheets(&spreadsheet.bytes), case["sheets"], "{name}");
+        assert_eq!(spreadsheet.rows as u64, case["rows"].as_u64().expect("rows"), "{name}");
     }
 }
 
@@ -143,11 +119,7 @@ fn workbooks_are_refused_as_recorded() {
         }
         let workbook: Workbook = serde_json::from_value(case["workbook"].clone()).unwrap();
         let error = xlsx::build(&workbook, &limits(&case)).expect_err(&name);
-        assert_eq!(
-            serde_json::to_value(&error).unwrap(),
-            case["refused"],
-            "{name}"
-        );
+        assert_eq!(serde_json::to_value(&error).unwrap(), case["refused"], "{name}");
     }
 }
 
@@ -158,12 +130,8 @@ fn documents_read_back_as_their_blocks() {
     let fixture = fixture("docx.json");
     for (name, case) in cases(&fixture, "opencompany.render.docx/v1") {
         let document: Document = serde_json::from_value(case["document"].clone()).unwrap();
-        let file = docx::build(&document, &limits(&case))
-            .unwrap_or_else(|error| panic!("{name}: {error}"));
-        let actual: Vec<Value> = support::docx_blocks(&file.bytes)
-            .iter()
-            .map(block)
-            .collect();
+        let file = docx::build(&document, &limits(&case)).unwrap_or_else(|error| panic!("{name}: {error}"));
+        let actual: Vec<Value> = support::docx_blocks(&file.bytes).iter().map(block).collect();
         assert_eq!(Value::Array(actual), case["blocks"], "{name}");
         if let Some(properties) = case.get("properties") {
             let core: std::collections::BTreeMap<String, String> =
@@ -219,8 +187,7 @@ fn pdfs_have_their_pages_text_fonts_and_date() {
     let fixture = fixture("pdf.json");
     for (name, case) in cases(&fixture, "opencompany.render.pdf/v1") {
         let input: PdfInput = serde_json::from_value(case["input"].clone()).unwrap();
-        let document =
-            pdf::compile(&input, &limits(&case)).unwrap_or_else(|error| panic!("{name}: {error}"));
+        let document = pdf::compile(&input, &limits(&case)).unwrap_or_else(|error| panic!("{name}: {error}"));
         let expect = &case["pages"];
         assert_eq!(
             u64::from(document.pages),
@@ -245,9 +212,7 @@ fn pdfs_have_their_pages_text_fonts_and_date() {
             case["fonts"],
             "{name}: fonts"
         );
-        let date = support::pdf_info(&document.bytes)
-            .get("CreationDate")
-            .cloned();
+        let date = support::pdf_info(&document.bytes).get("CreationDate").cloned();
         assert_eq!(
             serde_json::to_value(&date).unwrap(),
             case["creation_date"],
@@ -268,10 +233,6 @@ fn documents_that_do_not_compile_are_refused_at_the_recorded_position() {
     for (name, case) in cases(&fixture, "opencompany.render.pdf/v1") {
         let input: PdfInput = serde_json::from_value(case["input"].clone()).unwrap();
         let error = pdf::compile(&input, &limits(&case)).expect_err(&name);
-        assert_eq!(
-            serde_json::to_value(&error).unwrap(),
-            case["refused"],
-            "{name}"
-        );
+        assert_eq!(serde_json::to_value(&error).unwrap(), case["refused"], "{name}");
     }
 }

@@ -14,8 +14,7 @@ use crate::{
     domains::{
         events::EventLog,
         runtime::tools::{
-            ComposedPolicy, GateNotice, ParkedTool, RegistryCall, Tool, ToolContext, ToolRegistry,
-            ToolSource, ToolSpec,
+            ComposedPolicy, GateNotice, ParkedTool, RegistryCall, Tool, ToolContext, ToolRegistry, ToolSource, ToolSpec,
         },
     },
     models::{
@@ -34,11 +33,7 @@ use super::{
 };
 
 /// Register the workspace VFS through the same gate as other runtime tools.
-pub fn register_tools(
-    registry: &mut ToolRegistry,
-    events: EventLog,
-    encryption: Encrypter,
-) -> laravel::Result<()> {
+pub fn register_tools(registry: &mut ToolRegistry, events: EventLog, encryption: Encrypter) -> laravel::Result<()> {
     let descriptor = &vfs_shell::reference()
         .map_err(|error| laravel::Error::msg(error.message))?
         .tools["vfs_exec"];
@@ -141,8 +136,7 @@ impl Tool for ShellTool {
     }
 
     fn stages_approval(&self, arguments: &Value) -> bool {
-        self.composed_policy(arguments)
-            .is_some_and(|policy| !policy.preview)
+        self.composed_policy(arguments).is_some_and(|policy| !policy.preview)
     }
 
     async fn gate_audit(
@@ -162,9 +156,7 @@ impl Tool for ShellTool {
     }
 
     async fn execute(&self, _: &ToolContext<'_>, _: Value) -> laravel::Result<Value> {
-        Err(laravel::Error::msg(
-            "VFS must execute inside the tool registry.",
-        ))
+        Err(laravel::Error::msg("VFS must execute inside the tool registry."))
     }
 
     async fn execute_registered(
@@ -176,9 +168,7 @@ impl Tool for ShellTool {
         let start = Instant::now();
         let command = args["command"].as_str().unwrap_or_default().trim();
         if command.is_empty() {
-            return Ok(failure(ShellError::invalid(
-                "command is required, e.g. \"ls /\".",
-            )));
+            return Ok(failure(ShellError::invalid("command is required, e.g. \"ls /\".")));
         }
         // A shell preview mutates its own private view and discards it. It
         // cannot borrow a Code Mode journal that a later callback may publish.
@@ -187,29 +177,19 @@ impl Tool for ShellTool {
                 "Shell previews require the standalone VFS tool.",
             )));
         }
-        let actor = Binding::new(
-            context,
-            self.events,
-            vfs_shell::write_action(command).is_some(),
-        )
-        .map_err(|error| laravel::Error::msg(error.message))?;
+        let actor = Binding::new(context, self.events, vfs_shell::write_action(command).is_some())
+            .map_err(|error| laravel::Error::msg(error.message))?;
         if let Some(approval) = call.approved_change_set().await? {
             let ciphertext = approval
                 .change_set()
                 .and_then(|set| set["ciphertext"].as_str())
                 .ok_or_else(|| laravel::Error::msg("Missing approved VFS journal."))?;
-            let frozen: FrozenShell =
-                serde_json::from_str(&self.encryption.decrypt_string(ciphertext)?)?;
-            if approval.change_set().and_then(|set| set["id"].as_str())
-                != Some(frozen.changes.id.to_string().as_str())
+            let frozen: FrozenShell = serde_json::from_str(&self.encryption.decrypt_string(ciphertext)?)?;
+            if approval.change_set().and_then(|set| set["id"].as_str()) != Some(frozen.changes.id.to_string().as_str())
             {
-                return Err(laravel::Error::msg(
-                    "Approved VFS journal does not match the card.",
-                ));
+                return Err(laravel::Error::msg("Approved VFS journal does not match the card."));
             }
-            return self
-                .publish_shell(&actor, &call, frozen, Some(approval))
-                .await;
+            return self.publish_shell(&actor, &call, frozen, Some(approval)).await;
         }
         let definitions = call.discover().await?;
         let executable: Vec<_> = definitions
@@ -219,8 +199,7 @@ impl Tool for ShellTool {
                     && definition.name != "vfs_exec"
                     && !definition.name.starts_with("code_")
                     && !super::data_commands::NAMES.contains(&definition.name.as_str())
-                    && vfs_shell::reference()
-                        .is_ok_and(|reference| reference.resolve(&definition.name).is_none())
+                    && vfs_shell::reference().is_ok_and(|reference| reference.resolve(&definition.name).is_none())
             })
             .cloned()
             .collect();
@@ -235,8 +214,7 @@ impl Tool for ShellTool {
         mounts
             .register(
                 "/bin",
-                super::catalog::CatalogMount::bin(&executable)
-                    .map_err(|error| laravel::Error::msg(error.message))?,
+                super::catalog::CatalogMount::bin(&executable).map_err(|error| laravel::Error::msg(error.message))?,
             )
             .map_err(|error| laravel::Error::msg(error.message))?;
         // Script shell capabilities share the VFS view but never read or save
@@ -279,29 +257,14 @@ impl Tool for ShellTool {
             session,
             result,
             changes,
-        } = host::execute(
-            &actor,
-            &mounts,
-            self.encryption.clone(),
-            input,
-            &mut audit,
-            &call,
-        )
-        .await?;
-        audit.record(
-            &actor,
-            "vfs_exec",
-            &session.cwd,
-            start,
-            result.as_ref().map(|_| None),
-        )?;
+        } = host::execute(&actor, &mounts, self.encryption.clone(), input, &mut audit, &call).await?;
+        audit.record(&actor, "vfs_exec", &session.cwd, start, result.as_ref().map(|_| None))?;
         audit.flush(actor.scope(), self.events).await?;
         let primary = command
             .split(|c: char| c.is_whitespace() || "|;&".contains(c))
             .next()
             .unwrap_or_default();
-        let reference =
-            vfs_shell::reference().map_err(|error| laravel::Error::msg(error.message))?;
+        let reference = vfs_shell::reference().map_err(|error| laravel::Error::msg(error.message))?;
         let name = reference.resolve(primary).map(|(name, _)| name);
         let mut output = match result {
             Ok(execution) => {
@@ -310,11 +273,7 @@ impl Tool for ShellTool {
                 } else {
                     Default::default()
                 };
-                let mut output = success(
-                    execution,
-                    args["responseFormat"].as_str() == Some("structured"),
-                    name,
-                );
+                let mut output = success(execution, args["responseFormat"].as_str() == Some("structured"), name);
                 if !titles.is_empty() {
                     output["titles"] = json!(titles);
                 }
@@ -376,24 +335,14 @@ impl ShellTool {
         let id = changes.id;
         let items = changes.items();
         let approval_id = approval.as_ref().map(|row| row.id.clone());
-        match Box::pin(changes.publish(
-            actor,
-            self.events,
-            "vfs_exec",
-            call.review_required(),
-            approval,
-        ))
-        .await
-        {
+        match Box::pin(changes.publish(actor, self.events, "vfs_exec", call.review_required(), approval)).await {
             Ok(Publication::NeedsApproval(changes)) => {
                 let frozen = FrozenShell {
                     changes: *changes,
                     session,
                     output,
                 };
-                let ciphertext = self
-                    .encryption
-                    .encrypt_string(&serde_json::to_string(&frozen)?)?;
+                let ciphertext = self.encryption.encrypt_string(&serde_json::to_string(&frozen)?)?;
                 let approval = call
                     .park_change_set(json!({
                         "id": id, "items": items, "ciphertext": ciphertext,
@@ -420,8 +369,7 @@ impl ShellTool {
                             let mut row = runtime::find_approval(actor.scope(), &approval)
                                 .await?
                                 .ok_or_else(|| laravel::abort(404))?;
-                            runtime::complete_change_set(actor.scope(), &mut row, receipts.clone())
-                                .await
+                            runtime::complete_change_set(actor.scope(), &mut row, receipts.clone()).await
                         })
                         .await?;
                 }
@@ -441,9 +389,7 @@ impl ShellTool {
     }
 
     async fn save_session(&self, actor: &Binding<'_>, session: &Session) -> laravel::Result<()> {
-        let ciphertext = self
-            .encryption
-            .encrypt_string(&serde_json::to_string(session)?)?;
+        let ciphertext = self.encryption.encrypt_string(&serde_json::to_string(session)?)?;
         actor
             .scope()
             .serialize(async || {
@@ -504,9 +450,7 @@ fn limits(context: &ToolContext<'_>, args: &Value) -> Limits {
     };
     let defaults = Limits::default();
     Limits {
-        max_steps: defaults
-            .max_steps
-            .min(context.budgets.max_steps as usize * 100),
+        max_steps: defaults.max_steps.min(context.budgets.max_steps as usize * 100),
         max_entries: read("maxEntries", defaults.max_entries, 1000),
         max_depth: args["maxDepth"]
             .as_i64()
@@ -586,11 +530,7 @@ fn success(execution: Execution, structured: bool, command: Option<&str>) -> Val
 
 fn failure(mut error: ShellError) -> Value {
     let mut details = error.context.as_object_mut();
-    let mut take = |field: &str| {
-        details
-            .as_deref_mut()
-            .and_then(|object| object.remove(field))
-    };
+    let mut take = |field: &str| details.as_deref_mut().and_then(|object| object.remove(field));
     let exit_code = take("exit_code").unwrap_or_else(|| {
         json!(if matches!(error.code, "invalid_request" | "unsupported") {
             2
@@ -603,14 +543,10 @@ fn failure(mut error: ShellError) -> Value {
     let receipts = take("receipts");
     let change_set = take("change_set");
     let mut output = json!({"ok": false, "exit_code": exit_code, "stdout": stdout, "error": error});
-    if let Some(stderr) =
-        stderr.filter(|stderr| stderr.as_str().is_some_and(|text| !text.is_empty()))
-    {
+    if let Some(stderr) = stderr.filter(|stderr| stderr.as_str().is_some_and(|text| !text.is_empty())) {
         output["stderr"] = stderr;
     }
-    if let Some(receipts) =
-        receipts.filter(|items| items.as_array().is_some_and(|items| !items.is_empty()))
-    {
+    if let Some(receipts) = receipts.filter(|items| items.as_array().is_some_and(|items| !items.is_empty())) {
         output["receipts"] = receipts;
     }
     if let Some(change_set) = change_set {

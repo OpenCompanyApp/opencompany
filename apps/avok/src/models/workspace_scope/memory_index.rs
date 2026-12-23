@@ -83,7 +83,9 @@ pub(crate) async fn remember(
         "INSERT INTO public.embedding_cache (id, workspace_id, provider, model, embedding, created_at, updated_at)
          VALUES ({key}, {workspace}, {provider}, {model}, {encoded}::text::public.vector, now(), now())
          ON CONFLICT (workspace_id, id) DO NOTHING"
-    ).statement().await?;
+    )
+    .statement()
+    .await?;
     Ok(())
 }
 
@@ -116,12 +118,7 @@ pub(crate) async fn replace(
     let fingerprint_source = &document.content;
     let format = &document.content_format;
     let expected = i64::try_from(chunks.len())?;
-    let hashes = serde_json::to_string(
-        &chunks
-            .iter()
-            .map(|(chunk, _)| &chunk.content_hash)
-            .collect::<Vec<_>>(),
-    )?;
+    let hashes = serde_json::to_string(&chunks.iter().map(|(chunk, _)| &chunk.content_hash).collect::<Vec<_>>())?;
     let row = db::query!(
         "SELECT count(*) = {expected} AND COALESCE(bool_and(
              COALESCE(source_fingerprint = md5({format}::text || chr(31) || {fingerprint_source}::text)
@@ -132,15 +129,15 @@ pub(crate) async fn replace(
              AND ({preserve_vectors} OR (embedding IS NOT NULL) = ({space}::text IS NOT NULL)), false)
          ), true) AS unchanged
          FROM public.document_chunks WHERE workspace_id = {workspace} AND document_id = {id}"
-    ).select_one().await?;
+    )
+    .select_one()
+    .await?;
     if row.is_some_and(|row| row.try_get::<bool>("unchanged").unwrap_or(false)) {
         return Ok(());
     }
-    db::query!(
-        "DELETE FROM public.document_chunks WHERE workspace_id = {workspace} AND document_id = {id}"
-    )
-    .statement()
-    .await?;
+    db::query!("DELETE FROM public.document_chunks WHERE workspace_id = {workspace} AND document_id = {id}")
+        .statement()
+        .await?;
     for (chunk, vector) in chunks {
         let key = Uuid::new_v4();
         let ordinal = i32::try_from(chunk.chunk_index)?;
@@ -231,10 +228,7 @@ pub(crate) async fn literal_documents(
 fn literal_pattern(query: &str) -> String {
     format!(
         "%{}%",
-        query
-            .replace('\\', "\\\\")
-            .replace('%', "\\%")
-            .replace('_', "\\_")
+        query.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
     )
 }
 

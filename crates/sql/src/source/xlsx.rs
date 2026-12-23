@@ -6,8 +6,7 @@ use crate::{
     Error,
     arrow::{
         array::{
-            ArrayRef, BooleanArray, Float64Array, Int64Array, RecordBatch, StringBuilder,
-            TimestampMillisecondArray,
+            ArrayRef, BooleanArray, Float64Array, Int64Array, RecordBatch, StringBuilder, TimestampMillisecondArray,
         },
         datatypes::{DataType, Field, Schema, TimeUnit},
     },
@@ -30,8 +29,7 @@ pub(super) fn decode(
     budget: &mut Budget,
 ) -> Result<Relation, Error> {
     let mut scratch = budget.scratch();
-    let archive =
-        ZipArchive::new(Cursor::new(bytes)).map_err(|_| invalid(name, "invalid XLSX archive"))?;
+    let archive = ZipArchive::new(Cursor::new(bytes)).map_err(|_| invalid(name, "invalid XLSX archive"))?;
     let expanded = archive
         .decompressed_size()
         .and_then(|size| usize::try_from(size).ok())
@@ -39,8 +37,7 @@ pub(super) fn decode(
     scratch.grow(expanded)?;
     drop(archive);
 
-    let mut book =
-        Xlsx::new(Cursor::new(bytes)).map_err(|_| invalid(name, "invalid XLSX workbook"))?;
+    let mut book = Xlsx::new(Cursor::new(bytes)).map_err(|_| invalid(name, "invalid XLSX workbook"))?;
     let first_sheet;
     let sheet = match sheet {
         Some(sheet) => sheet,
@@ -78,12 +75,7 @@ pub(super) fn decode(
             _ => 0,
         };
         scratch.grow(128 + owned_bytes)?;
-        if rows
-            .entry(row)
-            .or_default()
-            .insert(column, value.clone())
-            .is_some()
-        {
+        if rows.entry(row).or_default().insert(column, value.clone()).is_some() {
             return Err(invalid(name, "duplicate worksheet cell position"));
         }
         width = width.max(column + 1);
@@ -102,9 +94,7 @@ pub(super) fn decode(
             *current = match (&*current, next) {
                 (DataType::Null, next) => next,
                 (old, next) if *old == next => next,
-                (DataType::Int64, DataType::Float64) | (DataType::Float64, DataType::Int64) => {
-                    DataType::Float64
-                }
+                (DataType::Int64, DataType::Float64) | (DataType::Float64, DataType::Int64) => DataType::Float64,
                 _ => DataType::Utf8,
             };
         }
@@ -118,11 +108,7 @@ pub(super) fn decode(
             .filter(|label| !label.is_empty())
             .unwrap_or_else(|| Cow::Owned(format!("column_{}", index + 1)));
         scratch.grow(label.len() + size_of::<Field>())?;
-        let ty = if ty == DataType::Null {
-            DataType::Utf8
-        } else {
-            ty
-        };
+        let ty = if ty == DataType::Null { DataType::Utf8 } else { ty };
         fields.push(Field::new(label.into_owned(), ty, true));
     }
     let schema = Arc::new(Schema::new(fields));
@@ -182,13 +168,9 @@ fn column_array<'a>(
             _ => None,
         }))),
         DataType::Timestamp(TimeUnit::Millisecond, None) => {
-            Arc::new(TimestampMillisecondArray::from_iter(cells.map(|cell| {
-                match cell {
-                    Some(DataRef::DateTime(value)) => value
-                        .as_datetime()
-                        .map(|value| value.and_utc().timestamp_millis()),
-                    _ => None,
-                }
+            Arc::new(TimestampMillisecondArray::from_iter(cells.map(|cell| match cell {
+                Some(DataRef::DateTime(value)) => value.as_datetime().map(|value| value.and_utc().timestamp_millis()),
+                _ => None,
             })))
         }
         _ => {

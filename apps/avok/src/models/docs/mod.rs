@@ -9,15 +9,12 @@ use laravel::{
 mod writes;
 
 pub(crate) use writes::{
-    draft_document, edit_document, insert_comment, insert_document, replace_content, set_trash,
-    update_comment,
+    draft_document, edit_document, insert_comment, insert_document, replace_content, set_trash, update_comment,
 };
 
 use super::{
     global_tables,
-    workspace_scope::{
-        Direct, OwnedThrough, ScopedChanges, ScopedModel, Through, WorkspaceOwned, WorkspaceScope,
-    },
+    workspace_scope::{Direct, OwnedThrough, ScopedChanges, ScopedModel, Through, WorkspaceOwned, WorkspaceScope},
 };
 
 /// A document or folder. PHP historically used opaque strings for document IDs.
@@ -198,12 +195,7 @@ async fn permissions(scope: &WorkspaceScope) -> laravel::Result<Vec<Permission>>
 }
 
 /// Attach one validated principal and role to a document.
-pub(crate) async fn share(
-    scope: &WorkspaceScope,
-    doc: &str,
-    user: &str,
-    role: &str,
-) -> laravel::Result<()> {
+pub(crate) async fn share(scope: &WorkspaceScope, doc: &str, user: &str, role: &str) -> laravel::Result<()> {
     inserted(
         WorkspaceScope::create::<Permission>(
             scope,
@@ -230,11 +222,7 @@ pub(crate) async fn versions(scope: &WorkspaceScope, doc: &str) -> laravel::Resu
 }
 
 /// Resolve a snapshot through its advertised parent, besides workspace scope.
-pub(crate) async fn version(
-    scope: &WorkspaceScope,
-    doc: &str,
-    id: &str,
-) -> laravel::Result<Version> {
+pub(crate) async fn version(scope: &WorkspaceScope, doc: &str, id: &str) -> laravel::Result<Version> {
     found(
         scope
             .query::<Version>()
@@ -284,14 +272,8 @@ pub(crate) async fn snapshot(
                 .set(Version::version_number, number)?
                 .set(Version::change_description, description.map(str::to_owned))?
                 .set(Version::run_id, run.as_ref().map(|run| run.id.to_string()))?
-                .set(
-                    Version::before_version,
-                    run.as_ref().map(|run| run.before.clone()),
-                )?
-                .set(
-                    Version::after_version,
-                    run.as_ref().map(|run| run.after.to_owned()),
-                )?
+                .set(Version::before_version, run.as_ref().map(|run| run.before.clone()))?
+                .set(Version::after_version, run.as_ref().map(|run| run.after.to_owned()))?
                 .set(Version::created_at, now)?
                 .set(Version::updated_at, now)?,
         )
@@ -311,11 +293,7 @@ pub(crate) async fn comments(scope: &WorkspaceScope, doc: &str) -> laravel::Resu
 }
 
 /// Resolve a comment only through its actual parent document.
-pub(crate) async fn comment(
-    scope: &WorkspaceScope,
-    doc: &str,
-    id: &str,
-) -> laravel::Result<Comment> {
+pub(crate) async fn comment(scope: &WorkspaceScope, doc: &str, id: &str) -> laravel::Result<Comment> {
     found(
         scope
             .query::<Comment>()
@@ -341,13 +319,8 @@ fn inserted<T>(result: Option<T>) -> laravel::Result<T> {
 }
 
 /// Resolve consistent scoped rows and permissions while document writes wait.
-pub(crate) async fn graph(
-    scope: &WorkspaceScope,
-) -> laravel::Result<(Vec<DocumentHeader>, Vec<Permission>)> {
-    inspect(scope, async || {
-        Ok((tree(scope).await?, permissions(scope).await?))
-    })
-    .await
+pub(crate) async fn graph(scope: &WorkspaceScope) -> laravel::Result<(Vec<DocumentHeader>, Vec<Permission>)> {
+    inspect(scope, async || Ok((tree(scope).await?, permissions(scope).await?))).await
 }
 
 /// Keep the visibility check and dependent reads on a single document snapshot.
@@ -359,10 +332,7 @@ pub(crate) async fn inspect<T>(
 }
 
 /// List attachment placements in stable ID order.
-pub(crate) async fn attachments(
-    scope: &WorkspaceScope,
-    doc: &str,
-) -> laravel::Result<Vec<Attachment>> {
+pub(crate) async fn attachments(scope: &WorkspaceScope, doc: &str) -> laravel::Result<Vec<Attachment>> {
     scope
         .query::<Attachment>()
         .filter(Attachment::document_id.eq(doc))
@@ -372,10 +342,7 @@ pub(crate) async fn attachments(
 }
 
 /// Count a readable document's attachments and comments without loading their contents.
-pub(crate) async fn preview_counts(
-    scope: &WorkspaceScope,
-    doc: &str,
-) -> laravel::Result<(u64, u64)> {
+pub(crate) async fn preview_counts(scope: &WorkspaceScope, doc: &str) -> laravel::Result<(u64, u64)> {
     let attachments = scope
         .query::<Attachment>()
         .filter(Attachment::document_id.eq(doc))
@@ -390,11 +357,7 @@ pub(crate) async fn preview_counts(
 }
 
 /// Resolve a placement through its actual parent document.
-pub(crate) async fn attachment(
-    scope: &WorkspaceScope,
-    doc: &str,
-    id: &str,
-) -> laravel::Result<Attachment> {
+pub(crate) async fn attachment(scope: &WorkspaceScope, doc: &str, id: &str) -> laravel::Result<Attachment> {
     found(
         scope
             .query::<Attachment>()
@@ -420,16 +383,11 @@ pub(crate) async fn attach_file(
             doc.to_owned(),
             ScopedChanges::default()
                 .set(Attachment::file_id, &file.id)?
-                .set(
-                    Attachment::filename,
-                    path.rsplit('/').next().unwrap_or(&file.id),
-                )?
+                .set(Attachment::filename, path.rsplit('/').next().unwrap_or(&file.id))?
                 .set(Attachment::original_name, &file.name)?
                 .set(
                     Attachment::mime_type,
-                    file.mime_type
-                        .as_deref()
-                        .unwrap_or("application/octet-stream"),
+                    file.mime_type.as_deref().unwrap_or("application/octet-stream"),
                 )?
                 .set(Attachment::size, file.size.unwrap_or_default())?
                 .set(Attachment::url, "")?
@@ -459,10 +417,7 @@ pub(crate) async fn document(scope: &WorkspaceScope, id: &str) -> laravel::Resul
 }
 
 /// Search matching metadata only, using the workspace query and literal text.
-pub(crate) async fn text_matches(
-    scope: &WorkspaceScope,
-    query: &str,
-) -> laravel::Result<Vec<DocumentHeader>> {
+pub(crate) async fn text_matches(scope: &WorkspaceScope, query: &str) -> laravel::Result<Vec<DocumentHeader>> {
     scope
         .query::<DocumentHeader>()
         .filter(DocumentHeader::deleted_at.is_null())

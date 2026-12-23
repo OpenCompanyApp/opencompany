@@ -65,36 +65,11 @@ mod tests {
     #[test]
     fn only_the_soft_zone_flushes_once_per_cycle() {
         let config = MemoryFlushConfig::default();
-        assert!(should_flush(
-            true,
-            None,
-            Some(&snapshot(10, 5, 20)),
-            &config
-        ));
-        assert!(!should_flush(
-            true,
-            None,
-            Some(&snapshot(10, 15, 20)),
-            &config
-        ));
-        assert!(!should_flush(
-            true,
-            None,
-            Some(&snapshot(10, 5, 8)),
-            &config
-        ));
-        assert!(!should_flush(
-            true,
-            Some(1),
-            Some(&snapshot(10, 5, 20)),
-            &config
-        ));
-        assert!(!should_flush(
-            false,
-            None,
-            Some(&snapshot(10, 5, 20)),
-            &config
-        ));
+        assert!(should_flush(true, None, Some(&snapshot(10, 5, 20)), &config));
+        assert!(!should_flush(true, None, Some(&snapshot(10, 15, 20)), &config));
+        assert!(!should_flush(true, None, Some(&snapshot(10, 5, 8)), &config));
+        assert!(!should_flush(true, Some(1), Some(&snapshot(10, 5, 20)), &config));
+        assert!(!should_flush(false, None, Some(&snapshot(10, 5, 20)), &config));
         assert!(!should_flush(true, None, None, &config));
     }
 }

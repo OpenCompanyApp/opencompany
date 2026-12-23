@@ -19,9 +19,8 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::{
-    Adapter, Capabilities, Content, ConversationKind, Delivered, Destination, Dialect, Error,
-    Event, FileLimits, FileRef, Inbound, MessageRef, Outbound, RichText, SendOptions, Streaming,
-    Threads, Upload, Webhook,
+    Adapter, Capabilities, Content, ConversationKind, Delivered, Destination, Dialect, Error, Event, FileLimits,
+    FileRef, Inbound, MessageRef, Outbound, RichText, SendOptions, Streaming, Threads, Upload, Webhook,
 };
 
 use super::{
@@ -69,11 +68,7 @@ pub struct Config {
 
 impl Config {
     /// Discord's hosted API with its standard limits.
-    pub fn hosted(
-        bot_token: String,
-        application_id: String,
-        public_key: String,
-    ) -> Result<Self, Error> {
+    pub fn hosted(bot_token: String, application_id: String, public_key: String) -> Result<Self, Error> {
         Ok(Self {
             bot_token,
             application_id,
@@ -195,9 +190,7 @@ impl Discord {
             .await
             .map_err(|_| Error::Transport)?;
         let body = self.response(response).await?;
-        let body = body
-            .filter(|body| body.is_object())
-            .ok_or(Error::InvalidResponse)?;
+        let body = body.filter(|body| body.is_object()).ok_or(Error::InvalidResponse)?;
         Ok(BotUser {
             id: required(&body["id"])?,
             username: body["username"].as_str().unwrap_or_default().to_owned(),
@@ -210,9 +203,7 @@ impl Discord {
     /// URL and are available through delivery only.
     pub fn prepare(&self, operation: &Outbound<'_>) -> Result<DiscordCall, Error> {
         if matches!(operation, Outbound::Acknowledge { .. }) {
-            return Err(Error::Unsupported(
-                "preparing a Discord interaction acknowledgement",
-            ));
+            return Err(Error::Unsupported("preparing a Discord interaction acknowledgement"));
         }
         plan(&self.application_id, operation).map(|planned| planned.call)
     }
@@ -230,12 +221,7 @@ impl Discord {
 
     /// Construct the reaction request without I/O. `emoji` is a Unicode emoji
     /// or `name:id` for a custom one.
-    pub fn prepare_reaction(
-        &self,
-        message: &MessageRef,
-        emoji: &str,
-        add: bool,
-    ) -> Result<DiscordCall, Error> {
+    pub fn prepare_reaction(&self, message: &MessageRef, emoji: &str, add: bool) -> Result<DiscordCall, Error> {
         reaction(message, emoji, add)
     }
 
@@ -253,11 +239,7 @@ impl Discord {
 
     /// Start a thread attached to a message. The returned destination
     /// addresses the thread; its parent is the message's channel.
-    pub async fn start_thread(
-        &self,
-        message: &MessageRef,
-        name: &str,
-    ) -> Result<Destination, Error> {
+    pub async fn start_thread(&self, message: &MessageRef, name: &str) -> Result<Destination, Error> {
         let call = DiscordCall {
             method: "POST",
             path: format!(
@@ -348,10 +330,7 @@ impl Discord {
     /// Last observation per bucket identifier. Discord can reuse an identifier
     /// across top-level resources, so this snapshot is diagnostic only.
     pub fn rate_limits(&self) -> BTreeMap<String, RateLimit> {
-        self.buckets
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.buckets.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     /// Most recent global 429 across this connection, including bucketless
@@ -380,9 +359,7 @@ impl Discord {
     /// Follow-up webhooks are authorized by the interaction token in the path
     /// alone, so the bot token is never sent to them.
     async fn webhook(&self, call: &DiscordCall) -> Result<MessageRef, Error> {
-        let mut request = self
-            .client
-            .request(method(call.method)?, self.url(&call.path)?);
+        let mut request = self.client.request(method(call.method)?, self.url(&call.path)?);
         if !call.json.is_null() {
             request = request.json(&call.json);
         }
@@ -425,12 +402,7 @@ impl Discord {
     }
 
     /// Attach only caller-provided bytes. This path never opens local files.
-    async fn upload(
-        &self,
-        call: &DiscordCall,
-        name: &str,
-        data: &[u8],
-    ) -> Result<Option<Value>, Error> {
+    async fn upload(&self, call: &DiscordCall, name: &str, data: &[u8]) -> Result<Option<Value>, Error> {
         let form = multipart::Form::new()
             .part(
                 "files[0]",
@@ -480,9 +452,7 @@ impl Discord {
             });
         }
         if !status.is_success() {
-            return Err(Error::Rejected {
-                code: status.as_u16(),
-            });
+            return Err(Error::Rejected { code: status.as_u16() });
         }
         let bytes = response.bytes().await.map_err(|_| Error::Transport)?;
         Ok(serde_json::from_slice::<Value>(&bytes).ok())
@@ -492,10 +462,7 @@ impl Discord {
     /// separately because Discord usually omits their bucket identifier.
     fn remember_rate_limit(&self, limit: RateLimit) {
         if limit.global {
-            *self
-                .global_rate_limit
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner) = Some(limit.clone());
+            *self.global_rate_limit.lock().unwrap_or_else(PoisonError::into_inner) = Some(limit.clone());
         }
         if let Some(bucket) = limit.bucket.clone() {
             self.buckets
@@ -541,11 +508,7 @@ impl Discord {
 /// Validate and plan a request without taking credentials or performing I/O.
 fn plan<'a>(application_id: &str, operation: &Outbound<'a>) -> Result<Planned<'a>, Error> {
     match operation {
-        Outbound::Send {
-            to,
-            content,
-            options,
-        } => {
+        Outbound::Send { to, content, options } => {
             let call = DiscordCall {
                 method: "POST",
                 path: format!("/channels/{}/messages", target(to)?),
@@ -603,10 +566,7 @@ fn plan<'a>(application_id: &str, operation: &Outbound<'a>) -> Result<Planned<'a
             options,
         } => upload(to, file, *caption, *options),
         Outbound::Stream { .. } => Err(Error::Unsupported("Discord streaming")),
-        Outbound::Acknowledge {
-            interaction_id,
-            text,
-        } => {
+        Outbound::Acknowledge { interaction_id, text } => {
             // The protocol acknowledgement is the deferral returned with the
             // event. Afterwards only its result can be delivered: text that
             // replaces the deferred message.
@@ -633,12 +593,7 @@ fn plan<'a>(application_id: &str, operation: &Outbound<'a>) -> Result<Planned<'a
 /// The channel a request addresses: the thread when the destination names
 /// one, because a thread is a channel of its own.
 fn target(destination: &Destination) -> Result<&str, Error> {
-    snowflake(
-        destination
-            .thread
-            .as_deref()
-            .unwrap_or(&destination.channel),
-    )
+    snowflake(destination.thread.as_deref().unwrap_or(&destination.channel))
 }
 
 /// JSON for a created, edited or follow-up message.
@@ -671,8 +626,7 @@ fn message_body(content: &Content, options: SendOptions<'_>) -> Result<Value, Er
         json["flags"] = json!(flags);
     }
     if let Some(reply_to) = options.reply_to {
-        json["message_reference"] =
-            json!({ "message_id": snowflake(reply_to)?, "fail_if_not_exists": false });
+        json["message_reference"] = json!({ "message_id": snowflake(reply_to)?, "fail_if_not_exists": false });
     }
     Ok(json)
 }
@@ -701,9 +655,7 @@ fn upload<'a>(
 ) -> Result<Planned<'a>, Error> {
     let (name, data) = match file {
         Upload::Bytes { name, data }
-            if !name.is_empty()
-                && !name.contains(['/', '\\'])
-                && !name.chars().any(char::is_control) =>
+            if !name.is_empty() && !name.contains(['/', '\\']) && !name.chars().any(char::is_control) =>
         {
             (*name, *data)
         }
@@ -719,8 +671,7 @@ fn upload<'a>(
         json["allowed_mentions"] = json!({ "parse": [] });
     }
     if let Some(reply_to) = options.reply_to {
-        json["message_reference"] =
-            json!({ "message_id": snowflake(reply_to)?, "fail_if_not_exists": false });
+        json["message_reference"] = json!({ "message_id": snowflake(reply_to)?, "fail_if_not_exists": false });
     }
     let mut flags = 0;
     if !options.show_link_preview {
@@ -812,9 +763,7 @@ fn token_path(value: &str) -> Result<&str, Error> {
 }
 
 fn printable(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= 512
-        && value.bytes().all(|byte| (0x21..=0x7e).contains(&byte))
+    !value.is_empty() && value.len() <= 512 && value.bytes().all(|byte| (0x21..=0x7e).contains(&byte))
 }
 
 fn required(value: &Value) -> Result<String, Error> {
@@ -910,14 +859,9 @@ impl Adapter for Discord {
             });
         }
         if !status.is_success() {
-            return Err(Error::Rejected {
-                code: status.as_u16(),
-            });
+            return Err(Error::Rejected { code: status.as_u16() });
         }
-        if response
-            .content_length()
-            .is_some_and(|length| length > max_bytes)
-        {
+        if response.content_length().is_some_and(|length| length > max_bytes) {
             return Err(Error::Invalid("Discord download limit"));
         }
         let mut bytes = Vec::new();
@@ -941,10 +885,7 @@ mod tests {
     #[test]
     fn php_urlencode_and_path_safety() {
         assert_eq!(url_encode("👍"), "%F0%9F%91%8D");
-        assert_eq!(
-            url_encode("party:7200000000000000001"),
-            "party%3A7200000000000000001"
-        );
+        assert_eq!(url_encode("party:7200000000000000001"), "party%3A7200000000000000001");
         assert_eq!(url_encode("a b-c_d.e"), "a+b-c_d.e");
         assert_eq!(snowflake("3100000000000000001"), Ok("3100000000000000001"));
         assert!(snowflake("../users").is_err());
@@ -1000,10 +941,7 @@ mod tests {
                 ..SendOptions::default()
             },
         };
-        assert!(matches!(
-            call(reply),
-            Err(Error::Invalid("Discord snowflake"))
-        ));
+        assert!(matches!(call(reply), Err(Error::Invalid("Discord snowflake"))));
         let draft = RichText::text("x");
         assert_eq!(
             call(Outbound::Stream {
@@ -1022,8 +960,7 @@ mod tests {
             call(acknowledge).unwrap(),
             DiscordCall {
                 method: "PATCH",
-                path: "/webhooks/1100000000000000001/fixture-interaction-token/messages/@original"
-                    .into(),
+                path: "/webhooks/1100000000000000001/fixture-interaction-token/messages/@original".into(),
                 json: json!({ "content": "Approved \\*once\\* \\@Iris", "allowed_mentions": { "parse": [] } }),
             }
         );
@@ -1061,10 +998,7 @@ mod tests {
             })
         );
         assert_eq!(
-            message_body(
-                &Content::Text(RichText::text("   ")),
-                SendOptions::default()
-            ),
+            message_body(&Content::Text(RichText::text("   ")), SendOptions::default()),
             Err(Error::Invalid("Discord text length"))
         );
     }

@@ -10,9 +10,7 @@ use laravel::{
     time::Timestamp,
 };
 
-use crate::models::workspace_scope::{
-    Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope,
-};
+use crate::models::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
 
 const LEASE_SECONDS: i64 = 60;
 const LEGACY_STALE_SECONDS: i64 = 1900;
@@ -151,9 +149,7 @@ impl Lease {
     pub(super) fn holds(self, run: &AgentRun, now: Timestamp) -> bool {
         run.status == "running"
             && run.lease_token == Some(self.token)
-            && run
-                .lease_until_epoch
-                .is_some_and(|until| until > now.as_second())
+            && run.lease_until_epoch.is_some_and(|until| until > now.as_second())
     }
 }
 
@@ -210,11 +206,7 @@ pub async fn find_run(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Optio
 }
 
 /// Page the runtime tasks for a channel already authorized by the messenger.
-pub fn response_tasks(
-    scope: &WorkspaceScope,
-    channel: &str,
-    per_page: u64,
-) -> Paginate<CursorPaginator<RunTask>> {
+pub fn response_tasks(scope: &WorkspaceScope, channel: &str, per_page: u64) -> Paginate<CursorPaginator<RunTask>> {
     scope
         .query::<RunTask>()
         .filter(RunTask::channel_id.eq(channel))
@@ -230,11 +222,7 @@ pub fn response_tasks(
 
 /// Cancel a response task only inside the channel authorized for posting.
 /// The return value describes whether that task belongs to the channel.
-pub async fn cancel_response_task(
-    scope: &WorkspaceScope,
-    channel: &str,
-    task: Uuid,
-) -> laravel::Result<bool> {
+pub async fn cancel_response_task(scope: &WorkspaceScope, channel: &str, task: Uuid) -> laravel::Result<bool> {
     scope
         .serialize(async || {
             let Some(row) = scope.lock::<RunTask>(task).await? else {
@@ -267,10 +255,7 @@ pub struct ChatTrigger<'a> {
 
 /// Resolve one response task for the stored message and agent pair. The lock
 /// covers both task and run publication across duplicate message deliveries.
-pub(crate) async fn ensure_chat_task(
-    scope: &WorkspaceScope,
-    trigger: &ChatTrigger<'_>,
-) -> laravel::Result<Uuid> {
+pub(crate) async fn ensure_chat_task(scope: &WorkspaceScope, trigger: &ChatTrigger<'_>) -> laravel::Result<Uuid> {
     scope
         .serialize(async || {
             if let Some(task) = scope
@@ -316,12 +301,7 @@ pub(crate) async fn ensure_chat_task(
 
 /// Return the run paired with a scoped task or create it once. The existing
 /// globally unique dispatch key is a second guard against duplicate dispatch.
-pub async fn ensure_run(
-    scope: &WorkspaceScope,
-    task: Uuid,
-    kind: RunKind,
-    dispatch: Uuid,
-) -> laravel::Result<Uuid> {
+pub async fn ensure_run(scope: &WorkspaceScope, task: Uuid, kind: RunKind, dispatch: Uuid) -> laravel::Result<Uuid> {
     scope
         .serialize(async || {
             let task = scope
@@ -435,9 +415,7 @@ pub async fn admit(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Admissio
             if run.status == "running" {
                 return Ok(Admission::Busy);
             }
-            if !matches!(run.status.as_str(), "queued" | "retrying")
-                || run.cancel_requested_at.is_some()
-            {
+            if !matches!(run.status.as_str(), "queued" | "retrying") || run.cancel_requested_at.is_some() {
                 return Ok(Admission::Inactive);
             }
             let task = task_for(scope, &run).await?;
@@ -447,21 +425,11 @@ pub async fn admit(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Admissio
             }
             // Stale routine definitions cannot consume a semantic attempt.
             if is_routine(&run)
-                && Box::pin(crate::domains::routines::execution::live_definition(
-                    scope, &run, &task,
-                ))
-                .await?
-                .is_none()
+                && Box::pin(crate::domains::routines::execution::live_definition(scope, &run, &task))
+                    .await?
+                    .is_none()
             {
-                finish(
-                    scope,
-                    &run,
-                    &task,
-                    RunState::Cancelled,
-                    None,
-                    Timestamp::now(),
-                )
-                .await?;
+                finish(scope, &run, &task, RunState::Cancelled, None, Timestamp::now()).await?;
                 return Ok(Admission::Inactive);
             }
             let Some(agent) = run.agent_id.as_deref() else {
@@ -578,20 +546,14 @@ pub(crate) async fn heartbeat_tool(scope: &WorkspaceScope, lease: Lease) -> lara
     renew_lease(scope, lease, true).await
 }
 
-async fn renew_lease(
-    scope: &WorkspaceScope,
-    lease: Lease,
-    draining: bool,
-) -> laravel::Result<bool> {
+async fn renew_lease(scope: &WorkspaceScope, lease: Lease, draining: bool) -> laravel::Result<bool> {
     scope
         .serialize(async || {
             let Some(run) = find_run(scope, lease.run_id).await? else {
                 return Ok(false);
             };
             let now = Timestamp::now();
-            if !lease.holds(&run, now)
-                || (!draining && task_override(&run, &task_for(scope, &run).await?).is_some())
-            {
+            if !lease.holds(&run, now) || (!draining && task_override(&run, &task_for(scope, &run).await?).is_some()) {
                 return Ok(false);
             }
             WorkspaceScope::update::<AgentRun>(
@@ -691,11 +653,7 @@ pub async fn resume_approval(scope: &WorkspaceScope, id: Uuid) -> laravel::Resul
 }
 
 /// Check the reason under the same lock that makes this run queueable.
-async fn resume_waiting(
-    scope: &WorkspaceScope,
-    id: Uuid,
-    approval_only: bool,
-) -> laravel::Result<bool> {
+async fn resume_waiting(scope: &WorkspaceScope, id: Uuid, approval_only: bool) -> laravel::Result<bool> {
     scope
         .serialize(async || {
             let Some(run) = find_run(scope, id).await? else {
@@ -749,20 +707,14 @@ pub(crate) async fn finish_from_work(
             let Some(run) = find_run(scope, id).await? else {
                 return Ok(false);
             };
-            if !matches!(run.status.as_str(), "queued" | "retrying" | "waiting")
-                || run.cancel_requested_at.is_some()
-            {
+            if !matches!(run.status.as_str(), "queued" | "retrying" | "waiting") || run.cancel_requested_at.is_some() {
                 return Ok(false);
             }
             let task = task_for(scope, &run).await?;
             if terminal(&task.status) {
                 return Ok(false);
             }
-            let state = if success {
-                RunState::Completed
-            } else {
-                RunState::Failed
-            };
+            let state = if success { RunState::Completed } else { RunState::Failed };
             finish(
                 scope,
                 &run,
@@ -772,12 +724,8 @@ pub(crate) async fn finish_from_work(
                 Timestamp::now(),
             )
             .await?;
-            WorkspaceScope::update::<RunTask>(
-                scope,
-                task.id,
-                ScopedChanges::default().set(RunTask::result, result)?,
-            )
-            .await?;
+            WorkspaceScope::update::<RunTask>(scope, task.id, ScopedChanges::default().set(RunTask::result, result)?)
+                .await?;
             Ok(true)
         })
         .await
@@ -847,8 +795,7 @@ pub async fn complete(
     scope
         .serialize(async || {
             let now = Timestamp::now();
-            let Some((run, mut task)) = super::executions::live_task(scope, lease, now).await?
-            else {
+            let Some((run, mut task)) = super::executions::live_task(scope, lease, now).await? else {
                 return Ok(false);
             };
             deliver(&run).await?;
@@ -862,12 +809,8 @@ pub async fn complete(
             result.insert("response".into(), text.into());
             let result = serde_json::Value::Object(result);
             task.result = Some(result.clone());
-            WorkspaceScope::update::<RunTask>(
-                scope,
-                task.id,
-                ScopedChanges::default().set(RunTask::result, result)?,
-            )
-            .await?;
+            WorkspaceScope::update::<RunTask>(scope, task.id, ScopedChanges::default().set(RunTask::result, result)?)
+                .await?;
             finish(scope, &run, &task, RunState::Completed, None, now).await?;
             Ok(true)
         })
@@ -910,9 +853,7 @@ pub async fn reconcile(scope: &WorkspaceScope) -> laravel::Result<usize> {
                             run.heartbeat_at
                                 .or(run.started_at)
                                 .or(run.created_at)
-                                .is_none_or(|heartbeat| {
-                                    heartbeat.as_second() <= now.as_second() - LEGACY_STALE_SECONDS
-                                })
+                                .is_none_or(|heartbeat| heartbeat.as_second() <= now.as_second() - LEGACY_STALE_SECONDS)
                         },
                         |until| until <= now.as_second(),
                     );
@@ -921,15 +862,7 @@ pub async fn reconcile(scope: &WorkspaceScope) -> laravel::Result<usize> {
                     }
                     let task = task_for(scope, &run).await?;
                     let state = task_override(&run, &task).unwrap_or(RunState::Failed);
-                    finish(
-                        scope,
-                        &run,
-                        &task,
-                        state,
-                        Some("Run worker lease expired."),
-                        now,
-                    )
-                    .await?;
+                    finish(scope, &run, &task, state, Some("Run worker lease expired."), now).await?;
                     Ok(true)
                 })
                 .await?,
@@ -1052,10 +985,7 @@ pub(crate) async fn overview_tasks(
             .filter(RunTask::channel_id.is_null() | RunTask::channel_id.is_in(channel_ids.clone()))
     };
     let total = visible().count().await?;
-    let completed = visible()
-        .filter(RunTask::status.eq("completed"))
-        .count()
-        .await?;
+    let completed = visible().filter(RunTask::status.eq("completed")).count().await?;
     let recent = visible()
         .order_by(RunTask::created_at.desc())
         .order_by(RunTask::id.desc())

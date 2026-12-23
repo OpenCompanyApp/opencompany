@@ -85,9 +85,7 @@ impl Metrics {
     /// Accumulate the ledger's persisted numeric fields without retaining raw usage.
     fn add(&mut self, row: &UsageRow) {
         let int = |v| u64::try_from(v).unwrap_or_default();
-        let money = |v: Option<&laravel::numeric::Decimal>| {
-            v.and_then(|value| value.to_string().parse::<f64>().ok())
-        };
+        let money = |v: Option<&laravel::numeric::Decimal>| v.and_then(|value| value.to_string().parse::<f64>().ok());
         self.count += 1;
         self.prompt = self.prompt.saturating_add(int(row.prompt_tokens));
         self.completion = self.completion.saturating_add(int(row.completion_tokens));
@@ -139,10 +137,7 @@ impl Metrics {
 }
 
 /// Compute the usage report for one rolling window ending at the request time.
-pub(crate) async fn token_usage(
-    access: &WorkAccess<'_>,
-    days: Option<i64>,
-) -> laravel::Result<Value> {
+pub(crate) async fn token_usage(access: &WorkAccess<'_>, days: Option<i64>) -> laravel::Result<Value> {
     let now = Timestamp::now();
     let lower = days
         .map(|days| Timestamp::from_second(now.as_second() - days * 86_400))
@@ -172,10 +167,7 @@ pub(crate) async fn token_usage(
             }
             models
                 .entry((
-                    row.resolved_model
-                        .as_ref()
-                        .or(row.requested_model.as_ref())
-                        .cloned(),
+                    row.resolved_model.as_ref().or(row.requested_model.as_ref()).cloned(),
                     row.resolved_provider
                         .as_ref()
                         .or(row.requested_provider.as_ref())
@@ -195,9 +187,7 @@ pub(crate) async fn token_usage(
     });
     let models = by_tokens(models)
         .into_iter()
-        .map(|((model, provider), totals)| {
-            totals.wire(Bucket::Model, json!({"model":model, "provider":provider}))
-        });
+        .map(|((model, provider), totals)| totals.wire(Bucket::Model, json!({"model":model, "provider":provider})));
     let sources = by_tokens(sources)
         .into_iter()
         .map(|(source, totals)| totals.wire(Bucket::Source, json!({"source":source})));

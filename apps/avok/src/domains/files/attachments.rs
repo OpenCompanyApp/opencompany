@@ -10,9 +10,7 @@ use crate::{
     },
 };
 
-use super::{
-    StagedObject, check_quota, content_hash, invalid, mutate, storage_failed, validate_name,
-};
+use super::{StagedObject, check_quota, content_hash, invalid, mutate, storage_failed, validate_name};
 
 /// The only surface through which an attachment may be retrieved.
 #[derive(Clone, Copy)]
@@ -70,9 +68,7 @@ pub(crate) async fn stage(
             Placement::Document => rows::insert_document_file(scope, data).await?,
         };
         rows::set_content_hash(scope, &row.id, hash).await?;
-        let row = rows::file(scope, &row.id)
-            .await?
-            .ok_or_else(|| laravel::abort(404))?;
+        let row = rows::file(scope, &row.id).await?.ok_or_else(|| laravel::abort(404))?;
         rows::record_version(scope, &row, 1, &row.owner_id).await?;
         Ok(row)
     })

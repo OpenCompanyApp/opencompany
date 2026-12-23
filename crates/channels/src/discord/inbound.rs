@@ -15,10 +15,7 @@ use ed25519_dalek::VerifyingKey;
 use http::{HeaderValue, Method, Response, StatusCode};
 use serde_json::{Value, json};
 
-use crate::{
-    Actor, ConversationKind, Destination, Error, Event, EventKind, FileRef, Inbound, Message,
-    Webhook,
-};
+use crate::{Actor, ConversationKind, Destination, Error, Event, EventKind, FileRef, Inbound, Message, Webhook};
 
 use super::crypto;
 
@@ -70,10 +67,8 @@ pub(super) fn receive(request: Webhook<'_>, trust: Trust<'_>) -> Result<Inbound,
 /// Verify the Ed25519 signature over `timestamp || body`, bound its age, then
 /// build the deferred acknowledgement for the interaction type.
 fn interaction(request: Webhook<'_>, trust: Trust<'_>) -> Result<Inbound, Error> {
-    let signature =
-        sole_header(request.headers, crypto::SIGNATURE_HEADER).ok_or(Error::Unauthorized)?;
-    let timestamp =
-        sole_header(request.headers, crypto::TIMESTAMP_HEADER).ok_or(Error::Unauthorized)?;
+    let signature = sole_header(request.headers, crypto::SIGNATURE_HEADER).ok_or(Error::Unauthorized)?;
+    let timestamp = sole_header(request.headers, crypto::TIMESTAMP_HEADER).ok_or(Error::Unauthorized)?;
     let signature = signature.to_str().map_err(|_| Error::Unauthorized)?;
     let timestamp = timestamp.to_str().map_err(|_| Error::Unauthorized)?;
     // Order matters: prove authenticity on the raw bytes, then reject replays,
@@ -82,8 +77,8 @@ fn interaction(request: Webhook<'_>, trust: Trust<'_>) -> Result<Inbound, Error>
     if !crypto::fresh(timestamp, request.received_at) {
         return Err(Error::Unauthorized);
     }
-    let interaction: Value = serde_json::from_slice(request.body)
-        .map_err(|_| Error::Invalid("Discord interaction JSON"))?;
+    let interaction: Value =
+        serde_json::from_slice(request.body).map_err(|_| Error::Invalid("Discord interaction JSON"))?;
     if !interaction.is_object() {
         return Err(Error::Invalid("Discord interaction object"));
     }
@@ -102,11 +97,7 @@ fn interaction(request: Webhook<'_>, trust: Trust<'_>) -> Result<Inbound, Error>
         Some(MODAL_SUBMIT) => {
             events.push(modal(&interaction)?);
             // A modal opened by a command has no message to update.
-            let deferred = if interaction["message"].is_object() {
-                6
-            } else {
-                5
-            };
+            let deferred = if interaction["message"].is_object() { 6 } else { 5 };
             json!({ "type": deferred })
         }
         _ => return Err(Error::Invalid("Discord interaction type")),
@@ -119,16 +110,15 @@ fn interaction(request: Webhook<'_>, trust: Trust<'_>) -> Result<Inbound, Error>
 
 /// Check the bridge's shared secret, then normalize the forwarded dispatch.
 fn gateway(request: Webhook<'_>, trust: Trust<'_>) -> Result<Inbound, Error> {
-    let presented =
-        sole_header(request.headers, GATEWAY_SECRET_HEADER).ok_or(Error::Unauthorized)?;
+    let presented = sole_header(request.headers, GATEWAY_SECRET_HEADER).ok_or(Error::Unauthorized)?;
     if !trust
         .gateway_secret
         .is_some_and(|secret| crypto::secret_matches(secret, presented.as_bytes()))
     {
         return Err(Error::Unauthorized);
     }
-    let envelope: Value = serde_json::from_slice(request.body)
-        .map_err(|_| Error::Invalid("Discord gateway envelope"))?;
+    let envelope: Value =
+        serde_json::from_slice(request.body).map_err(|_| Error::Invalid("Discord gateway envelope"))?;
     if envelope["type"] != "gateway_event" {
         return Err(Error::Invalid("Discord gateway envelope type"));
     }
@@ -169,26 +159,19 @@ fn gateway(request: Webhook<'_>, trust: Trust<'_>) -> Result<Inbound, Error> {
             (
                 format!("message_delete:{id}"),
                 None,
-                EventKind::Delete {
-                    message_ids: vec![id],
-                },
+                EventKind::Delete { message_ids: vec![id] },
             )
         }
         "MESSAGE_REACTION_ADD" | "MESSAGE_REACTION_REMOVE" => {
             let user_id = required_id(&data["user_id"])?;
             let message_id = required_id(&data["message_id"])?;
-            let emoji =
-                reaction_id(&data["emoji"]).ok_or(Error::Invalid("Discord reaction emoji"))?;
+            let emoji = reaction_id(&data["emoji"]).ok_or(Error::Invalid("Discord reaction emoji"))?;
             let added = event == "MESSAGE_REACTION_ADD";
             // One user reacts with one emoji on many messages.
             let key = format!("{provider_kind}:{message_id}:{user_id}:{emoji}");
             let reaction = EventKind::Reaction {
                 message_id,
-                added: if added {
-                    vec![emoji.clone()]
-                } else {
-                    Vec::new()
-                },
+                added: if added { vec![emoji.clone()] } else { Vec::new() },
                 removed: if added { Vec::new() } else { vec![emoji] },
                 counts: Vec::new(),
             };
@@ -355,10 +338,7 @@ fn interaction_destination(interaction: &Value) -> Option<Destination> {
     let channel = &interaction["channel"];
     let kind = conversation_kind(
         id_string(&interaction["guild_id"]).is_some(),
-        matches!(
-            channel["type"].as_u64(),
-            Some(GUILD_ANNOUNCEMENT | ANNOUNCEMENT_THREAD)
-        ),
+        matches!(channel["type"].as_u64(), Some(GUILD_ANNOUNCEMENT | ANNOUNCEMENT_THREAD)),
     );
     Some(Destination {
         channel: id_string(&interaction["channel_id"]).or_else(|| id_string(&channel["id"]))?,
@@ -494,10 +474,9 @@ fn no_content() -> Response<Vec<u8>> {
 fn json_response(status: StatusCode, body: Value) -> Response<Vec<u8>> {
     let mut response = Response::new(body.to_string().into_bytes());
     *response.status_mut() = status;
-    response.headers_mut().insert(
-        http::header::CONTENT_TYPE,
-        HeaderValue::from_static("application/json"),
-    );
+    response
+        .headers_mut()
+        .insert(http::header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
     response
 }
 
@@ -564,20 +543,12 @@ fn is_digit(byte: u8) -> bool {
 
 /// The longest non-empty run of bytes matching `predicate`.
 fn take(text: &str, predicate: impl Fn(u8) -> bool) -> Option<(usize, &str)> {
-    let len = text
-        .bytes()
-        .position(|byte| !predicate(byte))
-        .unwrap_or(text.len());
+    let len = text.bytes().position(|byte| !predicate(byte)).unwrap_or(text.len());
     (len > 0).then(|| (len, &text[..len]))
 }
 
 /// `prefix`, a non-empty run, then the `end` byte, as in `<@(\w+)>`.
-fn delimited<'a>(
-    tail: &'a str,
-    prefix: &str,
-    end: u8,
-    predicate: impl Fn(u8) -> bool,
-) -> Option<(usize, &'a str)> {
+fn delimited<'a>(tail: &'a str, prefix: &str, end: u8, predicate: impl Fn(u8) -> bool) -> Option<(usize, &'a str)> {
     let rest = tail.strip_prefix(prefix)?;
     let (len, run) = take(rest, predicate)?;
     (rest.as_bytes().get(len) == Some(&end)).then(|| (prefix.len() + len + 1, run))
@@ -589,8 +560,7 @@ fn emoji<'a>(tail: &'a str, prefix: &str) -> Option<(usize, &'a str)> {
     let (name_len, name) = take(rest, is_word)?;
     let ids = rest[name_len..].strip_prefix(':')?;
     let (id_len, _) = take(ids, is_digit)?;
-    (ids.as_bytes().get(id_len) == Some(&b'>'))
-        .then(|| (prefix.len() + name_len + 1 + id_len + 1, name))
+    (ids.as_bytes().get(id_len) == Some(&b'>')).then(|| (prefix.len() + name_len + 1 + id_len + 1, name))
 }
 
 /// `<t:unix>` or `<t:unix:style>`.
@@ -603,9 +573,7 @@ fn timestamp(tail: &str) -> Option<usize> {
         Some(_) => return None,
         None => rest,
     };
-    styled
-        .starts_with('>')
-        .then_some(tail.len() - styled.len() + 1)
+    styled.starts_with('>').then_some(tail.len() - styled.len() + 1)
 }
 
 /// Remove `opener…closer` pairs, keeping the content. This is PCRE's
@@ -715,10 +683,7 @@ mod tests {
         assert_eq!(plain_text("***bold***"), "bold");
         assert_eq!(plain_text("******"), "**");
         assert_eq!(plain_text("**a****b**"), "ab");
-        assert_eq!(
-            plain_text("[x]() [y] [z](a\nb) `a\nb` `` "),
-            "[x]() [y] z a\nb `` "
-        );
+        assert_eq!(plain_text("[x]() [y] [z](a\nb) `a\nb` `` "), "[x]() [y] z a\nb `` ");
         assert_eq!(
             plain_text("<@a-b> <@&> <:x:> <t:x> <t:1:Q> <"),
             "<@a-b> <@&> <:x:> <t:x> <t:1:Q> <"

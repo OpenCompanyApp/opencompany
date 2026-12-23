@@ -99,11 +99,8 @@ pub(crate) async fn approval_cards(
     for card in page.into_items() {
         let decisions = crate::models::work::approvals::decisions(scope, &card.id).await?;
         let can_resolve = approval_allowed(&workspace, &principal, &card.id, &card.requester_id)
-            && !decisions
-                .iter()
-                .any(|decision| decision.actor_id == principal.id());
-        let decisions =
-            crate::domains::work::approvals::project_decisions(scope, &card, decisions).await?;
+            && !decisions.iter().any(|decision| decision.actor_id == principal.id());
+        let decisions = crate::domains::work::approvals::project_decisions(scope, &card, decisions).await?;
         let requester = participant(scope, &card.requester_id)
             .await?
             .as_ref()
@@ -114,10 +111,7 @@ pub(crate) async fn approval_cards(
             .map(|value| value.to_string().parse::<f64>())
             .transpose()
             .map_err(|_| laravel::Error::msg("Invalid approval amount."))?;
-        let created_at = card
-            .created_at
-            .or(card.updated_at)
-            .unwrap_or(Timestamp::UNIX_EPOCH);
+        let created_at = card.created_at.or(card.updated_at).unwrap_or(Timestamp::UNIX_EPOCH);
         data.push(json!({
             "can_resolve": can_resolve,
             "status": card.effective_status(),
@@ -137,12 +131,7 @@ pub(crate) async fn approval_cards(
 
 /// Project a permission hint for a visible card. Resolving it still goes
 /// through the Work endpoint and its own authorization at write time.
-fn approval_allowed(
-    workspace: &AuthorizedWorkspace,
-    principal: &Principal,
-    id: &str,
-    requester: &str,
-) -> bool {
+fn approval_allowed(workspace: &AuthorizedWorkspace, principal: &Principal, id: &str, requester: &str) -> bool {
     let mut facts = workspace.facts().clone();
     facts.resource = Some(Resource {
         id: id.into(),
@@ -267,17 +256,11 @@ async fn conversation_status(scope: &WorkspaceScope, channel: &str) -> laravel::
 
 async fn response(scope: &WorkspaceScope, task: &RunTask) -> laravel::Result<Value> {
     let agent = match &task.agent_id {
-        Some(id) => participant(scope, id)
-            .await?
-            .as_ref()
-            .map(resources::person),
+        Some(id) => participant(scope, id).await?.as_ref().map(resources::person),
         None => None,
     };
     let steps = runtime::response_steps(scope, task.id).await?;
-    let created = task
-        .created_at
-        .or(task.updated_at)
-        .unwrap_or(Timestamp::UNIX_EPOCH);
+    let created = task.created_at.or(task.updated_at).unwrap_or(Timestamp::UNIX_EPOCH);
     let updated = task.updated_at.unwrap_or(created);
     Ok(json!({
         "id": task.id,
@@ -312,10 +295,7 @@ fn step(step: &ToolStep) -> Value {
         ],
     );
     if !metadata.contains_key("duration_ms")
-        && let Some(duration) = step
-            .metadata
-            .as_ref()
-            .and_then(|value| value.get("durationMs"))
+        && let Some(duration) = step.metadata.as_ref().and_then(|value| value.get("durationMs"))
     {
         metadata.insert("duration_ms".into(), duration.clone());
     }

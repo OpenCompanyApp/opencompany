@@ -71,10 +71,7 @@ impl WorkspaceOwned for CalendarFeed {
 }
 
 /// Read attendee rows after the caller has resolved the event within the scope.
-pub(crate) async fn attendees(
-    scope: &WorkspaceScope,
-    event: Uuid,
-) -> laravel::Result<Vec<CalendarAttendee>> {
+pub(crate) async fn attendees(scope: &WorkspaceScope, event: Uuid) -> laravel::Result<Vec<CalendarAttendee>> {
     scope
         .query::<CalendarAttendee>()
         .filter(CalendarAttendee::event_id.eq(event))
@@ -84,10 +81,7 @@ pub(crate) async fn attendees(
 }
 
 /// Return only the actor's subscriptions, including for workspace owners.
-pub(crate) async fn feeds(
-    scope: &WorkspaceScope,
-    owner: &str,
-) -> laravel::Result<Vec<CalendarFeed>> {
+pub(crate) async fn feeds(scope: &WorkspaceScope, owner: &str) -> laravel::Result<Vec<CalendarFeed>> {
     scope
         .query::<CalendarFeed>()
         .filter(CalendarFeed::user_id.eq(owner))
@@ -111,34 +105,22 @@ pub(crate) struct EventFields {
 }
 
 /// Resolve one event in the named workspace.
-pub(crate) async fn get_event(
-    scope: &WorkspaceScope,
-    id: Uuid,
-) -> laravel::Result<Option<CalendarEvent>> {
+pub(crate) async fn get_event(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Option<CalendarEvent>> {
     scope.find(id).await
 }
 
 /// Read the current event under lock before validating a partial update.
-pub(crate) async fn lock_event(
-    scope: &WorkspaceScope,
-    id: Uuid,
-) -> laravel::Result<Option<CalendarEvent>> {
+pub(crate) async fn lock_event(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Option<CalendarEvent>> {
     scope.lock(id).await
 }
 
 /// Resolve one attendee in the workspace; callers additionally check its event.
-pub(crate) async fn get_attendee(
-    scope: &WorkspaceScope,
-    id: Uuid,
-) -> laravel::Result<Option<CalendarAttendee>> {
+pub(crate) async fn get_attendee(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Option<CalendarAttendee>> {
     scope.find(id).await
 }
 
 /// Resolve one feed in the workspace; callers additionally check its issuer.
-pub(crate) async fn get_feed(
-    scope: &WorkspaceScope,
-    id: Uuid,
-) -> laravel::Result<Option<CalendarFeed>> {
+pub(crate) async fn get_feed(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Option<CalendarFeed>> {
     scope.find(id).await
 }
 
@@ -210,11 +192,7 @@ pub(crate) async fn insert_attendee(
 }
 
 /// Save an already validated RSVP status.
-pub(crate) async fn respond(
-    scope: &WorkspaceScope,
-    id: Uuid,
-    status: &str,
-) -> laravel::Result<CalendarAttendee> {
+pub(crate) async fn respond(scope: &WorkspaceScope, id: Uuid, status: &str) -> laravel::Result<CalendarAttendee> {
     WorkspaceScope::update(
         scope,
         id,
@@ -230,10 +208,7 @@ pub(crate) async fn respond(
 }
 
 /// Remove only a scoped event or one of its scoped children.
-pub(crate) async fn remove<M: ScopedModel>(
-    scope: &WorkspaceScope,
-    id: M::Key,
-) -> laravel::Result<()> {
+pub(crate) async fn remove<M: ScopedModel>(scope: &WorkspaceScope, id: M::Key) -> laravel::Result<()> {
     if WorkspaceScope::delete::<M>(scope, id).await? == 0 {
         return Err(laravel::abort(404));
     }
@@ -253,10 +228,7 @@ pub(crate) async fn save_feed(
         .set(CalendarFeed::updated_at, now)?;
     if let Some(id) = id {
         WorkspaceScope::update(scope, id, changes).await?;
-        scope
-            .find::<CalendarFeed>(id)
-            .await?
-            .ok_or_else(|| laravel::abort(404))
+        scope.find::<CalendarFeed>(id).await?.ok_or_else(|| laravel::abort(404))
     } else {
         WorkspaceScope::create(
             scope,
@@ -285,22 +257,14 @@ pub(crate) async fn redeem_feed(token: &str) -> laravel::Result<CalendarFeed> {
 }
 
 /// Resolve the optional ICS email through current workspace participation.
-pub(crate) async fn participant_email(
-    scope: &WorkspaceScope,
-    id: &str,
-) -> laravel::Result<Option<String>> {
+pub(crate) async fn participant_email(scope: &WorkspaceScope, id: &str) -> laravel::Result<Option<String>> {
     super::global_tables::calendar_participant_email(scope, id).await
 }
 
 /// Load event candidates for either a plain record list or bounded expansion.
 /// SQL cuts off future and expired series before the calendar crate expands them.
-pub(crate) async fn events(
-    scope: &WorkspaceScope,
-    window: ::calendar::Window,
-) -> laravel::Result<Vec<CalendarEvent>> {
-    let mut query = scope
-        .query::<CalendarEvent>()
-        .order_by(CalendarEvent::id.asc());
+pub(crate) async fn events(scope: &WorkspaceScope, window: ::calendar::Window) -> laravel::Result<Vec<CalendarEvent>> {
+    let mut query = scope.query::<CalendarEvent>().order_by(CalendarEvent::id.asc());
     if let Some(end) = window.end {
         query = query.filter(CalendarEvent::start_at.le(end));
     }
@@ -308,18 +272,14 @@ pub(crate) async fn events(
         query = query.filter(
             CalendarEvent::start_at.ge(start)
                 | (CalendarEvent::recurrence_rule.is_not_null()
-                    & (CalendarEvent::recurrence_end.is_null()
-                        | CalendarEvent::recurrence_end.ge(start))),
+                    & (CalendarEvent::recurrence_end.is_null() | CalendarEvent::recurrence_end.ge(start))),
         );
     }
     query.get().await
 }
 
 /// Resolve a named E2E event so repeated fixture runs refresh its time window.
-pub(crate) async fn seed_event_id(
-    scope: &WorkspaceScope,
-    title: &str,
-) -> laravel::Result<Option<Uuid>> {
+pub(crate) async fn seed_event_id(scope: &WorkspaceScope, title: &str) -> laravel::Result<Option<Uuid>> {
     Ok(scope
         .query::<CalendarEvent>()
         .filter(CalendarEvent::title.eq(title))

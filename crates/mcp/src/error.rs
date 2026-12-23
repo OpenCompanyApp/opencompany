@@ -174,9 +174,7 @@ pub enum Error {
 
     /// The server ended the session and re-initializing it did not bring the
     /// request through. The server may have processed the request.
-    #[error(
-        "the session expired and could not be recovered; the server may have processed the request"
-    )]
+    #[error("the session expired and could not be recovered; the server may have processed the request")]
     SessionExpired,
 
     /// The request was cancelled, by this side or by the server.
@@ -269,9 +267,7 @@ pub enum ConfigError {
 
     /// The OAuth redirect URI is not an HTTPS URL (or HTTP on loopback), or it has
     /// a fragment.
-    #[error(
-        "the redirect URI must be an HTTPS URL without a fragment (HTTP is allowed on loopback)"
-    )]
+    #[error("the redirect URI must be an HTTPS URL without a fragment (HTTP is allowed on loopback)")]
     InvalidRedirectUri,
 
     /// The Client ID Metadata Document URL is not an HTTPS URL with a path.
@@ -350,9 +346,7 @@ impl Error {
             Error::Protocol { detail } if *detail == STREAM_FAILED => true,
             Error::Transport(transport) => matches!(
                 transport.kind(),
-                net::TransportKind::Request
-                    | net::TransportKind::Body
-                    | net::TransportKind::Timeout
+                net::TransportKind::Request | net::TransportKind::Body | net::TransportKind::Timeout
             ),
             _ => false,
         }
@@ -407,14 +401,8 @@ fn from_reqwest_ref(error: &reqwest::Error) -> Option<Error> {
 /// The outermost error is `rmcp`'s dynamic wrapper; the interesting one is the
 /// streamable-HTTP error underneath it, and below that possibly a `reqwest` error,
 /// an `AuthError` or an I/O error. The first recognised type wins.
-pub(crate) fn from_dynamic(
-    error: rmcp::transport::DynamicTransportError,
-    limits: &Limits,
-) -> Error {
-    match error
-        .error
-        .downcast::<StreamableHttpError<reqwest::Error>>()
-    {
+pub(crate) fn from_dynamic(error: rmcp::transport::DynamicTransportError, limits: &Limits) -> Error {
+    match error.error.downcast::<StreamableHttpError<reqwest::Error>>() {
         Ok(streamable) => from_streamable(*streamable, limits),
         Err(other) => from_chain(other.as_ref()),
     }
@@ -433,9 +421,7 @@ pub(crate) fn from_chain(error: &(dyn StdError + 'static)) -> Error {
             return mapped;
         }
         if let Some(io_error) = step.downcast_ref::<io::Error>() {
-            return Error::Io {
-                kind: io_error.kind(),
-            };
+            return Error::Io { kind: io_error.kind() };
         }
         current = step.source();
     }
@@ -453,10 +439,7 @@ pub(crate) fn from_chain(error: &(dyn StdError + 'static)) -> Error {
 /// (see [`Limits::max_sse_event_bytes`](crate::Limits::max_sse_event_bytes)).
 /// Anything else here is a stream that broke, which may have carried a request.
 fn from_sse(sse: &(dyn StdError + 'static), limits: &Limits) -> Error {
-    if sse
-        .to_string()
-        .contains("SSE event exceeded the maximum size")
-    {
+    if sse.to_string().contains("SSE event exceeded the maximum size") {
         return Error::TooLarge {
             limit: limits.max_sse_event_bytes,
         };
@@ -468,9 +451,7 @@ impl Error {
     /// An unrecognised failure inside a stream is still a stream failure.
     fn or_stream_failed(self) -> Self {
         match self {
-            Error::Internal { .. } => Error::Protocol {
-                detail: STREAM_FAILED,
-            },
+            Error::Internal { .. } => Error::Protocol { detail: STREAM_FAILED },
             other => other,
         }
     }
@@ -481,9 +462,7 @@ fn from_streamable(error: StreamableHttpError<reqwest::Error>, limits: &Limits) 
     match error {
         StreamableHttpError::Client(reqwest_error) => from_reqwest(reqwest_error),
         StreamableHttpError::Sse(sse) => from_sse(&sse, limits),
-        StreamableHttpError::Io(io_error) => Error::Io {
-            kind: io_error.kind(),
-        },
+        StreamableHttpError::Io(io_error) => Error::Io { kind: io_error.kind() },
         StreamableHttpError::Auth(auth) => Error::OAuth(OAuthError::from_auth(&auth)),
         StreamableHttpError::HttpStatus(status) => Error::HttpStatus {
             status: status.status,
@@ -530,9 +509,7 @@ fn from_streamable(error: StreamableHttpError<reqwest::Error>, limits: &Limits) 
             challenge: Challenge::new(insufficient.www_authenticate_header),
         },
         StreamableHttpError::ReservedHeaderConflict(name) => Error::ReservedHeader { name },
-        StreamableHttpError::SessionExpired | StreamableHttpError::SessionRecoveryTimeout => {
-            Error::SessionExpired
-        }
+        StreamableHttpError::SessionExpired | StreamableHttpError::SessionRecoveryTimeout => Error::SessionExpired,
         StreamableHttpError::ReinitializationFailed(rpc) => Error::from(rpc),
         StreamableHttpError::ControlRequestTimeout => Error::Internal {
             detail: "a cancellation or reply did not complete in time",
@@ -570,10 +547,7 @@ impl From<rmcp::ErrorData> for Error {
 }
 
 /// Maps the failure of the handshake that opens a connection.
-pub(crate) fn from_initialize(
-    error: rmcp::service::ClientInitializeError,
-    limits: &Limits,
-) -> Error {
+pub(crate) fn from_initialize(error: rmcp::service::ClientInitializeError, limits: &Limits) -> Error {
     use rmcp::service::ClientInitializeError as Init;
     // A 401 on the fallback `initialize` is the one error that must win over the
     // discovery failure recorded beside it.
@@ -585,9 +559,7 @@ pub(crate) fn from_initialize(
     match error {
         Init::TransportError { error, .. } => from_dynamic(error, limits),
         Init::JsonRpcError(rpc) => Error::from(&rpc),
-        Init::NoCompatibleProtocolVersion {
-            server_supported, ..
-        } => Error::UnsupportedProtocolVersion {
+        Init::NoCompatibleProtocolVersion { server_supported, .. } => Error::UnsupportedProtocolVersion {
             version: server_supported
                 .iter()
                 .map(|version| version.as_str().to_owned())
@@ -645,14 +617,9 @@ mod tests {
 
         assert_eq!(
             from_sse(&oversized, &limits()),
-            Error::TooLarge {
-                limit: 5 * 1024 * 1024
-            }
+            Error::TooLarge { limit: 5 * 1024 * 1024 }
         );
-        assert_eq!(
-            from_sse(&oversized, &smaller),
-            Error::TooLarge { limit: 512 }
-        );
+        assert_eq!(from_sse(&oversized, &smaller), Error::TooLarge { limit: 512 });
     }
 
     #[test]
@@ -665,10 +632,7 @@ mod tests {
         assert!(error.outcome_unknown());
         // An I/O failure keeps its kind.
         assert_eq!(
-            from_sse(
-                &io::Error::new(io::ErrorKind::ConnectionReset, "reset"),
-                &limits()
-            ),
+            from_sse(&io::Error::new(io::ErrorKind::ConnectionReset, "reset"), &limits()),
             Error::Io {
                 kind: io::ErrorKind::ConnectionReset
             }
@@ -678,9 +642,7 @@ mod tests {
     #[test]
     fn a_challenge_never_prints_its_value() {
         let error = Error::AuthorizationRequired {
-            challenge: Some(Challenge::new(
-                "Bearer resource_metadata=\"http://x/t?token=abc\"",
-            )),
+            challenge: Some(Challenge::new("Bearer resource_metadata=\"http://x/t?token=abc\"")),
         };
 
         assert!(!format!("{error}").contains("abc"));
@@ -701,9 +663,8 @@ mod tests {
 
         assert_eq!(mapped, Error::Redirect { status: 307 });
         assert!(!mapped.to_string().contains("secret"));
-        let not_found = StreamableHttpError::<reqwest::Error>::UnexpectedServerResponse(
-            "HTTP 404: <html>secret</html>".into(),
-        );
+        let not_found =
+            StreamableHttpError::<reqwest::Error>::UnexpectedServerResponse("HTTP 404: <html>secret</html>".into());
         assert_eq!(
             from_streamable(not_found, &limits()),
             Error::HttpStatus {
@@ -717,10 +678,7 @@ mod tests {
     fn a_body_over_the_cap_reports_the_cap() {
         let error = StreamableHttpError::<reqwest::Error>::ResponseBodyTooLarge { max_size: 4096 };
 
-        assert_eq!(
-            from_streamable(error, &limits()),
-            Error::TooLarge { limit: 4096 }
-        );
+        assert_eq!(from_streamable(error, &limits()), Error::TooLarge { limit: 4096 });
     }
 
     #[test]

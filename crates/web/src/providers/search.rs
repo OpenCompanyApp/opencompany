@@ -21,10 +21,7 @@ use crate::{
 
 impl Provider<'_> {
     /// Build and send a search request in the selected provider's wire format.
-    pub(super) async fn search_builtin(
-        &self,
-        request: &WebSearchRequest,
-    ) -> Result<WebSearchResponse, WebError> {
+    pub(super) async fn search_builtin(&self, request: &WebSearchRequest) -> Result<WebSearchResponse, WebError> {
         let id = self.config.id.as_str();
         let workspace = request.workspace_id.as_deref();
         match id {
@@ -89,10 +86,7 @@ impl Provider<'_> {
                     "perplexity" => ("/search", perplexity_body(request, n)),
                     "openai_native" => (
                         "/responses",
-                        openai_body(
-                            request,
-                            self.config.options.get("model").unwrap_or(&Value::Null),
-                        ),
+                        openai_body(request, self.config.options.get("model").unwrap_or(&Value::Null)),
                     ),
                     "anthropic_native" => (
                         "/v1/messages",
@@ -111,8 +105,7 @@ impl Provider<'_> {
                 };
                 if let Some(fields) = body.as_object_mut() {
                     fields.retain(|_, value| {
-                        !value.is_null()
-                            && (id != "tavily" || value.as_array().is_none_or(|v| !v.is_empty()))
+                        !value.is_null() && (id != "tavily" || value.as_array().is_none_or(|v| !v.is_empty()))
                     });
                 }
                 self.request(format!("{base}{path}"), request.timeout_seconds)
@@ -186,11 +179,7 @@ impl Provider<'_> {
     }
 
     /// Jina also supports anonymous reader requests.
-    pub(super) fn jina_auth(
-        &self,
-        http: &mut crate::transport::HttpRequest,
-        workspace: Option<&str>,
-    ) {
+    pub(super) fn jina_auth(&self, http: &mut crate::transport::HttpRequest, workspace: Option<&str>) {
         let key = self.config.api_key(self.credentials, workspace);
         if !key.is_empty() {
             http.header("Authorization", bearer(&key));
@@ -203,12 +192,7 @@ fn perplexity_body(r: &WebSearchRequest, n: i64) -> Value {
     let domains = if !r.allowed_domains.is_empty() {
         Some(r.allowed_domains.clone())
     } else if !r.blocked_domains.is_empty() {
-        Some(
-            r.blocked_domains
-                .iter()
-                .map(|domain| format!("-{domain}"))
-                .collect(),
-        )
+        Some(r.blocked_domains.iter().map(|domain| format!("-{domain}")).collect())
     } else {
         None
     };
@@ -219,7 +203,8 @@ fn perplexity_body(r: &WebSearchRequest, n: i64) -> Value {
 
 /// OpenAI Responses API request with the native search tool.
 fn openai_body(r: &WebSearchRequest, model: &Value) -> Value {
-    let mut tool = json!({"type": "web_search", "external_web_access": r.mode.as_deref().is_some_and(|mode| mode != "cached")});
+    let mut tool =
+        json!({"type": "web_search", "external_web_access": r.mode.as_deref().is_some_and(|mode| mode != "cached")});
     if !r.allowed_domains.is_empty() {
         tool["filters"] = json!({"allowed_domains": r.allowed_domains});
     }
@@ -264,12 +249,8 @@ fn json_results(id: &str, r: &WebSearchRequest, data: &Value) -> WebSearchRespon
                 match id {
                     "brave" => strip_tags(&string_field(item, "description", "")),
                     "exa" => string_field(item, "text", ""),
-                    "firecrawl" => {
-                        string_field(item, "description", &string_field(item, "markdown", ""))
-                    }
-                    "parallel" => {
-                        string_field(item, "description", &string_field(item, "snippet", ""))
-                    }
+                    "firecrawl" => string_field(item, "description", &string_field(item, "markdown", "")),
+                    "parallel" => string_field(item, "description", &string_field(item, "snippet", "")),
                     "perplexity" => string_field(item, "snippet", ""),
                     _ => string_field(item, "content", ""),
                 }
@@ -343,20 +324,13 @@ fn native_results(id: &str, r: &WebSearchRequest, data: &Value) -> WebSearchResp
     let answer = if anthropic {
         trim(&joined)
     } else {
-        data["output_text"]
-            .as_str()
-            .unwrap_or_else(|| trim(&joined))
+        data["output_text"].as_str().unwrap_or_else(|| trim(&joined))
     };
     let mut citations = IndexMap::new();
-    for citation in parts.iter().flat_map(|part| {
-        items(
-            &part[if anthropic {
-                "citations"
-            } else {
-                "annotations"
-            }],
-        )
-    }) {
+    for citation in parts
+        .iter()
+        .flat_map(|part| items(&part[if anthropic { "citations" } else { "annotations" }]))
+    {
         if !anthropic && citation["type"] != "url_citation" {
             continue;
         }

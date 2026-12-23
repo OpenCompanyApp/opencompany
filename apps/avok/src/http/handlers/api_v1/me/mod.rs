@@ -51,18 +51,12 @@ fn supplied<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<
 }
 
 /// Apply partial edits and request a new verification link after an email change.
-pub(crate) async fn patch_profile(
-    principal: Principal,
-    request: Request,
-) -> laravel::Result<Json<User>> {
+pub(crate) async fn patch_profile(principal: Principal, request: Request) -> laravel::Result<Json<User>> {
     if principal.authentication() != &Authentication::Session {
         return Err(laravel::abort(403));
     }
     let input: ProfileInput = serde_json::from_value(request.json()?).map_err(|_| {
-        laravel::validation::InvalidInput::new().with(
-            "profile",
-            "Supply only a name and email address as strings.",
-        )
+        laravel::validation::InvalidInput::new().with("profile", "Supply only a name and email address as strings.")
     })?;
     let name = input
         .name
@@ -111,15 +105,13 @@ pub(crate) async fn delete_profile(
 ) -> laravel::Result<StatusCode> {
     let account = auth::required_account(&auth).await?;
     auth::verify_password(&auth, "password", &input.password).await?;
-    global_tables::delete_account(&account.id)
-        .await
-        .map_err(|error| {
-            if global_tables::foreign_key_violation(&error) {
-                laravel::abort(409)
-            } else {
-                error
-            }
-        })?;
+    global_tables::delete_account(&account.id).await.map_err(|error| {
+        if global_tables::foreign_key_violation(&error) {
+            laravel::abort(409)
+        } else {
+            error
+        }
+    })?;
     auth.logout().await?;
     Ok(StatusCode::NO_CONTENT)
 }

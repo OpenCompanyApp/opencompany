@@ -25,9 +25,7 @@ fn string(value: &Value) -> &str {
 
 /// Assert what actually arrived over the wire before sending a scripted reply.
 fn serve(mut stream: TcpStream, step: Step) {
-    stream
-        .set_read_timeout(Some(Duration::from_secs(5)))
-        .unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
     let mut request = BufReader::new(&stream);
     let mut first = String::new();
     request.read_line(&mut first).unwrap();
@@ -46,26 +44,13 @@ fn serve(mut stream: TcpStream, step: Step) {
             break;
         }
         let (key, value) = line.split_once(':').unwrap();
-        headers.insert(
-            key.parse::<http::HeaderName>().unwrap(),
-            value.trim().parse().unwrap(),
-        );
+        headers.insert(key.parse::<http::HeaderName>().unwrap(), value.trim().parse().unwrap());
     }
-    let bearer = step.call["bearer"]
-        .as_bool()
-        .unwrap()
-        .then_some("Bearer fixture-token");
-    assert_eq!(
-        headers
-            .get(header::AUTHORIZATION)
-            .map(|h| h.to_str().unwrap()),
-        bearer
-    );
+    let bearer = step.call["bearer"].as_bool().unwrap().then_some("Bearer fixture-token");
+    assert_eq!(headers.get(header::AUTHORIZATION).map(|h| h.to_str().unwrap()), bearer);
     let content_type = step.call["content_type"].as_str();
     assert_eq!(
-        headers
-            .get(header::CONTENT_TYPE)
-            .map(|h| h.to_str().unwrap()),
+        headers.get(header::CONTENT_TYPE).map(|h| h.to_str().unwrap()),
         content_type
     );
     let length = headers
@@ -75,10 +60,7 @@ fn serve(mut stream: TcpStream, step: Step) {
     request.read_exact(&mut body).unwrap();
     match content_type {
         Some("application/json") => {
-            assert_eq!(
-                serde_json::from_slice::<Value>(&body).unwrap(),
-                step.call["data"]
-            );
+            assert_eq!(serde_json::from_slice::<Value>(&body).unwrap(), step.call["data"]);
         }
         Some("application/x-www-form-urlencoded") => {
             let form = form_urlencoded::parse(&body)
@@ -86,17 +68,20 @@ fn serve(mut stream: TcpStream, step: Step) {
                 .collect::<serde_json::Map<_, _>>();
             assert_eq!(Value::Object(form), step.call["data"]);
         }
-        _ => assert_eq!(
-            body,
-            step.call["body"].as_str().unwrap_or_default().as_bytes()
-        ),
+        _ => assert_eq!(body, step.call["body"].as_str().unwrap_or_default().as_bytes()),
     }
 
     let body = step
         .response
         .as_str()
         .map_or_else(|| step.response.to_string(), str::to_owned);
-    write!(stream, "HTTP/1.1 {} Fixture\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: {}\r\n", step.status, body.len()).unwrap();
+    write!(
+        stream,
+        "HTTP/1.1 {} Fixture\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: {}\r\n",
+        step.status,
+        body.len()
+    )
+    .unwrap();
     if let Some(retry) = step.retry {
         write!(stream, "Retry-After: {retry}\r\n").unwrap();
     }
@@ -113,8 +98,7 @@ fn scripted(steps: Vec<Step>) -> (Slack, thread::JoinHandle<()>) {
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .unwrap();
-    slack.mock_origin =
-        Some(Url::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap());
+    slack.mock_origin = Some(Url::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap());
     let server = thread::spawn(move || {
         for step in steps {
             let deadline = Instant::now() + Duration::from_secs(5);
@@ -141,10 +125,8 @@ fn scripted(steps: Vec<Step>) -> (Slack, thread::JoinHandle<()>) {
 
 #[tokio::test]
 async fn web_api_operations_match_recorded_wire() {
-    let fixture: Value = serde_json::from_str(include_str!(
-        "../../../../../tests/conformance/slack/outbound.json"
-    ))
-    .unwrap();
+    let fixture: Value =
+        serde_json::from_str(include_str!("../../../../../tests/conformance/slack/outbound.json")).unwrap();
     let channel = Destination {
         channel: "C2147483705".into(),
         thread: None,
@@ -199,11 +181,7 @@ async fn web_api_operations_match_recorded_wire() {
                     "send_card" => card,
                     _ => Content::Text(RichText::text("Hello")),
                 };
-                let to = if name == "send_thread_reply" {
-                    &thread
-                } else {
-                    &channel
-                };
+                let to = if name == "send_thread_reply" { &thread } else { &channel };
                 slack
                     .deliver(Outbound::Send {
                         to,
@@ -225,9 +203,7 @@ async fn web_api_operations_match_recorded_wire() {
                     })
                     .await
             }
-            "delete" | "rate_limited_delete" => {
-                slack.deliver(Outbound::Delete { message: &message }).await
-            }
+            "delete" | "rate_limited_delete" => slack.deliver(Outbound::Delete { message: &message }).await,
             "add_reaction" | "remove_reaction" => slack
                 .react(&message, "eyes", name == "add_reaction")
                 .await
@@ -271,20 +247,14 @@ async fn web_api_operations_match_recorded_wire() {
             "rate_limited_delete" => assert_eq!(
                 delivery,
                 Err(Error::RateLimited {
-                    retry_after: Some(Duration::from_secs(
-                        expected["error"]["retry_after"].as_u64().unwrap()
-                    ))
+                    retry_after: Some(Duration::from_secs(expected["error"]["retry_after"].as_u64().unwrap()))
                 })
             ),
             _ if expected["returned"].is_null() => {
                 assert_eq!(delivery, Ok(Delivered::Done), "{name}")
             }
             _ => {
-                let to = if name == "send_thread_reply" {
-                    &thread
-                } else {
-                    &channel
-                };
+                let to = if name == "send_thread_reply" { &thread } else { &channel };
                 assert_eq!(
                     delivery,
                     Ok(Delivered::Message(MessageRef {

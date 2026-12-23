@@ -27,8 +27,8 @@ use std::rc::Rc;
 const CAP_MARKER: &str = "opencompany-extract: output cap reached";
 
 pub(crate) fn extract(bytes: &[u8], budget: OutputBudget) -> Result<Output, DocumentError> {
-    let mut document = lopdf::Document::load_mem(bytes)
-        .map_err(|error| malformed("the PDF could not be parsed", &error))?;
+    let mut document =
+        lopdf::Document::load_mem(bytes).map_err(|error| malformed("the PDF could not be parsed", &error))?;
     if document.is_encrypted() {
         // Most "protected" files carry an owner password only and open for the reader.
         document.decrypt("").map_err(|_| DocumentError::Encrypted)?;
@@ -44,9 +44,7 @@ pub(crate) fn extract(bytes: &[u8], budget: OutputBudget) -> Result<Output, Docu
     match pdf_extract::output_doc(&document, &mut output) {
         Ok(()) => {}
         Err(OutputError::IoError(error)) if error.to_string() == CAP_MARKER => {
-            return Err(DocumentError::OutputTooLarge {
-                limit: budget.limit(),
-            });
+            return Err(DocumentError::OutputTooLarge { limit: budget.limit() });
         }
         Err(OutputError::PdfError(error)) => {
             return Err(malformed("the PDF could not be rendered", &error));
@@ -127,8 +125,7 @@ impl OutputDev for CappedText {
         font_size: f64,
         character: &str,
     ) -> Result<(), OutputError> {
-        self.inner
-            .output_character(trm, width, spacing, font_size, character)?;
+        self.inner.output_character(trm, width, spacing, font_size, character)?;
         // Checked on every character, so the longest possible overshoot is one glyph.
         if self.shared.0.borrow().len() > self.cap {
             return Err(OutputError::IoError(io::Error::other(CAP_MARKER)));

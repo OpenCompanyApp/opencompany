@@ -39,8 +39,7 @@ pub(super) fn folded(column: Uuid) -> Expr {
 /// The start of the cell without its case, for ordering against [`fold`].
 pub(super) fn sort_text(column: Uuid) -> Expr {
     let column = column.to_string();
-    db::raw!("lower(left(nullif(nullif(data ->> {column}::text, ''), '[]'), {SORT_LENGTH}::int))")
-        .into()
+    db::raw!("lower(left(nullif(nullif(data ->> {column}::text, ''), '[]'), {SORT_LENGTH}::int))").into()
 }
 
 /// The first option of a list cell, for ordering against [`fold`]. An import
@@ -92,8 +91,5 @@ pub(super) fn checked(column: Uuid) -> Expr {
 pub(super) fn has_option(column: Uuid, option: &str) -> Result<Condition> {
     let column = column.to_string();
     let option = serde_json::to_string(option)?;
-    Ok(
-        db::raw!("coalesce((data -> {column}::text)::jsonb @> {option}::text::jsonb, false)")
-            .into(),
-    )
+    Ok(db::raw!("coalesce((data -> {column}::text)::jsonb @> {option}::text::jsonb, false)").into())
 }

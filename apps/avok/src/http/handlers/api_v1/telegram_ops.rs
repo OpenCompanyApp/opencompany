@@ -27,17 +27,8 @@ pub(crate) struct RecoveryPath {
 }
 
 /// Inspect the selected Telegram bot's current local state.
-pub(crate) async fn diagnostics(
-    workspace: AuthorizedWorkspace,
-    principal: Principal,
-) -> laravel::Result<Json<Value>> {
-    crate::domains::workspace_admin::authorize(
-        &workspace,
-        &principal,
-        "settings.read",
-        workspace.facts(),
-    )
-    .await?;
+pub(crate) async fn diagnostics(workspace: AuthorizedWorkspace, principal: Principal) -> laravel::Result<Json<Value>> {
+    crate::domains::workspace_admin::authorize(&workspace, &principal, "settings.read", workspace.facts()).await?;
     let scope = workspace.scope();
     Ok(Json(
         operations::diagnostics(scope, &operations::setting(scope).await?).await?,
@@ -50,13 +41,7 @@ pub(crate) async fn receipts(
     principal: Principal,
     request: Request,
 ) -> laravel::Result<Json<CursorPage<Value>>> {
-    crate::domains::workspace_admin::authorize(
-        &workspace,
-        &principal,
-        "settings.read",
-        workspace.facts(),
-    )
-    .await?;
+    crate::domains::workspace_admin::authorize(&workspace, &principal, "settings.read", workspace.facts()).await?;
     let scope = workspace.scope();
     let query = cursor_query(&request)?;
     super::chat::pagination::validate_time_key_cursor(
@@ -85,13 +70,7 @@ pub(crate) async fn deliveries(
     principal: Principal,
     request: Request,
 ) -> laravel::Result<Json<CursorPage<Value>>> {
-    crate::domains::workspace_admin::authorize(
-        &workspace,
-        &principal,
-        "settings.read",
-        workspace.facts(),
-    )
-    .await?;
+    crate::domains::workspace_admin::authorize(&workspace, &principal, "settings.read", workspace.facts()).await?;
     let scope = workspace.scope();
     let query = cursor_query(&request)?;
     super::chat::pagination::validate_time_key_cursor(
@@ -124,13 +103,7 @@ pub(crate) async fn recover(
     Params(path): Params<RecoveryPath>,
     request: Request,
 ) -> laravel::Result<StatusCode> {
-    crate::domains::workspace_admin::authorize(
-        &workspace,
-        &principal,
-        "settings.update",
-        workspace.facts(),
-    )
-    .await?;
+    crate::domains::workspace_admin::authorize(&workspace, &principal, "settings.update", workspace.facts()).await?;
     let scope = workspace.scope();
     let setting = operations::setting(scope).await?;
     let id = Uuid::parse_str(
@@ -169,16 +142,9 @@ pub(crate) async fn repair(
     config: laravel::container::Inject<crate::domains::telegram::settings::TelegramSettings>,
     request: Request,
 ) -> laravel::Result<Response> {
-    crate::domains::workspace_admin::authorize(
-        &workspace,
-        &principal,
-        "settings.update",
-        workspace.facts(),
-    )
-    .await?;
+    crate::domains::workspace_admin::authorize(&workspace, &principal, "settings.update", workspace.facts()).await?;
     let repair: Repair = if request.header("content-type").is_some() {
-        serde_json::from_value(request.json()?)
-            .map_err(|_| invalid("actions", "Choose valid Telegram repairs."))?
+        serde_json::from_value(request.json()?).map_err(|_| invalid("actions", "Choose valid Telegram repairs."))?
     } else {
         Repair::default()
     };
@@ -212,10 +178,7 @@ pub(crate) async fn repair(
                 setup::run(scope, &setting, &config, setup::Action::Register).await?;
             }
             operations::repair_local(scope, &setting, &local).await?;
-            Ok((
-                StatusCode::OK,
-                Json(operations::diagnostics(scope, &setting).await?),
-            ))
+            Ok((StatusCode::OK, Json(operations::diagnostics(scope, &setting).await?)))
         })
     })
     .await?;
@@ -225,9 +188,7 @@ pub(crate) async fn repair(
 fn cursor_query(request: &Request) -> laravel::Result<CursorQuery> {
     let mut limit = None;
     let mut cursor = None;
-    for (name, value) in
-        url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
-    {
+    for (name, value) in url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes()) {
         match name.as_ref() {
             "limit" => {
                 limit = Some(
@@ -262,8 +223,7 @@ pub(crate) async fn health(
     config: laravel::container::Inject<crate::domains::telegram::settings::TelegramSettings>,
 ) -> laravel::Result<Json<Value>> {
     use crate::domains::{telegram::setup, workspace_admin};
-    workspace_admin::authorize(&workspace, &principal, "settings.update", workspace.facts())
-        .await?;
+    workspace_admin::authorize(&workspace, &principal, "settings.update", workspace.facts()).await?;
     let scope = workspace.scope();
     Ok(Json(
         setup::run(
@@ -284,8 +244,7 @@ pub(crate) async fn configure(
     request: Request,
 ) -> laravel::Result<Json<Value>> {
     use crate::domains::{telegram::setup, workspace_admin};
-    workspace_admin::authorize(&workspace, &principal, "settings.update", workspace.facts())
-        .await?;
+    workspace_admin::authorize(&workspace, &principal, "settings.update", workspace.facts()).await?;
     let scope = workspace.scope();
     let setting = operations::setting(scope).await?;
     let action = if request.method() == laravel::http::Method::PUT {
@@ -312,13 +271,7 @@ pub(crate) async fn test_delivery(
     request: Request,
 ) -> laravel::Result<Response> {
     use sha2::{Digest, Sha256};
-    crate::domains::workspace_admin::authorize(
-        &workspace,
-        &principal,
-        "settings.update",
-        workspace.facts(),
-    )
-    .await?;
+    crate::domains::workspace_admin::authorize(&workspace, &principal, "settings.update", workspace.facts()).await?;
     let scope = workspace.scope();
     let setting = operations::setting(scope).await?;
     let fingerprint = Sha256::digest(serde_json::to_vec(&(
@@ -351,17 +304,13 @@ pub(crate) async fn rotate_secret(
         telegram::{settings::stage_rotation, setup},
         workspace_admin,
     };
-    workspace_admin::authorize(&workspace, &principal, "settings.update", workspace.facts())
-        .await?;
+    workspace_admin::authorize(&workspace, &principal, "settings.update", workspace.facts()).await?;
     let scope = workspace.scope();
     let setting = operations::setting(scope).await?;
     let intent = replay::fingerprint(scope, principal.id(), &request)?;
     telegram::serialize_setup(scope, async || {
         let at = laravel::time::tz::TimeZone::UTC.to_datetime(laravel::now().timestamp());
-        if crate::models::api_replays::receipt(scope, &intent, at)
-            .await?
-            .is_none()
-        {
+        if crate::models::api_replays::receipt(scope, &intent, at).await?.is_none() {
             stage_rotation(scope, &setting, &intent).await?;
         }
         Ok(())

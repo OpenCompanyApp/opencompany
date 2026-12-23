@@ -79,9 +79,7 @@ pub(crate) async fn update_table(
                 now(),
             )
             .await?;
-            editor
-                .emit("table.updated", format!("tables/{id}"), "internal")
-                .await?;
+            editor.emit("table.updated", format!("tables/{id}"), "internal").await?;
             Ok(result)
         })
     })
@@ -94,20 +92,11 @@ pub(crate) enum TrashOperation {
     Restore,
 }
 
-pub(crate) async fn table_trash(
-    editor: &Editor<'_>,
-    id: Uuid,
-    operation: TrashOperation,
-) -> Result<()> {
+pub(crate) async fn table_trash(editor: &Editor<'_>, id: Uuid, operation: TrashOperation) -> Result<()> {
     let scope = editor.scope();
     WorkspaceScope::transaction(|| {
         Box::pin(async {
-            repository::lock_table_state(
-                scope,
-                id,
-                !matches!(operation, TrashOperation::ApprovedDelete),
-            )
-            .await?;
+            repository::lock_table_state(scope, id, !matches!(operation, TrashOperation::ApprovedDelete)).await?;
             let (class, event) = match operation {
                 TrashOperation::ApprovedDelete => (ActionClass::Delete, "table.delete"),
                 TrashOperation::Restore => (ActionClass::ReversibleEdit, "table.restore"),
@@ -118,14 +107,10 @@ pub(crate) async fn table_trash(
             }
             let at = now();
             match operation {
-                TrashOperation::ApprovedDelete => {
-                    repository::set_table_trash(scope, id, Some(at), at).await?
-                }
+                TrashOperation::ApprovedDelete => repository::set_table_trash(scope, id, Some(at), at).await?,
                 TrashOperation::Restore => repository::set_table_trash(scope, id, None, at).await?,
             }
-            editor
-                .emit(event, format!("tables/{id}"), "workspace_trash")
-                .await
+            editor.emit(event, format!("tables/{id}"), "workspace_trash").await
         })
     })
     .await
@@ -149,9 +134,7 @@ pub(crate) async fn save_column(
                     .await?
                     .last()
                     .map_or(Some(0), |column| column.order.checked_add(1))
-                    .ok_or_else(|| {
-                        super::invalid("order", "The column order limit was reached.")
-                    })?;
+                    .ok_or_else(|| super::invalid("order", "The column order limit was reached."))?;
                 ColumnFields {
                     name: String::new(),
                     kind: "text".into(),
@@ -215,11 +198,7 @@ async fn prune_views(scope: &WorkspaceScope, table: Uuid) -> Result<()> {
 
 /// Reorder a complete command atomically so a missing column cannot yield
 /// partially applied positions.
-pub(crate) async fn reorder_columns(
-    editor: &Editor<'_>,
-    table: Uuid,
-    positions: Vec<(Uuid, i32)>,
-) -> Result<()> {
+pub(crate) async fn reorder_columns(editor: &Editor<'_>, table: Uuid, positions: Vec<(Uuid, i32)>) -> Result<()> {
     let scope = editor.scope();
     WorkspaceScope::transaction(|| {
         Box::pin(async {
@@ -229,11 +208,7 @@ pub(crate) async fn reorder_columns(
                 repository::set_column_position(scope, table, id, position, now()).await?;
             }
             editor
-                .emit(
-                    "table.columns.reordered",
-                    format!("tables/{table}/columns"),
-                    "internal",
-                )
+                .emit("table.columns.reordered", format!("tables/{table}/columns"), "internal")
                 .await
         })
     })
@@ -297,11 +272,7 @@ pub(crate) async fn delete_view(editor: &Editor<'_>, table: Uuid, id: Uuid) -> R
             editor.authorize(id.to_string(), ActionClass::Purge)?;
             repository::remove_view(scope, table, id).await?;
             editor
-                .emit(
-                    "table.view.deleted",
-                    format!("tables/{table}/views/{id}"),
-                    "internal",
-                )
+                .emit("table.view.deleted", format!("tables/{table}/views/{id}"), "internal")
                 .await
         })
     })
@@ -333,9 +304,7 @@ pub(crate) async fn duplicate(editor: &Editor<'_>, source: Uuid) -> Result<DataT
             let mut columns = BTreeMap::new();
             for column in repository::columns(scope, source).await? {
                 let from = column.id.to_string();
-                let to =
-                    repository::save_column(scope, copy.id, None, column_fields(column), now())
-                        .await?;
+                let to = repository::save_column(scope, copy.id, None, column_fields(column), now()).await?;
                 columns.insert(from, to.id.to_string());
             }
             for view in repository::views(scope, source).await? {
@@ -361,14 +330,7 @@ pub(crate) async fn duplicate(editor: &Editor<'_>, source: Uuid) -> Result<DataT
                         .into_iter()
                         .filter_map(|(id, cell)| columns.get(&id).map(|new| (new.clone(), cell)))
                         .collect();
-                    repository::insert_row(
-                        scope,
-                        copy.id,
-                        Value::Object(data),
-                        Some(editor.actor),
-                        now(),
-                    )
-                    .await?;
+                    repository::insert_row(scope, copy.id, Value::Object(data), Some(editor.actor), now()).await?;
                 }
                 if page.len() < 100 {
                     break;
@@ -439,16 +401,13 @@ pub(crate) async fn purge_expired() -> Result<()> {
             for candidate in &candidates {
                 scope
                     .serialize(async || {
-                        let table =
-                            match repository::lock_table_state(&scope, candidate.id, true).await {
-                                Ok(table) => table,
-                                Err(error)
-                                    if error.status() == laravel::http::StatusCode::NOT_FOUND =>
-                                {
-                                    return Ok(());
-                                }
-                                Err(error) => return Err(error),
-                            };
+                        let table = match repository::lock_table_state(&scope, candidate.id, true).await {
+                            Ok(table) => table,
+                            Err(error) if error.status() == laravel::http::StatusCode::NOT_FOUND => {
+                                return Ok(());
+                            }
+                            Err(error) => return Err(error),
+                        };
                         let policy = global_tables::scoped_workspace_policy(&scope).await?;
                         if table.deleted_at.is_some_and(|date| date <= cutoff)
                             && preset_gate(ActionClass::Purge, policy.preset) == Effect::Allow

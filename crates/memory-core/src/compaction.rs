@@ -84,9 +84,7 @@ impl<'a> CompactionPlan<'a> {
 
     /// The id of the last summarized message, which becomes the new compaction point.
     pub fn last_summarized_message_id(&self) -> Option<&'a str> {
-        self.messages_to_summarize()
-            .last()
-            .map(|message| message.id)
+        self.messages_to_summarize().last().map(|message| message.id)
     }
 }
 
@@ -96,10 +94,7 @@ impl<'a> CompactionPlan<'a> {
 /// Returns `None` when the whole conversation fits in the recent window. A
 /// single message is never summarized on its own because of its size: walking
 /// backwards, the split is only made once enough newer messages are kept.
-pub fn build_plan<'a>(
-    messages: &'a [CompactionMessage<'a>],
-    config: &CompactionConfig,
-) -> Option<CompactionPlan<'a>> {
+pub fn build_plan<'a>(messages: &'a [CompactionMessage<'a>], config: &CompactionConfig) -> Option<CompactionPlan<'a>> {
     let mut kept_tokens = 0i64;
     let mut split_index = 0usize;
     // Walk backward so the most recent context remains verbatim. The model
@@ -122,16 +117,8 @@ pub fn build_plan<'a>(
     Some(CompactionPlan {
         messages,
         split_index,
-        tokens_to_summarize: tokens::estimate_total(
-            messages[..split_index]
-                .iter()
-                .map(|message| message.content),
-        ),
-        tokens_to_keep: tokens::estimate_total(
-            messages[split_index..]
-                .iter()
-                .map(|message| message.content),
-        ),
+        tokens_to_summarize: tokens::estimate_total(messages[..split_index].iter().map(|message| message.content)),
+        tokens_to_keep: tokens::estimate_total(messages[split_index..].iter().map(|message| message.content)),
     })
 }
 
@@ -190,11 +177,7 @@ pub fn summary_turns(plan: &CompactionPlan<'_>, agent_id: &str) -> Vec<SummaryTu
             } else {
                 SummaryTurn {
                     role: SummaryRole::User,
-                    content: format!(
-                        "[{}]: {}",
-                        message.author_name.unwrap_or("User"),
-                        message.content
-                    ),
+                    content: format!("[{}]: {}", message.author_name.unwrap_or("User"), message.content),
                 }
             }
         })
@@ -205,14 +188,9 @@ pub fn summary_turns(plan: &CompactionPlan<'_>, agent_id: &str) -> Vec<SummaryTu
 ///
 /// `previous_summary` is quoted when it is not empty; PHP's truthiness treats
 /// `"0"` as empty as well.
-pub fn summary_prompt(
-    previous_summary: &str,
-    turns: &[SummaryTurn],
-    plan: &CompactionPlan<'_>,
-) -> String {
-    let mut prompt = String::from(
-        "You are summarizing older OpenCompany conversation history for later retrieval.\n\n",
-    );
+pub fn summary_prompt(previous_summary: &str, turns: &[SummaryTurn], plan: &CompactionPlan<'_>) -> String {
+    let mut prompt =
+        String::from("You are summarizing older OpenCompany conversation history for later retrieval.\n\n");
     if !php::is_empty(previous_summary) {
         prompt.push_str("Previous summary of even older messages:\n");
         prompt.push_str(previous_summary);
@@ -227,10 +205,7 @@ pub fn summary_prompt(
         "- Messages kept verbatim after the split: {}\n",
         plan.messages_to_keep().len()
     ));
-    prompt.push_str(&format!(
-        "- Tokens kept verbatim: {}\n\n",
-        plan.tokens_to_keep()
-    ));
+    prompt.push_str(&format!("- Tokens kept verbatim: {}\n\n", plan.tokens_to_keep()));
     prompt.push_str("Messages to summarize:\n");
     for turn in turns {
         let role = match turn.role {
@@ -278,8 +253,7 @@ pub struct SummaryRecord {
 impl SummaryRecord {
     /// Whether the circuit breaker pauses compaction at `now`.
     pub fn is_circuit_open(&self, now: DateTime<Utc>) -> bool {
-        self.compaction_circuit_open_until
-            .is_some_and(|until| until > now)
+        self.compaction_circuit_open_until.is_some_and(|until| until > now)
     }
 }
 
@@ -338,16 +312,8 @@ pub fn prepare<'a>(
         return PreparedCompaction::Skipped;
     };
     let turns = summary_turns(&plan, agent_id);
-    let prompt = summary_prompt(
-        existing.map_or("", |record| record.summary.as_str()),
-        &turns,
-        &plan,
-    );
-    PreparedCompaction::Summarize(PreparedSummary {
-        turns,
-        prompt,
-        plan,
-    })
+    let prompt = summary_prompt(existing.map_or("", |record| record.summary.as_str()), &turns, &plan);
+    PreparedCompaction::Summarize(PreparedSummary { turns, prompt, plan })
 }
 
 /// Turns the model's answer into the next summary record.
@@ -365,12 +331,7 @@ pub fn finish(
             record: record_success(existing, prepared.turns.len(), summary, &prepared.plan),
             memory_log_entry: memory_log_entry(summary, &config.memory_extraction, now),
         },
-        Err(error) => CompactionOutcome::Failed(record_failure(
-            existing,
-            error,
-            &config.circuit_breaker,
-            now,
-        )),
+        Err(error) => CompactionOutcome::Failed(record_failure(existing, error, &config.circuit_breaker, now)),
     }
 }
 
@@ -379,11 +340,7 @@ pub fn finish(
 /// `enabled` combines the workspace setting and the configuration; an open
 /// circuit blocks compaction whatever the budget says. `snapshot` is `None`
 /// when the budget could not be computed, which also means "not due".
-pub fn needs_compaction(
-    enabled: bool,
-    circuit_open: bool,
-    snapshot: Option<&crate::budget::ContextSnapshot>,
-) -> bool {
+pub fn needs_compaction(enabled: bool, circuit_open: bool, snapshot: Option<&crate::budget::ContextSnapshot>) -> bool {
     enabled && !circuit_open && snapshot.is_some_and(|snapshot| snapshot.is_above_compaction)
 }
 
@@ -432,16 +389,15 @@ pub fn record_failure(
     let mut record = existing.cloned().unwrap_or_default();
     record.compaction_failure_count = record.compaction_failure_count.saturating_add(1);
     record.last_compaction_failed_at = Some(now);
-    record.compaction_circuit_open_until =
-        (record.compaction_failure_count >= config.after_failures).then(|| {
-            Duration::try_minutes(config.cooldown_minutes)
-                .and_then(|duration| now.checked_add_signed(duration))
-                .unwrap_or(if config.cooldown_minutes < 0 {
-                    DateTime::<Utc>::MIN_UTC
-                } else {
-                    DateTime::<Utc>::MAX_UTC
-                })
-        });
+    record.compaction_circuit_open_until = (record.compaction_failure_count >= config.after_failures).then(|| {
+        Duration::try_minutes(config.cooldown_minutes)
+            .and_then(|duration| now.checked_add_signed(duration))
+            .unwrap_or(if config.cooldown_minutes < 0 {
+                DateTime::<Utc>::MIN_UTC
+            } else {
+                DateTime::<Utc>::MAX_UTC
+            })
+    });
     // PHP caps the stored error at 4000 display columns; the application
     // applies that when it persists the record.
     record.last_compaction_error = Some(error.to_owned());
@@ -453,11 +409,7 @@ pub fn record_failure(
 /// Durable memories are capped and written to the agent's memory log, never
 /// injected into the identity prompt: human review or later promotion decides
 /// what becomes permanent.
-pub fn memory_log_entry(
-    summary: &str,
-    config: &MemoryExtractionConfig,
-    now: DateTime<Utc>,
-) -> Option<String> {
+pub fn memory_log_entry(summary: &str, config: &MemoryExtractionConfig, now: DateTime<Utc>) -> Option<String> {
     if !config.enabled {
         return None;
     }
@@ -596,11 +548,7 @@ fn match_heading(bytes: &[u8], start: usize, heading: &str) -> Option<usize> {
         return None;
     }
     cursor += expected.len();
-    let whitespace_end = cursor
-        + bytes[cursor..]
-            .iter()
-            .take_while(|byte| is_space(**byte))
-            .count();
+    let whitespace_end = cursor + bytes[cursor..].iter().take_while(|byte| is_space(**byte)).count();
     if whitespace_end == bytes.len() || bytes[whitespace_end] == b'\n' {
         return Some(whitespace_end);
     }
@@ -643,10 +591,7 @@ mod tests {
         };
         let failed = record_failure(Some(&existing), "error", &config, DateTime::<Utc>::MAX_UTC);
         assert_eq!(failed.compaction_failure_count, i64::MAX);
-        assert_eq!(
-            failed.compaction_circuit_open_until,
-            Some(DateTime::<Utc>::MAX_UTC)
-        );
+        assert_eq!(failed.compaction_circuit_open_until, Some(DateTime::<Utc>::MAX_UTC));
     }
 
     #[test]
@@ -682,11 +627,7 @@ mod tests {
     fn nothing_is_summarized_before_the_minimum_is_kept() {
         let big = "word ".repeat(100);
         // Only two newer messages: the minimum of three keeps m1 verbatim.
-        let messages = [
-            message("m1", &big),
-            message("m2", "small"),
-            message("m3", "small"),
-        ];
+        let messages = [message("m1", &big), message("m2", "small"), message("m3", "small")];
         assert_eq!(build_plan(&messages, &config(100)), None);
     }
 
@@ -697,10 +638,7 @@ mod tests {
             last_message_id: Some("m1".into()),
             ..SummaryRecord::default()
         };
-        assert_eq!(
-            unsummarized_messages(Some(&existing), &messages),
-            &messages[1..]
-        );
+        assert_eq!(unsummarized_messages(Some(&existing), &messages), &messages[1..]);
         assert_eq!(unsummarized_messages(None, &messages), messages);
     }
 
@@ -763,8 +701,7 @@ mod tests {
             ..SummaryRecord::default()
         };
         // A window of seven tokens keeps the three small messages and summarizes the first two.
-        let PreparedCompaction::Summarize(prepared) =
-            prepare(Some(&existing), &messages, "agent-1", &config(7), now)
+        let PreparedCompaction::Summarize(prepared) = prepare(Some(&existing), &messages, "agent-1", &config(7), now)
         else {
             panic!("expected a summary");
         };
@@ -780,13 +717,7 @@ mod tests {
         let CompactionOutcome::Summarized {
             record,
             memory_log_entry,
-        } = finish(
-            prepared,
-            Some(&existing),
-            Ok("## Objectives\n- none"),
-            &config(7),
-            now,
-        )
+        } = finish(prepared, Some(&existing), Ok("## Objectives\n- none"), &config(7), now)
         else {
             panic!("expected success");
         };
@@ -811,10 +742,7 @@ mod tests {
         let second = record_failure(Some(&first), "boom", &breaker, now);
         let third = record_failure(Some(&second), "boom", &breaker, now);
         assert_eq!(third.compaction_failure_count, 3);
-        assert_eq!(
-            third.compaction_circuit_open_until,
-            Some(now + Duration::minutes(30))
-        );
+        assert_eq!(third.compaction_circuit_open_until, Some(now + Duration::minutes(30)));
         assert_eq!(third.last_compaction_error.as_deref(), Some("boom"));
     }
 

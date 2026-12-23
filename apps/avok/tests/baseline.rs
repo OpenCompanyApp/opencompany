@@ -40,13 +40,7 @@ async fn assert_refused(db: &ScratchDatabase) {
             .contains("Database does not match the empty or current PHP schema baseline.")
     );
     assert_eq!(baseline_count(&db.connection).await, 0);
-    assert!(
-        !scalar::<bool>(
-            &db.connection,
-            "SELECT to_regclass('public.web_sessions') IS NOT NULL"
-        )
-        .await
-    );
+    assert!(!scalar::<bool>(&db.connection, "SELECT to_regclass('public.web_sessions') IS NOT NULL").await);
 }
 
 async fn scalar<T: Decode>(connection: &Connection, sql: &'static str) -> T {
@@ -113,20 +107,26 @@ async fn assert_scoped_file_versions(connection: &Connection) {
         .await
     );
 
-    connection.query(
-        "INSERT INTO public.workspaces (id, name, slug) VALUES
+    connection
+        .query(
+            "INSERT INTO public.workspaces (id, name, slug) VALUES
             ('22345678-0000-0000-0000-000000000001', 'Owner', 'version-owner'),
             ('22345678-0000-0000-0000-000000000002', 'Other', 'version-other');
          INSERT INTO public.users (id, name, type) VALUES ('version-author', 'Author', 'human');
          INSERT INTO public.workspace_files (id, name, workspace_id, owner_id)
-            VALUES ('version-file', 'File', '22345678-0000-0000-0000-000000000001', 'version-author');"
-    ).unprepared().await.unwrap();
+            VALUES ('version-file', 'File', '22345678-0000-0000-0000-000000000001', 'version-author');",
+        )
+        .unprepared()
+        .await
+        .unwrap();
 
     let insert = |workspace: &'static str| {
         connection
-            .query("INSERT INTO public.workspace_file_versions
+            .query(
+                "INSERT INTO public.workspace_file_versions
               (id, workspace_id, workspace_file_id, version_number, name, content, content_hash)
-             VALUES ('22345678-0000-0000-0000-000000000003', $1::uuid, 'version-file', 1, 'File', 'bytes', 'hash')")
+             VALUES ('22345678-0000-0000-0000-000000000003', $1::uuid, 'version-file', 1, 'File', 'bytes', 'hash')",
+            )
             .bind(workspace)
     };
     let error = insert("22345678-0000-0000-0000-000000000002")
@@ -149,8 +149,13 @@ async fn assert_scoped_file_versions(connection: &Connection) {
         .statement()
         .await
         .unwrap();
-    assert!(scalar::<bool>(connection,
-        "SELECT NOT EXISTS (SELECT 1 FROM public.workspace_file_versions WHERE workspace_file_id = 'version-file')").await);
+    assert!(
+        scalar::<bool>(
+            connection,
+            "SELECT NOT EXISTS (SELECT 1 FROM public.workspace_file_versions WHERE workspace_file_id = 'version-file')"
+        )
+        .await
+    );
 }
 
 /// Compare object definitions while discounting physical column order. Adoption
@@ -221,13 +226,7 @@ async fn empty_installs_full_schema_and_records_one_baseline() {
             )
             .await
         );
-        assert!(
-            scalar::<bool>(
-                &db.connection,
-                "SELECT to_regclass('public.web_sessions') IS NOT NULL"
-            )
-            .await
-        );
+        assert!(scalar::<bool>(&db.connection, "SELECT to_regclass('public.web_sessions') IS NOT NULL").await);
         assert_eq!(
             scalar::<i64>(
                 &db.connection,
@@ -253,13 +252,7 @@ async fn empty_database_with_preinstalled_extensions_installs_full_schema() {
             .unwrap();
         assert_success(db.migrate());
         assert_eq!(baseline_count(&db.connection).await, 1);
-        assert!(
-            scalar::<bool>(
-                &db.connection,
-                "SELECT to_regclass('public.web_sessions') IS NOT NULL"
-            )
-            .await
-        );
+        assert!(scalar::<bool>(&db.connection, "SELECT to_regclass('public.web_sessions') IS NOT NULL").await);
     })
     .await;
 }
@@ -277,10 +270,7 @@ async fn ordinary_role_installs_schema_beside_extensions_it_does_not_own() {
              CREATE ROLE {role} LOGIN PASSWORD '{role}';
              DO $$ BEGIN EXECUTE format('ALTER DATABASE %I OWNER TO {role}', current_database()); END $$;"
         );
-        db.connection.query(AssertSqlSafe(setup))
-            .unprepared()
-            .await
-            .unwrap();
+        db.connection.query(AssertSqlSafe(setup)).unprepared().await.unwrap();
 
         let migrated = db.migrate_as(&role, &role);
         let extensions_kept = scalar::<i64>(
@@ -292,10 +282,7 @@ async fn ordinary_role_installs_schema_beside_extensions_it_does_not_own() {
 
         // Roles are cluster-wide, so remove this one before any assertion can panic.
         let cleanup = format!("REASSIGN OWNED BY {role} TO CURRENT_USER; DROP ROLE {role};");
-        db.connection.query(AssertSqlSafe(cleanup))
-            .unprepared()
-            .await
-            .unwrap();
+        db.connection.query(AssertSqlSafe(cleanup)).unprepared().await.unwrap();
 
         assert_success(migrated);
         assert_eq!(extensions_kept, 2);
@@ -320,8 +307,9 @@ async fn exact_php_schema_is_adopted_without_replacing_business_tables_or_histor
         // PHP chat used both direct storage paths and references into Files.
         // The forward migration imports the former and reuses the latter.
         // The posted message owns the channel even when a staging value survives.
-        db.connection.query(
-            r#"
+        db.connection
+            .query(
+                r#"
             INSERT INTO public.workspaces (id, name, slug)
                 VALUES ('12345678-0000-0000-0000-000000000001', 'Historical', 'historical');
             INSERT INTO public.users (id, name, type) VALUES ('old-human', 'Ada', 'human');
@@ -362,12 +350,11 @@ async fn exact_php_schema_is_adopted_without_replacing_business_tables_or_histor
                 WHERE id = 'old-file';
             UPDATE public.workspaces SET owner_id = 'old-human';
             "#,
-        )
-        .unprepared()
-        .await
-        .unwrap();
-        let original_table =
-            scalar::<i64>(&db.connection, "SELECT 'public.messages'::regclass::oid::bigint").await;
+            )
+            .unprepared()
+            .await
+            .unwrap();
+        let original_table = scalar::<i64>(&db.connection, "SELECT 'public.messages'::regclass::oid::bigint").await;
         assert_success(db.migrate());
         assert_eq!(
             scalar::<i64>(&db.connection, "SELECT 'public.messages'::regclass::oid::bigint").await,
@@ -377,36 +364,57 @@ async fn exact_php_schema_is_adopted_without_replacing_business_tables_or_histor
         assert_retired_php_writes(&db.connection).await;
         assert_approval_pin_schema(&db.connection).await;
         assert_eq!(
-            scalar::<String>(&db.connection, "SELECT exact_call FROM public.policy_grants WHERE agent_id = 'old-agent'").await,
+            scalar::<String>(
+                &db.connection,
+                "SELECT exact_call FROM public.policy_grants WHERE agent_id = 'old-agent'"
+            )
+            .await,
             "a".repeat(64)
         );
         assert_scoped_file_versions(&db.connection).await;
         // Agents of an adopted workspace get a folder to write in as well.
-        assert!(scalar::<bool>(
-            &db.connection,
-            "SELECT d.is_folder AND d.title = 'Shared' AND d.author_id = 'old-human' AND d.parent_id IS NULL
+        assert!(
+            scalar::<bool>(
+                &db.connection,
+                "SELECT d.is_folder AND d.title = 'Shared' AND d.author_id = 'old-human' AND d.parent_id IS NULL
              FROM public.workspaces w JOIN public.documents d ON d.id = w.shared_document_folder_id",
-        ).await);
-        assert!(scalar::<bool>(
-            &db.connection,
-            "SELECT EXISTS (
+            )
+            .await
+        );
+        assert!(
+            scalar::<bool>(
+                &db.connection,
+                "SELECT EXISTS (
                 SELECT 1 FROM public.chat_attachments a JOIN public.workspace_files f ON f.id = a.file_id
                 WHERE a.id = 'legacy-upload' AND a.message_id = 'old-message' AND a.channel_id = 'old-chat'
                     AND f.chat_attachment_only AND f.storage_disk = 'public'
             )",
-        ).await);
-        assert_eq!(scalar::<String>(
-            &db.connection,
-            "SELECT file_id FROM public.chat_attachments WHERE id = 'file-link'",
-        ).await, "old-file");
-        assert_eq!(scalar::<i64>(
-            &db.connection,
-            "SELECT count(*) FROM public.chat_attachments WHERE id = 'unsupported-link'",
-        ).await, 0);
+            )
+            .await
+        );
+        assert_eq!(
+            scalar::<String>(
+                &db.connection,
+                "SELECT file_id FROM public.chat_attachments WHERE id = 'file-link'",
+            )
+            .await,
+            "old-file"
+        );
+        assert_eq!(
+            scalar::<i64>(
+                &db.connection,
+                "SELECT count(*) FROM public.chat_attachments WHERE id = 'unsupported-link'",
+            )
+            .await,
+            0
+        );
 
         // Preserve unimported uploads, prior decisions and replay receipts.
         // Old dangling purge links keep their original historical values.
-        assert!(scalar::<bool>(&db.connection, "
+        assert!(
+            scalar::<bool>(
+                &db.connection,
+                "
             SELECT EXISTS (SELECT 1 FROM public.message_attachments WHERE id = 'unsupported-link')
                AND EXISTS (SELECT 1 FROM public.approval_requests WHERE id = 'old-trash'
                             AND type = 'trash' AND status = 'approved' AND responded_by_id = 'old-human')
@@ -414,60 +422,91 @@ async fn exact_php_schema_is_adopted_without_replacing_business_tables_or_histor
                             WHERE scope_hash = repeat('b', 64) AND body::jsonb->>'id' = 'old-task')
                AND EXISTS (SELECT 1 FROM public.workspace_files WHERE id = 'old-file'
                             AND purge_approval_id = 'old-missing-approval')
-        ").await);
+        "
+            )
+            .await
+        );
 
-        let error = db.connection.query("UPDATE public.workspace_files
-            SET purge_approval_id = 'new-missing-approval' WHERE id = 'old-file'")
+        let error = db
+            .connection
+            .query(
+                "UPDATE public.workspace_files
+            SET purge_approval_id = 'new-missing-approval' WHERE id = 'old-file'",
+            )
             .statement()
             .await
             .unwrap_err();
         assert_eq!(
-            error.downcast_ref::<DatabaseError>()
-            .and_then(DatabaseError::as_server_error)
-            .and_then(|error| error.constraint.as_deref()),
+            error
+                .downcast_ref::<DatabaseError>()
+                .and_then(DatabaseError::as_server_error)
+                .and_then(|error| error.constraint.as_deref()),
             Some("workspace_files_purge_approval_id_fkey")
         );
 
         // A non-UUID legacy owner is repaired from the file without dropping the version.
-        assert!(scalar::<bool>(&db.connection,
-            "SELECT workspace_id = '12345678-0000-0000-0000-000000000001'::uuid
+        assert!(
+            scalar::<bool>(
+                &db.connection,
+                "SELECT workspace_id = '12345678-0000-0000-0000-000000000001'::uuid
                     AND content = 'old contents' AND content_hash = 'old-hash'
-             FROM public.workspace_file_versions WHERE id = '12345678-0000-0000-0000-000000000008'").await);
+             FROM public.workspace_file_versions WHERE id = '12345678-0000-0000-0000-000000000008'"
+            )
+            .await
+        );
 
         // Existing runtime writers can still insert a scoped message using
         // the channel and legacy timestamp columns after the forward migration.
-        db.connection.query(
-            r#"INSERT INTO public.messages (id, content, author_id, channel_id, "timestamp")
+        db.connection
+            .query(
+                r#"INSERT INTO public.messages (id, content, author_id, channel_id, "timestamp")
                 VALUES ('legacy-write', 'New note', 'old-human', 'old-chat', '2026-12-01 10:37:31')"#,
-        )
-        .unprepared()
-        .await
-        .unwrap();
-        assert!(scalar::<bool>(
-            &db.connection,
-            r#"SELECT workspace_id = '12345678-0000-0000-0000-000000000001'
+            )
+            .unprepared()
+            .await
+            .unwrap();
+        assert!(
+            scalar::<bool>(
+                &db.connection,
+                r#"SELECT workspace_id = '12345678-0000-0000-0000-000000000001'
                 AND created_at = "timestamp" FROM public.messages WHERE id = 'legacy-write'"#,
-        ).await);
+            )
+            .await
+        );
 
         // Routine cursors still derive from Avok's write timestamp, including
         // the sentinel for undated imports.
-        db.connection.query(
-            "INSERT INTO public.tasks (id, workspace_id, title, requester_id, created_at)
+        db.connection
+            .query(
+                "INSERT INTO public.tasks (id, workspace_id, title, requester_id, created_at)
              VALUES ('12345678-0000-0000-0000-000000000010',
                      '12345678-0000-0000-0000-000000000001', 'Routine history',
                      'old-human', '2026-12-01 10:37:30')",
-        )
-        .unprepared()
-        .await
-        .unwrap();
-        assert!(scalar::<bool>(&db.connection, "
-            SELECT routine_history_at = '2026-12-01 10:37:30' FROM public.tasks").await);
-        db.connection.query("UPDATE public.tasks SET created_at = NULL")
+            )
+            .unprepared()
+            .await
+            .unwrap();
+        assert!(
+            scalar::<bool>(
+                &db.connection,
+                "
+            SELECT routine_history_at = '2026-12-01 10:37:30' FROM public.tasks"
+            )
+            .await
+        );
+        db.connection
+            .query("UPDATE public.tasks SET created_at = NULL")
             .statement()
             .await
             .unwrap();
-        assert!(scalar::<bool>(&db.connection, "
-            SELECT routine_history_at = '1970-01-01' FROM public.tasks").await);
+        assert!(
+            scalar::<bool>(
+                &db.connection,
+                "
+            SELECT routine_history_at = '1970-01-01' FROM public.tasks"
+            )
+            .await
+        );
 
         let adopted = catalog(&db.connection).await;
         ScratchDatabase::run(move |fresh| async move {
@@ -488,13 +527,7 @@ async fn exact_php_schema_is_adopted_without_replacing_business_tables_or_histor
             historical_count(&db.connection).await,
             PHP_HISTORY.lines().count() as i64
         );
-        assert!(
-            scalar::<bool>(
-                &db.connection,
-                "SELECT to_regclass('public.web_jobs') IS NOT NULL"
-            )
-            .await
-        );
+        assert!(scalar::<bool>(&db.connection, "SELECT to_regclass('public.web_jobs') IS NOT NULL").await);
     })
     .await;
 }
@@ -517,9 +550,7 @@ async fn unknown_migration_is_refused() {
     ScratchDatabase::run(|db| async move {
         load_php(&db.connection).await;
         db.connection
-            .query(
-                "INSERT INTO public.migrations (migration, batch) VALUES ('unknown_migration', 99)",
-            )
+            .query("INSERT INTO public.migrations (migration, batch) VALUES ('unknown_migration', 99)")
             .unprepared()
             .await
             .unwrap();

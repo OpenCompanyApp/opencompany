@@ -3,8 +3,7 @@
 use laravel::{db, str::Uuid};
 
 use super::{
-    NewWorkspace, account_by_email, attach_member, create_account, insert_workspace,
-    lock_onboarding, memberships,
+    NewWorkspace, account_by_email, attach_member, create_account, insert_workspace, lock_onboarding, memberships,
 };
 use crate::models::{user::Account, workspace_scope::WorkspaceScope};
 
@@ -75,10 +74,8 @@ pub(crate) async fn seed_purge_workspace() -> laravel::Result<(String, String)> 
     const SLUG: &str = "purge-team";
     db::transaction(async |_| {
         lock_onboarding().await?;
-        let requester =
-            purge_fixture_account("Purge Requester", "purge-requester@example.test").await?;
-        let approver =
-            purge_fixture_account("Purge Approver", "purge-approver@example.test").await?;
+        let requester = purge_fixture_account("Purge Requester", "purge-requester@example.test").await?;
+        let approver = purge_fixture_account("Purge Approver", "purge-approver@example.test").await?;
         let workspace = match memberships(&requester.id)
             .await?
             .into_iter()

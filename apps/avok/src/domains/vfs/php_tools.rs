@@ -40,8 +40,8 @@ pub(super) const NAMES: [&str; 7] = [
 /// Attach only the reviewed adapters. Discovery and execution share this registry.
 pub(super) fn register(registry: &mut ToolRegistry, events: EventLog) -> Result<()> {
     for name in NAMES {
-        let definition = php_definition(name)
-            .ok_or_else(|| laravel::Error::msg("Missing Ruby capability descriptor."))?;
+        let definition =
+            php_definition(name).ok_or_else(|| laravel::Error::msg("Missing Ruby capability descriptor."))?;
         registry.register(Arc::new(Adapter { definition, events }))?;
     }
     Ok(())
@@ -69,16 +69,12 @@ impl Tool for Adapter {
     }
 
     fn stages_code_writes(&self) -> bool {
-        matches!(
-            self.definition.name.as_str(),
-            "create_list_item" | "update_table_row"
-        )
+        matches!(self.definition.name.as_str(), "create_list_item" | "update_table_row")
     }
 
     async fn execute(&self, context: &ToolContext<'_>, arguments: Value) -> Result<Value> {
         let actor = Binding::new(context, self.events, false).map_err(shell_error)?;
-        let view =
-            WorkspaceView::for_agent(actor.scope(), actor.agent, actor.represented()).await?;
+        let view = WorkspaceView::for_agent(actor.scope(), actor.agent, actor.represented()).await?;
         let result = match self.definition.name.as_str() {
             "list_tables" => table_list(&view).await,
             "get_table_rows" | "search_table_rows" => table_rows(&actor, &view, &arguments).await,
@@ -118,13 +114,13 @@ async fn table_list(view: &WorkspaceView) -> Result<Value> {
     for table in views::tables(view, 100).await? {
         let (columns, rows) = tables::counts(view.scope(), table.id).await?;
         let creator = match &table.created_by {
-            Some(id) => workspaces::participant(view.scope(), id)
-                .await?
-                .map(|user| user.name),
+            Some(id) => workspaces::participant(view.scope(), id).await?.map(|user| user.name),
             None => None,
         };
-        result.push(json!({"id": table.id, "name": table.name, "description": table.description,
-            "columns": columns, "rows": rows, "createdBy": creator.as_deref().unwrap_or("Unknown")}));
+        result.push(
+            json!({"id": table.id, "name": table.name, "description": table.description,
+            "columns": columns, "rows": rows, "createdBy": creator.as_deref().unwrap_or("Unknown")}),
+        );
     }
     Ok(json!(result))
 }
@@ -134,14 +130,7 @@ async fn table_rows(actor: &Binding<'_>, view: &WorkspaceView, args: &Value) -> 
     let table = views::live_table(view, uuid(args, "tableId")?).await?;
     let limit = args["limit"].as_i64().unwrap_or(25).clamp(0, 100) as u64;
     let offset = args["offset"].as_i64().unwrap_or(0).max(0) as u64;
-    let data = tables::ruby_rows(
-        view.scope(),
-        table.id,
-        args["search"].as_str(),
-        offset,
-        limit,
-    )
-    .await?;
+    let data = tables::ruby_rows(view.scope(), table.id, args["search"].as_str(), offset, limit).await?;
     let columns: BTreeMap<_, _> = views::columns(view, &table)
         .await?
         .into_iter()
@@ -200,9 +189,7 @@ async fn search_docs(actor: &Binding<'_>, args: &Value) -> Result<Value> {
                 semantic.push(wire);
             }
             if mode == "semantic" || semantic.len() >= 2 {
-                return Ok(
-                    json!({"mode": "semantic", "count": semantic.len(), "results": semantic}),
-                );
+                return Ok(json!({"mode": "semantic", "count": semantic.len(), "results": semantic}));
             }
         }
     }
@@ -256,14 +243,8 @@ async fn projects(view: &WorkspaceView, args: &Value) -> Result<Value> {
 /// boundary used by the VFS. The tool takes no version, so the script must get
 /// the row from a row query first. Schema edits require their own capability.
 async fn update_row(actor: &Binding<'_>, view: &WorkspaceView, args: &Value) -> Result<Value> {
-    let stage = actor
-        .context
-        .staged_vfs
-        .ok_or_else(|| laravel::abort(403))?;
-    let journal = actor
-        .record_drafts
-        .as_ref()
-        .ok_or_else(|| laravel::abort(403))?;
+    let stage = actor.context.staged_vfs.ok_or_else(|| laravel::abort(403))?;
+    let journal = actor.record_drafts.as_ref().ok_or_else(|| laravel::abort(403))?;
     let row = tables::live_row(view.scope(), uuid(args, "rowId")?).await?;
     let table = views::live_table(view, row.table_id).await?;
     let path = format!("/tables/by-id/{}/rows/by-id/{}.json", table.id, row.id);
@@ -271,8 +252,8 @@ async fn update_row(actor: &Binding<'_>, view: &WorkspaceView, args: &Value) -> 
     let editor = actor.mount_editor(&facts);
     editor.authorize(row.id.to_string(), ActionClass::ReversibleEdit)?;
     let columns = views::columns(view, &table).await?;
-    let changes = table_mount::resolve_cells_by_name(&columns, rows::cells(&args["data"]), true)
-        .map_err(shell_error)?;
+    let changes =
+        table_mount::resolve_cells_by_name(&columns, rows::cells(&args["data"]), true).map_err(shell_error)?;
     let mut journal = journal.lock().await;
     journal.observe_row(&row).map_err(shell_error)?;
     let row = journal
@@ -307,23 +288,15 @@ async fn update_row(actor: &Binding<'_>, view: &WorkspaceView, args: &Value) -> 
         Some(&before.entry),
         &changed,
     )?;
-    stage
-        .buffer(actor, "update_table_row", &path, vec![event])
-        .await;
+    stage.buffer(actor, "update_table_row", &path, vec![event]).await;
     Ok(json!("Row updated."))
 }
 
 /// Stage creation using the regular List editor, retaining its scoped reference
 /// checks and default assignment for PHP's structured tool.
 async fn create_item(actor: &Binding<'_>, args: &Value) -> Result<Value> {
-    let stage = actor
-        .context
-        .staged_vfs
-        .ok_or_else(|| laravel::abort(403))?;
-    let journal = actor
-        .record_drafts
-        .as_ref()
-        .ok_or_else(|| laravel::abort(403))?;
+    let stage = actor.context.staged_vfs.ok_or_else(|| laravel::abort(403))?;
+    let journal = actor.record_drafts.as_ref().ok_or_else(|| laravel::abort(403))?;
     let optional = |name: &str| args[name].as_str().map(str::to_owned);
     let is_folder = args["isFolder"] == true;
     let input = items::NewItem {
@@ -338,9 +311,7 @@ async fn create_item(actor: &Binding<'_>, args: &Value) -> Result<Value> {
             .as_str()
             .map(str::parse)
             .transpose()
-            .map_err(|_| {
-                shell_error(ShellError::invalid("Expected a date in YYYY-MM-DD format."))
-            })?,
+            .map_err(|_| shell_error(ShellError::invalid("Expected a date in YYYY-MM-DD format.")))?,
         collaborator_ids: args["collaboratorIds"]
             .as_array()
             .into_iter()
@@ -389,24 +360,10 @@ async fn create_item(actor: &Binding<'_>, args: &Value) -> Result<Value> {
         }
         output["collaborators"] = json!(collaborators);
     }
-    let item = journal
-        .lock()
-        .await
-        .create_item(item, input)
-        .map_err(shell_error)?;
+    let item = journal.lock().await.create_item(item, input).map_err(shell_error)?;
     let path = format!("/lists/by-id/{}", item.id);
     let changed = list_mount::changed(&path, item, "created");
-    let event = audit::mutation(
-        actor,
-        "write",
-        &path,
-        "reversible_edit",
-        Instant::now(),
-        None,
-        &changed,
-    )?;
-    stage
-        .buffer(actor, "create_list_item", &path, vec![event])
-        .await;
+    let event = audit::mutation(actor, "write", &path, "reversible_edit", Instant::now(), None, &changed)?;
+    stage.buffer(actor, "create_list_item", &path, vec![event]).await;
     Ok(output)
 }

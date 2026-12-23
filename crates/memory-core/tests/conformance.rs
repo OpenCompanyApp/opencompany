@@ -10,8 +10,8 @@ use chrono::{DateTime, Duration, Utc};
 use memory_core::{
     budget, chunking, compaction,
     config::{
-        ChunkingConfig, CompactionConfig, ContextWindowConfig, MemoryConfig, PruningConfig,
-        ScopeMode, SearchConfig, ToolResultConfig,
+        ChunkingConfig, CompactionConfig, ContextWindowConfig, MemoryConfig, PruningConfig, ScopeMode, SearchConfig,
+        ToolResultConfig,
     },
     context_window::{self, ContextCatalog, ModelWindow, ProviderWindows},
     dedup, flush,
@@ -81,12 +81,7 @@ fn same(expected: &Value, actual: &Value, path: &str, failures: &mut Vec<String>
 }
 
 fn check<T: serde::Serialize>(expected: &Value, actual: T, path: &str, failures: &mut Vec<String>) {
-    same(
-        expected,
-        &serde_json::to_value(actual).unwrap(),
-        path,
-        failures,
-    );
+    same(expected, &serde_json::to_value(actual).unwrap(), path, failures);
 }
 
 fn strings(value: &Value) -> Vec<String> {
@@ -94,17 +89,11 @@ fn strings(value: &Value) -> Vec<String> {
 }
 
 fn string_list(items: &[Value]) -> Vec<String> {
-    items
-        .iter()
-        .map(|item| item.as_str().unwrap().to_owned())
-        .collect()
+    items.iter().map(|item| item.as_str().unwrap().to_owned()).collect()
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// The synthetic AI catalog every context-window section shares.
@@ -225,10 +214,7 @@ fn php_builtins() -> TestResult {
         }
         check(
             &case["expect"],
-            php::ksort(&map)
-                .into_iter()
-                .map(|(key, _)| key)
-                .collect::<Vec<_>>(),
+            php::ksort(&map).into_iter().map(|(key, _)| key).collect::<Vec<_>>(),
             &format!("key_order[{index}]"),
             &mut failures,
         );
@@ -244,20 +230,13 @@ fn chunking_matches_php() -> TestResult {
     let mut failures = Vec::new();
     for case in fixture["cases"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
-        let text = documents[case["document"].as_str().unwrap()]
-            .as_str()
-            .unwrap();
+        let text = documents[case["document"].as_str().unwrap()].as_str().unwrap();
         let config: ChunkingConfig = serde_json::from_value(case["config"].clone())?;
         let actual = chunking::chunk(text, &config)?;
         let expected = case.get("expected_fix").unwrap_or(&case["expect"]);
         check(expected, actual, name, &mut failures);
         if let Some(metadata) = case.get("index_metadata") {
-            check(
-                metadata,
-                chunking::indexed_chunks(text, &config)?,
-                name,
-                &mut failures,
-            );
+            check(metadata, chunking::indexed_chunks(text, &config)?, name, &mut failures);
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -387,10 +366,7 @@ fn truncation_matches_php() -> TestResult {
             || "rrrrrrrrrrrr".to_owned(),
         ) {
             truncation::Truncation::Keep => (result.clone(), json!([])),
-            truncation::Truncation::Truncate {
-                storage_path,
-                preview,
-            } => (
+            truncation::Truncation::Truncate { storage_path, preview } => (
                 json!(preview),
                 json!([{
                     "path": storage_path,
@@ -411,9 +387,7 @@ fn truncation_matches_php() -> TestResult {
 }
 
 fn instant(value: &str) -> DateTime<Utc> {
-    DateTime::parse_from_rfc3339(value)
-        .unwrap()
-        .with_timezone(&Utc)
+    DateTime::parse_from_rfc3339(value).unwrap().with_timezone(&Utc)
 }
 
 fn iso(value: Option<DateTime<Utc>>) -> Value {
@@ -462,8 +436,7 @@ fn compaction_matches_php() -> TestResult {
 
     for case in fixture["plans"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
-        let config: CompactionConfig =
-            serde_json::from_value(case["config"]["compaction"].clone())?;
+        let config: CompactionConfig = serde_json::from_value(case["config"]["compaction"].clone())?;
         let messages = compaction_messages(&case["messages"]);
         let actual = compaction::build_plan(&messages, &config).map_or(Value::Null, |plan| {
             json!({
@@ -487,9 +460,7 @@ fn compaction_matches_php() -> TestResult {
         // The stored row of another agent is invisible to this agent.
         let mut existing: Option<compaction::SummaryRecord> = None;
         if let Some(row) = case["existing"].as_object()
-            && row
-                .get("agent_id")
-                .is_none_or(|other| other.as_str() == Some(agent_id))
+            && row.get("agent_id").is_none_or(|other| other.as_str() == Some(agent_id))
         {
             existing = Some(compaction::SummaryRecord {
                 summary: row["summary"].as_str().unwrap().to_owned(),
@@ -512,25 +483,13 @@ fn compaction_matches_php() -> TestResult {
             Ok(case["response"].as_str().unwrap())
         };
         let fresh = compaction::unsummarized_messages(existing.as_ref(), &messages);
-        let actual = match compaction::prepare(
-            existing.as_ref(),
-            fresh,
-            agent_id,
-            &config.compaction,
-            now,
-        ) {
+        let actual = match compaction::prepare(existing.as_ref(), fresh, agent_id, &config.compaction, now) {
             compaction::PreparedCompaction::Skipped => json!({
                 "skipped": true, "prompt": Value::Null, "record": record_json(existing.as_ref()), "memory_entries": [],
             }),
             compaction::PreparedCompaction::Summarize(prepared) => {
                 let prompt = prepared.prompt.clone();
-                match compaction::finish(
-                    prepared,
-                    existing.as_ref(),
-                    answer,
-                    &config.compaction,
-                    now,
-                ) {
+                match compaction::finish(prepared, existing.as_ref(), answer, &config.compaction, now) {
                     compaction::CompactionOutcome::Summarized {
                         record,
                         memory_log_entry,
@@ -560,9 +519,7 @@ fn compaction_matches_php() -> TestResult {
     for case in fixture["decisions"].as_array().unwrap() {
         let name = format!("{}: {}", case["kind"], case["name"].as_str().unwrap());
         let config = memory_config(&case["config"]);
-        let circuit_open = case["circuit_minutes"]
-            .as_i64()
-            .is_some_and(|minutes| minutes > 0);
+        let circuit_open = case["circuit_minutes"].as_i64().is_some_and(|minutes| minutes > 0);
         let snapshot = (case["budget"] != "throws").then(|| {
             let input = &case["budget"];
             budget::snapshot(
@@ -577,9 +534,7 @@ fn compaction_matches_php() -> TestResult {
         });
         let allowed = match case["kind"].as_str().unwrap() {
             "compaction" => {
-                let enabled = case["setting"]
-                    .as_bool()
-                    .unwrap_or(config.compaction.enabled);
+                let enabled = case["setting"].as_bool().unwrap_or(config.compaction.enabled);
                 compaction::needs_compaction(enabled, circuit_open, snapshot.as_ref())
             }
             "flush" => flush::should_flush(
@@ -609,11 +564,8 @@ fn prompt_frames_match_php() -> TestResult {
     let mut failures = Vec::new();
     for case in fixture["cases"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
-        let sections: Vec<prompt_frame::Section> =
-            serde_json::from_value(case["sections"].clone())?;
-        let labels = case["volatile_labels"]
-            .as_array()
-            .map(|items| string_list(items));
+        let sections: Vec<prompt_frame::Section> = serde_json::from_value(case["sections"].clone())?;
+        let labels = case["volatile_labels"].as_array().map(|items| string_list(items));
         let frame = prompt_frame::split_sections(&sections, labels.as_deref());
         let mut actual = serde_json::to_value(&frame).unwrap();
         actual["system_prompts"] = json!(frame.system_prompts());
@@ -697,14 +649,10 @@ fn reranking_matches_php() -> TestResult {
         let query = case["query"].as_str().unwrap();
         let documents = strings(&case["documents"]);
         let answers = case["answers"].as_array().unwrap();
-        let top_k = case["top_k"]
-            .as_u64()
-            .map(|value| value as usize)
-            .unwrap_or(10);
+        let top_k = case["top_k"].as_u64().map(|value| value as usize).unwrap_or(10);
         // Disabled reranking, an unavailable reranker or an empty input all
         // degrade to the hybrid order; otherwise every document is judged.
-        let results = if documents.is_empty() || case["enabled"] == false || case["probe"] == "down"
-        {
+        let results = if documents.is_empty() || case["enabled"] == false || case["probe"] == "down" {
             rerank::pass_through(&documents)
         } else {
             rerank::pointwise_rerank(query, &documents, top_k, |index, _| {
@@ -747,12 +695,7 @@ fn reranking_matches_php() -> TestResult {
                 &format!("{name}.options"),
                 &mut failures,
             );
-            same(
-                &json!(false),
-                &body["stream"],
-                &format!("{name}.stream"),
-                &mut failures,
-            );
+            same(&json!(false), &body["stream"], &format!("{name}.stream"), &mut failures);
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -764,19 +707,10 @@ fn every_fixture_file_is_run() -> TestResult {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join(DIR);
     let mut files: BTreeMap<String, ()> = fs::read_dir(directory)?
         .filter_map(|entry| entry.ok())
-        .filter(|entry| {
-            entry
-                .path()
-                .extension()
-                .is_some_and(|extension| extension == "json")
-        })
+        .filter(|entry| entry.path().extension().is_some_and(|extension| extension == "json"))
         .map(|entry| {
             (
-                entry
-                    .file_name()
-                    .to_string_lossy()
-                    .trim_end_matches(".json")
-                    .to_owned(),
+                entry.file_name().to_string_lossy().trim_end_matches(".json").to_owned(),
                 (),
             )
         })
@@ -796,10 +730,7 @@ fn every_fixture_file_is_run() -> TestResult {
         "search",
         "rerank",
     ] {
-        assert!(
-            files.remove(area).is_some(),
-            "fixture {area}.json is missing"
-        );
+        assert!(files.remove(area).is_some(), "fixture {area}.json is missing");
     }
     assert!(
         files.is_empty(),

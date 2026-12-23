@@ -146,13 +146,7 @@ impl<S: Send + Sync> FromRequestParts<S> for AuthorizedWorkspace {
                 ..Request::default()
             };
             let decision = opencompany_authz::decide(&request, &authorized.facts);
-            AuthorizationLedger::workspace_decision(
-                authorized.scope(),
-                &principal,
-                &request.action,
-                &decision,
-            )
-            .await?;
+            AuthorizationLedger::workspace_decision(authorized.scope(), &principal, &request.action, &decision).await?;
             enforce(decision)?;
         }
         Ok(authorized)

@@ -84,9 +84,7 @@ impl TurnProvider for TracedProvider<'_> {
 #[laravel::test]
 #[ignore = "requires a disposable PostgreSQL test database, the pinned Ruby engine, and GLM credentials"]
 async fn live_glm_code_mode_matches_php(_app: Application) -> laravel::Result<()> {
-    let missing = || {
-        laravel::Error::msg("Set GLM_API_KEY, GLM_URL and RUBY_ENGINE_BINARY for the live eval.")
-    };
+    let missing = || laravel::Error::msg("Set GLM_API_KEY, GLM_URL and RUBY_ENGINE_BINARY for the live eval.");
     let key = std::env::var("GLM_API_KEY").map_err(|_| missing())?;
     let url = std::env::var("GLM_URL").map_err(|_| missing())?;
     if key.is_empty() || std::env::var_os("RUBY_ENGINE_BINARY").is_none() {
@@ -95,12 +93,7 @@ async fn live_glm_code_mode_matches_php(_app: Application) -> laravel::Result<()
     let catalog = Catalog::bundled()?;
     // Only the catalog's coding-plan endpoint receives the operator's key.
     let provider = catalog.provider("z").ok_or_else(missing)?;
-    if provider
-        .default_url
-        .as_deref()
-        .map(|url| url.trim_end_matches('/'))
-        != Some(url.trim_end_matches('/'))
-    {
+    if provider.default_url.as_deref().map(|url| url.trim_end_matches('/')) != Some(url.trim_end_matches('/')) {
         return Err(laravel::Error::msg(
             "GLM_URL must match the configured coding-plan endpoint.",
         ));
@@ -132,9 +125,8 @@ async fn live_glm_code_mode_matches_php(_app: Application) -> laravel::Result<()
     register_tools(&mut registry, EventLog::default(), encrypter.clone())?;
     code_mode::register(&mut registry, EventLog::default(), encrypter.clone())?;
 
-    let cases: std::collections::BTreeMap<String, String> = serde_json::from_str(include_str!(
-        "../../../../tests/conformance/code-mode/glm-prompts.json"
-    ))?;
+    let cases: std::collections::BTreeMap<String, String> =
+        serde_json::from_str(include_str!("../../../../tests/conformance/code-mode/glm-prompts.json"))?;
     let order = [
         "table_aggregate",
         "table_group_by_owner",
@@ -191,23 +183,21 @@ async fn live_glm_code_mode_matches_php(_app: Application) -> laravel::Result<()
         .await?;
         let run = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
         let Admission::Acquired(lease) = runtime::admit(&scope, run).await? else {
-            return Err(laravel::Error::msg(
-                "Live eval run could not acquire its lease.",
-            ));
+            return Err(laravel::Error::msg("Live eval run could not acquire its lease."));
         };
         let request = ChatRequest::new(provider.model.clone(), vec![
             Message::System { text: "Use Code Mode for workspace work. Read code_read_doc for the relevant namespace (app.tables, app.docs, or app.lists) before writing Ruby. Use the structured functions for tables, documents, and list items. JSON.parse and JSON.generate are built in. Use the Follow ups project for follow-up tasks.".into() },
             Message::user(prompt),
         ]);
-        let outcome = runner
-            .execute(&scope, lease, request)
-            .await
-            .map_err(failure);
+        let outcome = runner.execute(&scope, lease, request).await.map_err(failure);
         let (ok, used_code) = if let Ok(TurnOutcome::Ready(reply)) = &outcome {
             let code = laravel::db::query!(
                 "SELECT EXISTS(SELECT 1 FROM agent_tool_executions WHERE agent_run_id = {run}
                     AND workspace_id = {workspace} AND tool_name = 'code_exec' AND status = 'completed') AS used_code"
-            ).select_one().await?.expect("code execution evidence");
+            )
+            .select_one()
+            .await?
+            .expect("code execution evidence");
             let used_code = code.try_get::<bool>("used_code")?;
             (score(&scope, signup, case, reply).await?, used_code)
         } else {
@@ -225,9 +215,7 @@ async fn live_glm_code_mode_matches_php(_app: Application) -> laravel::Result<()
                 let name: String = callback.try_get("tool_name")?;
                 let encrypted: String = callback.try_get("result_payload")?;
                 let result = encrypter.decrypt_string(&encrypted)?;
-                traced.record(
-                    &json!({"callback": name, "result": serde_json::from_str::<Value>(&result)?}),
-                )?;
+                traced.record(&json!({"callback": name, "result": serde_json::from_str::<Value>(&result)?}))?;
             }
             if let Ok(TurnOutcome::Ready(reply)) = &outcome {
                 traced.record(&json!({"reply": reply, "passed": ok}))?;
@@ -236,10 +224,7 @@ async fn live_glm_code_mode_matches_php(_app: Application) -> laravel::Result<()
             }
         }
         // Raw replies and provider errors can contain arbitrary content.
-        eprintln!(
-            "{case} {} code_exec={used_code}",
-            if ok { "PASS" } else { "FAIL" }
-        );
+        eprintln!("{case} {} code_exec={used_code}", if ok { "PASS" } else { "FAIL" });
         passed += usize::from(ok);
         runtime::settle(&scope, lease, RunState::Completed, None).await?;
     }
@@ -265,11 +250,7 @@ async fn seed(scope: &WorkspaceScope) -> laravel::Result<Signups> {
         email: Uuid::new_v4(),
         status: Uuid::new_v4(),
     };
-    let Signups {
-        table,
-        email,
-        status,
-    } = signups;
+    let Signups { table, email, status } = signups;
     let [company, stage, amount, owner] = std::array::from_fn::<_, 4, _>(|_| Uuid::new_v4());
     laravel::db::query!(
         "INSERT INTO data_tables (id, workspace_id, name) VALUES
@@ -301,7 +282,9 @@ async fn seed(scope: &WorkspaceScope) -> laravel::Result<Signups> {
          SELECT gen_random_uuid(), {table}, json_build_object({email}::text, 'user' || i || '@example.com',
             {status}::text, CASE WHEN i % 6 = 0 THEN 'churned' WHEN i % 4 = 1 THEN 'trial' ELSE 'active' END),
             'runtime-human' FROM generate_series(1, 260) AS i"
-    ).statement().await?;
+    )
+    .statement()
+    .await?;
     laravel::db::query!(
         "INSERT INTO documents (id, workspace_id, title, content, author_id, parent_id, is_folder) VALUES
             ('glm-root', {workspace}, 'Knowledge', '', 'runtime-human', NULL, true),
@@ -313,7 +296,9 @@ async fn seed(scope: &WorkspaceScope) -> laravel::Result<Signups> {
     laravel::db::query!(
         "INSERT INTO agent_permissions (id, agent_id, scope_type, scope_key, permission, requires_approval)
          VALUES ('glm-doc-grant', 'runtime-agent', 'folder', 'glm-root', 'allow', false)"
-    ).statement().await?;
+    )
+    .statement()
+    .await?;
     laravel::db::query!(
         "INSERT INTO list_statuses (id, name, slug, color, icon, is_default, workspace_id)
          VALUES ('glm-backlog', 'Backlog', 'backlog', 'gray', 'circle', true, {workspace})"
@@ -330,12 +315,7 @@ async fn seed(scope: &WorkspaceScope) -> laravel::Result<Signups> {
 }
 
 /// Check model answers and committed mutations, matching the PHP seed.
-async fn score(
-    scope: &WorkspaceScope,
-    signups: Signups,
-    case: &str,
-    reply: &str,
-) -> laravel::Result<bool> {
+async fn score(scope: &WorkspaceScope, signups: Signups, case: &str, reply: &str) -> laravel::Result<bool> {
     let text = reply.replace(',', "");
     let number = |expected: i64| {
         text.split(|c: char| !c.is_ascii_digit())
@@ -344,28 +324,18 @@ async fn score(
     let deal = |i: i64| (i * 7 % 5, i * 5 % 3, 1000 + i * 137 % 9000);
     let ok = match case {
         "table_aggregate" => {
-            let won: Vec<_> = (1..=36)
-                .map(deal)
-                .filter(|(stage, _, _)| *stage == 3)
-                .collect();
+            let won: Vec<_> = (1..=36).map(deal).filter(|(stage, _, _)| *stage == 3).collect();
             number(won.len() as i64) && number(won.iter().map(|(_, _, amount)| amount).sum())
         }
-        "table_group_by_owner" => {
-            ["Sam", "Priya", "Jonas"]
-                .iter()
-                .enumerate()
-                .all(|(index, owner)| {
-                    number(
-                        (1..=36)
-                            .map(deal)
-                            .filter(|(stage, who, _)| {
-                                matches!(stage, 1 | 2) && *who == index as i64
-                            })
-                            .map(|(_, _, amount)| amount)
-                            .sum(),
-                    ) && text.contains(owner)
-                })
-        }
+        "table_group_by_owner" => ["Sam", "Priya", "Jonas"].iter().enumerate().all(|(index, owner)| {
+            number(
+                (1..=36)
+                    .map(deal)
+                    .filter(|(stage, who, _)| matches!(stage, 1 | 2) && *who == index as i64)
+                    .map(|(_, _, amount)| amount)
+                    .sum(),
+            ) && text.contains(owner)
+        }),
         "docs_search" => {
             ["Customer Refund Policy", "Support Playbook"]
                 .iter()
@@ -388,7 +358,9 @@ async fn score(
             let rows = laravel::db::query!(
                 "SELECT title FROM list_items WHERE workspace_id = {workspace} AND title LIKE 'Follow up: %'
                  AND deleted_at IS NULL ORDER BY title"
-            ).select().await?;
+            )
+            .select()
+            .await?;
             let actual: Vec<String> = rows
                 .iter()
                 .map(|row| row.try_get("title"))
@@ -401,11 +373,7 @@ async fn score(
             actual == expected
         }
         "update_table_row" | "large_table_paging" => {
-            let Signups {
-                table,
-                email,
-                status,
-            } = signups;
+            let Signups { table, email, status } = signups;
             let workspace = scope.id();
             let row = laravel::db::query!(
                 "SELECT count(*) FILTER (WHERE r.data->>{status}::text = 'churned') AS churned,
@@ -462,14 +430,8 @@ async fn php_code_mode_scenarios_without_a_model(_app: Application) -> laravel::
         ),
         (
             "create_followup_tasks",
-            include_str!(
-                "../../../../tests/conformance/code-mode/scripts/create_followup_tasks.rb"
-            ),
-            json!([
-                "Follow up: Company 21",
-                "Follow up: Company 36",
-                "Follow up: Company 6"
-            ]),
+            include_str!("../../../../tests/conformance/code-mode/scripts/create_followup_tasks.rb"),
+            json!(["Follow up: Company 21", "Follow up: Company 36", "Follow up: Company 6"]),
         ),
         (
             "large_table_paging",
@@ -514,11 +476,7 @@ async fn php_code_mode_scenarios_without_a_model(_app: Application) -> laravel::
             },
         };
         let outcome = runner
-            .execute(
-                &scope,
-                lease,
-                ChatRequest::new("fixture", vec![Message::user(case)]),
-            )
+            .execute(&scope, lease, ChatRequest::new("fixture", vec![Message::user(case)]))
             .await
             .map_err(failure)?;
         assert!(matches!(outcome, TurnOutcome::Ready(_)), "{case}");

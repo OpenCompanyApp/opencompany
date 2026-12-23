@@ -25,9 +25,7 @@ use crate::{
     },
     models::{
         global_tables,
-        workspace_admin::membership::{
-            self, INVITATION_TTL_HOURS, Invitation, Member, ProfilePatch, RosterEntry,
-        },
+        workspace_admin::membership::{self, INVITATION_TTL_HOURS, Invitation, Member, ProfilePatch, RosterEntry},
         workspace_scope::WorkspaceScope,
     },
 };
@@ -40,12 +38,7 @@ pub(crate) async fn members(
 ) -> Result<Json<CursorPage<RosterEntry>>> {
     authorize(&workspace, &principal, "workspace.read").await?;
     let (page, _) = cursor(&request)?;
-    let mut page = membership::members(
-        workspace.scope(),
-        page.validated_limit()?,
-        page.cursor.as_deref(),
-    )
-    .await?;
+    let mut page = membership::members(workspace.scope(), page.validated_limit()?, page.cursor.as_deref()).await?;
     let owner = workspace.facts().workspace.owner_id.as_deref();
     let mut data = Vec::with_capacity(page.data.len());
     for row in std::mem::take(&mut page.data) {
@@ -63,22 +56,13 @@ pub(crate) async fn member(
     authorize(&workspace, &principal, "workspace.read").await?;
     let row = target(&workspace, uuid(&path, "member")?).await?;
     Ok(Json(
-        membership::roster_entry(
-            workspace.scope(),
-            row,
-            workspace.facts().workspace.owner_id.as_deref(),
-        )
-        .await?,
+        membership::roster_entry(workspace.scope(), row, workspace.facts().workspace.owner_id.as_deref()).await?,
     ))
 }
 
 /// A membership resource must be resolved before running target-specific rules.
 async fn target(workspace: &AuthorizedWorkspace, id: Uuid) -> Result<Member> {
-    workspace
-        .scope()
-        .find(id)
-        .await?
-        .ok_or_else(|| laravel::abort(404))
+    workspace.scope().find(id).await?.ok_or_else(|| laravel::abort(404))
 }
 
 /// Resolve the target against the workspace policy snapshot.
@@ -121,8 +105,7 @@ pub(crate) async fn update_member(
         .get("role")
         .and_then(Value::as_str)
         .ok_or_else(|| invalid("role", "Choose a workspace member role."))?;
-    let role =
-        role_value(value).ok_or_else(|| invalid("role", "Choose a workspace member role."))?;
+    let role = role_value(value).ok_or_else(|| invalid("role", "Choose a workspace member role."))?;
     let row = target(&workspace, id).await?;
     let mut facts = member_facts(&workspace, &row);
     facts.context = Context::MemberUpdateRole { role: Some(role) };
@@ -142,12 +125,7 @@ pub(crate) async fn update_member(
             )
             .await?;
             Ok(Json(
-                membership::roster_entry(
-                    scope,
-                    row,
-                    workspace.facts().workspace.owner_id.as_deref(),
-                )
-                .await?,
+                membership::roster_entry(scope, row, workspace.facts().workspace.owner_id.as_deref()).await?,
             ))
         })
         .await
@@ -162,13 +140,7 @@ pub(crate) async fn remove_member(
 ) -> Result<StatusCode> {
     let id = uuid(&path, "member")?;
     let row = target(&workspace, id).await?;
-    admin::authorize(
-        &workspace,
-        &principal,
-        "member.remove",
-        &member_facts(&workspace, &row),
-    )
-    .await?;
+    admin::authorize(&workspace, &principal, "member.remove", &member_facts(&workspace, &row)).await?;
     let scope = workspace.scope();
     scope
         .serialize(async || {
@@ -205,26 +177,13 @@ pub(crate) async fn invitations(
 ) -> Result<Json<CursorPage<Value>>> {
     authorize(&workspace, &principal, "settings.read").await?;
     let (page, _) = cursor(&request)?;
-    let page = membership::invitations(
-        workspace.scope(),
-        page.validated_limit()?,
-        page.cursor.as_deref(),
-    )
-    .await?;
-    let data = page
-        .data
-        .iter()
-        .map(invitation)
-        .collect::<Result<Vec<_>>>()?;
+    let page = membership::invitations(workspace.scope(), page.validated_limit()?, page.cursor.as_deref()).await?;
+    let data = page.data.iter().map(invitation).collect::<Result<Vec<_>>>()?;
     Ok(paged(page, data))
 }
 
 /// The requested role is an authorization fact for both issuance and revocation.
-async fn invite_policy(
-    workspace: &AuthorizedWorkspace,
-    principal: &Principal,
-    role: Option<MemberRole>,
-) -> Result<()> {
+async fn invite_policy(workspace: &AuthorizedWorkspace, principal: &Principal, role: Option<MemberRole>) -> Result<()> {
     let mut facts = workspace.facts().clone();
     facts.context = Context::MemberUpdateRole { role };
     admin::authorize(workspace, principal, "member.invite", &facts).await
@@ -267,8 +226,7 @@ pub(crate) async fn issue_invitation(
                         return Err(problem(StatusCode::CONFLICT, ErrorCode::Conflict, message));
                     }
                     let token = laravel::str::random(64);
-                    let row =
-                        membership::issue(scope, &email, role, principal.id(), &token).await?;
+                    let row = membership::issue(scope, &email, role, principal.id(), &token).await?;
                     admin::change(
                         &workspace,
                         &principal,
@@ -284,18 +242,10 @@ pub(crate) async fn issue_invitation(
                         laravel::config().app.url.trim_end_matches('/'),
                         spa.base_path().trim_end_matches('/')
                     ));
-                    let encrypted =
-                        encrypter
-                            .encrypt_string(&resource.to_string())
-                            .map_err(|_| {
-                                laravel::Error::msg(
-                                    "The invitation receipt could not be encrypted.",
-                                )
-                            })?;
-                    Ok((
-                        StatusCode::CREATED,
-                        Json(json!({"encrypted_result":encrypted})),
-                    ))
+                    let encrypted = encrypter
+                        .encrypt_string(&resource.to_string())
+                        .map_err(|_| laravel::Error::msg("The invitation receipt could not be encrypted."))?;
+                    Ok((StatusCode::CREATED, Json(json!({"encrypted_result":encrypted}))))
                 })
                 .await
         })
@@ -307,12 +257,7 @@ pub(crate) async fn issue_invitation(
         .ok_or_else(|| laravel::Error::msg("The invitation receipt could not be decrypted."))?;
     let data: Value = serde_json::from_str(&plain)?;
     use laravel::http::IntoResponse;
-    Ok((
-        StatusCode::CREATED,
-        [("cache-control", "no-store")],
-        Json(data),
-    )
-        .into_response())
+    Ok((StatusCode::CREATED, [("cache-control", "no-store")], Json(data)).into_response())
 }
 
 /// Lock the pending invitation before deleting so a successful concurrent
@@ -345,10 +290,7 @@ pub(crate) async fn revoke_invitation(
 }
 
 /// Return both the nullable override and the effective policy preset.
-pub(crate) async fn profile(
-    workspace: AuthorizedWorkspace,
-    principal: Principal,
-) -> Result<Json<Value>> {
+pub(crate) async fn profile(workspace: AuthorizedWorkspace, principal: Principal) -> Result<Json<Value>> {
     authorize(&workspace, &principal, "settings.read").await?;
     Ok(Json(membership::profile(workspace.scope()).await?))
 }
@@ -365,9 +307,7 @@ pub(crate) async fn update_profile(
     let mut field = |key, max| -> Result<Option<String>> {
         body.remove(key)
             .map(|value| {
-                let value = value
-                    .as_str()
-                    .ok_or_else(|| invalid(key, "Enter a string."))?;
+                let value = value.as_str().ok_or_else(|| invalid(key, "Enter a string."))?;
                 Ok(identity::name(key, value, max)?.to_owned())
             })
             .transpose()
@@ -381,30 +321,17 @@ pub(crate) async fn update_profile(
             .remove("governance_preset")
             .map(|value| match value {
                 Value::Null => Ok(None),
-                Value::String(preset)
-                    if matches!(preset.as_str(), "personal" | "team" | "company") =>
-                {
-                    Ok(Some(preset))
-                }
-                _ => Err(invalid(
-                    "governance_preset",
-                    "Choose personal, team or company.",
-                )),
+                Value::String(preset) if matches!(preset.as_str(), "personal" | "team" | "company") => Ok(Some(preset)),
+                _ => Err(invalid("governance_preset", "Choose personal, team or company.")),
             })
             .transpose()?,
     };
     if let Some(slug) = &patch.slug
-        && slug.split('-').any(|part| {
-            part.is_empty()
-                || !part
-                    .bytes()
-                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
-        })
+        && slug
+            .split('-')
+            .any(|part| part.is_empty() || !part.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()))
     {
-        return Err(invalid(
-            "slug",
-            "Use lowercase letters, digits and hyphens.",
-        ));
+        return Err(invalid("slug", "Use lowercase letters, digits and hyphens."));
     }
     let scope = workspace.scope();
     scope
@@ -426,14 +353,7 @@ pub(crate) async fn update_profile(
                     details.clone(),
                 )
                 .await?;
-                admin::event(
-                    &workspace,
-                    &principal,
-                    action,
-                    details,
-                    EventAudience::Internal,
-                )
-                .await?;
+                admin::event(&workspace, &principal, action, details, EventAudience::Internal).await?;
             }
             Ok(Json(membership::profile(scope).await?))
         })

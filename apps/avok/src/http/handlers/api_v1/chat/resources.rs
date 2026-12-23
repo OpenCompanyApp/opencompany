@@ -87,11 +87,7 @@ pub(super) fn reaction(row: &Reaction) -> Value {
 }
 
 /// An attachment URL always leads back through channel authorization.
-pub(super) fn attachment(
-    scope: &WorkspaceScope,
-    row: &Attachment,
-    file: &WorkspaceFile,
-) -> laravel::Result<Value> {
+pub(super) fn attachment(scope: &WorkspaceScope, row: &Attachment, file: &WorkspaceFile) -> laravel::Result<Value> {
     Ok(json!({
         "id": row.id,
         "name": file.name,
@@ -106,8 +102,5 @@ pub(super) fn attachment(
 }
 
 async fn author(scope: &WorkspaceScope, message: &Message) -> laravel::Result<Option<Value>> {
-    Ok(participant(scope, &message.author_id)
-        .await?
-        .as_ref()
-        .map(person))
+    Ok(participant(scope, &message.author_id).await?.as_ref().map(person))
 }

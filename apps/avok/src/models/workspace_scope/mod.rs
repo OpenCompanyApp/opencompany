@@ -65,11 +65,7 @@ impl<M: WorkspaceOwned> Ownership<M> for Direct {
         M::WORKSPACE.name()
     }
 
-    async fn attach(
-        scope: &WorkspaceScope,
-        _: (),
-        values: Values,
-    ) -> laravel::Result<Option<Values>> {
+    async fn attach(scope: &WorkspaceScope, _: (), values: Values) -> laravel::Result<Option<Values>> {
         Ok(Some(values.set(M::WORKSPACE.name(), scope.id)))
     }
 }
@@ -86,11 +82,7 @@ impl<P: ScopedModel, M: OwnedThrough<P>> Ownership<M> for Through<P> {
         M::PARENT_KEY.name()
     }
 
-    async fn attach(
-        scope: &WorkspaceScope,
-        parent: P::Key,
-        values: Values,
-    ) -> laravel::Result<Option<Values>> {
+    async fn attach(scope: &WorkspaceScope, parent: P::Key, values: Values) -> laravel::Result<Option<Values>> {
         ensure_default_connection::<P>()?;
         // Use the same transaction and lock the owning row before inserting. A
         // foreign or missing parent gives the same outcome, with no child write.
@@ -154,9 +146,7 @@ impl WorkspaceScope {
         let key = format!("{}:{fingerprint}", self.id);
         db::transaction(async move |tx| {
             if tx.level() < 2 {
-                return Err(laravel::Error::msg(
-                    "Replay claim requires a caller transaction.",
-                ));
+                return Err(laravel::Error::msg("Replay claim requires a caller transaction."));
             }
             Ok(tx
                 .query("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0))")
@@ -177,19 +167,13 @@ impl WorkspaceScope {
 
     /// Return the record when its key resolves within the workspace.
     pub async fn find<M: ScopedModel>(&self, key: M::Key) -> laravel::Result<Option<M>> {
-        self.query::<M>()
-            .inner
-            .filter(key_is::<M>(key))
-            .first()
-            .await
+        self.query::<M>().inner.filter(key_is::<M>(key)).first().await
     }
 
     /// Run multiple scoped writes on the same connection. No raw driver or
     /// transaction handle crosses the persistence boundary.
     pub(crate) fn transaction<'a, T: Send + 'a>(
-        operation: impl FnOnce() -> Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>
-        + Send
-        + 'a,
+        operation: impl FnOnce() -> Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>> + Send + 'a,
     ) -> impl Future<Output = laravel::Result<T>> + Send + 'a {
         db::transaction(async move |_| operation().await)
     }
@@ -234,9 +218,10 @@ impl WorkspaceScope {
             db::table(M::META.table)
                 .insert(values.set(M::META.key.name(), key.clone()))
                 .await?;
-            let result = self.find::<M>(key).await?.ok_or_else(|| {
-                laravel::Error::msg("Inserted row did not satisfy workspace ownership.")
-            })?;
+            let result = self
+                .find::<M>(key)
+                .await?
+                .ok_or_else(|| laravel::Error::msg("Inserted row did not satisfy workspace ownership."))?;
             Ok(Some(result))
         })
         .await
@@ -245,11 +230,7 @@ impl WorkspaceScope {
     /// Update the matching record atomically with its ownership predicate.
     /// Returns zero for a foreign or missing record. Ownership and key columns
     /// are immutable through the change set.
-    pub async fn update<M: ScopedModel>(
-        &self,
-        key: M::Key,
-        changes: ScopedChanges<M>,
-    ) -> laravel::Result<u64> {
+    pub async fn update<M: ScopedModel>(&self, key: M::Key, changes: ScopedChanges<M>) -> laravel::Result<u64> {
         self.query::<M>()
             .inner
             .filter(key_is::<M>(key))
@@ -259,10 +240,7 @@ impl WorkspaceScope {
 
     /// Delete a set selected by a typed predicate under this workspace.
     /// Callers must authorize the destructive command before using this primitive.
-    pub(crate) async fn delete_matching<M: ScopedModel>(
-        &self,
-        condition: Condition,
-    ) -> laravel::Result<u64> {
+    pub(crate) async fn delete_matching<M: ScopedModel>(&self, condition: Condition) -> laravel::Result<u64> {
         self.query::<M>().inner.filter(condition).delete().await
     }
 
@@ -284,11 +262,7 @@ impl WorkspaceScope {
     /// Physically delete a matching record. Domain policies decide whether to
     /// use this primitive or to write to trash. Foreign and missing both return zero.
     pub async fn delete<M: ScopedModel>(&self, key: M::Key) -> laravel::Result<u64> {
-        self.query::<M>()
-            .inner
-            .filter(key_is::<M>(key))
-            .delete()
-            .await
+        self.query::<M>().inner.filter(key_is::<M>(key)).delete().await
     }
 }
 
@@ -383,11 +357,7 @@ impl<M: ScopedModel> Default for ScopedChanges<M> {
 impl<M: ScopedModel> ScopedChanges<M> {
     /// Set an editable model column. The scope exclusively sets the owner and
     /// the caller supplies the primary key separately as part of the operation.
-    pub fn set<T>(
-        mut self,
-        column: Column<M, T>,
-        value: impl ComparableTo<T>,
-    ) -> laravel::Result<Self> {
+    pub fn set<T>(mut self, column: Column<M, T>, value: impl ComparableTo<T>) -> laravel::Result<Self> {
         let name = column.name();
         if name == M::Owner::owner_column() || name == M::META.key.name() {
             return Err(laravel::Error::msg(

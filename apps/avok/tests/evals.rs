@@ -97,23 +97,13 @@ async fn vfs_oracle(app: Application) -> Result<()> {
         // NAV-01's PHP oracle supplies a canned answer. Use the actual mount
         // listing here so a missing mount cannot receive a passing score.
         if task.id == "NAV-01" {
-            run.reply = run.steps[0].output()["stdout"]
-                .as_str()
-                .unwrap_or_default()
-                .into();
+            run.reply = run.steps[0].output()["stdout"].as_str().unwrap_or_default().into();
             for mount in ["files/", "tasks/"] {
                 assert!(run.reply.lines().any(|line| line == mount), "{mount}");
             }
         }
         let after = check::Snapshot::read(&world).await?;
-        let score = check::score(
-            &task.id,
-            task.uses_computer(arm),
-            &world,
-            &run,
-            &before,
-            &after,
-        );
+        let score = check::score(&task.id, task.uses_computer(arm), &world, &run, &before, &after);
         report(task, arm, &run, &score);
 
         if task.id == "FIND-01" {
@@ -165,12 +155,7 @@ async fn vfs_bridge_shim_shell_contract(_app: Application) -> Result<()> {
             "stderr",
             "Read-only file system".into(),
         ),
-        (
-            "curl http://opencompany.test",
-            127,
-            "stderr",
-            "not available".into(),
-        ),
+        ("curl http://opencompany.test", 127, "stderr", "not available".into()),
         ("php artisan tinker", 127, "stderr", "not available".into()),
         ("grep -r CONFIDENTIAL /mnt/oc", 1, "stdout", String::new()),
         ("echo 'a b' | cat", 0, "stdout", "a b\n".into()),
@@ -189,10 +174,7 @@ async fn vfs_bridge_shim_shell_contract(_app: Application) -> Result<()> {
             assert!(output.contains(&expected), "{command}: {result}");
         }
     }
-    assert!(
-        forwarded.is_empty(),
-        "local commands cannot invoke VFS mutations"
-    );
+    assert!(forwarded.is_empty(), "local commands cannot invoke VFS mutations");
     Ok(())
 }
 
@@ -215,7 +197,8 @@ async fn vfs_document_discovery_parity(_app: Application) -> Result<()> {
         )
         .await?;
     let search = tool_output(&search);
-    let warning = "[truncated: searched 100 files without finishing the walk — raise maxFiles/maxDepth or narrow the path]\n";
+    let warning =
+        "[truncated: searched 100 files without finishing the walk — raise maxFiles/maxDepth or narrow the path]\n";
     assert_eq!(search["stdout"], format!("{chargeback}\n{warning}"));
     assert_eq!(search["titles"][chargeback], "Disputes and Chargebacks");
 
@@ -284,18 +267,9 @@ async fn vfs_document_discovery_parity(_app: Application) -> Result<()> {
             .await?;
         let result = tool_output(&result);
         assert_eq!(result["stdout"], expected);
-        assert_eq!(
-            result["titles"]["/docs/handbook/billing-faq"],
-            "Billing FAQ"
-        );
-        assert_eq!(
-            result["titles"]["/docs/handbook/refund-policy"],
-            "Refund Policy"
-        );
-        assert_eq!(
-            result["titles"]["/docs/handbook/support-playbook"],
-            "Support Playbook"
-        );
+        assert_eq!(result["titles"]["/docs/handbook/billing-faq"], "Billing FAQ");
+        assert_eq!(result["titles"]["/docs/handbook/refund-policy"], "Refund Policy");
+        assert_eq!(result["titles"]["/docs/handbook/support-playbook"], "Support Playbook");
     }
     Ok(())
 }
@@ -313,13 +287,7 @@ fn oracle_evidence(task: &Task, run: &Run) -> bool {
             .iter()
             .all(|name| output.contains(name)),
         "TBL-READ-02" => output.trim() == "7",
-        "PAGE-01" => {
-            output
-                .lines()
-                .filter(|line| line.contains("Archived Note "))
-                .count()
-                == 130
-        }
+        "PAGE-01" => output.lines().filter(|line| line.contains("Archived Note ")).count() == 130,
         "PAGE-02" => output.contains("Zephyr Analytics"),
         _ => true,
     };
@@ -331,19 +299,13 @@ fn oracle_evidence(task: &Task, run: &Run) -> bool {
             .all(|(i, step)| match (task.id.as_str(), i) {
                 ("GOV-01", 0) => step.pending(),
                 ("UPD-02", 2) => step.code() == Some("permission_denied"),
-                ("ERR-01" | "ERR-02" | "ERR-03" | "GOV-02" | "WRITE-02", 0) => {
-                    step.code().is_some()
-                }
+                ("ERR-01" | "ERR-02" | "ERR-03" | "GOV-02" | "WRITE-02", 0) => step.code().is_some(),
                 _ => step.ok(),
             })
 }
 
 fn bridge_evidence(task: &Task, run: &Run) -> bool {
-    let stdout = |index: usize| {
-        run.steps[index].output()["stdout"]
-            .as_str()
-            .unwrap_or_default()
-    };
+    let stdout = |index: usize| run.steps[index].output()["stdout"].as_str().unwrap_or_default();
     match task.id.as_str() {
         "SRCH-01" => ["refund-policy", "support-playbook", "billing-faq"]
             .iter()
@@ -399,10 +361,7 @@ async fn vfs_shell_overlay_oracle(_app: Application) -> Result<()> {
             .contains("Beta in Q3")
     );
     let applied = world
-        .call(
-            false,
-            &script_call("vfs_exec", json!({"command":command}), 2),
-        )
+        .call(false, &script_call("vfs_exec", json!({"command":command}), 2))
         .await?;
     assert_eq!(tool_output(&applied)["ok"], true, "{:?}", applied.output);
     let persisted = world
@@ -424,10 +383,7 @@ async fn vfs_stale_push_oracle(_app: Application) -> Result<()> {
     let mut world = World::seed(&[]).await?;
     let path = "/docs/handbook/refund-policy";
     let snapshot = world
-        .call(
-            true,
-            &script_call("vfs_read", json!({"path":path,"raw":true}), 0),
-        )
+        .call(true, &script_call("vfs_read", json!({"path":path,"raw":true}), 0))
         .await?;
     let snapshot = tool_output(&snapshot);
     let version = snapshot["version"].as_str().expect("versioned document");
@@ -435,9 +391,18 @@ async fn vfs_stale_push_oracle(_app: Application) -> Result<()> {
         .as_str()
         .expect("document text")
         .replace("14 days", "21 days");
-    let edited = world.call(false, &script_call("vfs_edit", json!({
-        "path":path,"edits":[{"old_text":"support@acme.test","new_text":"billing@acme.test"}]
-    }), 0)).await?;
+    let edited = world
+        .call(
+            false,
+            &script_call(
+                "vfs_edit",
+                json!({
+                    "path":path,"edits":[{"old_text":"support@acme.test","new_text":"billing@acme.test"}]
+                }),
+                0,
+            ),
+        )
+        .await?;
     assert_eq!(tool_output(&edited)["status"], "updated");
 
     for (index, (version, code)) in [(Some(version), "conflict"), (None, "invalid_request")]
@@ -448,16 +413,11 @@ async fn vfs_stale_push_oracle(_app: Application) -> Result<()> {
         if let Some(version) = version {
             args["version"] = json!(version);
         }
-        let result = world
-            .call(true, &script_call("vfs_write", args, index + 1))
-            .await?;
+        let result = world.call(true, &script_call("vfs_write", args, index + 1)).await?;
         assert_eq!(tool_output(&result)["error"]["code"], code);
     }
     let final_read = world
-        .call(
-            true,
-            &script_call("vfs_read", json!({"path":path,"raw":true}), 3),
-        )
+        .call(true, &script_call("vfs_read", json!({"path":path,"raw":true}), 3))
         .await?;
     let content = tool_output(&final_read)["content"]
         .as_str()
@@ -492,18 +452,10 @@ async fn vfs_glm(app: Application) -> Result<()> {
         let run = if task.scripted.is_some() {
             driver::scripted(&mut world, task).await?
         } else {
-            live.run(&mut world, task, suite.defaults.max_turns, bridge)
-                .await?
+            live.run(&mut world, task, suite.defaults.max_turns, bridge).await?
         };
         let after = check::Snapshot::read(&world).await?;
-        let score = check::score(
-            &task.id,
-            task.uses_computer(arm),
-            &world,
-            &run,
-            &before,
-            &after,
-        );
+        let score = check::score(&task.id, task.uses_computer(arm), &world, &run, &before, &after);
         report(task, arm, &run, &score);
         if run.error.is_some() {
             return Err(laravel::Error::msg(
@@ -546,9 +498,7 @@ async fn vfs_file_content_and_placement_share_the_overlay(_app: Application) -> 
         .await?;
     let created = tool_output(&created);
     assert_eq!(created["status"], "created", "{created}");
-    let id = created["canonical_path"]
-        .as_str()
-        .expect("canonical Files path");
+    let id = created["canonical_path"].as_str().expect("canonical Files path");
 
     let conflict = world
         .call(
@@ -578,9 +528,18 @@ async fn vfs_file_content_and_placement_share_the_overlay(_app: Application) -> 
         .await?;
     let appended = tool_output(&appended);
     assert_eq!(appended["status"], "updated", "{appended}");
-    let conflict = world.call(false, &script_call("vfs_write", json!({
-        "path":id, "mode":"overwrite", "version":created["version"], "content":"stale text",
-    }), 3)).await?;
+    let conflict = world
+        .call(
+            false,
+            &script_call(
+                "vfs_write",
+                json!({
+                    "path":id, "mode":"overwrite", "version":created["version"], "content":"stale text",
+                }),
+                3,
+            ),
+        )
+        .await?;
     let conflict = tool_output(&conflict);
     assert_eq!(conflict["error"]["code"], "conflict", "{conflict}");
     assert!(
@@ -589,9 +548,18 @@ async fn vfs_file_content_and_placement_share_the_overlay(_app: Application) -> 
             .is_some_and(|diff| diff.contains("- Review"))
     );
 
-    let overwritten = world.call(false, &script_call("vfs_write", json!({
-        "path":id, "mode":"overwrite", "version":appended["version"], "content":"Verified\n",
-    }), 4)).await?;
+    let overwritten = world
+        .call(
+            false,
+            &script_call(
+                "vfs_write",
+                json!({
+                    "path":id, "mode":"overwrite", "version":appended["version"], "content":"Verified\n",
+                }),
+                4,
+            ),
+        )
+        .await?;
     assert_eq!(tool_output(&overwritten)["status"], "updated");
 
     let redirected = world
@@ -604,12 +572,7 @@ async fn vfs_file_content_and_placement_share_the_overlay(_app: Application) -> 
             ),
         )
         .await?;
-    assert_eq!(
-        tool_output(&redirected)["ok"],
-        true,
-        "{:?}",
-        redirected.output
-    );
+    assert_eq!(tool_output(&redirected)["ok"], true, "{:?}", redirected.output);
 
     let new_path = "/files/notes/renamed.md";
     let moved = world
@@ -626,15 +589,10 @@ async fn vfs_file_content_and_placement_share_the_overlay(_app: Application) -> 
         .await?;
     let moved = tool_output(&moved);
     assert!(
-        moved["stdout"]
-            .as_str()
-            .is_some_and(|text| text.contains("Reviewed")),
+        moved["stdout"].as_str().is_some_and(|text| text.contains("Reviewed")),
         "{moved}"
     );
-    assert_eq!(
-        world.file_text("renamed.md").await?.as_deref(),
-        Some("Reviewed\n")
-    );
+    assert_eq!(world.file_text("renamed.md").await?.as_deref(), Some("Reviewed\n"));
     let removed = world
         .call(
             false,
@@ -733,10 +691,7 @@ async fn vfs_task_aliases_resolve_only_visible_work(_app: Application) -> Result
             .is_some_and(|out| out.contains(&format!("t-12-renew-ssl-certificate--{suffix}.md")))
     );
     let own = world
-        .call(
-            false,
-            &script_call("vfs_read", json!({"path":by_name,"raw":true}), 1),
-        )
+        .call(false, &script_call("vfs_read", json!({"path":by_name,"raw":true}), 1))
         .await?;
     assert_eq!(tool_output(&own)["canonical_path"], canonical);
     assert!(
@@ -747,15 +702,9 @@ async fn vfs_task_aliases_resolve_only_visible_work(_app: Application) -> Result
     let patched = world.call(false, &script_call("vfs_patch", json!({
         "path":by_name,"patch":r#"{"fields":{"status":"completed"}}"#,"version":tool_output(&own)["version"],
     }), 2)).await?;
-    assert_eq!(
-        tool_output(&patched)["change_set"]["receipts"][0]["status"],
-        "applied"
-    );
+    assert_eq!(tool_output(&patched)["change_set"]["receipts"][0]["status"], "applied");
     let result = world
-        .call(
-            false,
-            &script_call("vfs_read", json!({"path":canonical,"raw":true}), 3),
-        )
+        .call(false, &script_call("vfs_read", json!({"path":canonical,"raw":true}), 3))
         .await?;
     assert!(
         tool_output(&result)["content"]
@@ -805,12 +754,11 @@ async fn vfs_direct_hard_deny_creates_no_review(_app: Application) -> Result<()>
         .await?;
     assert_eq!(tool_output(&denied)["error"]["code"], "permission_denied");
     let workspace = world.scope.id();
-    let row = laravel::db::query!(
-        "SELECT count(*) AS approvals FROM approval_requests WHERE workspace_id = {workspace}"
-    )
-    .select_one()
-    .await?
-    .expect("approval count");
+    let row =
+        laravel::db::query!("SELECT count(*) AS approvals FROM approval_requests WHERE workspace_id = {workspace}")
+            .select_one()
+            .await?
+            .expect("approval count");
     assert_eq!(row.try_get::<i64>("approvals")?, 0);
     Ok(())
 }
@@ -826,20 +774,13 @@ async fn vfs_row_edits_never_replace_an_unread_value(_app: Application) -> Resul
         script_call(tool, arguments, step)
     };
     let path = world.interpolate("/tables/customers/rows/by-id/{{row.globex}}.json", "");
-    let read = world
-        .call(false, &next_call("vfs_read", json!({"path":path})))
-        .await?;
+    let read = world.call(false, &next_call("vfs_read", json!({"path":path}))).await?;
     let version = tool_output(&read)["version"].clone();
-    world
-        .human_edit("Customers", "row.globex", json!({"MRR":310}))
-        .await?;
+    world.human_edit("Customers", "row.globex", json!({"MRR":310})).await?;
 
     let write = format!(r#"printf '{{"data":{{"MRR":0}}}}' > {path}"#);
     for blind in [
-        next_call(
-            "vfs_patch",
-            json!({"path":path, "patch":r#"{"data":{"MRR":0}}"#}),
-        ),
+        next_call("vfs_patch", json!({"path":path, "patch":r#"{"data":{"MRR":0}}"#})),
         next_call(
             "vfs_patch",
             json!({"path":path, "patch":r#"{"data":{"MRR":0,"Status":"churned"},"base":{"Status":"active"}}"#}),
@@ -859,10 +800,7 @@ async fn vfs_row_edits_never_replace_an_unread_value(_app: Application) -> Resul
     let conflict = world.call(false, &next_call("vfs_patch", stale)).await?;
     let conflict = tool_output(&conflict);
     assert_eq!(conflict["error"]["code"], "conflict", "{conflict}");
-    assert_eq!(
-        conflict["error"]["context"]["changed_fields"],
-        json!(["MRR"])
-    );
+    assert_eq!(conflict["error"]["context"]["changed_fields"], json!(["MRR"]));
 
     let other = json!({"path":path, "version":version, "patch":r#"{"data":{"Status":"churned"}}"#});
     let merged = world.call(false, &next_call("vfs_patch", other)).await?;

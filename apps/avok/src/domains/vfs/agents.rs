@@ -6,17 +6,15 @@ use opencompany_authz::policy::ActionClass;
 use vfs_shell::{Content, Entry, FileKind, ShellError};
 
 use crate::{
-    domains::{
-        agents::virtual_files::AgentArea, docs::version_token, workspace_view::WorkspaceView,
-    },
+    domains::{agents::virtual_files::AgentArea, docs::version_token, workspace_view::WorkspaceView},
     models::{docs::Document, workspaces::Participant},
 };
 
 use super::{
     Binding,
     mounts::{
-        Changed, Mount, Reach, ReachWrite, Write, WriteMode, content, domain_error, entry,
-        not_found, not_readable, not_writable, slug, suffix,
+        Changed, Mount, Reach, ReachWrite, Write, WriteMode, content, domain_error, entry, not_found, not_readable,
+        not_writable, slug, suffix,
     },
 };
 
@@ -101,12 +99,7 @@ impl Mount for AgentsMount {
         }
     }
 
-    async fn stat(
-        &self,
-        actor: &Binding<'_>,
-        path: &str,
-        relative: &str,
-    ) -> Result<Entry, ShellError> {
+    async fn stat(&self, actor: &Binding<'_>, path: &str, relative: &str) -> Result<Entry, ShellError> {
         if self.is_root(relative) {
             let mut item = entry(path, FileKind::Directory);
             item.alias = relative == "by-id";
@@ -180,12 +173,7 @@ impl Mount for AgentsMount {
                     } else {
                         label
                     };
-                    agent_entry(
-                        &format!("{path}/{name}"),
-                        &agent.id,
-                        "",
-                        FileKind::Directory,
-                    )
+                    agent_entry(&format!("{path}/{name}"), &agent.id, "", FileKind::Directory)
                 }))
                 .take(limit)
                 .collect());
@@ -218,14 +206,7 @@ impl Mount for AgentsMount {
                 .map_err(|error| agent_error(path, error))?;
             return Ok(docs
                 .iter()
-                .map(|doc| {
-                    note_entry(
-                        &format!("{path}/{}", doc.id),
-                        &id,
-                        &format!(".trash/{}", doc.id),
-                        doc,
-                    )
-                })
+                .map(|doc| note_entry(&format!("{path}/{}", doc.id), &id, &format!(".trash/{}", doc.id), doc))
                 .collect());
         }
 
@@ -384,9 +365,7 @@ impl Mount for AgentsMount {
                 .restore_note(key, &parts(restored_path), actor.context.run.id)
                 .await
                 .map_err(|error| agent_error(path, error))?;
-            let prefix = destination
-                .strip_suffix(restored_path)
-                .unwrap_or(destination);
+            let prefix = destination.strip_suffix(restored_path).unwrap_or(destination);
             return Ok(Changed {
                 entry: note_entry(&format!("{prefix}{restored}"), &id, &restored, &note),
                 status: "restored",
@@ -425,20 +404,10 @@ impl Mount for AgentsMount {
             if note.is_folder {
                 return Err(not_writable(path));
             }
-            let (text, mut detail) = super::docs::plan_anchors(
-                path,
-                &note.content,
-                &version_token(&note),
-                version.as_deref(),
-                edits,
-            )?;
-            let diff = vfs_shell::LineDiff::new(
-                note.content.as_bytes(),
-                text.as_bytes(),
-                Default::default(),
-            )?;
-            detail["diff"] =
-                serde_json::json!(String::from_utf8_lossy(&diff.unified(path, path, 3)));
+            let (text, mut detail) =
+                super::docs::plan_anchors(path, &note.content, &version_token(&note), version.as_deref(), edits)?;
+            let diff = vfs_shell::LineDiff::new(note.content.as_bytes(), text.as_bytes(), Default::default())?;
+            detail["diff"] = serde_json::json!(String::from_utf8_lossy(&diff.unified(path, path, 3)));
             return Ok(Changed {
                 entry: note_entry(path, &id, tail, &note),
                 status: "dry_run",
@@ -448,8 +417,7 @@ impl Mount for AgentsMount {
         let mut detail = serde_json::json!({});
         let (note, status) = area
             .write_note(&segments, actor.context.run.id, |old| {
-                let (text, info) =
-                    note_text(path, old, write).map_err(|error| laravel::Error::new(422, error))?;
+                let (text, info) = note_text(path, old, write).map_err(|error| laravel::Error::new(422, error))?;
                 detail = info;
                 Ok(text)
             })
@@ -463,10 +431,7 @@ impl Mount for AgentsMount {
     }
 }
 
-pub(super) async fn agents(
-    actor: &Binding<'_>,
-    path: &str,
-) -> Result<Vec<Participant>, ShellError> {
+pub(super) async fn agents(actor: &Binding<'_>, path: &str) -> Result<Vec<Participant>, ShellError> {
     let view = WorkspaceView::for_agent(actor.scope(), actor.agent, actor.represented())
         .await
         .map_err(|error| domain_error(path, error))?;
@@ -527,13 +492,10 @@ fn note_entry(path: &str, id: &str, tail: &str, doc: &Document) -> Entry {
     item.size = (!doc.is_folder).then_some(doc.content.len());
     item.metadata
         .insert("backend_type".into(), serde_json::json!("agent_document"));
-    item.metadata
-        .insert("backend_id".into(), serde_json::json!(doc.id));
+    item.metadata.insert("backend_id".into(), serde_json::json!(doc.id));
     if let Some(deleted) = doc.deleted_at {
-        item.metadata
-            .insert("trashed".into(), serde_json::json!(true));
-        item.metadata
-            .insert("deleted_at".into(), serde_json::json!(deleted));
+        item.metadata.insert("trashed".into(), serde_json::json!(true));
+        item.metadata.insert("deleted_at".into(), serde_json::json!(deleted));
         item.metadata
             .insert("deleted_by".into(), serde_json::json!(doc.deleted_by));
     }
@@ -541,16 +503,10 @@ fn note_entry(path: &str, id: &str, tail: &str, doc: &Document) -> Entry {
 }
 
 /// Apply the API write precondition to the same locked bytes that are saved.
-fn note_text(
-    path: &str,
-    old: Option<&Document>,
-    write: &Write,
-) -> Result<(String, serde_json::Value), ShellError> {
+fn note_text(path: &str, old: Option<&Document>, write: &Write) -> Result<(String, serde_json::Value), ShellError> {
     let require = |version: Option<&str>, required| {
         if required && version.is_none() {
-            return Err(ShellError::invalid(
-                "Read the current note and pass its version.",
-            ));
+            return Err(ShellError::invalid("Read the current note and pass its version."));
         }
         if version.is_some_and(|version| old.is_none_or(|doc| version_token(doc) != version)) {
             return Err(ShellError::new(
@@ -562,11 +518,7 @@ fn note_text(
         Ok(())
     };
     let new = match write {
-        Write::Content {
-            text,
-            version,
-            mode,
-        } => {
+        Write::Content { text, version, mode } => {
             if old.is_some() && matches!(mode, WriteMode::Create) {
                 return Err(ShellError::invalid("The note already exists."));
             }
@@ -592,13 +544,7 @@ fn note_text(
         }
         Write::Edits { version, edits, .. } => {
             let old = old.ok_or_else(|| not_found(path))?;
-            return super::docs::plan_anchors(
-                path,
-                &old.content,
-                &version_token(old),
-                version.as_deref(),
-                edits,
-            );
+            return super::docs::plan_anchors(path, &old.content, &version_token(old), version.as_deref(), edits);
         }
         Write::Create | Write::Touch if old.is_none() => String::new(),
         Write::Touch if old.is_some() => old.map_or_else(String::new, |doc| doc.content.clone()),
@@ -613,15 +559,9 @@ pub(super) fn profile_path(path: &str) -> Option<&str> {
         tail
     } else {
         let relative = path.strip_prefix("/agents/")?;
-        relative
-            .strip_prefix("by-id/")
-            .unwrap_or(relative)
-            .split_once('/')?
-            .1
+        relative.strip_prefix("by-id/").unwrap_or(relative).split_once('/')?.1
     };
-    protected_tail(tail)
-        .then(|| tail.split('/').next())
-        .flatten()
+    protected_tail(tail).then(|| tail.split('/').next()).flatten()
 }
 
 fn protected_tail(tail: &str) -> bool {
@@ -653,15 +593,9 @@ async fn patch_profile(
             .patchable_profile(actor.context, &segments)
             .await
             .map_err(|error| agent_error(path, error))?;
-        let (text, mut detail) = super::docs::plan_anchors(
-            path,
-            &note.content,
-            &version_token(&note),
-            version.as_deref(),
-            edits,
-        )?;
-        let diff =
-            vfs_shell::LineDiff::new(note.content.as_bytes(), text.as_bytes(), Default::default())?;
+        let (text, mut detail) =
+            super::docs::plan_anchors(path, &note.content, &version_token(&note), version.as_deref(), edits)?;
+        let diff = vfs_shell::LineDiff::new(note.content.as_bytes(), text.as_bytes(), Default::default())?;
         detail["diff"] = serde_json::json!(String::from_utf8_lossy(&diff.unified(path, path, 3)));
         return Ok(Changed {
             entry: note_entry(path, id, tail, &note),
@@ -672,8 +606,7 @@ async fn patch_profile(
     let mut detail = serde_json::json!({});
     let (note, status) = area
         .patch_profile(actor.context, &segments, |old| {
-            let (text, info) = note_text(path, Some(old), write)
-                .map_err(|error| laravel::Error::new(422, error))?;
+            let (text, info) = note_text(path, Some(old), write).map_err(|error| laravel::Error::new(422, error))?;
             detail = info;
             Ok(text)
         })

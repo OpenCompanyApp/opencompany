@@ -11,16 +11,12 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use super::workspace_scope::{ScopedModel, ScopedQuery};
 
 pub(crate) fn invalid_cursor() -> laravel::Error {
-    InvalidInput::new()
-        .with("cursor", "The cursor is invalid.")
-        .into()
+    InvalidInput::new().with("cursor", "The cursor is invalid.").into()
 }
 
 /// Read the opaque text that [`encode_cursor`] produced.
 pub(crate) fn decode_cursor<C: DeserializeOwned>(encoded: &str) -> Result<C> {
-    let bytes = URL_SAFE_NO_PAD
-        .decode(encoded)
-        .map_err(|_| invalid_cursor())?;
+    let bytes = URL_SAFE_NO_PAD.decode(encoded).map_err(|_| invalid_cursor())?;
     serde_json::from_slice(&bytes).map_err(|_| invalid_cursor())
 }
 
@@ -121,11 +117,7 @@ impl OrderKey {
 
     fn sort<M: ScopedModel>(self, query: ScopedQuery<M>) -> ScopedQuery<M> {
         let direction = |descending| {
-            if descending {
-                Direction::Desc
-            } else {
-                Direction::Asc
-            }
+            if descending { Direction::Desc } else { Direction::Asc }
         };
         let query = if self.nulls_last == self.descending {
             let empty = self.expr.clone().is_null().into_expr();
@@ -155,11 +147,7 @@ impl OrderKey {
             (key.clone().ge(value.clone()), key.clone().gt(value))
         };
         let next = from & (beyond | rest);
-        if self.nulls_last {
-            next | key.is_null()
-        } else {
-            next
-        }
+        if self.nulls_last { next | key.is_null() } else { next }
     }
 }
 
@@ -216,11 +204,7 @@ pub(crate) async fn read_page<M: ScopedModel>(
         .filter(|_| if backward { more } else { has_cursor })
         .map(|row| encode(row, true))
         .transpose()?;
-    Ok(Page {
-        data,
-        next,
-        previous,
-    })
+    Ok(Page { data, next, previous })
 }
 
 /// Apply a total order by the selected column and primary key.
@@ -239,15 +223,9 @@ where
 {
     read_page(
         query,
-        vec![
-            OrderKey::new(key, descending),
-            OrderKey::new(id, descending),
-        ],
+        vec![OrderKey::new(key, descending), OrderKey::new(id, descending)],
         request.cursor.map(|cursor| Position {
-            values: vec![
-                cursor.key.map(IntoExpr::into_expr),
-                Some(cursor.id.into_expr()),
-            ],
+            values: vec![cursor.key.map(IntoExpr::into_expr), Some(cursor.id.into_expr())],
             backward: cursor.backward,
         }),
         request.limit,
@@ -267,10 +245,7 @@ pub(crate) fn page_directory<T>(
     keys: impl Fn(&T) -> (String, String),
 ) -> Result<Page<T>> {
     data.sort_by_key(&keys);
-    let backward = request
-        .cursor
-        .as_ref()
-        .is_some_and(|cursor| cursor.backward);
+    let backward = request.cursor.as_ref().is_some_and(|cursor| cursor.backward);
     let has_cursor = request.cursor.is_some();
     if let Some(cursor) = request.cursor {
         let key = cursor.key.ok_or_else(invalid_cursor)?;
@@ -307,9 +282,5 @@ pub(crate) fn page_directory<T>(
         .filter(|_| if backward { more } else { has_cursor })
         .map(|row| encode(row, true))
         .transpose()?;
-    Ok(Page {
-        data,
-        next,
-        previous,
-    })
+    Ok(Page { data, next, previous })
 }

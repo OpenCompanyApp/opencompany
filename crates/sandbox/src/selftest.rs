@@ -97,11 +97,7 @@ fn sleep(args: &Value, _input: &[u8], _context: &ChildContext) -> Result<Value, 
     Ok(json!({ "slept_ms": ms }))
 }
 
-fn output_flood(
-    args: &Value,
-    _input: &[u8],
-    _context: &ChildContext,
-) -> Result<Value, PayloadError> {
+fn output_flood(args: &Value, _input: &[u8], _context: &ChildContext) -> Result<Value, PayloadError> {
     let bytes = u64_arg(args, "bytes", 16 << 20) as usize;
     Ok(Value::String("x".repeat(bytes)))
 }
@@ -118,11 +114,7 @@ fn panic(args: &Value, _input: &[u8], _context: &ChildContext) -> Result<Value, 
     panic!("{message}");
 }
 
-fn stderr_flood(
-    args: &Value,
-    _input: &[u8],
-    _context: &ChildContext,
-) -> Result<Value, PayloadError> {
+fn stderr_flood(args: &Value, _input: &[u8], _context: &ChildContext) -> Result<Value, PayloadError> {
     // Written in chunks with no flush in between: if the supervisor did not drain
     // stderr while waiting for the response, this would block forever.
     let bytes = u64_arg(args, "bytes", 1 << 20) as usize;
@@ -138,20 +130,12 @@ fn stderr_flood(
     Ok(json!({ "written": written }))
 }
 
-fn stdout_noise(
-    _args: &Value,
-    _input: &[u8],
-    _context: &ChildContext,
-) -> Result<Value, PayloadError> {
+fn stdout_noise(_args: &Value, _input: &[u8], _context: &ChildContext) -> Result<Value, PayloadError> {
     println!("a payload must never write to stdout");
     Ok(json!({ "noisy": true }))
 }
 
-fn stdout_raw_frame(
-    args: &Value,
-    _input: &[u8],
-    _context: &ChildContext,
-) -> Result<Value, PayloadError> {
+fn stdout_raw_frame(args: &Value, _input: &[u8], _context: &ChildContext) -> Result<Value, PayloadError> {
     // A length-prefixed frame of `bytes` filler, written straight to the descriptor.
     // Nothing in the payload API allows this on purpose; a compromised child could.
     let bytes = u64_arg(args, "bytes", 1 << 20) as usize;

@@ -43,15 +43,11 @@ pub(super) async fn run(scope: &WorkspaceScope, row: &RoutineRun) -> laravel::Re
     };
     let context = row.context.as_ref().unwrap_or(&Value::Null);
     let result = row.result.as_ref().map(|value| {
-        let duration = ["execution_time_ms", "generation_time_ms"]
-            .into_iter()
-            .find_map(|key| {
-                value[key].as_f64().or_else(|| {
-                    value[key]
-                        .as_str()
-                        .and_then(|text| text.parse::<f64>().ok())
-                })
-            });
+        let duration = ["execution_time_ms", "generation_time_ms"].into_iter().find_map(|key| {
+            value[key]
+                .as_f64()
+                .or_else(|| value[key].as_str().and_then(|text| text.parse::<f64>().ok()))
+        });
         json!({
             "error": value["error"].as_str().or_else(|| value["error"]["message"].as_str()),
             "output": value["output"].as_str().or_else(|| value["response"].as_str()),

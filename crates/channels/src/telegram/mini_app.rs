@@ -32,27 +32,17 @@ pub fn verify_hmac(input: &str, token: &str, now: i64, max_age: Duration) -> Res
     let supplied = hex::decode(hash).map_err(|_| Error::Unauthorized)?;
     let mut key = HmacSha256::new_from_slice(b"WebAppData").map_err(|_| Error::Unauthorized)?;
     key.update(token.as_bytes());
-    let mut mac = HmacSha256::new_from_slice(&key.finalize().into_bytes())
-        .map_err(|_| Error::Unauthorized)?;
+    let mut mac = HmacSha256::new_from_slice(&key.finalize().into_bytes()).map_err(|_| Error::Unauthorized)?;
     mac.update(check_string(&fields).as_bytes());
-    mac.verify_slice(&supplied)
-        .map_err(|_| Error::Unauthorized)?;
+    mac.verify_slice(&supplied).map_err(|_| Error::Unauthorized)?;
     finish(fields, now, max_age)
 }
 
 /// Verify Telegram's third-party signature without sharing the bot token.
 /// Select the environment and bot ID from trusted connection configuration.
-pub fn verify_ed25519(
-    input: &str,
-    bot_id: u64,
-    env: Environment,
-    now: i64,
-    max_age: Duration,
-) -> Result<Value, Error> {
+pub fn verify_ed25519(input: &str, bot_id: u64, env: Environment, now: i64, max_age: Duration) -> Result<Value, Error> {
     let hex_key = match env {
-        Environment::Production => {
-            "e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d"
-        }
+        Environment::Production => "e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d",
         Environment::Test => "40055058a4ee38156a06562e52eece92a771bcd8346a8c4615cb7376eddf72ec",
     };
     let mut key = [0; 32];
@@ -62,13 +52,7 @@ pub fn verify_ed25519(
 }
 
 /// Check the bot-ID-bound Telegram payload with the selected environment key.
-fn verify_signature(
-    input: &str,
-    bot_id: u64,
-    key: &VerifyingKey,
-    now: i64,
-    max_age: Duration,
-) -> Result<Value, Error> {
+fn verify_signature(input: &str, bot_id: u64, key: &VerifyingKey, now: i64, max_age: Duration) -> Result<Value, Error> {
     let mut fields = parse(input)?;
     fields.remove("hash");
     let signature = fields.remove("signature").ok_or(Error::Unauthorized)?;
@@ -90,9 +74,7 @@ fn parse(input: &str) -> Result<Params, Error> {
             || !name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
             || value.contains(['\n', '\r'])
             || value.contains('\u{fffd}')
-            || fields
-                .insert(name.into_owned(), value.into_owned())
-                .is_some()
+            || fields.insert(name.into_owned(), value.into_owned()).is_some()
         {
             return Err(Error::Invalid("ambiguous Mini App fields"));
         }

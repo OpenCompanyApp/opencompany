@@ -51,11 +51,7 @@ pub fn normalize(result: &CallToolResult) -> Normalized {
     let text = extract_text(&result.content);
     Normalized {
         success: result.is_error != Some(true),
-        text: if text.is_empty() {
-            NO_CONTENT.to_owned()
-        } else {
-            text
-        },
+        text: if text.is_empty() { NO_CONTENT.to_owned() } else { text },
         // The result is plain data; serialising it has no failure mode in practice,
         // and `null` is the honest representation if one ever appeared.
         raw: serde_json::to_value(result).unwrap_or(Value::Null),
@@ -86,10 +82,9 @@ pub fn extract_text(content: &[ContentBlock]) -> String {
 /// carry.
 pub fn normalize_json(result: &Value) -> Result<Option<Normalized>, Error> {
     // The untagged union is the same one the connection decodes with.
-    let server_result: ServerResult =
-        serde_json::from_value(result.clone()).map_err(|_| Error::Protocol {
-            detail: "the response is not a valid tool result",
-        })?;
+    let server_result: ServerResult = serde_json::from_value(result.clone()).map_err(|_| Error::Protocol {
+        detail: "the response is not a valid tool result",
+    })?;
     match outcome(server_result)? {
         CallToolResponse::Complete(result) => Ok(Some(normalize(&result))),
         _ => Ok(None),
@@ -175,10 +170,7 @@ mod tests {
 
         assert_eq!(normalized.text, NO_CONTENT);
         // A text of "0" is text; PHP's `?:` dropped it.
-        assert_eq!(
-            normalize(&CallToolResult::success(vec![text("0")])).text,
-            "0"
-        );
+        assert_eq!(normalize(&CallToolResult::success(vec![text("0")])).text, "0");
     }
 
     #[test]
@@ -202,10 +194,7 @@ mod tests {
 
         assert!(normalized.success);
         assert_eq!(normalized.text, NO_CONTENT);
-        assert_eq!(
-            normalized.raw,
-            json!({"resultType": "complete", "content": []})
-        );
+        assert_eq!(normalized.raw, json!({"resultType": "complete", "content": []}));
     }
 
     #[test]

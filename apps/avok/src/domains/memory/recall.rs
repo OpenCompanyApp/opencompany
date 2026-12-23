@@ -58,8 +58,7 @@ pub(crate) async fn search(
                 .and_then(|mut response| response.pop()),
         };
         if let Some(input) = input.filter(|input| valid_vector(input)) {
-            vector =
-                index::vector(scope, &allowed, &embedder.space().key, &input, cutoff, cap).await?;
+            vector = index::vector(scope, &allowed, &embedder.space().key, &input, cutoff, cap).await?;
         }
     }
     let lexical = index::lexical(scope, &allowed, query, cap).await?;
@@ -90,11 +89,7 @@ pub(crate) async fn search(
     {
         // Bound optional model work. Reranking only moves the judged prefix;
         // every hybrid candidate remains eligible for the final response.
-        let documents = rows
-            .iter()
-            .take(10)
-            .map(|hit| hit.content.clone())
-            .collect::<Vec<_>>();
+        let documents = rows.iter().take(10).map(|hit| hit.content.clone()).collect::<Vec<_>>();
         let ranked = tokio::time::timeout(
             std::time::Duration::from_secs(8),
             models::rerank(scope, brain, query, &documents),
@@ -179,17 +174,10 @@ pub(super) fn core_file(files: &[(Vec<String>, Document)]) -> Option<&(Vec<Strin
     files
         .iter()
         .find(|(path, _)| path == &["memory", "MEMORY.md"])
-        .or_else(|| {
-            files
-                .iter()
-                .find(|(path, _)| path == &["identity", "MEMORY.md"])
-        })
+        .or_else(|| files.iter().find(|(path, _)| path == &["identity", "MEMORY.md"]))
 }
 
-pub(super) fn peer_file<'a>(
-    files: &'a [(Vec<String>, Document)],
-    peer: &str,
-) -> Option<&'a (Vec<String>, Document)> {
+pub(super) fn peer_file<'a>(files: &'a [(Vec<String>, Document)], peer: &str) -> Option<&'a (Vec<String>, Document)> {
     let name = format!("{peer}.md");
     ["users", "agents"].iter().find_map(|kind| {
         files

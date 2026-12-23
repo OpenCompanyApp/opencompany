@@ -53,10 +53,7 @@ pub fn import(content: &str, tz: &TimeZone) -> Result<Vec<ImportedEvent>, Calend
             continue;
         }
         // `str_contains($startParams, 'VALUE=DATE')`.
-        let all_day = properties
-            .params("DTSTART")
-            .unwrap_or_default()
-            .contains("VALUE=DATE");
+        let all_day = properties.params("DTSTART").unwrap_or_default().contains("VALUE=DATE");
         let Some(start) = parse_ics_date(properties.value("DTSTART"), all_day, "DTSTART")? else {
             continue;
         };
@@ -120,11 +117,7 @@ impl IcsDate {
 }
 
 /// The port of `parseIcsDate()`: `Ok(None)` when the value is not a date this reader knows.
-fn parse_ics_date(
-    value: Option<&str>,
-    date_only: bool,
-    property: &str,
-) -> Result<Option<IcsDate>, CalendarError> {
+fn parse_ics_date(value: Option<&str>, date_only: bool, property: &str) -> Result<Option<IcsDate>, CalendarError> {
     // `if (! $value) return null;`
     let Some(value) = value.filter(|value| php_truthy(value)) else {
         return Ok(None);
@@ -143,10 +136,7 @@ fn parse_ics_date(
     let body = value.strip_suffix('Z').unwrap_or(value);
     if body.len() == 15
         && body.as_bytes()[8] == b'T'
-        && let (Some(date), Some(time)) = (
-            digits(&body[..8], &[4, 2, 2]),
-            digits(&body[9..], &[2, 2, 2]),
-        )
+        && let (Some(date), Some(time)) = (digits(&body[..8], &[4, 2, 2]), digits(&body[9..], &[2, 2, 2]))
     {
         return rollover(&date, &time, property, value).map(|instant| Some(IcsDate::Utc(instant)));
     }
@@ -157,12 +147,7 @@ fn parse_ics_date(
 /// PHP's `createFromFormat('Y-m-d H:i:s', …, 'UTC')` does: an out-of-range month rolls into
 /// the neighbouring year, day 0 is the last day before the month, and any overflow in the
 /// date or the time carries forward.
-fn rollover(
-    date: &[i64],
-    time: &[i64],
-    property: &str,
-    value: &str,
-) -> Result<Timestamp, CalendarError> {
+fn rollover(date: &[i64], time: &[i64], property: &str, value: &str) -> Result<Timestamp, CalendarError> {
     let (year, month, day) = (date[0], date[1], date[2]);
     let (year, month) = if month == 0 {
         (year - 1, 12)
@@ -186,9 +171,7 @@ fn rollover(
 
 /// Splits `value` into runs of ASCII digits of the given lengths and parses them.
 fn digits(value: &str, lengths: &[usize]) -> Option<Vec<i64>> {
-    if !value.bytes().all(|byte| byte.is_ascii_digit())
-        || value.len() != lengths.iter().sum::<usize>()
-    {
+    if !value.bytes().all(|byte| byte.is_ascii_digit()) || value.len() != lengths.iter().sum::<usize>() {
         return None;
     }
     let mut rest = value;
@@ -253,9 +236,7 @@ fn parse_vevents(content: &str) -> Vec<Properties> {
         let line = php_trim(raw);
         if line == "BEGIN:VEVENT" {
             // A second BEGIN while one is open starts over.
-            current = Some(Properties {
-                entries: Vec::new(),
-            });
+            current = Some(Properties { entries: Vec::new() });
             continue;
         }
         if line == "END:VEVENT" {
@@ -301,8 +282,7 @@ fn unfold(content: &str) -> String {
         i += 1;
     }
     // Only ASCII bytes were removed, so the input's UTF-8 validity is preserved.
-    String::from_utf8(out)
-        .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
+    String::from_utf8(out).unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
 }
 
 /// PHP's `trim()`: removes spaces, tabs, line breaks, NULs and vertical tabs from both ends.

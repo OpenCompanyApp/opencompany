@@ -79,9 +79,7 @@ impl Placement {
         drafts::authorize(access, &self.source, Some(&live.id))
             .await
             .map_err(drafts::refused)?;
-        let current = snapshot(access, &live, &self.source)
-            .await
-            .map_err(drafts::refused)?;
+        let current = snapshot(access, &live, &self.source).await.map_err(drafts::refused)?;
         if version(&live) != version(&self.before) || current != self.descendants {
             return Err(drafts::refused(drafts::placement_conflict(&self.source)));
         }
@@ -155,11 +153,7 @@ async fn validate_parent(
 
 /// Create missing folders privately after checking the nearest live ancestor.
 /// Each directory's publication checks the slot again under the Files lock.
-pub(super) async fn ensure_folder(
-    access: &Access<'_, '_>,
-    path: &str,
-    relative: &str,
-) -> Result<Changed, ShellError> {
+pub(super) async fn ensure_folder(access: &Access<'_, '_>, path: &str, relative: &str) -> Result<Changed, ShellError> {
     let actor = access.actor;
     let mut segments = relative.split('/').peekable();
     let mut parent = None;
@@ -194,9 +188,7 @@ pub(super) async fn ensure_folder(
             name: name.into(),
             parent_id: parent_id.map(str::to_owned),
             is_folder: true,
-            workspace_disk_id: parent
-                .as_ref()
-                .and_then(|row| row.workspace_disk_id.clone()),
+            workspace_disk_id: parent.as_ref().and_then(|row| row.workspace_disk_id.clone()),
             owner_id: actor.agent.into(),
             ..Default::default()
         };
@@ -276,11 +268,7 @@ pub(super) async fn rename(
         Ok(row) if row.is_folder => (Some(row), before.name.clone(), true),
         Ok(_) => return Err(drafts::already_exists(destination)),
         Err(error) if error.code == "not_found" => match target.rsplit_once('/') {
-            Some((parent, name)) => (
-                Some(access.resolve(parent, destination).await?),
-                name.into(),
-                false,
-            ),
+            Some((parent, name)) => (Some(access.resolve(parent, destination).await?), name.into(), false),
             None if target.is_empty() => (None, before.name.clone(), true),
             None => (None, target.into(), false),
         },

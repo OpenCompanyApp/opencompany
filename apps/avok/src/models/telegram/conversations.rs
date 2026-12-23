@@ -1,9 +1,7 @@
 //! Topic-aware Telegram conversation and message aliases. Provider IDs are
 //! meaningful only under the verified integration and its conversation.
 
-use crate::models::workspace_scope::{
-    Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope,
-};
+use crate::models::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
 use laravel::{
     model::{Column, model},
     str::Uuid,
@@ -97,27 +95,19 @@ pub(crate) async fn conversation_for_destination(
     let (topic, dm) = topic_ids(target);
     let mut rows = scope
         .query::<Conversation>()
-        .filter(
-            Conversation::integration_setting_id.eq(setting)
-                & Conversation::chat_id.eq(&target.channel),
-        )
+        .filter(Conversation::integration_setting_id.eq(setting) & Conversation::chat_id.eq(&target.channel))
         .filter(Conversation::topic_id.eq(topic) & Conversation::direct_messages_topic_id.eq(dm))
         .limit(2)
         .get()
         .await?;
     if rows.len() > 1 {
-        return Err(laravel::Error::msg(
-            "Telegram destination has more than one lane.",
-        ));
+        return Err(laravel::Error::msg("Telegram destination has more than one lane."));
     }
     Ok(rows.pop())
 }
 
 /// Resolve an ID in the workspace.
-pub(crate) async fn conversation(
-    scope: &WorkspaceScope,
-    id: Uuid,
-) -> laravel::Result<Option<Conversation>> {
+pub(crate) async fn conversation(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Option<Conversation>> {
     scope.find(id).await
 }
 
@@ -206,29 +196,20 @@ pub(crate) async fn map_message(
     sender: &str,
     files: &[opencompany_channels::FileRef],
 ) -> laravel::Result<Uuid> {
-    let channel = lane
-        .channel_id
-        .as_ref()
-        .ok_or_else(|| laravel::abort(404))?;
+    let channel = lane.channel_id.as_ref().ok_or_else(|| laravel::abort(404))?;
     let id = Uuid::new_v4();
     WorkspaceScope::create::<Mapping>(
         scope,
         id,
         (),
         ScopedChanges::default()
-            .set(
-                Mapping::integration_setting_id,
-                &lane.integration_setting_id,
-            )?
+            .set(Mapping::integration_setting_id, &lane.integration_setting_id)?
             .set(Mapping::telegram_conversation_id, lane.id)?
             .set(Mapping::channel_id, channel)?
             .set(Mapping::message_id, message_id)?
             .set(Mapping::chat_id, &lane.chat_id)?
             .set(Mapping::topic_id, lane.topic_id.clone())?
-            .set(
-                Mapping::direct_messages_topic_id,
-                lane.direct_messages_topic_id.clone(),
-            )?
+            .set(Mapping::direct_messages_topic_id, lane.direct_messages_topic_id.clone())?
             .set(Mapping::telegram_message_id, telegram_id)?
             .set(Mapping::mapping_type, kind)?
             .set(Mapping::avok_sender_id, Some(sender.to_owned()))?
@@ -244,10 +225,7 @@ pub(crate) async fn map_message(
                 Mapping::media_state,
                 (!files.is_empty()).then_some("pending".to_owned()),
             )?
-            .set(
-                Mapping::media_due_at,
-                (!files.is_empty()).then(Timestamp::now),
-            )?,
+            .set(Mapping::media_due_at, (!files.is_empty()).then(Timestamp::now))?,
     )
     .await?;
     Ok(id)
@@ -269,9 +247,7 @@ pub(crate) async fn bind_conversation(
             .set(Conversation::default_agent_id, Some(agent.to_owned()))?,
     )
     .await?;
-    conversation(scope, lane)
-        .await?
-        .ok_or_else(|| laravel::abort(404))
+    conversation(scope, lane).await?.ok_or_else(|| laravel::abort(404))
 }
 
 /// Detach mappings whose channels disappeared or belong to another workspace.
@@ -279,20 +255,14 @@ pub(crate) async fn bind_conversation(
 pub(crate) async fn detach_invalid(scope: &WorkspaceScope, setting: &str) -> laravel::Result<()> {
     for lane in scope
         .query::<Conversation>()
-        .filter(
-            Conversation::integration_setting_id.eq(setting)
-                & Conversation::channel_id.is_not_null(),
-        )
+        .filter(Conversation::integration_setting_id.eq(setting) & Conversation::channel_id.is_not_null())
         .get()
         .await?
     {
         let Some(channel) = lane.channel_id else {
             continue;
         };
-        if crate::models::chat::channel(scope, &channel)
-            .await?
-            .is_none()
-        {
+        if crate::models::chat::channel(scope, &channel).await?.is_none() {
             WorkspaceScope::update::<Conversation>(
                 scope,
                 lane.id,
@@ -306,10 +276,7 @@ pub(crate) async fn detach_invalid(scope: &WorkspaceScope, setting: &str) -> lar
 
 /// Detect merged messages whose individual provider fragments cannot be
 /// edited without replacing someone else's text in the logical post.
-pub(crate) async fn has_split_alias(
-    scope: &WorkspaceScope,
-    mapping: &Mapping,
-) -> laravel::Result<bool> {
+pub(crate) async fn has_split_alias(scope: &WorkspaceScope, mapping: &Mapping) -> laravel::Result<bool> {
     scope
         .query::<Mapping>()
         .filter(

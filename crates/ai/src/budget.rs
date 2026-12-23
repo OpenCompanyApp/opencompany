@@ -52,10 +52,7 @@ impl std::error::Error for BudgetDenied {}
 /// workspace and run and reserve atomically if requests can execute concurrently.
 /// Callbacks run synchronously, including on stream drop, so keep them brief.
 pub trait BudgetHook: Send + Sync {
-    fn before_request(
-        &self,
-        estimate: &BudgetEstimate,
-    ) -> Result<Box<dyn BudgetReservation>, BudgetDenied>;
+    fn before_request(&self, estimate: &BudgetEstimate) -> Result<Box<dyn BudgetReservation>, BudgetDenied>;
 }
 
 /// Correlates the charge with its specific admission across concurrent requests.

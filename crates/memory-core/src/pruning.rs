@@ -55,11 +55,7 @@ pub(crate) fn serialize_result(result: &Value) -> Option<String> {
 /// With pruning disabled, with too few candidates, or when the saving stays
 /// below [`PruningConfig::min_total_saved_tokens`], the transcript is returned
 /// unchanged.
-pub fn prune<T>(
-    mut messages: Vec<Message<T>>,
-    config: &PruningConfig,
-    tools: &dyn ToolTypes,
-) -> Pruned<T> {
+pub fn prune<T>(mut messages: Vec<Message<T>>, config: &PruningConfig, tools: &dyn ToolTypes) -> Pruned<T> {
     let unchanged = |messages: Vec<Message<T>>| Pruned {
         messages,
         pruned_results: 0,
@@ -150,10 +146,7 @@ mod tests {
         Message::ToolResults(vec![crate::messages::ToolResult {
             id: id.to_owned(),
             name: "read_file".to_owned(),
-            arguments: json!({"path": "/a"})
-                .as_object()
-                .cloned()
-                .unwrap_or_default(),
+            arguments: json!({"path": "/a"}).as_object().cloned().unwrap_or_default(),
             result: Value::String(result.to_owned()),
             result_id: None,
         }])
@@ -183,10 +176,7 @@ mod tests {
         assert!(
             matches!(&pruned.messages[0].tool_results().unwrap()[0].result, Value::String(text) if text.contains("omitted from retry context"))
         );
-        assert_eq!(
-            pruned.messages[2].tool_results().unwrap()[0].result,
-            Value::String(big)
-        );
+        assert_eq!(pruned.messages[2].tool_results().unwrap()[0].result, Value::String(big));
     }
 
     #[test]

@@ -62,11 +62,7 @@ pub struct IcsOptions<'a> {
 /// With [`Calendar::Export`] this is `ManageCalendarEvents::exportIcs()`, with
 /// [`Calendar::Feed`] it is `CalendarFeedController::feed()`. The occurrences are written in
 /// the order the listing has them.
-pub fn encode(
-    listing: &Listing<'_>,
-    tz: &TimeZone,
-    options: &IcsOptions<'_>,
-) -> Result<String, CalendarError> {
+pub fn encode(listing: &Listing<'_>, tz: &TimeZone, options: &IcsOptions<'_>) -> Result<String, CalendarError> {
     let mut out = String::new();
     for line in HEADER {
         out.push_str(line);
@@ -86,11 +82,7 @@ pub fn encode(
 }
 
 /// Writes one occurrence as a VEVENT, the port of `eventToIcsLines()`.
-fn encode_vevent(
-    out: &mut String,
-    occurrence: &Occurrence<'_>,
-    tz: &TimeZone,
-) -> Result<(), CalendarError> {
+fn encode_vevent(out: &mut String, occurrence: &Occurrence<'_>, tz: &TimeZone) -> Result<(), CalendarError> {
     let event = occurrence.event;
     out.push_str("BEGIN:VEVENT\r\nUID:");
     out.push_str(&event.id);
@@ -129,14 +121,8 @@ fn encode_vevent(
     out.push_str(&escape(&event.title));
     out.push_str("\r\n");
     // PHP's `if ($event->description)`: `None`, "" and "0" all leave the line out.
-    for (line, text) in [
-        ("DESCRIPTION", &event.description),
-        ("LOCATION", &event.location),
-    ] {
-        if let Some(text) = text
-            .as_ref()
-            .filter(|text| !text.is_empty() && text.as_str() != "0")
-        {
+    for (line, text) in [("DESCRIPTION", &event.description), ("LOCATION", &event.location)] {
+        if let Some(text) = text.as_ref().filter(|text| !text.is_empty() && text.as_str() != "0") {
             out.push_str(line);
             out.push(':');
             out.push_str(&escape(text));
@@ -181,12 +167,7 @@ fn unescape(text: &str) -> String {
 
 /// `format('Ymd')` on a civil date.
 fn php_date(date: Date) -> String {
-    format!(
-        "{}{:02}{:02}",
-        php_year(date.year()),
-        date.month(),
-        date.day()
-    )
+    format!("{}{:02}{:02}", php_year(date.year()), date.month(), date.day())
 }
 
 /// `format('Ymd\THis')` on a wall clock.
@@ -205,10 +186,7 @@ fn php_local_stamp(wall: DateTime) -> String {
 /// `->utc()->format('Ymd\THis\Z')` on a wall clock in the application time zone.
 fn php_utc_stamp(wall: DateTime, tz: &TimeZone) -> Result<String, CalendarError> {
     let instant: Timestamp = php_time::fresh(wall, tz)?.timestamp();
-    Ok(format!(
-        "{}Z",
-        php_local_stamp(Offset::UTC.to_datetime(instant))
-    ))
+    Ok(format!("{}Z", php_local_stamp(Offset::UTC.to_datetime(instant))))
 }
 
 /// `format('Y')`: at least four digits, the sign in front of the padding.

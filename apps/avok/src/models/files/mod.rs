@@ -9,11 +9,11 @@ use laravel::{
 };
 pub use store::WorkspaceFileVersion;
 pub(crate) use store::{
-    DiskChanges, FileFields, Filters, NewStoredFile, any_trashed, batch_trash, change_disk,
-    child_count, children, clear_trash, delete_disk, delete_item, detach, directory_after, disk,
-    disk_count, disks, expired, insert_disk, insert_folder, insert_stored, item, items, mark_purge,
-    move_item, page_disks, page_files, preset, record_version, rename_trash, replace_storage,
-    restore_root, set_content_hash, set_purge_approval, sibling, used_bytes, version, versions,
+    DiskChanges, FileFields, Filters, NewStoredFile, any_trashed, batch_trash, change_disk, child_count, children,
+    clear_trash, delete_disk, delete_item, detach, directory_after, disk, disk_count, disks, expired, insert_disk,
+    insert_folder, insert_stored, item, items, mark_purge, move_item, page_disks, page_files, preset, record_version,
+    rename_trash, replace_storage, restore_root, set_content_hash, set_purge_approval, sibling, used_bytes, version,
+    versions,
 };
 
 use super::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
@@ -81,18 +81,12 @@ pub async fn file(scope: &WorkspaceScope, id: &str) -> laravel::Result<Option<Wo
 }
 
 /// Persist stored bytes as a Files record. The caller owns cleanup on error.
-pub async fn insert_file(
-    scope: &WorkspaceScope,
-    data: NewFile<'_>,
-) -> laravel::Result<WorkspaceFile> {
+pub async fn insert_file(scope: &WorkspaceScope, data: NewFile<'_>) -> laravel::Result<WorkspaceFile> {
     insert(scope, data, false).await
 }
 
 /// Insert a File accessible only through a Docs attachment placement.
-pub(crate) async fn insert_document_file(
-    scope: &WorkspaceScope,
-    data: NewFile<'_>,
-) -> laravel::Result<WorkspaceFile> {
+pub(crate) async fn insert_document_file(scope: &WorkspaceScope, data: NewFile<'_>) -> laravel::Result<WorkspaceFile> {
     insert(scope, data, true).await
 }
 
@@ -113,14 +107,8 @@ async fn insert(
             .set(WorkspaceFile::size, data.size)?
             .set(WorkspaceFile::storage_disk, data.storage_disk)?
             .set(WorkspaceFile::storage_path, data.storage_path)?
-            .set(
-                WorkspaceFile::chat_attachment_only,
-                data.chat_attachment_only,
-            )?
-            .set(
-                WorkspaceFile::document_attachment_only,
-                document_attachment_only,
-            )?
+            .set(WorkspaceFile::chat_attachment_only, data.chat_attachment_only)?
+            .set(WorkspaceFile::document_attachment_only, document_attachment_only)?
             .set(WorkspaceFile::created_at, now)?
             .set(WorkspaceFile::updated_at, now)?,
     )
@@ -129,11 +117,7 @@ async fn insert(
 }
 
 /// Retain the uploaded bytes in governed Files trash after revoking the placement.
-pub(crate) async fn trash_document_file(
-    scope: &WorkspaceScope,
-    id: &str,
-    actor: &str,
-) -> laravel::Result<()> {
+pub(crate) async fn trash_document_file(scope: &WorkspaceScope, id: &str, actor: &str) -> laravel::Result<()> {
     let Some(file) = file(scope, id).await? else {
         return Ok(());
     };

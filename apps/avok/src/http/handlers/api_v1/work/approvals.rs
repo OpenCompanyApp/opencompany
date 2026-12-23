@@ -44,13 +44,7 @@ const TYPES: &[&str] = &["budget", "action", "spawn", "access"];
 /// List filter types. Purge and trash approvals come only from their own governed flows,
 /// but callers can filter on them.
 const FILTER_TYPES: &[&str] = &["budget", "action", "spawn", "access", "purge", "trash"];
-const STATUSES: &[&str] = &[
-    "pending",
-    "partially_approved",
-    "approved",
-    "rejected",
-    "expired",
-];
+const STATUSES: &[&str] = &["pending", "partially_approved", "approved", "rejected", "expired"];
 
 #[derive(Deserialize)]
 pub(crate) struct List {
@@ -80,11 +74,7 @@ pub(crate) async fn index(
     let access = WorkAccess::new(&workspace, &principal);
     let scope = access.scope();
     let readable = access.readable().await?;
-    if input
-        .search
-        .as_deref()
-        .is_some_and(|search| !valid_text(search, 255))
-    {
+    if input.search.as_deref().is_some_and(|search| !valid_text(search, 255)) {
         return Err(invalid("search", "Invalid search text."));
     }
     let hidden = crate::domains::work::trash::hidden(&workspace, principal.id()).await?;
@@ -148,14 +138,7 @@ pub(crate) async fn store_approval(
 ) -> laravel::Result<(StatusCode, Json<Value>)> {
     let fields = body(
         input,
-        &[
-            "type",
-            "title",
-            "description",
-            "requester_id",
-            "channel_id",
-            "amount",
-        ],
+        &["type", "title", "description", "requester_id", "channel_id", "amount"],
     )?;
     let kind = one_of(text(&fields, "type", 255)?, "type", TYPES)?;
     let title = text(&fields, "title", 255)?;
@@ -178,10 +161,7 @@ pub(crate) async fn store_approval(
     };
     let access = WorkAccess::new(&workspace, &principal);
     let scope = access.scope();
-    if !participant(scope, requester)
-        .await?
-        .is_some_and(|p| p.kind == "agent")
-    {
+    if !participant(scope, requester).await?.is_some_and(|p| p.kind == "agent") {
         return Err(not_found());
     }
     access.require_visible(Some(channel)).await?;
@@ -194,16 +174,8 @@ pub(crate) async fn store_approval(
         201,
         || {
             Box::pin(async {
-                let row = repository::insert_approval(
-                    scope,
-                    kind,
-                    title,
-                    description,
-                    requester,
-                    channel,
-                    amount,
-                )
-                .await?;
+                let row =
+                    repository::insert_approval(scope, kind, title, description, requester, channel, amount).await?;
                 approvals::emit(&access, &row, "created").await?;
                 approvals::resource(&access, row).await
             })
@@ -235,30 +207,16 @@ pub(crate) async fn decide(
     input: Result<RawJson<Value>, JsonRejection>,
 ) -> laravel::Result<Json<Value>> {
     let fields = body(input, &["decision", "scope", "expires_at"])?;
-    let status = one_of(
-        text(&fields, "decision", 255)?,
-        "decision",
-        &["approved", "rejected"],
-    )?;
+    let status = one_of(text(&fields, "decision", 255)?, "decision", &["approved", "rejected"])?;
     let choice = fields
         .get("scope")
-        .map(|value| {
-            value
-                .as_str()
-                .ok_or_else(|| invalid("scope", "Choose a scope."))
-        })
+        .map(|value| value.as_str().ok_or_else(|| invalid("scope", "Choose a scope.")))
         .transpose()?;
     if status == "rejected" && choice.is_some() {
-        return Err(invalid(
-            "scope",
-            "Only an approval can create an exception.",
-        ));
+        return Err(invalid("scope", "Only an approval can create an exception."));
     }
     if choice != Some("until") && fields.contains_key("expires_at") {
-        return Err(invalid(
-            "expires_at",
-            "Only a time-limited exception has an expiry.",
-        ));
+        return Err(invalid("expires_at", "Only a time-limited exception has an expiry."));
     }
     let exception = match choice.unwrap_or("once") {
         "once" => ExceptionScope::Once,
@@ -277,7 +235,5 @@ pub(crate) async fn decide(
         exception,
     )
     .await?;
-    Ok(Json(
-        approvals::resolution_resource(&access, resolution).await?,
-    ))
+    Ok(Json(approvals::resolution_resource(&access, resolution).await?))
 }

@@ -101,8 +101,9 @@ impl OAuthError {
             | Auth::OAuthError(_)
             | Auth::UrlError(_)
             | Auth::InvalidTokenType(_) => OAuthError::InvalidServerMetadata,
-            Auth::AuthorizationServerMismatch { .. }
-            | Auth::AuthorizationServerMissingIssuer { .. } => OAuthError::InvalidServerMetadata,
+            Auth::AuthorizationServerMismatch { .. } | Auth::AuthorizationServerMissingIssuer { .. } => {
+                OAuthError::InvalidServerMetadata
+            }
             Auth::PkceUnsupported => OAuthError::PkceUnsupported,
             Auth::NoAuthorizationSupport => OAuthError::NoAuthorizationSupport,
             Auth::RegistrationFailed(_) => OAuthError::RegistrationFailed,
@@ -110,9 +111,7 @@ impl OAuthError {
             Auth::ClientCredentialsError(_) => OAuthError::AuthorizationFailed,
             // The one string rmcp reports for an expected condition: the callback's
             // state was not found in the state store. An OAuth test pins it.
-            Auth::InternalError(detail) if detail.contains("state not found") => {
-                OAuthError::UnknownAuthorizationState
-            }
+            Auth::InternalError(detail) if detail.contains("state not found") => OAuthError::UnknownAuthorizationState,
             Auth::InternalError(_) => OAuthError::Internal,
             _ => OAuthError::Internal,
         }

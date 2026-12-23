@@ -5,17 +5,13 @@ use super::*;
 
 /// Encode Gemini content, tool declarations, and generation configuration.
 pub(super) fn request(turn: &ChatRequest) -> Result<Value, AiError> {
-    let system: Vec<_> = system_text(&turn.messages)
-        .map(|text| json!({"text":text}))
-        .collect();
+    let system: Vec<_> = system_text(&turn.messages).map(|text| json!({"text":text})).collect();
     let mut contents = Vec::new();
     for message in &turn.messages {
         let (role, parts): (&str, Vec<Value>) = match message {
             Message::System { .. } => continue,
             Message::User { content } => ("user", content.iter().map(input_part).collect()),
-            Message::Assistant { content } => {
-                ("model", content.iter().filter_map(assistant_part).collect())
-            }
+            Message::Assistant { content } => ("model", content.iter().filter_map(assistant_part).collect()),
             Message::Tool { results } => ("user", results.iter().map(result_part).collect()),
         };
         contents.push(json!({"role":role,"parts":parts}));
@@ -44,9 +40,7 @@ pub(super) fn request(turn: &ChatRequest) -> Result<Value, AiError> {
             Thinking::Enabled {
                 budget_tokens: Some(budget),
             } => json!({"includeThoughts":true,"thinkingBudget":budget}),
-            Thinking::Enabled {
-                budget_tokens: None,
-            } => json!({"includeThoughts":true}),
+            Thinking::Enabled { budget_tokens: None } => json!({"includeThoughts":true}),
             Thinking::Disabled => json!({"thinkingBudget":0}),
         };
     }
@@ -74,10 +68,7 @@ pub(super) fn model_id(model: &str) -> Result<&str, AiError> {
 fn input_part(part: &InputPart) -> Value {
     let (mime_type, source) = match part {
         InputPart::Text { text } => return json!({"text":text}),
-        InputPart::Image { mime_type, source }
-        | InputPart::File {
-            mime_type, source, ..
-        } => (mime_type, source),
+        InputPart::Image { mime_type, source } | InputPart::File { mime_type, source, .. } => (mime_type, source),
     };
     match source {
         MediaSource::Base64(data) => json!({"inlineData":{"mimeType":mime_type,"data":data}}),
@@ -181,21 +172,14 @@ impl Decoder {
         if part["thought"] == true {
             self.reasoning(index, &part["text"]);
             if let Some(signature) = signature {
-                self.reasoning.entry(index).or_default().replay =
-                    Some(ReasoningReplay::GeminiSignature(signature));
+                self.reasoning.entry(index).or_default().replay = Some(ReasoningReplay::GeminiSignature(signature));
             }
             self.end_reasoning(index);
         } else if let Some(function) = part.get("functionCall") {
             // generateContent streams whole calls unless explicitly asked for streamed arguments.
             let synthetic = format!("{SYNTHETIC_PREFIX}{index}");
             let id = function["id"].as_str().unwrap_or(&synthetic);
-            self.complete_call(
-                index,
-                id,
-                string(&function["name"]),
-                &function["args"],
-                signature,
-            )?;
+            self.complete_call(index, id, string(&function["name"]), &function["args"], signature)?;
         } else {
             self.text(index, &part["text"]);
             if let Some(signature) = signature {

@@ -24,11 +24,7 @@ pub(super) struct ApiStreamAuthorization {
 impl ApiStreamAuthorization {
     /// Refresh the exact session/token and recompute base facts for the workspace.
     async fn workspace(&self) -> Result<(Principal, AuthorizedWorkspace), AccessLoss> {
-        let principal = self
-            .principal
-            .refresh_credential()
-            .await
-            .map_err(access_loss)?;
+        let principal = self.principal.refresh_credential().await.map_err(access_loss)?;
         let workspace = AuthorizedWorkspace::read(&principal, self.scope.id())
             .await
             .map_err(access_loss)?;
@@ -105,23 +101,13 @@ impl StreamAuthorization for ApiStreamAuthorization {
             match topic {
                 Topic::ChatMessageCreated { channel_id }
                 | Topic::ChatReplyStream { channel_id }
-                | Topic::ChatTyping { channel_id } => {
-                    self.channel(&principal, &workspace, channel_id.as_str())
-                        .await
-                }
-                Topic::ApprovalUpdated {
-                    approval_id: Some(id),
-                } => {
+                | Topic::ChatTyping { channel_id } => self.channel(&principal, &workspace, channel_id.as_str()).await,
+                Topic::ApprovalUpdated { approval_id: Some(id) } => {
                     use crate::domains::work::{WorkAccess, approvals};
                     let access = WorkAccess::new(&workspace, &principal);
                     match approvals::visible(&access, id.as_str()).await {
                         Ok(_) => Ok(true),
-                        Err(error)
-                            if matches!(
-                                error.status(),
-                                StatusCode::NOT_FOUND | StatusCode::FORBIDDEN
-                            ) =>
-                        {
+                        Err(error) if matches!(error.status(), StatusCode::NOT_FOUND | StatusCode::FORBIDDEN) => {
                             Ok(false)
                         }
                         Err(error) => Err(access_loss(error)),
@@ -141,9 +127,7 @@ impl StreamAuthorization for ApiStreamAuthorization {
                 }
                 // A missing domain policy must never become workspace-wide read access.
                 Topic::ChangeSetUpdated { .. } | Topic::ComputerFrame { .. } => Ok(false),
-                Topic::NotificationCreated => {
-                    Ok(matches!(principal.identity(), Identity::Human(_)))
-                }
+                Topic::NotificationCreated => Ok(matches!(principal.identity(), Identity::Human(_))),
                 _ => Ok(true),
             }
         })
@@ -155,12 +139,11 @@ impl StreamAuthorization for ApiStreamAuthorization {
             match audience {
                 EventAudience::Workspace => Ok(true),
                 EventAudience::Channel { channel_id } => {
-                    self.channel(&principal, &workspace, channel_id.as_str())
-                        .await
+                    self.channel(&principal, &workspace, channel_id.as_str()).await
                 }
-                EventAudience::Recipient { user_id } => Ok(
-                    matches!(principal.identity(), Identity::Human(id) if id == user_id.as_str()),
-                ),
+                EventAudience::Recipient { user_id } => {
+                    Ok(matches!(principal.identity(), Identity::Human(id) if id == user_id.as_str()))
+                }
                 EventAudience::Space { .. } | EventAudience::Internal => Ok(false),
             }
         })

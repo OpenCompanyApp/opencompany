@@ -35,9 +35,11 @@ pub(super) fn request(turn: &ChatRequest) -> Result<Value, AiError> {
                 }
                 assistant_text(&mut input, &mut text);
             }
-            Message::Tool { results } => input.extend(results.iter().map(|result| json!({
-                "type":"function_call_output","call_id":result.call_id,"output":result.text(),
-            }))),
+            Message::Tool { results } => input.extend(results.iter().map(|result| {
+                json!({
+                    "type":"function_call_output","call_id":result.call_id,"output":result.text(),
+                })
+            })),
         }
     }
 
@@ -47,10 +49,15 @@ pub(super) fn request(turn: &ChatRequest) -> Result<Value, AiError> {
         "include":["reasoning.encrypted_content"],
     });
     if !turn.tools.is_empty() {
-        body["tools"] = json!(turn.tools.iter().map(|tool| json!({
-            "type":"function","name":tool.name,"description":tool.description,"parameters":tool.parameters,
-            "strict":false,
-        })).collect::<Vec<_>>());
+        body["tools"] = json!(
+            turn.tools
+                .iter()
+                .map(|tool| json!({
+                    "type":"function","name":tool.name,"description":tool.description,"parameters":tool.parameters,
+                    "strict":false,
+                }))
+                .collect::<Vec<_>>()
+        );
     }
     // ChatGPT's backend rejects several otherwise valid /v1/responses controls,
     // such as max_output_tokens and temperature. Match the subscription request.
@@ -98,11 +105,7 @@ impl Decoder {
             "response.created" | "response.in_progress" => self.id(&value["response"]["id"]),
             "response.output_text.delta" | "response.refusal.delta" => {
                 let item = self.response_item_index(value)?;
-                let part = value
-                    .get("content_index")
-                    .map(block_index)
-                    .transpose()?
-                    .unwrap_or(0);
+                let part = value.get("content_index").map(block_index).transpose()?.unwrap_or(0);
                 let index = self.response_part(item, part).0;
                 self.text(index, &value["delta"]);
             }
@@ -163,8 +166,9 @@ impl Decoder {
         self.stop = match status {
             "completed" if self.stop == Some(StopReason::ContentFilter) => self.stop.take(),
             "completed" => Some(StopReason::Stop),
-            "incomplete" => reason(&response["incomplete_details"]["reason"])
-                .or(Some(StopReason::Unknown(status.into()))),
+            "incomplete" => {
+                reason(&response["incomplete_details"]["reason"]).or(Some(StopReason::Unknown(status.into())))
+            }
             "failed" => return Err(AiError::provider(None, None, response)),
             _ => return Err(AiError::Protocol("missing terminal Responses status")),
         };
@@ -190,10 +194,7 @@ impl Decoder {
                         self.text(index, content.get("text").unwrap_or(&content["refusal"]));
                     }
                 }
-                if items(&item["content"])
-                    .iter()
-                    .any(|part| part["type"] == "refusal")
-                {
+                if items(&item["content"]).iter().any(|part| part["type"] == "refusal") {
                     self.stop = Some(StopReason::ContentFilter);
                 }
             }
@@ -209,10 +210,7 @@ impl Decoder {
             "reasoning" => {
                 let index = self.response_part(item_index, 0).0;
                 if !self.reasoning.contains_key(&index) {
-                    let content = if item["summary"]
-                        .as_array()
-                        .is_some_and(|values| !values.is_empty())
-                    {
+                    let content = if item["summary"].as_array().is_some_and(|values| !values.is_empty()) {
                         &item["summary"]
                     } else {
                         &item["content"]
@@ -221,8 +219,7 @@ impl Decoder {
                         self.reasoning(index, &part["text"]);
                     }
                 }
-                self.reasoning.entry(index).or_default().replay =
-                    Some(ReasoningReplay::ResponsesItem(item.clone()));
+                self.reasoning.entry(index).or_default().replay = Some(ReasoningReplay::ResponsesItem(item.clone()));
                 self.end_reasoning(index);
             }
             _ => (),
@@ -231,13 +228,7 @@ impl Decoder {
     }
 
     /// Reconcile argument deltas with the full value before authorizing a call.
-    fn response_arguments(
-        &mut self,
-        index: usize,
-        id: &str,
-        name: &str,
-        full: &str,
-    ) -> Result<(), AiError> {
+    fn response_arguments(&mut self, index: usize, id: &str, name: &str, full: &str) -> Result<(), AiError> {
         let delta = if !full.is_empty()
             && let Some(call) = self.calls.get(&index)
         {
@@ -262,17 +253,12 @@ impl Decoder {
 
     /// Keep a stable internal index when a proxy omits one part of the address.
     /// Two previously independent items must never merge their tool arguments.
-    fn resolve_response_item(
-        &mut self,
-        position: Option<usize>,
-        id: &str,
-    ) -> Result<usize, AiError> {
+    fn resolve_response_item(&mut self, position: Option<usize>, id: &str) -> Result<usize, AiError> {
         if position.is_none() && id.is_empty() {
             return Err(AiError::Protocol("missing Responses item address"));
         }
         let by_id = self.response_items.get(id).copied();
-        let by_position =
-            position.and_then(|position| self.response_positions.get(&position).copied());
+        let by_position = position.and_then(|position| self.response_positions.get(&position).copied());
         if let (Some(left), Some(right)) = (by_id, by_position)
             && left != right
         {

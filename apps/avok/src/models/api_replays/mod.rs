@@ -30,16 +30,9 @@ impl WorkspaceOwned for RequestReceipt {
 }
 
 /// Fetch one receipt under the caller's claim. Expired keys can be reused.
-pub(crate) async fn receipt(
-    scope: &WorkspaceScope,
-    key: &str,
-    now: DateTime,
-) -> Result<Option<RequestReceipt>> {
+pub(crate) async fn receipt(scope: &WorkspaceScope, key: &str, now: DateTime) -> Result<Option<RequestReceipt>> {
     let found = scope.find::<RequestReceipt>(key.to_owned()).await?;
-    if found
-        .as_ref()
-        .is_some_and(|receipt| receipt.expires_at <= now)
-    {
+    if found.as_ref().is_some_and(|receipt| receipt.expires_at <= now) {
         WorkspaceScope::delete::<RequestReceipt>(scope, key.to_owned()).await?;
         return Ok(None);
     }

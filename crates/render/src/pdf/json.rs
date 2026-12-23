@@ -4,9 +4,7 @@ use std::sync::LazyLock;
 
 use typst::Library;
 use typst::diag::{LineCol, LoadError, LoadedWithin, bail};
-use typst::foundations::{
-    Array, Binding, Dict, Func, NativeFunc, NativeFuncData, NativeFuncPtr, Value,
-};
+use typst::foundations::{Array, Binding, Dict, Func, NativeFunc, NativeFuncData, NativeFuncPtr, Value};
 use typst::loading::{DataSource, Load};
 use typst::syntax::Spanned;
 
@@ -82,12 +80,7 @@ fn to_typst(json: serde_json::Value) -> Result<Value, &'static str> {
             Some(integer) => Value::Int(integer),
             None => Value::Float(number.as_f64().ok_or("number is outside Typst's range")?),
         },
-        Json::Array(values) => Value::Array(
-            values
-                .into_iter()
-                .map(to_typst)
-                .collect::<Result<Array, _>>()?,
-        ),
+        Json::Array(values) => Value::Array(values.into_iter().map(to_typst).collect::<Result<Array, _>>()?),
         Json::Object(fields) => Value::Dict(
             fields
                 .into_iter()

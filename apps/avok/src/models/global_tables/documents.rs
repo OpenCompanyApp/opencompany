@@ -11,13 +11,10 @@ pub(in crate::models) async fn inspect_document_snapshot<T>(
 ) -> laravel::Result<T> {
     let id = scope.id();
     db::transaction(async move |tx| {
-        db::query!(
-            tx,
-            "SELECT id FROM public.workspaces WHERE id = {id} FOR SHARE"
-        )
-        .scalar::<Uuid>()
-        .await?
-        .ok_or_else(|| laravel::abort(404))?;
+        db::query!(tx, "SELECT id FROM public.workspaces WHERE id = {id} FOR SHARE")
+            .scalar::<Uuid>()
+            .await?
+            .ok_or_else(|| laravel::abort(404))?;
         Box::pin(read()).await
     })
     .await
@@ -48,12 +45,10 @@ pub(in crate::models) async fn document_folder_grants(
             denied_folders.push(key);
         }
     }
-    let shared_folder = db::query!(
-        "SELECT shared_document_folder_id FROM public.workspaces WHERE id = {workspace}"
-    )
-    .scalar::<Option<String>>()
-    .await?
-    .flatten();
+    let shared_folder = db::query!("SELECT shared_document_folder_id FROM public.workspaces WHERE id = {workspace}")
+        .scalar::<Option<String>>()
+        .await?
+        .flatten();
     Ok(opencompany_authz::facts::Context::DocumentRuntime {
         allowed_folders,
         denied_folders,

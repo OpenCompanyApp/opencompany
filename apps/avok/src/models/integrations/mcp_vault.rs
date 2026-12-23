@@ -6,9 +6,7 @@ use laravel::{
     time::Timestamp,
 };
 
-use crate::models::workspace_scope::{
-    Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope,
-};
+use crate::models::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
 
 /// A shared connections record owns vault entries for exactly one server.
 #[model(table = "connections")]
@@ -83,10 +81,7 @@ pub(crate) struct NewPendingGrant {
 const TOKEN: &str = "mcp_oauth_token";
 
 /// Resolve the owning connection for an OAuth server in this workspace.
-pub(crate) async fn connection(
-    scope: &WorkspaceScope,
-    server: &str,
-) -> laravel::Result<Option<McpConnection>> {
+pub(crate) async fn connection(scope: &WorkspaceScope, server: &str) -> laravel::Result<Option<McpConnection>> {
     scope
         .query::<McpConnection>()
         .filter(McpConnection::mcp_server_id.eq(Some(server.to_owned())))
@@ -96,12 +91,7 @@ pub(crate) async fn connection(
 
 /// Attach a connection once under the short workspace transaction. The database
 /// foreign key also binds both rows to the same workspace.
-pub(crate) async fn attach(
-    scope: &WorkspaceScope,
-    server: &str,
-    name: &str,
-    actor: &str,
-) -> laravel::Result<Uuid> {
+pub(crate) async fn attach(scope: &WorkspaceScope, server: &str, name: &str, actor: &str) -> laravel::Result<Uuid> {
     if let Some(existing) = connection(scope, server).await? {
         return Ok(existing.id);
     }
@@ -133,10 +123,7 @@ pub(crate) async fn detach(scope: &WorkspaceScope, server: &str) -> laravel::Res
 }
 
 /// Read the fixed OAuth secret slot for this authorized connection.
-pub(crate) async fn token(
-    scope: &WorkspaceScope,
-    connection: Uuid,
-) -> laravel::Result<Option<VaultSecret>> {
+pub(crate) async fn token(scope: &WorkspaceScope, connection: Uuid) -> laravel::Result<Option<VaultSecret>> {
     scope
         .query::<VaultSecret>()
         .filter(VaultSecret::connection_id.eq(connection))
@@ -146,11 +133,7 @@ pub(crate) async fn token(
 }
 
 /// Write encrypted data into the fixed slot while the workspace lock is held.
-pub(crate) async fn store_token(
-    scope: &WorkspaceScope,
-    connection: Uuid,
-    ciphertext: String,
-) -> laravel::Result<()> {
+pub(crate) async fn store_token(scope: &WorkspaceScope, connection: Uuid, ciphertext: String) -> laravel::Result<()> {
     let now = Timestamp::now();
     let changes = ScopedChanges::default()
         .set(VaultSecret::ciphertext, ciphertext)?
@@ -186,10 +169,7 @@ pub(crate) async fn forget_token(scope: &WorkspaceScope, connection: Uuid) -> la
 }
 
 /// Store one encrypted PKCE exchange bound to an exact actor and session.
-pub(crate) async fn store_pending(
-    scope: &WorkspaceScope,
-    pending: NewPendingGrant,
-) -> laravel::Result<()> {
+pub(crate) async fn store_pending(scope: &WorkspaceScope, pending: NewPendingGrant) -> laravel::Result<()> {
     WorkspaceScope::create::<PendingGrant>(
         scope,
         pending.id,
@@ -213,15 +193,12 @@ pub(crate) async fn pending(
     actor: &str,
     session: &str,
 ) -> laravel::Result<Option<PendingGrant>> {
-    Ok(scope
-        .find::<PendingGrant>(id.to_owned())
-        .await?
-        .filter(|row| {
-            row.connection_id == connection
-                && row.actor_id == actor
-                && row.session_digest == session
-                && row.expires_at > Timestamp::now()
-        }))
+    Ok(scope.find::<PendingGrant>(id.to_owned()).await?.filter(|row| {
+        row.connection_id == connection
+            && row.actor_id == actor
+            && row.session_digest == session
+            && row.expires_at > Timestamp::now()
+    }))
 }
 
 /// Consume only the attempt this session and connection owns.
@@ -232,10 +209,7 @@ pub(crate) async fn forget_pending(
     actor: &str,
     session: &str,
 ) -> laravel::Result<()> {
-    if pending(scope, id, connection, actor, session)
-        .await?
-        .is_some()
-    {
+    if pending(scope, id, connection, actor, session).await?.is_some() {
         WorkspaceScope::delete::<PendingGrant>(scope, id.to_owned()).await?;
     }
     Ok(())

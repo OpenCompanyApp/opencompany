@@ -21,10 +21,7 @@ pub async fn create_channel(
 ) -> laravel::Result<Channel> {
     access.authorize("channel.create", None, Context::None)?;
     if !valid_id(name) {
-        return Err(invalid(
-            "name",
-            "Enter a channel name of at most 255 characters.",
-        ));
+        return Err(invalid("name", "Enter a channel name of at most 255 characters."));
     }
     if !matches!(kind, ChannelKind::Public | ChannelKind::Private) {
         return Err(invalid("type", "Choose public or private."));
@@ -33,14 +30,8 @@ pub async fn create_channel(
         return Err(invalid("description", "Enter at most 10,000 characters."));
     }
     let members: std::collections::BTreeSet<_> = member_ids.iter().collect();
-    if members.len() != member_ids.len()
-        || members.len() > 100
-        || members.iter().any(|id| !valid_id(id))
-    {
-        return Err(invalid(
-            "member_ids",
-            "Supply at most 100 distinct participant IDs.",
-        ));
+    if members.len() != member_ids.len() || members.len() > 100 || members.iter().any(|id| !valid_id(id)) {
+        return Err(invalid("member_ids", "Supply at most 100 distinct participant IDs."));
     }
 
     let scope = access.scope();
@@ -48,8 +39,7 @@ pub async fn create_channel(
         for member in &members {
             participant(scope, member).await?.ok_or_else(not_found)?;
         }
-        let channel =
-            chat::insert_channel(scope, name, kind, description, access.actor_id()).await?;
+        let channel = chat::insert_channel(scope, name, kind, description, access.actor_id()).await?;
         chat::insert_member(scope, &channel.id, access.actor_id(), ChannelRole::Admin)
             .await?
             .ok_or_else(not_found)?;
@@ -83,9 +73,7 @@ pub async fn open_direct(access: &ChatAccess<'_>, target: &str) -> laravel::Resu
         participant(scope, target).await?.ok_or_else(not_found)?;
         chat::lock_dm_creation(scope).await?;
         if let Some(dm) = chat::direct_message(scope, subject, target).await? {
-            let channel = chat::lock_channel(scope, &dm.channel_id)
-                .await?
-                .ok_or_else(not_found)?;
+            let channel = chat::lock_channel(scope, &dm.channel_id).await?.ok_or_else(not_found)?;
             if channel.r#type != ChannelKind::Dm.as_str() {
                 return Err(not_found());
             }
@@ -114,12 +102,8 @@ pub async fn open_direct(access: &ChatAccess<'_>, target: &str) -> laravel::Resu
         for channel in chat::channel_candidates(scope, Some(ChannelKind::Dm), None).await? {
             let channel_members = chat::members(scope, &channel.id).await?;
             if channel_members.len() == 2
-                && channel_members
-                    .iter()
-                    .any(|member| member.user_id == subject)
-                && channel_members
-                    .iter()
-                    .any(|member| member.user_id == target)
+                && channel_members.iter().any(|member| member.user_id == subject)
+                && channel_members.iter().any(|member| member.user_id == target)
                 && !chat::has_other_dm_authors(scope, &channel.id, subject, target).await?
             {
                 access.readable_channel(&channel.id).await?;
@@ -146,11 +130,7 @@ pub async fn open_direct(access: &ChatAccess<'_>, target: &str) -> laravel::Resu
 
 /// Ensure membership using the engine's distinct public self-join and invite
 /// rules. A repeated request returns the current membership.
-pub async fn join_channel(
-    access: &ChatAccess<'_>,
-    channel_id: &str,
-    target: &str,
-) -> laravel::Result<ChannelMember> {
+pub async fn join_channel(access: &ChatAccess<'_>, channel_id: &str, target: &str) -> laravel::Result<ChannelMember> {
     require_id(target)?;
     let scope = access.scope();
     chat::transaction(|| async {
@@ -179,11 +159,7 @@ pub async fn join_channel(
 }
 
 /// Remove a participant after applying leave or channel moderation policy.
-pub async fn leave_channel(
-    access: &ChatAccess<'_>,
-    channel_id: &str,
-    target: &str,
-) -> laravel::Result<()> {
+pub async fn leave_channel(access: &ChatAccess<'_>, channel_id: &str, target: &str) -> laravel::Result<()> {
     require_id(target)?;
     let scope = access.scope();
     chat::transaction(|| async {

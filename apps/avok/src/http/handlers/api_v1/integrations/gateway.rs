@@ -33,10 +33,7 @@ pub(crate) struct Target {
 }
 
 /// Read the exposure switch and model whitelist.
-pub(crate) async fn settings(
-    workspace: AuthorizedWorkspace,
-    principal: Principal,
-) -> laravel::Result<Json<Settings>> {
+pub(crate) async fn settings(workspace: AuthorizedWorkspace, principal: Principal) -> laravel::Result<Json<Settings>> {
     authorize(&workspace, &principal, "ai_gateway.manage")?;
     Ok(Json(gateway::settings(workspace.scope()).await?))
 }
@@ -61,8 +58,7 @@ pub(crate) async fn index(
 ) -> laravel::Result<Json<CursorPage<Value>>> {
     authorize(&workspace, &principal, "ai_gateway.manage")?;
     let query = request.uri().query().unwrap_or_default();
-    let include =
-        url::form_urlencoded::parse(query.as_bytes()).find(|(key, _)| key == "include_revoked");
+    let include = url::form_urlencoded::parse(query.as_bytes()).find(|(key, _)| key == "include_revoked");
     let include_revoked = match include.as_ref().map(|(_, value)| value.as_ref()) {
         Some("true" | "1") => true,
         None | Some("false" | "0") => false,
@@ -77,16 +73,10 @@ pub(crate) async fn index(
                 std::cmp::Reverse(row.id),
             )
         },
-        |(stamp, _)| {
-            *stamp == i64::MAX
-                || laravel::time::Timestamp::from_second(stamp.saturating_neg()).is_ok()
-        },
+        |(stamp, _)| *stamp == i64::MAX || laravel::time::Timestamp::from_second(stamp.saturating_neg()).is_ok(),
     )?;
     let data = rows.data.iter().map(gateway::resource).collect();
-    Ok(Json(CursorPage {
-        data,
-        meta: rows.meta,
-    }))
+    Ok(Json(CursorPage { data, meta: rows.meta }))
 }
 
 /// Issue a bearer with a no-store response and encrypted replay receipt.

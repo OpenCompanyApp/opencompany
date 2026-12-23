@@ -32,12 +32,7 @@ pub trait WebCache: Send + Sync {
     fn get<'a>(&'a self, key: &'a str) -> WebFuture<'a, Option<CachedResponse>>;
 
     /// Store a response for the given number of seconds.
-    fn put<'a>(
-        &'a self,
-        key: &'a str,
-        value: CachedResponse,
-        ttl_seconds: u64,
-    ) -> WebFuture<'a, ()>;
+    fn put<'a>(&'a self, key: &'a str, value: CachedResponse, ttl_seconds: u64) -> WebFuture<'a, ()>;
 }
 
 /// Audit event attributes. The application adds identity and timestamp for the event itself.
@@ -162,12 +157,7 @@ pub fn request_hash(payload: &Value) -> String {
 }
 
 /// Tenant-scoped cache identity. Only calls without a workspace use the global scope.
-pub fn cache_key(
-    capability: WebCapability,
-    provider: &str,
-    payload: &Value,
-    workspace_id: Option<&str>,
-) -> String {
+pub fn cache_key(capability: WebCapability, provider: &str, payload: &Value, workspace_id: Option<&str>) -> String {
     let identity = json!({
         "workspace_id": workspace_id.unwrap_or("global"), "capability": capability.as_str(),
         "provider": provider, "payload": payload

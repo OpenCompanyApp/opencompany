@@ -9,16 +9,11 @@ use opencompany_ai::ToolDefinition;
 use opencompany_authz::policy::ActionClass;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use vfs_shell::{
-    CursorBinding, CursorPayload, Entry, ExecutionMode, FileKind, PageLimits, ShellError,
-};
+use vfs_shell::{CursorBinding, CursorPayload, Entry, ExecutionMode, FileKind, PageLimits, ShellError};
 
 use crate::domains::{
     events::EventLog,
-    runtime::tools::{
-        ComposedPolicy, GateNotice, RegistryCall, Tool, ToolContext, ToolRegistry, ToolSource,
-        ToolSpec,
-    },
+    runtime::tools::{ComposedPolicy, GateNotice, RegistryCall, Tool, ToolContext, ToolRegistry, ToolSource, ToolSpec},
 };
 
 use super::{
@@ -83,9 +78,7 @@ pub(super) fn descriptors() -> laravel::Result<Vec<(&'static str, &'static str, 
 pub(super) fn action_class(name: &str) -> ActionClass {
     match name {
         "vfs_rm" => ActionClass::Delete,
-        "vfs_write" | "vfs_edit" | "vfs_patch" | "vfs_mv" | "vfs_cp" | "vfs_mkdir" => {
-            ActionClass::ReversibleEdit
-        }
+        "vfs_write" | "vfs_edit" | "vfs_patch" | "vfs_mv" | "vfs_cp" | "vfs_mkdir" => ActionClass::ReversibleEdit,
         _ => ActionClass::Read,
     }
 }
@@ -122,18 +115,15 @@ impl Tool for DirectTool {
                     "vfs_patch"
                 },
                 class: ActionClass::Governance,
-                preview: self.definition.name == "vfs_edit"
-                    && arguments["dry_run"].as_bool() == Some(true),
+                preview: self.definition.name == "vfs_edit" && arguments["dry_run"].as_bool() == Some(true),
             });
         }
         let class = self.spec().action_class;
-        (class != ActionClass::Read && self.definition.name != "vfs_write").then_some(
-            ComposedPolicy {
-                name: "vfs_write",
-                class,
-                preview: arguments["dry_run"].as_bool() == Some(true),
-            },
-        )
+        (class != ActionClass::Read && self.definition.name != "vfs_write").then_some(ComposedPolicy {
+            name: "vfs_write",
+            class,
+            preview: arguments["dry_run"].as_bool() == Some(true),
+        })
     }
 
     fn stages_approval(&self, arguments: &Value) -> bool {
@@ -159,9 +149,7 @@ impl Tool for DirectTool {
     }
 
     async fn execute(&self, _: &ToolContext<'_>, _: Value) -> laravel::Result<Value> {
-        Err(laravel::Error::msg(
-            "VFS must execute inside the tool registry.",
-        ))
+        Err(laravel::Error::msg("VFS must execute inside the tool registry."))
     }
 
     async fn execute_registered(
@@ -185,9 +173,7 @@ impl Tool for DirectTool {
             )
             .map_err(shell_abort)?;
         let result = match name {
-            "vfs_stat" | "vfs_exists" | "vfs_ls" | "vfs_read" => {
-                self.reader(&actor, &mounts, &mut audit, &args).await
-            }
+            "vfs_stat" | "vfs_exists" | "vfs_ls" | "vfs_read" => self.reader(&actor, &mounts, &mut audit, &args).await,
             "vfs_find" | "vfs_rg" => self.search(&actor, &mounts, &mut audit, &args, &call).await,
             _ => Box::pin(self.writer(&actor, &mounts, &mut audit, &args, &call)).await,
         };
@@ -259,9 +245,7 @@ impl DirectTool {
         if self.definition.name == "vfs_exists" {
             return match stat {
                 Ok(stat) => Ok(json!({"path": path, "exists": true, "stat": entry_json(stat)})),
-                Err(error) if error.code == "not_found" => {
-                    Ok(json!({"path": path, "exists": false}))
-                }
+                Err(error) if error.code == "not_found" => Ok(json!({"path": path, "exists": false})),
                 Err(error) => Err(shell_abort(error)),
             };
         }
@@ -308,12 +292,7 @@ impl DirectTool {
                 .max(1)
         };
         let bytes = integer(args, "maxBytes", 50_000, 2_000_000).min(reply_budget);
-        if stat
-            .metadata
-            .get("paged_collection")
-            .and_then(Value::as_bool)
-            == Some(true)
-        {
+        if stat.metadata.get("paged_collection").and_then(Value::as_bool) == Some(true) {
             if integer(args, "offset", 1, usize::MAX) != 1 {
                 return Err(ShellError::invalid("Use a cursor for a paged collection."));
             }
@@ -352,9 +331,7 @@ impl DirectTool {
         let text = std::str::from_utf8(&content.bytes)
             .ok()
             .filter(|text| !text.contains('\0'))
-            .ok_or_else(|| {
-                ShellError::invalid("Expected UTF-8 text. Inspect binary bytes with xxd or base64.")
-            })?;
+            .ok_or_else(|| ShellError::invalid("Expected UTF-8 text. Inspect binary bytes with xxd or base64."))?;
         let mut result = line_page(text, args, bytes)?;
         result["version"] = json!(content.version);
         Ok(result)
@@ -378,26 +355,15 @@ impl DirectTool {
             .map(|value| path_arg(&json!({"path": value}), "path", false))
             .collect::<Result<Vec<_>, _>>()
             .map_err(shell_abort)?;
-        let paths = if paths.is_empty() {
-            vec!["/".to_owned()]
-        } else {
-            paths
-        };
-        let targets = paths
-            .iter()
-            .map(|path| quote(path))
-            .collect::<Vec<_>>()
-            .join(" ");
+        let paths = if paths.is_empty() { vec!["/".to_owned()] } else { paths };
+        let targets = paths.iter().map(|path| quote(path)).collect::<Vec<_>>().join(" ");
         let mut command;
         if find {
             command = format!("find {targets}");
             if let Some(name) = args["name"].as_str().filter(|name| !name.is_empty()) {
                 command.push_str(&format!(" -name {}", quote(name)));
             }
-            if let Some(kind) = args["type"]
-                .as_str()
-                .filter(|name| !matches!(*name, "" | "any"))
-            {
+            if let Some(kind) = args["type"].as_str().filter(|name| !matches!(*name, "" | "any")) {
                 command.push_str(&format!(" -type {}", quote(kind)));
             }
         } else {
@@ -414,26 +380,17 @@ impl DirectTool {
             } else {
                 ""
             };
-            command = format!(
-                "{command_name} -Hrn{insensitive} -- {} {targets}",
-                quote(pattern)
-            );
+            command = format!("{command_name} -Hrn{insensitive} -- {} {targets}", quote(pattern));
         }
         let limits = vfs_shell::Limits {
             max_entries: integer(args, "limit", 100, 1000),
             max_matches: integer(args, "maxMatches", 100, 2000),
-            max_depth: args["maxDepth"]
-                .as_i64()
-                .map_or(3, |depth| depth.clamp(0, 25) as usize),
+            max_depth: args["maxDepth"].as_i64().map_or(3, |depth| depth.clamp(0, 25) as usize),
             max_files: integer(args, "maxFiles", 100, 2000),
-            output_bytes: Some(
-                i64::from(actor.context.budgets.max_output_tokens).saturating_mul(4),
-            ),
+            output_bytes: Some(i64::from(actor.context.budgets.max_output_tokens).saturating_mul(4)),
             ..Default::default()
         };
-        let host::StagedInvocation {
-            result: execution, ..
-        } = host::execute(
+        let host::StagedInvocation { result: execution, .. } = host::execute(
             actor,
             mounts,
             self.encryption.clone(),
@@ -484,9 +441,7 @@ impl DirectTool {
                         && let Ok(number) = number.parse::<u64>()
                     {
                         let path = &line[..line.len() - rest.len() - 1];
-                        let canonical = result.result["canonical_paths"][path]
-                            .as_str()
-                            .unwrap_or(path);
+                        let canonical = result.result["canonical_paths"][path].as_str().unwrap_or(path);
                         return json!({"path": path, "canonical_path": canonical, "line": number,
                                   "text": text, "snippet": text, "backend": backend});
                     }
@@ -584,9 +539,7 @@ fn operation(name: &str, args: &Value) -> Result<(String, Write), ShellError> {
             },
         ),
         _ => {
-            return Err(ShellError::unsupported(
-                "This VFS operation is unavailable.",
-            ));
+            return Err(ShellError::unsupported("This VFS operation is unavailable."));
         }
     };
     Ok(op)
@@ -598,10 +551,7 @@ fn quote(text: &str) -> String {
 }
 
 fn path_arg(args: &Value, key: &str, root_default: bool) -> Result<String, ShellError> {
-    let text = args[key]
-        .as_str()
-        .unwrap_or(if root_default { "/" } else { "" })
-        .trim();
+    let text = args[key].as_str().unwrap_or(if root_default { "/" } else { "" }).trim();
     if text.is_empty() || text.contains('\0') || text.len() > 4096 {
         return Err(ShellError::invalid("Expected a virtual path."));
     }
@@ -659,26 +609,16 @@ fn line_page(text: &str, args: &Value, bytes: usize) -> Result<Value, ShellError
                 "line_byte_offset must be a UTF-8 boundary inside the line.",
             ));
         }
-        let prefix = if raw {
-            String::new()
-        } else {
-            format!("{number:6}\t")
-        };
+        let prefix = if raw { String::new() } else { format!("{number:6}\t") };
         let line = &line[at..];
-        let printable = if raw {
-            line
-        } else {
-            line.trim_end_matches('\n')
-        };
+        let printable = if raw { line } else { line.trim_end_matches('\n') };
         let size = prefix
             .len()
             .saturating_add(printable.len())
             .saturating_add(usize::from(!raw));
         if output.len().saturating_add(size) > bytes {
             if returned == 0 {
-                let room = bytes
-                    .saturating_sub(prefix.len() + usize::from(!raw))
-                    .max(1);
+                let room = bytes.saturating_sub(prefix.len() + usize::from(!raw)).max(1);
                 let mut boundary = room.min(printable.len());
                 while !printable.is_char_boundary(boundary) {
                     boundary -= 1;
@@ -761,16 +701,12 @@ impl<'a> Tokens<'a> {
         let plain = self.key.decrypt_string(token).map_err(|_| bad())?;
         let decoded = CursorPayload::decode(serde_json::from_str(&plain).map_err(|_| bad())?)?;
         let (state, seen) = decoded.bind(&self.binding())?;
-        Ok((
-            Some(state.clone()),
-            usize::try_from(seen).map_err(|_| bad())?,
-        ))
+        Ok((Some(state.clone()), usize::try_from(seen).map_err(|_| bad())?))
     }
 
     fn seal(&self, state: Value, seen: usize) -> Result<String, ShellError> {
         let payload = CursorPayload::new(&self.binding(), state, seen as u64)?;
-        let text = serde_json::to_string(&payload)
-            .map_err(|_| ShellError::invalid("Could not encode cursor."))?;
+        let text = serde_json::to_string(&payload).map_err(|_| ShellError::invalid("Could not encode cursor."))?;
         self.key
             .encrypt_string(&text)
             .map_err(|_| ShellError::invalid("Could not seal cursor."))
@@ -784,8 +720,7 @@ mod tests {
     #[test]
     fn search_arguments_do_not_become_shell_syntax() {
         let input = "agent's notes; rm /docs/* | $HOME";
-        let parsed =
-            vfs_shell::parse(&format!("find /docs -name {}", quote(input))).expect("quoted token");
+        let parsed = vfs_shell::parse(&format!("find /docs -name {}", quote(input))).expect("quoted token");
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed[0].pipeline.len(), 1);
         assert_eq!(parsed[0].pipeline[0].words[3], input);
@@ -797,12 +732,7 @@ mod tests {
         assert_eq!(page["content"], "é");
         assert_eq!(page["next_offset"], 1);
         assert_eq!(page["next_line_byte_offset"], 2);
-        let tail = line_page(
-            "école\nnext",
-            &json!({"raw": true, "line_byte_offset": 2}),
-            100,
-        )
-        .expect("tail");
+        let tail = line_page("école\nnext", &json!({"raw": true, "line_byte_offset": 2}), 100).expect("tail");
         assert_eq!(tail["content"], "cole\nnext");
         assert_eq!(tail["total_lines"], 2);
     }

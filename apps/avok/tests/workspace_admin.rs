@@ -31,10 +31,7 @@ impl Browser {
             }))
             .await;
         session.assert_status(201);
-        let workspace = session.json()["workspace"]["id"]
-            .as_str()
-            .unwrap()
-            .to_owned();
+        let workspace = session.json()["workspace"]["id"].as_str().unwrap().to_owned();
         Self {
             app,
             session,
@@ -53,15 +50,7 @@ impl Browser {
             .header("idempotency-key", key)
     }
 
-    async fn call(
-        &self,
-        method: &str,
-        path: &str,
-        template: &str,
-        status: u16,
-        body: Value,
-        key: &str,
-    ) -> Value {
+    async fn call(&self, method: &str, path: &str, template: &str, status: u16, body: Value, key: &str) -> Value {
         let response = self.request(method, path, key).json(body).await;
         openapi::assert_response(
             &response,
@@ -69,11 +58,7 @@ impl Browser {
             &format!("/workspaces/{{workspace}}{template}"),
             status,
         );
-        if status == 204 {
-            Value::Null
-        } else {
-            response.json()
-        }
+        if status == 204 { Value::Null } else { response.json() }
     }
 
     async fn get(&self, path: &str, template: &str) -> Value {
@@ -107,28 +92,23 @@ async fn administration_conceals_foreign_workspaces_and_denies_viewer_writes(app
             .header("x-xsrf-token", api.session.cookie("XSRF-TOKEN").unwrap())
             .await;
         openapi::assert_response(&response, method, path, 404);
-        assert_eq!(
-            response.json(),
-            json!({"code":"not_found", "message":"Not found."})
-        );
+        assert_eq!(response.json(), json!({"code":"not_found", "message":"Not found."}));
     }
 
-    let actor = api.session.json()["me"]["user"]["id"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let actor = api.session.json()["me"]["user"]["id"].as_str().unwrap().to_owned();
     let workspace = Uuid::parse_str(&api.workspace).unwrap();
     // Demoting the fixture in storage makes the same session take the viewer path.
     laravel::db::query!("UPDATE workspaces SET owner_id = NULL WHERE id = {workspace}")
         .statement()
         .await
         .unwrap();
-    laravel::db::query!("UPDATE workspace_members SET role = 'viewer' WHERE workspace_id = {workspace} AND user_id = {actor}")
-        .statement().await.unwrap();
-    for (method, path) in operations
-        .into_iter()
-        .filter(|(method, _)| *method != "get")
-    {
+    laravel::db::query!(
+        "UPDATE workspace_members SET role = 'viewer' WHERE workspace_id = {workspace} AND user_id = {actor}"
+    )
+    .statement()
+    .await
+    .unwrap();
+    for (method, path) in operations.into_iter().filter(|(method, _)| *method != "get") {
         let endpoint = format!("/api/v1{}", concrete(path, &api.workspace, &target));
         let verb = method.to_uppercase().parse::<Method>().unwrap();
         let response = api
@@ -198,9 +178,7 @@ async fn every_preset_switch_keeps_explicit_grants(app: Application) {
 
     // This path takes each of the six directions once.
     let settings = "/settings/workspace";
-    for preset in [
-        "personal", "team", "company", "personal", "company", "team", "personal",
-    ] {
+    for preset in ["personal", "team", "company", "personal", "company", "team", "personal"] {
         let saved = api
             .call(
                 "patch",
@@ -225,31 +203,19 @@ async fn roster_invitation_preset_and_audit_follow_the_workspace_contract(app: A
         .await
         .unwrap();
     // The target exists but its owner is a different tenant.
-    identity::actor_in_workspace("other", foreign, "member")
+    identity::actor_in_workspace("other", foreign, "member").await.unwrap();
+    let other = laravel::db::query!("SELECT id FROM workspace_members WHERE workspace_id = {foreign}")
+        .scalar::<Uuid>()
         .await
+        .unwrap()
         .unwrap();
-    let other =
-        laravel::db::query!("SELECT id FROM workspace_members WHERE workspace_id = {foreign}")
-            .scalar::<Uuid>()
-            .await
-            .unwrap()
-            .unwrap();
     let foreign_path = format!("/members/{other}");
-    api.call(
-        "get",
-        &foreign_path,
-        "/members/{member}",
-        404,
-        Value::Null,
-        "",
-    )
-    .await;
+    api.call("get", &foreign_path, "/members/{member}", 404, Value::Null, "")
+        .await;
 
     let first = api.get("/members?limit=1", "/members").await;
     let cursor = first["meta"]["next_cursor"].as_str().unwrap();
-    let second = api
-        .get(&format!("/members?limit=1&cursor={cursor}"), "/members")
-        .await;
+    let second = api.get(&format!("/members?limit=1&cursor={cursor}"), "/members").await;
     let previous = second["meta"]["prev_cursor"].as_str().unwrap();
     assert_eq!(
         api.get(&format!("/members?limit=1&cursor={previous}"), "/members")
@@ -261,10 +227,7 @@ async fn roster_invitation_preset_and_audit_follow_the_workspace_contract(app: A
     let owner = members.iter().find(|row| row["role"] == "owner").unwrap()["id"]
         .as_str()
         .unwrap();
-    let colleague = members
-        .iter()
-        .find(|row| row["user_id"] == "colleague")
-        .unwrap()["id"]
+    let colleague = members.iter().find(|row| row["user_id"] == "colleague").unwrap()["id"]
         .as_str()
         .unwrap();
     let path = "/members/{member}";
@@ -276,43 +239,21 @@ async fn roster_invitation_preset_and_audit_follow_the_workspace_contract(app: A
         "viewer"
     );
     assert_eq!(
-        api.call(
-            "delete",
-            &format!("/members/{owner}"),
-            path,
-            403,
-            Value::Null,
-            ""
-        )
-        .await["code"],
+        api.call("delete", &format!("/members/{owner}"), path, 403, Value::Null, "")
+            .await["code"],
         "owner_protected"
     );
 
     let preset = "/settings/workspace";
     assert_eq!(api.get(preset, preset).await["preset"], "team");
     assert_eq!(
-        api.call(
-            "patch",
-            preset,
-            preset,
-            200,
-            json!({"governance_preset":"company"}),
-            ""
-        )
-        .await["preset"],
+        api.call("patch", preset, preset, 200, json!({"governance_preset":"company"}), "")
+            .await["preset"],
         "company"
     );
-    api.call("delete", &target, path, 204, Value::Null, "")
-        .await;
+    api.call("delete", &target, path, 204, Value::Null, "").await;
     let reset = api
-        .call(
-            "patch",
-            preset,
-            preset,
-            200,
-            json!({"governance_preset":null}),
-            "",
-        )
+        .call("patch", preset, preset, 200, json!({"governance_preset":null}), "")
         .await;
     assert_eq!(reset["preset"], "personal");
     assert!(reset["governance_preset"].is_null());
@@ -327,22 +268,13 @@ async fn roster_invitation_preset_and_audit_follow_the_workspace_contract(app: A
 
     let path = "/invitations";
     let input = json!({"email":"NEW@example.test","role":"approver"});
-    let created = api
-        .call("post", path, path, 201, input.clone(), "invitation")
-        .await;
+    let created = api.call("post", path, path, 201, input.clone(), "invitation").await;
     assert_eq!(
-        api.call("post", path, path, 201, input.clone(), "invitation")
-            .await,
+        api.call("post", path, path, 201, input.clone(), "invitation").await,
         created
     );
-    api.call("post", path, path, 409, input, "different-intent")
-        .await;
-    let token = created["acceptance_url"]
-        .as_str()
-        .unwrap()
-        .rsplit('/')
-        .next()
-        .unwrap();
+    api.call("post", path, path, 409, input, "different-intent").await;
+    let token = created["acceptance_url"].as_str().unwrap().rsplit('/').next().unwrap();
     let public = api.app.get(format!("/api/v1/invitations/{token}")).await;
     public.assert_ok();
     assert_eq!(public.json()["expires_at"], created["expires_at"]);
@@ -351,13 +283,11 @@ async fn roster_invitation_preset_and_audit_follow_the_workspace_contract(app: A
     assert_eq!(pending["data"][0]["email"], "new@example.test");
     assert!(pending["data"][0].get("acceptance_url").is_none());
     assert!(!api.get(ledger, ledger).await.to_string().contains(token));
-    let bodies = laravel::db::query!(
-        "SELECT body::text FROM api_request_replays WHERE workspace_id = {workspace}"
-    )
-    .scalar::<String>()
-    .await
-    .unwrap()
-    .unwrap();
+    let bodies = laravel::db::query!("SELECT body::text FROM api_request_replays WHERE workspace_id = {workspace}")
+        .scalar::<String>()
+        .await
+        .unwrap()
+        .unwrap();
     assert!(!bodies.contains(token));
     let id = created["id"].as_str().unwrap();
     api.call(
@@ -375,11 +305,7 @@ async fn roster_invitation_preset_and_audit_follow_the_workspace_contract(app: A
         .assert_status(404);
 
     let query = format!("{ledger}?kind=security_change&action=member.*&limit=1");
-    assert!(
-        api.get(&query, ledger).await["meta"]["has_more"]
-            .as_bool()
-            .unwrap()
-    );
+    assert!(api.get(&query, ledger).await["meta"]["has_more"].as_bool().unwrap());
     api.call(
         "get",
         &format!("{ledger}?since=yesterday"),
@@ -405,19 +331,12 @@ async fn roster_invitation_preset_and_audit_follow_the_workspace_contract(app: A
 }
 
 #[laravel::test]
-async fn settings_commands_grants_and_disk_configuration_keep_their_own_boundaries(
-    app: Application,
-) {
+async fn settings_commands_grants_and_disk_configuration_keep_their_own_boundaries(app: Application) {
     let api = Browser::owner(app).await;
     let workspace = Uuid::parse_str(&api.workspace).unwrap();
     let foreign = Uuid::new_v4();
-    identity::actor_in_workspace("other", foreign, "admin")
-        .await
-        .unwrap();
-    let actor = api.session.json()["me"]["user"]["id"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    identity::actor_in_workspace("other", foreign, "admin").await.unwrap();
+    let actor = api.session.json()["me"]["user"]["id"].as_str().unwrap().to_owned();
     laravel::db::query!(
         "INSERT INTO users (id,name,type,workspace_id,status)
         VALUES ('settings-agent','Settings agent','agent',{workspace},'idle'),
@@ -461,10 +380,7 @@ async fn settings_commands_grants_and_disk_configuration_keep_their_own_boundari
         "policies":{"action_policies":[{"id":"policy","name":"Policy","pattern":"read:*","level":"require_approval","cost_threshold":3}]},
         "web":{"web_country":"BE"}
     }), "").await;
-    assert_eq!(
-        pass["policies"]["action_policies"][0]["cost_threshold"],
-        3.0
-    );
+    assert_eq!(pass["policies"]["action_policies"][0]["cost_threshold"], 3.0);
     let cleared = api
         .call(
             "patch",
@@ -489,12 +405,9 @@ async fn settings_commands_grants_and_disk_configuration_keep_their_own_boundari
     assert_eq!(result["logs"], json!([]));
     let command = "/settings/commands/{command}";
     let pause = "/settings/commands/pause-agents";
-    let message = api
-        .call("post", pause, command, 200, Value::Null, "pause")
-        .await;
+    let message = api.call("post", pause, command, 200, Value::Null, "pause").await;
     assert_eq!(
-        api.call("post", pause, command, 200, Value::Null, "pause")
-            .await,
+        api.call("post", pause, command, 200, Value::Null, "pause").await,
         message
     );
     let local_state = laravel::db::query!("SELECT status FROM users WHERE id = 'settings-agent'")
@@ -512,8 +425,7 @@ async fn settings_commands_grants_and_disk_configuration_keep_their_own_boundari
         .statement()
         .await
         .unwrap();
-    api.call("post", owner_only, command, 403, Value::Null, "danger")
-        .await;
+    api.call("post", owner_only, command, 403, Value::Null, "danger").await;
     api.call(
         "post",
         "/settings/commands/resume-agents",
@@ -527,8 +439,7 @@ async fn settings_commands_grants_and_disk_configuration_keep_their_own_boundari
         .statement()
         .await
         .unwrap();
-    api.call("post", owner_only, command, 200, Value::Null, "danger")
-        .await;
+    api.call("post", owner_only, command, 200, Value::Null, "danger").await;
     api.call(
         "post",
         "/settings/commands/unknown",
@@ -551,33 +462,19 @@ async fn settings_commands_grants_and_disk_configuration_keep_their_own_boundari
         "",
     )
     .await;
-    let created = api
-        .call("post", path, grants, 201, input.clone(), "grant")
-        .await;
-    assert_eq!(
-        api.call("post", path, grants, 201, input, "grant").await,
-        created
-    );
+    let created = api.call("post", path, grants, 201, input.clone(), "grant").await;
+    assert_eq!(api.call("post", path, grants, 201, input, "grant").await, created);
     let preset = "/settings/workspace";
-    api.call(
-        "patch",
-        preset,
-        preset,
-        200,
-        json!({"governance_preset":"team"}),
-        "",
-    )
-    .await;
+    api.call("patch", preset, preset, 200, json!({"governance_preset":"team"}), "")
+        .await;
     assert_eq!(api.get(path, grants).await["data"], json!([created]));
     let target = format!("{path}/{}", created["id"].as_str().unwrap());
     let grant = "/agents/{agent}/policy-grants/{grant}";
     assert_eq!(api.get(&target, grant).await, created);
-    api.call("delete", &target, grant, 204, Value::Null, "")
-        .await;
+    api.call("delete", &target, grant, 204, Value::Null, "").await;
     let revoked = api.get(&target, grant).await;
     assert!(revoked["revoked_at"].is_string());
-    api.call("delete", &target, grant, 204, Value::Null, "")
-        .await;
+    api.call("delete", &target, grant, 204, Value::Null, "").await;
     assert_eq!(api.get(&target, grant).await, revoked);
 
     let configuration = "/storage-disks/{disk}/configuration";
@@ -600,10 +497,7 @@ async fn settings_commands_grants_and_disk_configuration_keep_their_own_boundari
 async fn memory_commands_queue_index_and_only_clear_the_active_workspace(app: Application) {
     let api = Browser::owner(app).await;
     let workspace = api.workspace.parse::<Uuid>().unwrap();
-    let owner = api.session.json()["me"]["user"]["id"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let owner = api.session.json()["me"]["user"]["id"].as_str().unwrap().to_owned();
     let other = Uuid::new_v4();
     identity::actor_in_workspace("memory-other", other, "admin")
         .await
@@ -640,10 +534,7 @@ async fn memory_commands_queue_index_and_only_clear_the_active_workspace(app: Ap
             "index-memory",
         )
         .await;
-    assert_eq!(
-        queued["message"],
-        "Reindex: 2 document(s) queued for indexing."
-    );
+    assert_eq!(queued["message"], "Reindex: 2 document(s) queued for indexing.");
     let reset = api
         .call(
             "post",
@@ -665,6 +556,9 @@ async fn memory_commands_queue_index_and_only_clear_the_active_workspace(app: Ap
     assert_eq!(content, ["", "shared content", "foreign memory"]);
     let local_chunk = laravel::db::query!(
         "SELECT count(*) FROM document_chunks WHERE workspace_id = {workspace} AND document_id = 'admin-core-memory'"
-    ).scalar::<i64>().await.unwrap();
+    )
+    .scalar::<i64>()
+    .await
+    .unwrap();
     assert_eq!(local_chunk, Some(0));
 }

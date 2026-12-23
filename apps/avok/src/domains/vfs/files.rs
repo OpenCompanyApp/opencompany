@@ -27,8 +27,7 @@ use super::{
     Binding,
     file_worker::{self, InputKind},
     mounts::{
-        Changed, Mount, Reach, ReachWrite, Write, content, domain_error, entry, not_found,
-        not_readable, not_writable,
+        Changed, Mount, Reach, ReachWrite, Write, content, domain_error, entry, not_found, not_readable, not_writable,
     },
     tables,
 };
@@ -131,20 +130,14 @@ impl<'a, 'binding> Access<'a, 'binding> {
 
     /// Resolve by identity or slot using the invocation overlay. Publication
     /// uses a fresh live-only access and does not trust planned aliases.
-    async fn resolve_unchecked(
-        &self,
-        relative: &str,
-        path: &str,
-    ) -> Result<WorkspaceFile, ShellError> {
+    async fn resolve_unchecked(&self, relative: &str, path: &str) -> Result<WorkspaceFile, ShellError> {
         let mut segments = relative.split('/');
         let head = segments.next().ok_or_else(|| not_found(path))?;
         let mut row = if head == "by-id" {
             let id = segments.next().ok_or_else(|| not_found(path))?;
             self.by_id(id, path).await?
         } else {
-            self.by_name(None, head, path)
-                .await?
-                .ok_or_else(|| not_found(path))?
+            self.by_name(None, head, path).await?.ok_or_else(|| not_found(path))?
         };
         for name in segments {
             if !row.is_folder {
@@ -170,19 +163,14 @@ impl<'a, 'binding> Access<'a, 'binding> {
             .map_err(|error| domain_error(path, error))
     }
 
-    async fn by_name(
-        &self,
-        parent: Option<&str>,
-        name: &str,
-        path: &str,
-    ) -> Result<Option<WorkspaceFile>, ShellError> {
+    async fn by_name(&self, parent: Option<&str>, name: &str, path: &str) -> Result<Option<WorkspaceFile>, ShellError> {
         if self.overlay
-            && let Some(row) = self.actor.file_drafts.lock().await.child(
-                parent,
-                name,
-                self.actor.scope().id(),
-                self.actor.agent,
-            )
+            && let Some(row) =
+                self.actor
+                    .file_drafts
+                    .lock()
+                    .await
+                    .child(parent, name, self.actor.scope().id(), self.actor.agent)
         {
             return Ok(Some(row));
         }
@@ -238,11 +226,11 @@ impl<'a, 'binding> Access<'a, 'binding> {
         let mut after = None;
         let mut visible = Vec::new();
         let staged = if self.overlay {
-            self.actor.file_drafts.lock().await.children(
-                parent,
-                self.actor.scope().id(),
-                self.actor.agent,
-            )
+            self.actor
+                .file_drafts
+                .lock()
+                .await
+                .children(parent, self.actor.scope().id(), self.actor.agent)
         } else {
             Vec::new()
         };
@@ -288,10 +276,7 @@ impl<'a, 'binding> Access<'a, 'binding> {
 
 /// SQL receives authorized metadata; bytes are fetched separately under the
 /// SQL transport budget. Canonical IDs deduplicate nested anchors.
-pub(super) async fn tabular(
-    actor: &Binding<'_>,
-    limit: usize,
-) -> Result<Vec<(WorkspaceFile, InputKind)>, ShellError> {
+pub(super) async fn tabular(actor: &Binding<'_>, limit: usize) -> Result<Vec<(WorkspaceFile, InputKind)>, ShellError> {
     let access = Access::for_actor(actor, ROOT).await?;
     let mut pending = if access.root() {
         vec![None]
@@ -310,10 +295,7 @@ pub(super) async fn tabular(
         if !seen.insert(parent.clone()) {
             continue;
         }
-        for row in access
-            .children(parent.as_deref(), ROOT, &mut scan, SCANS + 1)
-            .await?
-        {
+        for row in access.children(parent.as_deref(), ROOT, &mut scan, SCANS + 1).await? {
             if row.is_folder {
                 pending.push(Some(row.id));
             } else if let Some(kind) = sql_kind(&row.name) {
@@ -355,8 +337,7 @@ fn file_entry(path: &str, row: &WorkspaceFile) -> Entry {
     item.canonical_path = Some(canonical(&row.id));
     item.size = row.size.and_then(|size| usize::try_from(size).ok());
     item.version = Some(version(row));
-    item.metadata
-        .insert("backend_type".into(), json!("workspace_file"));
+    item.metadata.insert("backend_type".into(), json!("workspace_file"));
     item.metadata.insert("backend_id".into(), json!(row.id));
     if sql_kind(&row.name).is_some() && !row.is_folder {
         let relation = opencompany_sql::table_name_for_path(&canonical(&row.id));
@@ -390,11 +371,7 @@ fn denied(path: &str) -> ShellError {
 }
 
 fn scan_limit() -> ShellError {
-    ShellError::new(
-        "file_scan_limit",
-        "Files exceeded the bounded scan.",
-        json!({}),
-    )
+    ShellError::new("file_scan_limit", "Files exceeded the bounded scan.", json!({}))
 }
 
 pub(super) fn storage_error(path: &str, error: laravel::Error) -> ShellError {
@@ -441,17 +418,11 @@ async fn project(
         Extractor::new(settings.worker)
             .extract(&bytes, kind, &settings.process)
             .map_err(|error| match error {
-                opencompany_extract::ExtractError::Sandbox(error) => {
-                    file_worker::sandbox_error(error)
-                }
+                opencompany_extract::ExtractError::Sandbox(error) => file_worker::sandbox_error(error),
                 error if error.is_budget() => {
                     ShellError::new("worker_limit", "File extraction limit exceeded.", json!({}))
                 }
-                _ => ShellError::new(
-                    "extract_failed",
-                    "The file could not be projected.",
-                    json!({}),
-                ),
+                _ => ShellError::new("extract_failed", "The file could not be projected.", json!({})),
             })
     })
     .await?;
@@ -492,11 +463,7 @@ async fn projected(
 
 /// Worksheets use one-based filenames to remain reachable for all workbook
 /// labels. A real Files object always wins over a virtual projection path.
-async fn sheet(
-    access: &Access<'_, '_>,
-    path: &str,
-    relative: &str,
-) -> Result<(WorkspaceFile, usize), ShellError> {
+async fn sheet(access: &Access<'_, '_>, path: &str, relative: &str) -> Result<(WorkspaceFile, usize), ShellError> {
     let (book, file) = relative.rsplit_once('/').ok_or_else(|| not_found(path))?;
     let index = file
         .strip_suffix(".csv")
@@ -529,20 +496,12 @@ impl Mount for FilesMount {
         }
     }
 
-    async fn stat(
-        &self,
-        actor: &Binding<'_>,
-        path: &str,
-        relative: &str,
-    ) -> Result<Entry, ShellError> {
+    async fn stat(&self, actor: &Binding<'_>, path: &str, relative: &str) -> Result<Entry, ShellError> {
         let access = Access::for_actor(actor, path).await?;
         if matches!(relative, "" | "by-id") {
             return Ok(entry(path, FileKind::Directory));
         }
-        if let Some(id) = relative
-            .strip_prefix(".trash/")
-            .filter(|id| !id.contains('/'))
-        {
+        if let Some(id) = relative.strip_prefix(".trash/").filter(|id| !id.contains('/')) {
             let row = files::trash::root(actor.scope(), id)
                 .await
                 .map_err(|error| domain_error(path, error))?;
@@ -550,9 +509,7 @@ impl Mount for FilesMount {
                 return Err(not_found(path));
             }
             let mut item = file_entry(path, &row);
-            item.name = files::trash::original_name(&row)
-                .unwrap_or(&row.name)
-                .into();
+            item.name = files::trash::original_name(&row).unwrap_or(&row.name).into();
             item.canonical_path = Some(path.into());
             item.capabilities.clear();
             item.version = None;
@@ -618,8 +575,7 @@ impl Mount for FilesMount {
                         .take(limit)
                         .enumerate()
                         .map(|(index, sheet)| {
-                            let mut item =
-                                entry(&format!("{path}/{}.csv", index + 1), FileKind::File);
+                            let mut item = entry(&format!("{path}/{}.csv", index + 1), FileKind::File);
                             item.metadata.insert("sheet".into(), json!(sheet.name));
                             item
                         })
@@ -629,19 +585,13 @@ impl Mount for FilesMount {
             }
         };
         let mut scan = SCANS;
-        let children = access
-            .children(parent.as_deref(), path, &mut scan, limit)
-            .await?;
+        let children = access.children(parent.as_deref(), path, &mut scan, limit).await?;
         entries.extend(
             children
                 .into_iter()
                 .filter(|row| !relative.is_empty() || row.name != "by-id")
                 .map(|row| {
-                    let name = if relative == "by-id" {
-                        &row.id
-                    } else {
-                        &row.name
-                    };
+                    let name = if relative == "by-id" { &row.id } else { &row.name };
                     file_entry(&format!("{path}/{name}"), &row)
                 }),
         );
@@ -666,10 +616,7 @@ impl Mount for FilesMount {
                 let Output::Sheets { sheets } = report.output else {
                     return Err(not_found(path));
                 };
-                let sheet = sheets
-                    .into_iter()
-                    .nth(index)
-                    .ok_or_else(|| not_found(path))?;
+                let sheet = sheets.into_iter().nth(index).ok_or_else(|| not_found(path))?;
                 return content(path, sheet.csv.into_bytes(), Some(version(&book)), ceiling);
             }
             Err(error) => return Err(error),
@@ -680,9 +627,14 @@ impl Mount for FilesMount {
         let bytes = if let Some(kind) = kind(&row.name).filter(|kind| *kind != DocumentKind::Csv) {
             let report = projected(actor, &row, path, kind).await?;
             match report.output {
-                Output::Image { format, width, height, color } => {
-                    json!({"format": format, "width": width, "height": height, "color": color, "needs_ocr": true}).to_string().into_bytes()
-                }
+                Output::Image {
+                    format,
+                    width,
+                    height,
+                    color,
+                } => json!({"format": format, "width": width, "height": height, "color": color, "needs_ocr": true})
+                    .to_string()
+                    .into_bytes(),
                 _ => {
                     let mut text = report.searchable_text();
                     if report.needs_ocr() {
@@ -710,12 +662,8 @@ impl Mount for FilesMount {
         let access = Access::for_actor(actor, path).await?;
         match write {
             Write::Directory => placement::ensure_folder(&access, path, relative).await,
-            Write::Remove { recursive } => {
-                placement::trash(&access, path, relative, *recursive).await
-            }
-            Write::Move { destination, .. } => {
-                placement::rename(&access, path, relative, destination).await
-            }
+            Write::Remove { recursive } => placement::trash(&access, path, relative, *recursive).await,
+            Write::Move { destination, .. } => placement::rename(&access, path, relative, destination).await,
             _ => drafts::write(&access, path, relative, write).await,
         }
     }

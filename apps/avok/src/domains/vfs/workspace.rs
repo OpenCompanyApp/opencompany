@@ -9,10 +9,7 @@ use crate::domains::workspace_view::WorkspaceView;
 
 use super::{
     Binding,
-    mounts::{
-        Mount, MountRegistry, Reach, ReadChunk, content, domain_error, entry, not_found,
-        not_readable,
-    },
+    mounts::{Mount, MountRegistry, Reach, ReadChunk, content, domain_error, entry, not_found, not_readable},
 };
 
 /// Read-only workspace-scoped settings and directory snapshot.
@@ -35,12 +32,7 @@ impl Mount for WorkspaceMount {
         }
     }
 
-    async fn stat(
-        &self,
-        actor: &Binding<'_>,
-        path: &str,
-        relative: &str,
-    ) -> Result<Entry, ShellError> {
+    async fn stat(&self, actor: &Binding<'_>, path: &str, relative: &str) -> Result<Entry, ShellError> {
         view(actor, path).await?;
         let kind = if relative.is_empty() {
             FileKind::Directory
@@ -100,9 +92,7 @@ impl Mount for WorkspaceMount {
                 )
                 .await?;
                 if page.next.is_some() {
-                    return Err(ShellError::invalid(
-                        "Read the change feed using its continuation.",
-                    ));
+                    return Err(ShellError::invalid("Read the change feed using its continuation."));
                 }
                 return content(path, page.bytes, None, ceiling);
             }
@@ -117,8 +107,8 @@ impl Mount for WorkspaceMount {
             }
             _ => return Err(not_found(path)),
         };
-        let bytes = serde_json::to_vec_pretty(&value)
-            .map_err(|_| ShellError::invalid("Workspace metadata is unavailable."))?;
+        let bytes =
+            serde_json::to_vec_pretty(&value).map_err(|_| ShellError::invalid("Workspace metadata is unavailable."))?;
         content(path, bytes, None, ceiling)
     }
     /// Each page is a self-contained JSON document. The position is the pair
@@ -140,10 +130,7 @@ impl Mount for WorkspaceMount {
             return Ok(None);
         }
         let view = view(actor, path).await?;
-        let mut members = view
-            .members()
-            .await
-            .map_err(|error| domain_error(path, error))?;
+        let mut members = view.members().await.map_err(|error| domain_error(path, error))?;
         let after = state
             .map(serde_json::from_value::<MemberPosition>)
             .transpose()
@@ -170,8 +157,8 @@ impl Mount for WorkspaceMount {
             } else {
                 &mut people
             };
-            let body = serde_json::to_string(member)
-                .map_err(|_| ShellError::invalid("Member metadata is unavailable."))?;
+            let body =
+                serde_json::to_string(member).map_err(|_| ShellError::invalid("Member metadata is unavailable."))?;
             let next_size = size.saturating_add(body.len() + usize::from(!bucket.is_empty()));
             if count == max_entries || next_size > limits.bytes {
                 if count == 0 {
@@ -187,16 +174,9 @@ impl Mount for WorkspaceMount {
             edge = Some(json!({"name": member.name, "id": member.id}));
         }
         if size > limits.bytes {
-            return Err(ShellError::invalid(
-                "The member envelope exceeds the byte budget.",
-            ));
+            return Err(ShellError::invalid("The member envelope exceeds the byte budget."));
         }
-        let bytes = format!(
-            "{PREFIX}{}{MIDDLE}{}{SUFFIX}",
-            people.join(","),
-            agents.join(",")
-        )
-        .into_bytes();
+        let bytes = format!("{PREFIX}{}{MIDDLE}{}{SUFFIX}", people.join(","), agents.join(",")).into_bytes();
         Ok(Some(ReadChunk {
             poll: None,
             bytes,

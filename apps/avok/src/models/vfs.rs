@@ -29,11 +29,7 @@ impl OwnedThrough<AgentRun> for ShellSession {
 }
 
 /// Return a session only for the current agent of a run in this workspace.
-pub(crate) async fn session(
-    scope: &WorkspaceScope,
-    run: Uuid,
-    agent: &str,
-) -> laravel::Result<Option<String>> {
+pub(crate) async fn session(scope: &WorkspaceScope, run: Uuid, agent: &str) -> laravel::Result<Option<String>> {
     Ok(scope
         .find::<ShellSession>(run)
         .await?
@@ -43,18 +39,10 @@ pub(crate) async fn session(
 
 /// Save under a locked run. The primary key is also the ownership FK, so the
 /// scoped insert uses that key in both positions.
-pub(crate) async fn save(
-    scope: &WorkspaceScope,
-    run: Uuid,
-    agent: &str,
-    ciphertext: String,
-) -> laravel::Result<()> {
+pub(crate) async fn save(scope: &WorkspaceScope, run: Uuid, agent: &str, ciphertext: String) -> laravel::Result<()> {
     WorkspaceScope::transaction(|| {
         Box::pin(async move {
-            let owner = scope
-                .lock::<AgentRun>(run)
-                .await?
-                .ok_or_else(|| laravel::abort(404))?;
+            let owner = scope.lock::<AgentRun>(run).await?.ok_or_else(|| laravel::abort(404))?;
             if owner.agent_id.as_deref() != Some(agent) {
                 return Err(laravel::abort(404));
             }
@@ -132,8 +120,7 @@ pub(crate) async fn remember(
     path: &str,
     result: serde_json::Value,
 ) -> laravel::Result<()> {
-    let expires =
-        laravel::time::Timestamp::now().checked_add(std::time::Duration::from_secs(86_400))?;
+    let expires = laravel::time::Timestamp::now().checked_add(std::time::Duration::from_secs(86_400))?;
     WorkspaceScope::create::<ReplayKey>(
         scope,
         Uuid::new_v4(),

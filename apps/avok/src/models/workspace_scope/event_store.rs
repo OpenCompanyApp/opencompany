@@ -36,9 +36,7 @@ pub(crate) async fn append(
 ) -> Result<AppendedEvent> {
     let workspace = scope.id();
     let namespace = tx
-        .query(
-            "SELECT namespace FROM public.workspace_event_logs WHERE workspace_id = $1 FOR UPDATE",
-        )
+        .query("SELECT namespace FROM public.workspace_event_logs WHERE workspace_id = $1 FOR UPDATE")
         .bind(workspace)
         .scalar::<Uuid>()
         .await?
@@ -60,7 +58,9 @@ pub(crate) async fn append(
     }
 
     let position = tx
-        .query("UPDATE public.workspace_event_logs SET position = position + 1 WHERE workspace_id = $1 RETURNING position")
+        .query(
+            "UPDATE public.workspace_event_logs SET position = position + 1 WHERE workspace_id = $1 RETURNING position",
+        )
         .bind(workspace)
         .scalar::<i64>()
         .await?
@@ -112,16 +112,8 @@ pub(crate) async fn append(
             .transpose()
             .map_err(|_| laravel::Error::msg("Invalid event log metadata."))?,
     )
-    .bind(
-        serde_json::to_string(&event.audience)
-            .map_err(|_| laravel::Error::msg("Invalid event log metadata."))?,
-    )
-    .bind(
-        event
-            .public_payload
-            .as_ref()
-            .map(serde_json::Value::to_string),
-    )
+    .bind(serde_json::to_string(&event.audience).map_err(|_| laravel::Error::msg("Invalid event log metadata."))?)
+    .bind(event.public_payload.as_ref().map(serde_json::Value::to_string))
     .statement()
     .await?;
 
@@ -141,8 +133,7 @@ pub(crate) async fn append(
 
 /// Convert a checked persisted position into the wire token.
 fn cursor(namespace: Uuid, position: i64) -> Result<Cursor> {
-    let position =
-        u64::try_from(position).map_err(|_| laravel::Error::msg("Invalid event log metadata."))?;
+    let position = u64::try_from(position).map_err(|_| laravel::Error::msg("Invalid event log metadata."))?;
     Ok(Cursor::new(*namespace.as_bytes(), position))
 }
 // The scan reads only the fields that can appear in the client projection.
@@ -244,11 +235,7 @@ pub(crate) async fn scan(scope: &WorkspaceScope, after: Cursor, through: u64) ->
             Err(error) => Some(Err(error)),
         })
         .collect::<Result<Vec<_>>>()?;
-    Ok(Scan {
-        state,
-        rows,
-        complete,
-    })
+    Ok(Scan { state, rows, complete })
 }
 
 /// Reject corrupt persisted metadata without logging row values.
@@ -274,16 +261,10 @@ fn decode_state(row: &Row) -> Result<LogState> {
 fn decode_event(scope: &WorkspaceScope, row: &Row, position: i64) -> Result<ScannedRow> {
     let position = u64::try_from(position).map_err(|_| bad_metadata())?;
     let Some(audience) = decode_json::<EventAudience>(row, "audience")? else {
-        return Ok(ScannedRow {
-            position,
-            event: None,
-        });
+        return Ok(ScannedRow { position, event: None });
     };
     if audience == EventAudience::Internal {
-        return Ok(ScannedRow {
-            position,
-            event: None,
-        });
+        return Ok(ScannedRow { position, event: None });
     }
     let actor_type = match row.try_get::<String>("actor_type")?.as_str() {
         "human" => ActorType::Human,
@@ -301,10 +282,7 @@ fn decode_event(scope: &WorkspaceScope, row: &Row, position: i64) -> Result<Scan
             .parse()
             .map_err(|_| bad_metadata())?,
         workspace_id: scope.id().to_string().parse().map_err(|_| bad_metadata())?,
-        event_type: row
-            .try_get::<String>("type")?
-            .try_into()
-            .map_err(|_| bad_metadata())?,
+        event_type: row.try_get::<String>("type")?.try_into().map_err(|_| bad_metadata())?,
         source: row
             .try_get::<String>("source")?
             .try_into()
@@ -316,9 +294,9 @@ fn decode_event(scope: &WorkspaceScope, row: &Row, position: i64) -> Result<Scan
             let prefix = format!("/api/v1/workspaces/{}/", scope.id());
             subject.strip_prefix(&prefix).is_some_and(|path| {
                 !path.is_empty()
-                    && path.split('/').all(|segment| {
-                        !segment.is_empty() && segment.parse::<opencompany_stream::Id>().is_ok()
-                    })
+                    && path
+                        .split('/')
+                        .all(|segment| !segment.is_empty() && segment.parse::<opencompany_stream::Id>().is_ok())
             })
         }),
         actor: Actor {
@@ -422,25 +400,26 @@ pub(crate) async fn prune_through(
 
 /// Register a retired generation and rotate atomically when the retained
 /// history is rebuilt or restored. Existing entries keep their positions.
-pub(crate) async fn rotate_generation(
-    scope: &WorkspaceScope,
-    tx: &mut WorkspaceTransaction<'_>,
-) -> Result<Cursor> {
+pub(crate) async fn rotate_generation(scope: &WorkspaceScope, tx: &mut WorkspaceTransaction<'_>) -> Result<Cursor> {
     let id = scope.id();
     let old = tx
-        .query(
-            "SELECT namespace FROM public.workspace_event_logs WHERE workspace_id = $1 FOR UPDATE",
-        )
+        .query("SELECT namespace FROM public.workspace_event_logs WHERE workspace_id = $1 FOR UPDATE")
         .bind(id)
         .scalar::<Uuid>()
         .await?
         .ok_or_else(missing_log)?;
-    tx.query(
-        "INSERT INTO public.workspace_event_retired_namespaces (workspace_id, namespace) VALUES ($1, $2)"
-    ).bind(id).bind(old).statement().await?;
+    tx.query("INSERT INTO public.workspace_event_retired_namespaces (workspace_id, namespace) VALUES ($1, $2)")
+        .bind(id)
+        .bind(old)
+        .statement()
+        .await?;
     let namespace = Uuid::new_v4();
-    let position = tx.query(
-        "UPDATE public.workspace_event_logs SET namespace = $2 WHERE workspace_id = $1 RETURNING position"
-    ).bind(id).bind(namespace).scalar::<i64>().await?.ok_or_else(missing_log)?;
+    let position = tx
+        .query("UPDATE public.workspace_event_logs SET namespace = $2 WHERE workspace_id = $1 RETURNING position")
+        .bind(id)
+        .bind(namespace)
+        .scalar::<i64>()
+        .await?
+        .ok_or_else(missing_log)?;
     cursor(namespace, position)
 }

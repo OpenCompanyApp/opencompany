@@ -126,9 +126,7 @@ impl FrameDecoder {
         let take = (wanted - self.buffer.len()).min(chunk.len());
         let next_len = self.buffer.len() + take;
         if next_len > self.buffer.capacity() {
-            let capacity = next_len
-                .max(self.buffer.capacity().saturating_mul(2))
-                .min(wanted);
+            let capacity = next_len.max(self.buffer.capacity().saturating_mul(2)).min(wanted);
             self.buffer.reserve_exact(capacity - self.buffer.len());
         }
         self.buffer.extend_from_slice(&chunk[..take]);
@@ -189,11 +187,7 @@ pub struct Response {
     /// Whether the payload succeeded.
     pub status: Status,
     /// The payload's result, present only for [`Status::Ok`].
-    #[serde(
-        default,
-        deserialize_with = "present_value",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, deserialize_with = "present_value", skip_serializing_if = "Option::is_none")]
     pub result: Option<Value>,
     /// The payload failure, present only for [`Status::Error`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -230,12 +224,7 @@ impl Response {
 
     /// Splits the envelope into the payload outcome and the isolation report, refusing
     /// an envelope whose status and fields disagree.
-    pub fn into_outcome(
-        self,
-    ) -> (
-        Result<Result<Value, PayloadError>, ProtocolError>,
-        IsolationReport,
-    ) {
+    pub fn into_outcome(self) -> (Result<Result<Value, PayloadError>, ProtocolError>, IsolationReport) {
         let report = self.isolation;
         let outcome = match (self.status, self.result, self.error) {
             (Status::Ok, Some(result), None) => Ok(Ok(result)),
@@ -328,19 +317,16 @@ mod tests {
     fn envelope_round_trips_and_rejects_inconsistent_shapes() {
         let report = IsolationReport::default();
         let ok: Response = serde_json::from_slice(
-            &encode_frame(&serde_json::to_vec(&Response::ok(json!({"n": 7}), report)).unwrap())
-                [4..],
+            &encode_frame(&serde_json::to_vec(&Response::ok(json!({"n": 7}), report)).unwrap())[4..],
         )
         .unwrap();
         let (outcome, report_back) = ok.into_outcome();
         assert_eq!(outcome.unwrap().unwrap(), json!({"n": 7}));
         assert_eq!(report_back, report);
 
-        let broken: Response =
-            serde_json::from_value(json!({"status": "ok", "isolation": report})).unwrap();
+        let broken: Response = serde_json::from_value(json!({"status": "ok", "isolation": report})).unwrap();
         assert!(broken.into_outcome().0.is_err());
-        let broken: Response =
-            serde_json::from_value(json!({"status": "error", "isolation": report})).unwrap();
+        let broken: Response = serde_json::from_value(json!({"status": "error", "isolation": report})).unwrap();
         assert!(broken.into_outcome().0.is_err());
         let failed = Response::failed(PayloadError::new(codes::PANIC, "boom"), report);
         match failed.into_outcome().0.unwrap() {
@@ -352,8 +338,7 @@ mod tests {
     #[test]
     fn null_result_is_distinguished_from_a_missing_result() {
         let response = Response::ok(Value::Null, IsolationReport::default());
-        let decoded: Response =
-            serde_json::from_slice(&serde_json::to_vec(&response).unwrap()).unwrap();
+        let decoded: Response = serde_json::from_slice(&serde_json::to_vec(&response).unwrap()).unwrap();
         assert_eq!(decoded.into_outcome().0.unwrap().unwrap(), Value::Null);
     }
 

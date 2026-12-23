@@ -38,10 +38,7 @@ pub(crate) async fn ledger(
     };
     let enumerated = |field, allowed: &[&str]| -> Result<Option<String>> {
         let value = text(field, 32)?;
-        if value
-            .as_deref()
-            .is_some_and(|value| !allowed.contains(&value))
-        {
+        if value.as_deref().is_some_and(|value| !allowed.contains(&value)) {
             return Err(invalid(field, "The filter value is invalid."));
         }
         Ok(value)
@@ -80,10 +77,7 @@ pub(crate) async fn ledger(
 }
 
 /// Report corruption without modifying any audit record.
-pub(crate) async fn verify(
-    workspace: AuthorizedWorkspace,
-    principal: Principal,
-) -> Result<Json<Value>> {
+pub(crate) async fn verify(workspace: AuthorizedWorkspace, principal: Principal) -> Result<Json<Value>> {
     authorize(&workspace, &principal, "audit.read").await?;
     Ok(Json(ledger::verify(workspace.scope()).await?))
 }

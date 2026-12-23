@@ -27,15 +27,11 @@ impl AgentArea {
         target: &str,
     ) -> laravel::Result<Self> {
         WorkspaceView::for_agent(scope, actor, represented).await?;
-        let current = agents::find_agent(scope, actor)
-            .await?
-            .ok_or_else(not_found)?;
-        let agent = agents::find_agent(scope, target)
-            .await?
-            .ok_or_else(not_found)?;
+        let current = agents::find_agent(scope, actor).await?.ok_or_else(not_found)?;
+        let agent = agents::find_agent(scope, target).await?.ok_or_else(not_found)?;
         if current.id != agent.id {
-            let related = current.manager_id.as_deref() == Some(&agent.id)
-                || agent.manager_id.as_deref() == Some(&current.id);
+            let related =
+                current.manager_id.as_deref() == Some(&agent.id) || agent.manager_id.as_deref() == Some(&current.id);
             let permitted = match represented {
                 Some(human) => human_reads_identity(scope, actor, human, &agent).await?,
                 None => true,
@@ -66,8 +62,7 @@ impl AgentArea {
             if !current.is_folder {
                 return Ok(None);
             }
-            let Some(child) = agents::identity::area_child(&self.scope, &current.id, title).await?
-            else {
+            let Some(child) = agents::identity::area_child(&self.scope, &current.id, title).await? else {
                 return Ok(None);
             };
             current = child;
@@ -76,11 +71,7 @@ impl AgentArea {
     }
 
     /// Browse the area without creating missing folders.
-    pub(crate) async fn entries(
-        &self,
-        segments: &[&str],
-        limit: usize,
-    ) -> laravel::Result<Vec<Document>> {
+    pub(crate) async fn entries(&self, segments: &[&str], limit: usize) -> laravel::Result<Vec<Document>> {
         let Some(parent) = self.entry(segments).await? else {
             return Ok(Vec::new());
         };
@@ -117,15 +108,9 @@ impl AgentArea {
                     return self.update_existing(old, run, &text).await;
                 }
                 let parent = self.ensure_note_parent(parents).await?;
-                let row = agents::identity::create_area_child(
-                    &self.scope,
-                    &self.agent,
-                    &parent.id,
-                    title,
-                    false,
-                    &text,
-                )
-                .await?;
+                let row =
+                    agents::identity::create_area_child(&self.scope, &self.agent, &parent.id, title, false, &text)
+                        .await?;
                 Ok((row, "created"))
             })
             .await
@@ -139,15 +124,8 @@ impl AgentArea {
                 Some(child) if child.is_folder => child,
                 Some(_) => return Err(laravel::abort(409)),
                 None => {
-                    agents::identity::create_area_child(
-                        &self.scope,
-                        &self.agent,
-                        &parent.id,
-                        component,
-                        true,
-                        "",
-                    )
-                    .await?
+                    agents::identity::create_area_child(&self.scope, &self.agent, &parent.id, component, true, "")
+                        .await?
                 }
             };
         }
@@ -156,10 +134,7 @@ impl AgentArea {
 
     /// Resolve a live protected file by an exact path beneath the checked
     /// root. Older core memory files can still live in the identity folder.
-    pub(crate) async fn profile_entry(
-        &self,
-        segments: &[&str],
-    ) -> laravel::Result<Option<Document>> {
+    pub(crate) async fn profile_entry(&self, segments: &[&str]) -> laravel::Result<Option<Document>> {
         validate_components(segments)?;
         if !matches!(segments.first(), Some(&"identity" | &"memory")) {
             return Err(laravel::abort(422));
@@ -170,8 +145,7 @@ impl AgentArea {
             if !current.is_folder {
                 return Ok(None);
             }
-            let Some(child) = agents::identity::area_child(&self.scope, &current.id, title).await?
-            else {
+            let Some(child) = agents::identity::area_child(&self.scope, &current.id, title).await? else {
                 if segments == ["memory", "MEMORY.md"] {
                     return Ok(agents::identity::files(&self.scope, &self.agent)
                         .await?
@@ -186,11 +160,7 @@ impl AgentArea {
     }
 
     /// Browse protected files under the same relationship and root checks.
-    pub(crate) async fn profile_children(
-        &self,
-        segments: &[&str],
-        limit: usize,
-    ) -> laravel::Result<Vec<Document>> {
+    pub(crate) async fn profile_children(&self, segments: &[&str], limit: usize) -> laravel::Result<Vec<Document>> {
         let Some(parent) = self.profile_entry(segments).await? else {
             return Ok(Vec::new());
         };
@@ -223,10 +193,7 @@ impl AgentArea {
         }
         let own = self.actor == self.agent.id;
         let manager = self.agent.manager_id.as_deref() == Some(&self.actor);
-        if !own
-            && !(manager
-                && (segments.first() == Some(&"identity") || segments == ["memory", "MEMORY.md"]))
-        {
+        if !own && !(manager && (segments.first() == Some(&"identity") || segments == ["memory", "MEMORY.md"])) {
             return Err(laravel::abort(403));
         }
         self.profile_entry(segments)
@@ -318,8 +285,7 @@ impl AgentArea {
     }
 
     pub(crate) async fn trashed_notes(&self, limit: usize) -> laravel::Result<Vec<Document>> {
-        let candidates =
-            agents::identity::area_trash_candidates(&self.scope, &self.agent, limit).await?;
+        let candidates = agents::identity::area_trash_candidates(&self.scope, &self.agent, limit).await?;
         let mut rows = Vec::new();
         for candidate in candidates {
             match self.original_path(&candidate).await {
@@ -347,8 +313,7 @@ impl AgentArea {
             .serialize(async || {
                 let doc = self.trashed_note(id).await?;
                 let mut path = destination.to_vec();
-                if path == ["notes"] || self.entry(&path).await?.is_some_and(|node| node.is_folder)
-                {
+                if path == ["notes"] || self.entry(&path).await?.is_some_and(|node| node.is_folder) {
                     path.push(&doc.title);
                 }
                 validate_area(&path)?;
@@ -376,14 +341,8 @@ impl AgentArea {
                     }),
                 )
                 .await?;
-                let fresh = agents::identity::restore_area_child(
-                    &self.scope,
-                    &doc.id,
-                    &parent.id,
-                    title,
-                    &token,
-                )
-                .await?;
+                let fresh =
+                    agents::identity::restore_area_child(&self.scope, &doc.id, &parent.id, title, &token).await?;
                 Ok((fresh, path.join("/")))
             })
             .await
@@ -436,10 +395,7 @@ fn validate_area(segments: &[&str]) -> laravel::Result<()> {
 fn validate_components(segments: &[&str]) -> laravel::Result<()> {
     if segments.len() > 32
         || segments.iter().any(|name| {
-            name.is_empty()
-                || name.len() > 255
-                || name.starts_with('.')
-                || name.chars().any(char::is_control)
+            name.is_empty() || name.len() > 255 || name.starts_with('.') || name.chars().any(char::is_control)
         })
     {
         return Err(laravel::abort(422));

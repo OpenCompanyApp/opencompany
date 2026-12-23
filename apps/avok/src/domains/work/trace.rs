@@ -41,10 +41,7 @@ pub(super) fn step(mut value: Option<Value>) -> Value {
                 snake(effects);
             }
             bridge_calls(fields.entry("bridge_calls").or_insert_with(|| json!([])));
-            for (legacy, wire) in [
-                ("execution_time", "execution_time_ms"),
-                ("cpu_time", "cpu_time_ms"),
-            ] {
+            for (legacy, wire) in [("execution_time", "execution_time_ms"), ("cpu_time", "cpu_time_ms")] {
                 let previous = fields.remove(legacy);
                 let current = fields.entry(wire).or_insert(Value::Null);
                 if current.is_null()
@@ -67,12 +64,7 @@ fn diagnostic(error: &Value) -> Value {
     let effect = error["effect_status"]
         .as_str()
         .or_else(|| error["effectStatus"].as_str())
-        .filter(|value| {
-            matches!(
-                *value,
-                "none" | "pending" | "denied" | "unknown" | "succeeded"
-            )
-        })
+        .filter(|value| matches!(*value, "none" | "pending" | "denied" | "unknown" | "succeeded"))
         .unwrap_or("none");
     json!({
         "type": error["type"].as_str().unwrap_or("runtime_error"),
@@ -107,16 +99,9 @@ fn bridge_calls(value: &mut Value) {
 /// strings in their subtrees are withheld, as in the PHP redactor.
 pub(super) fn clean(value: Value, under_secret: bool) -> Value {
     match value {
-        Value::String(value) if under_secret && !value.is_empty() => {
-            Value::String("[redacted]".into())
-        }
+        Value::String(value) if under_secret && !value.is_empty() => Value::String("[redacted]".into()),
         Value::String(value) => Value::String(redact(&value)),
-        Value::Array(values) => Value::Array(
-            values
-                .into_iter()
-                .map(|value| clean(value, under_secret))
-                .collect(),
-        ),
+        Value::Array(values) => Value::Array(values.into_iter().map(|value| clean(value, under_secret)).collect()),
         Value::Object(values) => Value::Object(
             values
                 .into_iter()
@@ -161,8 +146,7 @@ fn secret_key(key: &str) -> bool {
     }) || words.windows(2).any(|pair| {
         matches!(
             pair,
-            ["api" | "private" | "access" | "secret" | "signing", "key"]
-                | ["session", "id" | "key"]
+            ["api" | "private" | "access" | "secret" | "signing", "key"] | ["session", "id" | "key"]
         )
     })
 }
@@ -194,9 +178,6 @@ mod tests {
         assert_eq!(out["code_meta"]["result"]["camelKey"], true);
         assert_eq!(out["arguments"]["password"], "[redacted]");
         assert_eq!(out["arguments"]["userField"], 1);
-        assert_eq!(
-            super::result(Some(json!({"prompt_tokens": 23})))["prompt_tokens"],
-            23
-        );
+        assert_eq!(super::result(Some(json!({"prompt_tokens": 23})))["prompt_tokens"], 23);
     }
 }

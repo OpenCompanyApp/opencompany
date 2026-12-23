@@ -172,10 +172,7 @@ mod tests {
             .unwrap(),
             json!({"a": 1})
         );
-        assert_eq!(
-            registry.names().collect::<Vec<_>>(),
-            vec!["echo", PROBE_PAYLOAD]
-        );
+        assert_eq!(registry.names().collect::<Vec<_>>(), vec!["echo", PROBE_PAYLOAD]);
     }
 
     #[test]
@@ -186,8 +183,7 @@ mod tests {
         assert_eq!(serde_json::from_str::<PayloadError>(&json).unwrap(), plain);
         let detailed = plain.with_data(json!({"limit": 3}));
         assert_eq!(
-            serde_json::from_str::<PayloadError>(&serde_json::to_string(&detailed).unwrap())
-                .unwrap(),
+            serde_json::from_str::<PayloadError>(&serde_json::to_string(&detailed).unwrap()).unwrap(),
             detailed
         );
         assert_eq!(detailed.to_string(), "bad: something broke");

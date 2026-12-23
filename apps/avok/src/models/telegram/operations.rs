@@ -31,10 +31,7 @@ impl WorkspaceOwned for Profile {
 }
 
 /// Resolve the one profile of this tenant's selected integration.
-pub(crate) async fn profile(
-    scope: &WorkspaceScope,
-    setting: &str,
-) -> laravel::Result<Option<Profile>> {
+pub(crate) async fn profile(scope: &WorkspaceScope, setting: &str) -> laravel::Result<Option<Profile>> {
     scope
         .query::<Profile>()
         .filter(Profile::integration_setting_id.eq(setting))
@@ -43,9 +40,7 @@ pub(crate) async fn profile(
 }
 
 /// Return only the named workspace's default enabled bot configuration.
-pub(crate) async fn default_setting(
-    scope: &WorkspaceScope,
-) -> laravel::Result<Option<super::Setting>> {
+pub(crate) async fn default_setting(scope: &WorkspaceScope) -> laravel::Result<Option<super::Setting>> {
     let model = scope
         .query::<super::Setting>()
         .filter(super::Setting::integration_id.eq("telegram") & super::Setting::enabled.eq(true))
@@ -69,11 +64,7 @@ pub(crate) struct Health<'a> {
 }
 
 /// Save a health observation under the workspace lock and return the profile.
-pub(crate) async fn save_health(
-    scope: &WorkspaceScope,
-    setting: &str,
-    health: Health<'_>,
-) -> laravel::Result<Profile> {
+pub(crate) async fn save_health(scope: &WorkspaceScope, setting: &str, health: Health<'_>) -> laravel::Result<Profile> {
     use crate::models::workspace_scope::ScopedChanges;
     let now = Timestamp::now();
     let mut changes = ScopedChanges::default()
@@ -93,13 +84,8 @@ pub(crate) async fn save_health(
         }
         None => {
             let id = Uuid::new_v4();
-            WorkspaceScope::create::<Profile>(
-                scope,
-                id,
-                (),
-                changes.set(Profile::integration_setting_id, setting)?,
-            )
-            .await?;
+            WorkspaceScope::create::<Profile>(scope, id, (), changes.set(Profile::integration_setting_id, setting)?)
+                .await?;
             id
         }
     };

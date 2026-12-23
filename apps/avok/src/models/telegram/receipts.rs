@@ -10,9 +10,7 @@ use opencompany_channels::Event;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::models::workspace_scope::{
-    Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope,
-};
+use crate::models::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
 
 /// A verified Telegram update and its replayable routing snapshot.
 #[model(table = "telegram_update_receipts")]
@@ -52,20 +50,14 @@ pub(crate) async fn accept(
     let now = Timestamp::now();
     if let Some(row) = scope
         .query::<Receipt>()
-        .filter(
-            Receipt::integration_setting_id.eq(setting)
-                & Receipt::update_id.eq(&event.idempotency_key),
-        )
+        .filter(Receipt::integration_setting_id.eq(setting) & Receipt::update_id.eq(&event.idempotency_key))
         .first()
         .await?
     {
         WorkspaceScope::update::<Receipt>(
             scope,
             row.id,
-            ScopedChanges::default().set(
-                Receipt::duplicate_count,
-                row.duplicate_count.saturating_add(1),
-            )?,
+            ScopedChanges::default().set(Receipt::duplicate_count, row.duplicate_count.saturating_add(1))?,
         )
         .await?;
         return Ok(None);
@@ -98,10 +90,7 @@ pub(crate) async fn receipt(scope: &WorkspaceScope, id: Uuid) -> laravel::Result
 }
 
 /// Return only pending work introduced by this application.
-pub(crate) async fn due_receipts(
-    scope: &WorkspaceScope,
-    setting: &str,
-) -> laravel::Result<Vec<Receipt>> {
+pub(crate) async fn due_receipts(scope: &WorkspaceScope, setting: &str) -> laravel::Result<Vec<Receipt>> {
     scope
         .query::<Receipt>()
         .filter(Receipt::integration_setting_id.eq(setting) & Receipt::status.eq("received"))
@@ -115,10 +104,7 @@ pub(crate) async fn due_receipts(
 
 /// Read a bounded set that arrived by the first receipt's deadline. Later
 /// arrivals keep their own deadline, so chat activity cannot postpone a turn.
-pub(crate) async fn batch_for(
-    scope: &WorkspaceScope,
-    first: Receipt,
-) -> laravel::Result<Vec<Receipt>> {
+pub(crate) async fn batch_for(scope: &WorkspaceScope, first: Receipt) -> laravel::Result<Vec<Receipt>> {
     let Some(key) = &first.batch_key else {
         return Ok(vec![first]);
     };
@@ -146,11 +132,7 @@ pub(crate) async fn batch_for(
 }
 
 /// Move a receipt to its terminal state with the rest of the routing writes.
-pub(crate) async fn set_receipt_state(
-    scope: &WorkspaceScope,
-    id: Uuid,
-    status: &str,
-) -> laravel::Result<()> {
+pub(crate) async fn set_receipt_state(scope: &WorkspaceScope, id: Uuid, status: &str) -> laravel::Result<()> {
     WorkspaceScope::update::<Receipt>(
         scope,
         id,
@@ -180,11 +162,7 @@ pub(crate) async fn receipts(
 }
 
 /// Count the receipts that ended in a failed state in a time window.
-pub(crate) async fn failed_receipts(
-    scope: &WorkspaceScope,
-    setting: &str,
-    from: Timestamp,
-) -> laravel::Result<u64> {
+pub(crate) async fn failed_receipts(scope: &WorkspaceScope, setting: &str, from: Timestamp) -> laravel::Result<u64> {
     scope
         .query::<Receipt>()
         .filter(Receipt::integration_setting_id.eq(setting) & Receipt::received_at.ge(from))
@@ -212,10 +190,7 @@ pub(crate) async fn replay(scope: &WorkspaceScope, row: &Receipt) -> laravel::Re
 /// Back off transient application errors without keeping Telegram's HTTP
 /// request open. A corrupt/unprocessable snapshot eventually becomes visible
 /// in operations and leaves the automatic queue.
-pub(crate) async fn retry_failure(
-    scope: &WorkspaceScope,
-    row: &Receipt,
-) -> laravel::Result<Option<i64>> {
+pub(crate) async fn retry_failure(scope: &WorkspaceScope, row: &Receipt) -> laravel::Result<Option<i64>> {
     let count = row.retry_count.saturating_add(1);
     let delay = (count < 5).then(|| i64::from(count.max(1)) * 15);
     let now = Timestamp::now();
@@ -229,14 +204,7 @@ pub(crate) async fn retry_failure(
             .set(Receipt::retry_count, count)?
             .set(Receipt::batch_key, None::<String>)?
             .set(Receipt::available_at, due)?
-            .set(
-                Receipt::status,
-                if delay.is_some() {
-                    "received"
-                } else {
-                    "failed"
-                },
-            )?
+            .set(Receipt::status, if delay.is_some() { "received" } else { "failed" })?
             .set(Receipt::processed_at, delay.is_none().then_some(now))?,
     )
     .await?;

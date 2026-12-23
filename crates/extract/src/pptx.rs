@@ -25,20 +25,12 @@ use std::collections::HashMap;
 const DRAWING: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const PRESENTATION: &str = "http://schemas.openxmlformats.org/presentationml/2006/main";
 const RELATIONSHIPS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
-const OFFICE_RELATIONSHIPS: &str =
-    "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const OFFICE_RELATIONSHIPS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const MARKUP: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
-const NOTES_TYPE: &str =
-    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide";
+const NOTES_TYPE: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide";
 
 /// Namespaces whose attributes are read; an attribute is looked up in each of them.
-const ATTRIBUTE_NAMESPACES: &[&str] = &[
-    "",
-    RELATIONSHIPS,
-    PRESENTATION,
-    DRAWING,
-    OFFICE_RELATIONSHIPS,
-];
+const ATTRIBUTE_NAMESPACES: &[&str] = &["", RELATIONSHIPS, PRESENTATION, DRAWING, OFFICE_RELATIONSHIPS];
 
 /// Cap for the small control parts (the presentation list and the relationship files).
 const CONTROL_PART_CAP: u64 = 1024 * 1024;
@@ -72,11 +64,9 @@ pub(crate) fn extract(
     let count = u32::try_from(slides.len()).unwrap_or(u32::MAX);
     let mut deck = Deck::new(budget);
     for (index, part) in slides.iter().enumerate() {
-        let xml = archive
-            .read(part)?
-            .ok_or_else(|| DocumentError::Malformed {
-                detail: format!("{part} is listed but missing"),
-            })?;
+        let xml = archive.read(part)?.ok_or_else(|| DocumentError::Malformed {
+            detail: format!("{part} is listed but missing"),
+        })?;
         let slide = PartReader::new(&xml, false)?.read()?;
         let rels = archive.read_capped(&slide_rels(part), CONTROL_PART_CAP)?;
         let notes = Relationships::parse(rels.as_deref())?
@@ -128,22 +118,13 @@ impl Relationships {
         loop {
             match xml.read()? {
                 Event::Start(start) | Event::Empty(start)
-                    if xml
-                        .namespaces()
-                        .is(start.name(), RELATIONSHIPS, "Relationship") =>
+                    if xml.namespaces().is(start.name(), RELATIONSHIPS, "Relationship") =>
                 {
                     let target = Target {
-                        path: attribute(&xml, &start, "Target")?
-                            .map_or_else(String::new, |v| v.into_owned()),
-                        external: matches!(
-                            attribute(&xml, &start, "TargetMode")?.as_deref(),
-                            Some("External")
-                        ),
+                        path: attribute(&xml, &start, "Target")?.map_or_else(String::new, |v| v.into_owned()),
+                        external: matches!(attribute(&xml, &start, "TargetMode")?.as_deref(), Some("External")),
                     };
-                    if matches!(
-                        attribute(&xml, &start, "Type")?.as_deref(),
-                        Some(NOTES_TYPE)
-                    ) {
+                    if matches!(attribute(&xml, &start, "Type")?.as_deref(), Some(NOTES_TYPE)) {
                         map.notes = Some(target);
                     } else if let Some(id) = attribute(&xml, &start, "Id")? {
                         map.by_id.insert(id.into_owned(), target);
@@ -167,9 +148,7 @@ fn slide_ids(presentation: &[u8]) -> Result<Vec<String>, DocumentError> {
     let mut ids = Vec::new();
     loop {
         match xml.read()? {
-            Event::Start(tag) | Event::Empty(tag)
-                if xml.namespaces().is(tag.name(), PRESENTATION, "sldId") =>
-            {
+            Event::Start(tag) | Event::Empty(tag) if xml.namespaces().is(tag.name(), PRESENTATION, "sldId") => {
                 if let Some(id) = xml.attribute(&tag, OFFICE_RELATIONSHIPS, "id")? {
                     ids.push(id.into_owned());
                 }
@@ -378,8 +357,7 @@ impl<'a> PartReader<'a> {
             }
         } else if ns.is(name, DRAWING, "graphicData") {
             // SmartArt and charts keep their text in parts of their own.
-            let uri =
-                attribute(&self.xml, empty, "uri")?.map_or_else(String::new, |v| v.into_owned());
+            let uri = attribute(&self.xml, empty, "uri")?.map_or_else(String::new, |v| v.into_owned());
             for (marker, what) in [("/diagram", "diagram"), ("/chart", "chart")] {
                 if uri.contains(marker) && !self.slide.skipped.iter().any(|known| known == what) {
                     self.slide.skipped.push(what.to_string());
@@ -435,9 +413,7 @@ impl<'a> PartReader<'a> {
         if let Some(cell) = self.tables.last_mut().and_then(|table| table.cell.as_mut()) {
             return Some(cell);
         }
-        self.paragraphs
-            .last_mut()
-            .map(|paragraph| &mut paragraph.text)
+        self.paragraphs.last_mut().map(|paragraph| &mut paragraph.text)
     }
 
     fn close_paragraph(&mut self) {
@@ -524,12 +500,7 @@ impl Deck {
         }
     }
 
-    fn slide(
-        &mut self,
-        number: usize,
-        slide: Slide,
-        notes: Option<&str>,
-    ) -> Result<(), DocumentError> {
+    fn slide(&mut self, number: usize, slide: Slide, notes: Option<&str>) -> Result<(), DocumentError> {
         self.push(match &slide.title {
             Some(title) => format!("## Slide {number}: {title}"),
             None => format!("## Slide {number}"),
@@ -564,10 +535,7 @@ impl Deck {
     }
 
     fn skipped(&self) -> Vec<Warning> {
-        self.skipped
-            .iter()
-            .map(|what| Warning::skipped(what))
-            .collect()
+        self.skipped.iter().map(|what| Warning::skipped(what)).collect()
     }
 }
 
@@ -586,10 +554,7 @@ mod tests {
     use crate::archive::ArchiveCaps;
 
     fn deck(parts: &[(&'static str, Vec<u8>)]) -> Result<(Output, Vec<Warning>), DocumentError> {
-        let borrowed: Vec<(&str, &[u8])> = parts
-            .iter()
-            .map(|(name, body)| (*name, body.as_slice()))
-            .collect();
+        let borrowed: Vec<(&str, &[u8])> = parts.iter().map(|(name, body)| (*name, body.as_slice())).collect();
         let bytes = crate::tests_support::deflated(&borrowed);
         let mut archive = Archive::open(&bytes, ArchiveCaps::default())?;
         extract(&mut archive, OutputBudget::new(u64::MAX))
@@ -598,9 +563,7 @@ mod tests {
     fn shape(placeholder: &str, paragraphs: &[(&str, u8)]) -> String {
         let body = paragraphs
             .iter()
-            .map(|(text, level)| {
-                format!("<a:p><a:pPr lvl=\"{level}\"/><a:r><a:t>{text}</a:t></a:r></a:p>")
-            })
+            .map(|(text, level)| format!("<a:p><a:pPr lvl=\"{level}\"/><a:r><a:t>{text}</a:t></a:r></a:p>"))
             .collect::<String>();
         format!(
             "<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Shape\"/><p:cNvSpPr/><p:nvPr><p:ph type=\"{placeholder}\"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>{body}</p:txBody></p:sp>"
@@ -668,19 +631,13 @@ mod tests {
     #[test]
     fn targets_resolve_relative_to_their_part() {
         assert_eq!(resolve("ppt", "slides/slide1.xml"), "ppt/slides/slide1.xml");
-        assert_eq!(
-            resolve("ppt", "/ppt/slides/slide1.xml"),
-            "ppt/slides/slide1.xml"
-        );
+        assert_eq!(resolve("ppt", "/ppt/slides/slide1.xml"), "ppt/slides/slide1.xml");
         assert_eq!(
             resolve("ppt/slides", "../notesSlides/notesSlide1.xml"),
             "ppt/notesSlides/notesSlide1.xml"
         );
         assert_eq!(resolve("ppt/slides", "../../etc"), "etc");
-        assert_eq!(
-            slide_rels("ppt/slides/slide1.xml"),
-            "ppt/slides/_rels/slide1.xml.rels"
-        );
+        assert_eq!(slide_rels("ppt/slides/slide1.xml"), "ppt/slides/_rels/slide1.xml.rels");
     }
 
     #[test]
@@ -692,10 +649,7 @@ mod tests {
             .as_bytes(),
         ))
         .unwrap();
-        assert_eq!(
-            rels.get("rId2").map(|t| t.path.as_str()),
-            Some("slides/slide2.xml")
-        );
+        assert_eq!(rels.get("rId2").map(|t| t.path.as_str()), Some("slides/slide2.xml"));
         assert!(rels.get("rId5").is_some_and(|t| t.external));
         assert!(
             rels.get("rId9").is_none(),
@@ -734,10 +688,7 @@ mod tests {
             .into_iter()
             .filter(|(name, _)| *name != "ppt/presentation.xml")
             .collect();
-        assert!(matches!(
-            deck(&without),
-            Err(DocumentError::Malformed { .. })
-        ));
+        assert!(matches!(deck(&without), Err(DocumentError::Malformed { .. })));
     }
 
     /// Test-only access to the two text fields of a text output.

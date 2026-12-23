@@ -3,9 +3,7 @@
 
 mod support;
 
-use opencompany_render::docx::{
-    self, Block, Document, DocumentProblem, DocxError, Inline, ListItem, Run, StyledRun,
-};
+use opencompany_render::docx::{self, Block, Document, DocumentProblem, DocxError, Inline, ListItem, Run, StyledRun};
 use opencompany_render::{Bytes, LimitError, Limits};
 use support::Block as Read;
 use support::Run as ReadRun;
@@ -95,9 +93,8 @@ fn writes_headings_paragraphs_and_runs() {
     // The heading styles exist, named the way Word and LibreOffice know them.
     let styles = support::part_text(&support::zip_parts(&file.bytes), "word/styles.xml");
     for (level, outline) in [(1, 0), (3, 2)] {
-        let style = format!(
-            "<w:style w:type=\"paragraph\" w:styleId=\"Heading{level}\"><w:name w:val=\"heading {level}\" />"
-        );
+        let style =
+            format!("<w:style w:type=\"paragraph\" w:styleId=\"Heading{level}\"><w:name w:val=\"heading {level}\" />");
         assert!(styles.contains(&style), "{style}");
         assert!(
             styles.contains(&format!("<w:outlineLvl w:val=\"{outline}\" />")),
@@ -161,22 +158,10 @@ fn writes_lists_tables_and_page_breaks() {
     );
     let parts = support::zip_parts(&file.bytes);
     let numbering = support::part_text(&parts, "word/numbering.xml");
-    assert!(
-        numbering.contains("<w:numFmt w:val=\"decimal\" />"),
-        "{numbering}"
-    );
-    assert!(
-        numbering.contains("<w:numFmt w:val=\"bullet\" />"),
-        "{numbering}"
-    );
-    assert!(
-        numbering.contains("<w:lvlText w:val=\"%1.\" />"),
-        "{numbering}"
-    );
-    assert!(
-        numbering.contains("<w:lvlText w:val=\"•\" />"),
-        "{numbering}"
-    );
+    assert!(numbering.contains("<w:numFmt w:val=\"decimal\" />"), "{numbering}");
+    assert!(numbering.contains("<w:numFmt w:val=\"bullet\" />"), "{numbering}");
+    assert!(numbering.contains("<w:lvlText w:val=\"%1.\" />"), "{numbering}");
+    assert!(numbering.contains("<w:lvlText w:val=\"•\" />"), "{numbering}");
     // The header cells are bold on the shaded band; the grid is light grey.
     let body = support::part_text(&parts, "word/document.xml");
     assert!(
@@ -227,10 +212,7 @@ fn embeds_images_as_png() {
         support::docx_blocks(&file.bytes),
         vec![
             // The picture sits in a run of its own; the caption follows on a new line.
-            picture(
-                (8, 6),
-                vec![read("", false, false), read("\nSmall logo", false, true)]
-            ),
+            picture((8, 6), vec![read("", false, false), read("\nSmall logo", false, true)]),
             picture((20, 5), vec![read("", false, false)]),
             // An asked-for width is honoured only up to the page width.
             picture((576, 432), vec![read("", false, false)]),
@@ -299,10 +281,7 @@ fn sets_the_document_properties() {
     let empty = docx::build(&Document::default(), &Limits::DEFAULT).unwrap();
     assert_eq!(support::docx_blocks(&empty.bytes), vec![paragraph(vec![])]);
     let core = support::docx_core(&empty.bytes);
-    assert_eq!(
-        core.get("created").map(String::as_str),
-        Some("1980-01-01T00:00:00Z")
-    );
+    assert_eq!(core.get("created").map(String::as_str), Some("1980-01-01T00:00:00Z"));
     assert_eq!(core.get("creator").map(String::as_str), Some("OpenCompany"));
     assert_eq!(core.get("title").map(String::as_str), Some(""));
 }
@@ -397,10 +376,7 @@ fn refuses_what_it_cannot_write() {
             }
         )
         .unwrap_err(),
-        DocxError::Limit(LimitError::ImageWidth {
-            limit: 40,
-            actual: 50
-        })
+        DocxError::Limit(LimitError::ImageWidth { limit: 40, actual: 50 })
     );
 
     // Rows are counted across lists and tables.
@@ -417,10 +393,7 @@ fn refuses_what_it_cannot_write() {
             }
         )
         .unwrap_err(),
-        DocxError::Limit(LimitError::Rows {
-            limit: 2,
-            actual: 3
-        })
+        DocxError::Limit(LimitError::Rows { limit: 2, actual: 3 })
     );
     let text = "x".repeat(5_000);
     let document = with(vec![Block::Paragraph {

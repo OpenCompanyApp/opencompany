@@ -15,9 +15,7 @@ use opencompany_authz::{
 use serde_json::Value;
 
 use crate::{
-    domains::events::{
-        Actor, ActorType, Causality, EventAudience, EventEnvelope, EventLog, EventRoute,
-    },
+    domains::events::{Actor, ActorType, Causality, EventAudience, EventEnvelope, EventLog, EventRoute},
     http::api_v1::{ErrorCode, problem},
     models::{changes::repository as changes, workspace_scope::WorkspaceScope},
 };
@@ -56,11 +54,7 @@ struct AgentEdit<'a> {
 
 impl<'a> Editor<'a> {
     /// Bind an API writer to the already checked workspace and token scope.
-    pub fn human(
-        workspace: &'a crate::http::auth::AuthorizedWorkspace,
-        actor: &'a str,
-        log: &'a EventLog,
-    ) -> Self {
+    pub fn human(workspace: &'a crate::http::auth::AuthorizedWorkspace, actor: &'a str, log: &'a EventLog) -> Self {
         Self {
             scope: *workspace.scope(),
             actor,
@@ -97,10 +91,7 @@ impl<'a> Editor<'a> {
 
     /// Mark an invocation whose exact runtime slot passed human-readable
     /// approval. Resource denies and the represented principal still apply.
-    pub(crate) fn with_runtime_decision(
-        mut self,
-        context: &crate::domains::runtime::tools::ToolContext<'_>,
-    ) -> Self {
+    pub(crate) fn with_runtime_decision(mut self, context: &crate::domains::runtime::tools::ToolContext<'_>) -> Self {
         if let Some(run) = &mut self.run
             && run.run_id == context.run.id
             && self.scope == *context.scope
@@ -177,10 +168,7 @@ impl<'a> Editor<'a> {
         match decision.effect {
             Effect::Allow => Ok(()),
             Effect::ApprovalRequired
-                if self
-                    .run
-                    .as_ref()
-                    .is_some_and(|run| run.human_approved || run.staging)
+                if self.run.as_ref().is_some_and(|run| run.human_approved || run.staging)
                     && matches!(class, ActionClass::ReversibleEdit | ActionClass::Delete) =>
             {
                 Ok(())
@@ -210,8 +198,7 @@ impl<'a> Editor<'a> {
             ));
         }
         if self.run.is_none()
-            && opencompany_authz::policy::preset_gate(class, self.facts.workspace.preset)
-                != Effect::Allow
+            && opencompany_authz::policy::preset_gate(class, self.facts.workspace.preset) != Effect::Allow
         {
             return Err(problem(
                 StatusCode::FORBIDDEN,
@@ -232,12 +219,7 @@ impl<'a> Editor<'a> {
             },
             id: Some(self.actor.parse()?),
         };
-        let mut envelope = EventEnvelope::new(
-            event.parse()?,
-            source.parse()?,
-            actor,
-            EventAudience::Workspace,
-        );
+        let mut envelope = EventEnvelope::new(event.parse()?, source.parse()?, actor, EventAudience::Workspace);
         envelope.subject = Some(format!("/api/v1/workspaces/{}/{path}", self.scope.id()));
         envelope.route = Some(EventRoute::Object);
         if let Some(run) = &self.run {

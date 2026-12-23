@@ -10,9 +10,7 @@ use axum::{
     body::{Body, to_bytes},
     extract::{
         Query, Request,
-        ws::{
-            CloseFrame, Message, WebSocket, WebSocketUpgrade, rejection::WebSocketUpgradeRejection,
-        },
+        ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade, rejection::WebSocketUpgradeRejection},
     },
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
@@ -23,8 +21,7 @@ use futures_util::{
 };
 use laravel::{container::Inject, routing::Params, str::Uuid};
 use opencompany_stream::{
-    ErrorCode as StreamError, EventPage, MAX_CLIENT_BYTES, VERSION, WEBSOCKET_SUBPROTOCOL,
-    WireError, decode_client,
+    ErrorCode as StreamError, EventPage, MAX_CLIENT_BYTES, VERSION, WEBSOCKET_SUBPROTOCOL, WireError, decode_client,
 };
 use serde::Deserialize;
 
@@ -78,28 +75,17 @@ pub(crate) async fn open(
     ws: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> laravel::Result<Response> {
     let workspace = authorized(&principal, &path.workspace).await?;
-    let transport_ws =
-        headers.contains_key(header::UPGRADE) || headers.contains_key(header::SEC_WEBSOCKET_KEY);
+    let transport_ws = headers.contains_key(header::UPGRADE) || headers.contains_key(header::SEC_WEBSOCKET_KEY);
     check_origin(&principal, &headers, transport_ws)?;
     let policy = Arc::new(ApiStreamAuthorization {
         principal,
         scope: *workspace.scope(),
     });
     if transport_ws {
-        if !has_token(
-            &headers,
-            header::SEC_WEBSOCKET_PROTOCOL,
-            WEBSOCKET_SUBPROTOCOL,
-        ) {
+        if !has_token(&headers, header::SEC_WEBSOCKET_PROTOCOL, WEBSOCKET_SUBPROTOCOL) {
             return Err(unsupported());
         }
-        let ws = ws.map_err(|_| {
-            error(
-                StatusCode::BAD_REQUEST,
-                "invalid_frame",
-                "Invalid WebSocket upgrade.",
-            )
-        })?;
+        let ws = ws.map_err(|_| error(StatusCode::BAD_REQUEST, "invalid_frame", "Invalid WebSocket upgrade."))?;
         let session = gateway.connect(*workspace.scope(), policy, false)?;
         return Ok(ws
             .protocols([WEBSOCKET_SUBPROTOCOL])
@@ -152,29 +138,17 @@ pub(crate) async fn command(
         ));
     }
     let id = path.connection_id.parse().map_err(|_| not_found())?;
-    let body = to_bytes(request.into_body(), MAX_CLIENT_BYTES)
-        .await
-        .map_err(|_| {
-            error(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                "frame_too_large",
-                "Stream frame is too large.",
-            )
-        })?;
-    let text = std::str::from_utf8(&body).map_err(|_| {
+    let body = to_bytes(request.into_body(), MAX_CLIENT_BYTES).await.map_err(|_| {
         error(
-            StatusCode::BAD_REQUEST,
-            "invalid_frame",
-            "Invalid stream command.",
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "frame_too_large",
+            "Stream frame is too large.",
         )
     })?;
-    serde_json::from_slice::<serde::de::IgnoredAny>(&body).map_err(|_| {
-        error(
-            StatusCode::BAD_REQUEST,
-            "invalid_frame",
-            "Invalid stream command.",
-        )
-    })?;
+    let text = std::str::from_utf8(&body)
+        .map_err(|_| error(StatusCode::BAD_REQUEST, "invalid_frame", "Invalid stream command."))?;
+    serde_json::from_slice::<serde::de::IgnoredAny>(&body)
+        .map_err(|_| error(StatusCode::BAD_REQUEST, "invalid_frame", "Invalid stream command."))?;
     let policy = ApiStreamAuthorization {
         principal,
         scope: *workspace.scope(),
@@ -195,10 +169,7 @@ pub(crate) async fn command(
 
 /// Private app-to-app ingress. Invalid or disabled peer credentials receive a
 /// concealed response. The encrypted body is bounded before authentication.
-pub(crate) async fn peer(
-    gateway: Inject<Gateway>,
-    request: Request,
-) -> laravel::Result<StatusCode> {
+pub(crate) async fn peer(gateway: Inject<Gateway>, request: Request) -> laravel::Result<StatusCode> {
     let bytes = to_bytes(request.into_body(), MAX_PEER_BODY)
         .await
         .map_err(|_| not_found())?;
@@ -222,8 +193,7 @@ pub(crate) async fn events(
     if query.topic.len() > MAX_CLIENT_BYTES {
         return Err(invalid_input());
     }
-    let topic = serde_json::from_str::<opencompany_stream::Topic>(&query.topic)
-        .map_err(|_| invalid_input())?;
+    let topic = serde_json::from_str::<opencompany_stream::Topic>(&query.topic).map_err(|_| invalid_input())?;
     let limit = query.limit.unwrap_or(25);
     if !topic.is_durable() || !(1..=100).contains(&limit) {
         return Err(invalid_input());
@@ -244,19 +214,15 @@ pub(crate) async fn events(
         .await
         .map_err(replay_error)?;
     let mut response = Json(page).into_response();
-    response.headers_mut().insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static("private, no-store"),
-    );
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
     Ok(response)
 }
 
 /// GETs and SSE control POSTs both need workspace.read. The latter is a
 /// subscription command with CSRF protection and no domain write authority.
-async fn authorized(
-    principal: &Principal,
-    workspace: &str,
-) -> laravel::Result<AuthorizedWorkspace> {
+async fn authorized(principal: &Principal, workspace: &str) -> laravel::Result<AuthorizedWorkspace> {
     let workspace = Uuid::parse_str(workspace).map_err(|_| not_found())?;
     AuthorizedWorkspace::read(principal, workspace).await
 }
@@ -278,8 +244,7 @@ fn check_origin(principal: &Principal, headers: &HeaderMap, strict: bool) -> lar
                 .split_once('=')
                 .is_some_and(|(name, value)| name == session_cookie.as_str() && !value.is_empty())
         });
-    if headers.get_all(header::AUTHORIZATION).iter().count() > 1 || (!session && has_session_cookie)
-    {
+    if headers.get_all(header::AUTHORIZATION).iter().count() > 1 || (!session && has_session_cookie) {
         return Err(error(
             StatusCode::UNAUTHORIZED,
             "unauthenticated",
@@ -343,9 +308,7 @@ fn sse(session: Session) -> Response {
         (header::CACHE_CONTROL, "private, no-store, no-transform"),
         (header::HeaderName::from_static("x-accel-buffering"), "no"),
     ] {
-        response
-            .headers_mut()
-            .insert(name, HeaderValue::from_static(value));
+        response.headers_mut().insert(name, HeaderValue::from_static(value));
     }
     response
 }
@@ -364,11 +327,7 @@ async fn websocket(socket: WebSocket, mut session: Session) {
         if let Some(code) = code
             && let Ok(text) = opencompany_stream::encode_server(&error_frame(code, None))
         {
-            let _ = tokio::time::timeout(
-                Duration::from_millis(100),
-                writer.send(Message::Text(text.into())),
-            )
-            .await;
+            let _ = tokio::time::timeout(Duration::from_millis(100), writer.send(Message::Text(text.into()))).await;
         }
         let _ = tokio::time::timeout(
             Duration::from_millis(100),
@@ -386,9 +345,7 @@ type Close = Option<(Option<StreamError>, u16)>;
 /// Serialize all writes, including the final advisory failure and close frame.
 async fn write_frames(writer: &mut SplitSink<WebSocket, Message>, session: &mut Session) -> Close {
     while let Some(frame) = session.next().await {
-        match tokio::time::timeout(SEND_TIMEOUT, writer.send(Message::Text(frame.text.into())))
-            .await
-        {
+        match tokio::time::timeout(SEND_TIMEOUT, writer.send(Message::Text(frame.text.into()))).await {
             Ok(Ok(())) => {}
             Ok(Err(_)) => return None,
             Err(_) => return Some((Some(StreamError::SlowConsumer), 1013)),
@@ -406,10 +363,7 @@ async fn write_frames(writer: &mut SplitSink<WebSocket, Message>, session: &mut 
 }
 
 /// Commands enter one bounded FIFO. Malformed transport messages close the socket.
-async fn read_commands(
-    mut reader: SplitStream<WebSocket>,
-    commands: tokio::sync::mpsc::Sender<Input>,
-) -> Close {
+async fn read_commands(mut reader: SplitStream<WebSocket>, commands: tokio::sync::mpsc::Sender<Input>) -> Close {
     while let Some(message) = reader.next().await {
         match message {
             Ok(Message::Text(text)) => {
@@ -482,11 +436,9 @@ fn replay_error(failure: ReplayError) -> laravel::Error {
             "resnapshot",
         ),
         ReplayError::Forbidden => not_found(),
-        ReplayError::Access(AccessLoss::Unauthenticated) => error(
-            StatusCode::UNAUTHORIZED,
-            "unauthenticated",
-            "Unauthenticated.",
-        ),
+        ReplayError::Access(AccessLoss::Unauthenticated) => {
+            error(StatusCode::UNAUTHORIZED, "unauthenticated", "Unauthenticated.")
+        }
         ReplayError::Access(AccessLoss::Forbidden) => not_found(),
         ReplayError::Access(AccessLoss::Unavailable) | ReplayError::Unavailable => error(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -504,12 +456,7 @@ fn error(status: StatusCode, code: &str, message: &'static str) -> laravel::Erro
     .into_laravel_error()
 }
 
-fn with_next(
-    status: StatusCode,
-    code: &str,
-    message: &'static str,
-    action: &str,
-) -> laravel::Error {
+fn with_next(status: StatusCode, code: &str, message: &'static str, action: &str) -> laravel::Error {
     let mut body = ErrorEnvelope::new(ErrorCode::AuthorizationReason(code.into()), message);
     body.next = Some(action.into());
     ApiError { status, body }.into_laravel_error()

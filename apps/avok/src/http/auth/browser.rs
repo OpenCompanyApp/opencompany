@@ -28,22 +28,17 @@ impl Middleware for VerifyXsrf {
             && let Some(auth) = request.header("authorization")
         {
             let principal = super::Principal::bearer(auth).await?;
-            request
-                .extensions_mut()
-                .remove::<laravel::session::Session>();
+            request.extensions_mut().remove::<laravel::session::Session>();
             request.extensions_mut().insert(principal);
             return Ok(next.run(request).await);
         }
         let session = request.session()?.clone();
         let config = laravel::config();
-        if !matches!(
-            *request.method(),
-            Method::GET | Method::HEAD | Method::OPTIONS
-        ) {
+        if !matches!(*request.method(), Method::GET | Method::HEAD | Method::OPTIONS) {
             let session_token = session.token();
-            let valid = request.header("x-xsrf-token").is_some_and(|header| {
-                bool::from(header.as_bytes().ct_eq(session_token.as_bytes()))
-            });
+            let valid = request
+                .header("x-xsrf-token")
+                .is_some_and(|header| bool::from(header.as_bytes().ct_eq(session_token.as_bytes())));
             if !valid || !same_origin(&request, &config.app.url) {
                 return Err(laravel::abort(419));
             }
@@ -71,10 +66,7 @@ fn same_origin(request: &Request, app_url: &str) -> bool {
     if request.header("sec-fetch-site") == Some("cross-site") {
         return false;
     }
-    let Some(source) = request
-        .header("origin")
-        .or_else(|| request.header("referer"))
-    else {
+    let Some(source) = request.header("origin").or_else(|| request.header("referer")) else {
         return true;
     };
     Url::parse(source)

@@ -34,10 +34,7 @@ pub(crate) fn instant(field: &str, value: &str) -> laravel::Result<DateTime> {
         return Err(error());
     }
     let timestamp = value.parse::<Timestamp>().map_err(|_| error())?;
-    Ok(
-        Offset::UTC
-            .to_datetime(Timestamp::from_second(timestamp.as_second()).map_err(|_| error())?),
-    )
+    Ok(Offset::UTC.to_datetime(Timestamp::from_second(timestamp.as_second()).map_err(|_| error())?))
 }
 
 /// Validate paired inclusive bounds before reading or expanding any rows.
@@ -46,10 +43,7 @@ pub(crate) fn window(start: Option<&str>, end: Option<&str>) -> laravel::Result<
         return if end.is_none() {
             Ok(Window::default())
         } else {
-            Err(invalid(
-                "starts_at",
-                "The start is required when the end is supplied.",
-            ))
+            Err(invalid("starts_at", "The start is required when the end is supplied."))
         };
     };
     let end = instant(
@@ -71,17 +65,11 @@ pub(crate) fn window(start: Option<&str>, end: Option<&str>) -> laravel::Result<
 
 /// Load a path event from the authorized workspace.
 pub(crate) async fn event(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<CalendarEvent> {
-    rows::get_event(scope, id)
-        .await?
-        .ok_or_else(|| laravel::abort(404))
+    rows::get_event(scope, id).await?.ok_or_else(|| laravel::abort(404))
 }
 
 /// Resolve an attendee through both the authorized workspace and the named event.
-pub(crate) async fn attendee(
-    scope: &WorkspaceScope,
-    event: Uuid,
-    id: Uuid,
-) -> laravel::Result<CalendarAttendee> {
+pub(crate) async fn attendee(scope: &WorkspaceScope, event: Uuid, id: Uuid) -> laravel::Result<CalendarAttendee> {
     rows::get_attendee(scope, id)
         .await?
         .filter(|row| row.event_id == event)
@@ -89,11 +77,7 @@ pub(crate) async fn attendee(
 }
 
 /// Resolve a personal feed. The credential is visible only to its own issuer.
-pub(crate) async fn subscription(
-    scope: &WorkspaceScope,
-    owner: &str,
-    id: Uuid,
-) -> laravel::Result<CalendarFeed> {
+pub(crate) async fn subscription(scope: &WorkspaceScope, owner: &str, id: Uuid) -> laravel::Result<CalendarFeed> {
     rows::get_feed(scope, id)
         .await?
         .filter(|row| row.user_id == owner)
@@ -144,8 +128,7 @@ pub(crate) async fn details(
     for row in rows::events(scope, window).await? {
         let attendees = rows::attendees(scope, row.id).await?;
         if participant.is_none_or(|id| {
-            row.created_by.as_deref() == Some(id)
-                || attendees.iter().any(|attendee| attendee.user_id == id)
+            row.created_by.as_deref() == Some(id) || attendees.iter().any(|attendee| attendee.user_id == id)
         }) {
             result.push(EventDetails { row, attendees });
         }
@@ -154,10 +137,7 @@ pub(crate) async fn details(
 }
 
 /// Check explicit participant references. An agent must reside in the path workspace.
-pub(crate) async fn require_participant(
-    scope: &WorkspaceScope,
-    id: &str,
-) -> laravel::Result<Participant> {
+pub(crate) async fn require_participant(scope: &WorkspaceScope, id: &str) -> laravel::Result<Participant> {
     if id.trim().is_empty() || id.len() > 255 || id.contains('\0') {
         return Err(invalid("user_id", "Supply a workspace participant ID."));
     }
@@ -174,11 +154,7 @@ pub(crate) struct EventDraft {
 
 impl EventDraft {
     /// Validate allowed field types, range rules and the complete attendee set.
-    pub async fn parse(
-        scope: &WorkspaceScope,
-        input: &Map<String, Value>,
-        creating: bool,
-    ) -> laravel::Result<Self> {
+    pub async fn parse(scope: &WorkspaceScope, input: &Map<String, Value>, creating: bool) -> laravel::Result<Self> {
         let fields = EventFields {
             title: (creating || input.contains_key("title"))
                 .then(|| required_string(input, "title", 255).map(str::to_owned))
@@ -212,17 +188,12 @@ impl EventDraft {
                 "The recurrence rule must be a valid cron expression.",
             ));
         }
-        if fields
-            .color
-            .as_ref()
-            .and_then(Option::as_deref)
-            .is_some_and(|color| {
-                !matches!(
-                    color,
-                    "blue" | "green" | "red" | "purple" | "yellow" | "orange" | "pink" | "indigo"
-                )
-            })
-        {
+        if fields.color.as_ref().and_then(Option::as_deref).is_some_and(|color| {
+            !matches!(
+                color,
+                "blue" | "green" | "red" | "purple" | "yellow" | "orange" | "pink" | "indigo"
+            )
+        }) {
             return Err(invalid("color", "The selected color is invalid."));
         }
         let mut attendees = None;
@@ -230,12 +201,7 @@ impl EventDraft {
             let ids = value
                 .as_array()
                 .filter(|items| items.len() <= 100)
-                .ok_or_else(|| {
-                    invalid(
-                        "attendee_ids",
-                        "Supply at most 100 distinct participant IDs.",
-                    )
-                })?;
+                .ok_or_else(|| invalid("attendee_ids", "Supply at most 100 distinct participant IDs."))?;
             let mut unique = BTreeSet::new();
             for id in ids {
                 let id = id
@@ -256,18 +222,11 @@ impl EventDraft {
 
     /// Save a series and synchronize attendees in one transaction. Parent row
     /// locking prevents competing edits from validating against stale bounds.
-    pub async fn save(
-        self,
-        scope: &WorkspaceScope,
-        id: Option<Uuid>,
-        creator: &str,
-    ) -> laravel::Result<CalendarEvent> {
+    pub async fn save(self, scope: &WorkspaceScope, id: Option<Uuid>, creator: &str) -> laravel::Result<CalendarEvent> {
         WorkspaceScope::transaction(|| {
             Box::pin(async move {
                 let (start, end) = if let Some(id) = id {
-                    let current = rows::lock_event(scope, id)
-                        .await?
-                        .ok_or_else(|| laravel::abort(404))?;
+                    let current = rows::lock_event(scope, id).await?.ok_or_else(|| laravel::abort(404))?;
                     (
                         self.fields.start.unwrap_or(current.start_at),
                         self.fields.end.unwrap_or(current.end_at),
@@ -301,11 +260,7 @@ impl EventDraft {
     }
 }
 
-fn optional_string<'a>(
-    field: &str,
-    value: &'a Value,
-    max: usize,
-) -> laravel::Result<Option<&'a str>> {
+fn optional_string<'a>(field: &str, value: &'a Value, max: usize) -> laravel::Result<Option<&'a str>> {
     if value.is_null() {
         return Ok(None);
     }
@@ -313,39 +268,23 @@ fn optional_string<'a>(
         .as_str()
         .filter(|value| value.chars().count() <= max && !value.contains('\0'))
         .map(Some)
-        .ok_or_else(|| {
-            invalid(
-                field,
-                "Supply a valid string within the field length limit.",
-            )
-        })
+        .ok_or_else(|| invalid(field, "Supply a valid string within the field length limit."))
 }
 
-pub(crate) fn required_string<'a>(
-    input: &'a Map<String, Value>,
-    field: &str,
-    max: usize,
-) -> laravel::Result<&'a str> {
+pub(crate) fn required_string<'a>(input: &'a Map<String, Value>, field: &str, max: usize) -> laravel::Result<&'a str> {
     optional_string(field, input.get(field).unwrap_or(&Value::Null), max)?
         .filter(|value| !value.trim().is_empty())
         .ok_or_else(|| invalid(field, "This field is required."))
 }
 
-fn text_field(
-    input: &Map<String, Value>,
-    field: &str,
-    max: usize,
-) -> laravel::Result<Option<Option<String>>> {
+fn text_field(input: &Map<String, Value>, field: &str, max: usize) -> laravel::Result<Option<Option<String>>> {
     input
         .get(field)
         .map(|value| optional_string(field, value, max).map(|value| value.map(str::to_owned)))
         .transpose()
 }
 
-fn optional_time(
-    input: &Map<String, Value>,
-    field: &str,
-) -> laravel::Result<Option<Option<DateTime>>> {
+fn optional_time(input: &Map<String, Value>, field: &str) -> laravel::Result<Option<Option<DateTime>>> {
     input
         .get(field)
         .map(|value| {
@@ -423,13 +362,7 @@ pub(crate) async fn public_feed(token: &str) -> laravel::Result<String> {
     let scope = WorkspaceScope::new(feed.workspace_id);
     require_participant(&scope, &feed.user_id).await?;
     let window = feed::window(Offset::UTC.to_datetime(Timestamp::now()), &TimeZone::UTC)?;
-    export(
-        &scope,
-        window,
-        Some(&feed.user_id),
-        Some(feed.name.as_deref()),
-    )
-    .await
+    export(&scope, window, Some(&feed.user_id), Some(feed.name.as_deref())).await
 }
 
 /// Fetch bounded ICS from a public HTTP origin with revalidated redirects.
@@ -438,12 +371,7 @@ pub(crate) async fn fetch(url: &str) -> laravel::Result<Vec<u8>> {
     policy
         .redirects(net::RedirectPolicy::revalidate(3))
         .total_timeout(Duration::from_secs(5));
-    let invalid = || {
-        invalid(
-            "url",
-            "Could not fetch a public calendar under 2 MiB from this URL.",
-        )
-    };
+    let invalid = || invalid("url", "Could not fetch a public calendar under 2 MiB from this URL.");
     let client = net::SafeClient::new(policy).map_err(|_| invalid())?;
     let response = client
         .get(url)
@@ -458,11 +386,7 @@ pub(crate) async fn fetch(url: &str) -> laravel::Result<Vec<u8>> {
 }
 
 /// Import one ICS document. The request's replay transaction owns atomicity.
-pub(crate) async fn import(
-    scope: &WorkspaceScope,
-    actor: &str,
-    bytes: &[u8],
-) -> laravel::Result<usize> {
+pub(crate) async fn import(scope: &WorkspaceScope, actor: &str, bytes: &[u8]) -> laravel::Result<usize> {
     let invalid = || invalid("file", "Supply a valid UTF-8 calendar under 2 MiB.");
     if bytes.len() > MAX_ICS_BYTES {
         return Err(invalid());

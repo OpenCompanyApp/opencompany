@@ -21,10 +21,6 @@ fn parses_php_shell_vectors() {
             Ok(groups) => (serde_json::to_value(groups), &case["syntax"]),
             Err(error) => (serde_json::to_value(error), &case["syntax_error"]),
         };
-        assert_eq!(
-            &actual.expect("syntax result is serializable"),
-            expected,
-            "{name}"
-        );
+        assert_eq!(&actual.expect("syntax result is serializable"), expected, "{name}");
     }
 }

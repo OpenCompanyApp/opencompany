@@ -76,12 +76,8 @@ impl Memory {
                 .and_then(Value::as_str)
                 .and_then(|id| id.split_once(':'))
             {
-                let provider = env
-                    .get::<String>(provider)
-                    .unwrap_or_else(|| old_provider.to_owned());
-                let model_id = env
-                    .get::<String>(model_env)
-                    .unwrap_or_else(|| old_model.to_owned());
+                let provider = env.get::<String>(provider).unwrap_or_else(|| old_provider.to_owned());
+                let model_id = env.get::<String>(model_env).unwrap_or_else(|| old_model.to_owned());
                 defaults.insert(setting.to_owned(), json!(format!("{provider}:{model_id}")));
             }
         }
@@ -108,10 +104,7 @@ impl Memory {
                 result.insert(key, value);
             }
         }
-        if result
-            .get("model_context_windows")
-            .is_some_and(Value::is_array)
-        {
+        if result.get("model_context_windows").is_some_and(Value::is_array) {
             result.insert("model_context_windows".into(), json!({}));
         }
         Ok(result)
@@ -128,15 +121,12 @@ impl Memory {
     ) -> laravel::Result<Map<String, Value>> {
         for (key, value) in &patch {
             let valid = match self.defaults.get(key) {
-                Some(Value::String(_)) => value.as_str().is_some_and(|text| {
-                    !text.trim().is_empty() && text.chars().count() <= 255 && !text.contains('\0')
-                }),
+                Some(Value::String(_)) => value
+                    .as_str()
+                    .is_some_and(|text| !text.trim().is_empty() && text.chars().count() <= 255 && !text.contains('\0')),
                 Some(Value::Bool(_)) => value.is_boolean(),
                 Some(Value::Object(_)) => value.as_object().is_some_and(|fields| {
-                    fields.len() <= 250
-                        && fields
-                            .values()
-                            .all(|value| value.as_u64().is_some_and(|n| n > 0))
+                    fields.len() <= 250 && fields.values().all(|value| value.as_u64().is_some_and(|n| n > 0))
                 }),
                 _ => false,
             };
@@ -188,10 +178,7 @@ impl Memory {
                 &self.catalog.ollama_reranking_models,
             )
         } else {
-            (
-                &self.catalog.embedding_providers,
-                &self.catalog.ollama_embedding_models,
-            )
+            (&self.catalog.embedding_providers, &self.catalog.ollama_embedding_models)
         };
         let local_provider = ollama_provider(ai);
         let mut rows = Vec::new();
@@ -207,8 +194,7 @@ impl Memory {
                     status.online,
                     "local",
                 );
-                row["downloaded"] =
-                    json!(status.models.contains(base_name) || status.models.contains(model_id));
+                row["downloaded"] = json!(status.models.contains(base_name) || status.models.contains(model_id));
                 row["size"] = json!(item.size);
                 row["parameters"] = json!(item.parameters);
                 row["memory"] = json!(item.memory);
@@ -220,9 +206,11 @@ impl Memory {
         }
         for (provider, catalog) in cloud {
             let configured = providers::configured(ai, codex, scope, provider).await?;
-            rows.extend(catalog.models.iter().map(|(model_id, name)| {
-                model_resource(provider, &catalog.name, model_id, name, configured, "cloud")
-            }));
+            rows.extend(
+                catalog.models.iter().map(|(model_id, name)| {
+                    model_resource(provider, &catalog.name, model_id, name, configured, "cloud")
+                }),
+            );
         }
         if rerank {
             for provider in ai.catalog.providers().filter(|provider| {
@@ -231,11 +219,7 @@ impl Memory {
                     && !cloud.contains_key(&provider.id)
             }) {
                 let row = providers::selected(scope, &provider.id, None).await?;
-                let resource = providers::resource(
-                    &providers::definition(provider),
-                    row.as_ref(),
-                    Default::default(),
-                )?;
+                let resource = providers::resource(&providers::definition(provider), row.as_ref(), Default::default())?;
                 let configured = providers::configured(ai, codex, scope, &provider.id).await?;
                 if let Some(models) = resource["models"].as_object() {
                     let provider_name = format!("{} (LLM)", provider.name);
@@ -273,8 +257,10 @@ pub(crate) async fn summary_providers(
             .flatten()
             .map(|(id, name)| json!({"id": id, "name": name}))
             .collect::<Vec<_>>();
-        rows.push(json!({"id": provider.id, "name": provider.name, "icon": definition.icon,
-            "configured": providers::configured(ai, codex, scope, &provider.id).await?, "models": models}));
+        rows.push(
+            json!({"id": provider.id, "name": provider.name, "icon": definition.icon,
+            "configured": providers::configured(ai, codex, scope, &provider.id).await?, "models": models}),
+        );
     }
     Ok(rows)
 }
@@ -320,20 +306,12 @@ pub(crate) async fn ollama_client(
         .unwrap_or_default();
     let key = encrypter()?;
     ai.resolver(&key, codex)
-        .client_for(
-            scope,
-            provider,
-            &serde_json::from_value(Value::Object(input))?,
-        )
+        .client_for(scope, provider, &serde_json::from_value(Value::Object(input))?)
         .await
 }
 
 /// Bound reachability lookups even when the operator's endpoint is offline.
-pub(crate) async fn ollama_status(
-    ai: &AiSettings,
-    codex: &Codex,
-    scope: &WorkspaceScope,
-) -> OllamaStatus {
+pub(crate) async fn ollama_status(ai: &AiSettings, codex: &Codex, scope: &WorkspaceScope) -> OllamaStatus {
     let models = async {
         let client = ollama_client(ai, codex, scope).await.ok()?;
         client.discover_models().await.ok()

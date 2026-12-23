@@ -42,14 +42,8 @@ impl Colour {
                 .and_then(|pair| u8::from_str_radix(pair, 16).ok())
         };
         let rgb: [Option<u8>; 3] = match bytes {
-            [r, g, b] => {
-                [digit(*r), digit(*g), digit(*b)].map(|value| value.map(|value| value * 17))
-            }
-            [..] if bytes.len() == 6 => [
-                channel(&bytes[0..2]),
-                channel(&bytes[2..4]),
-                channel(&bytes[4..6]),
-            ],
+            [r, g, b] => [digit(*r), digit(*g), digit(*b)].map(|value| value.map(|value| value * 17)),
+            [..] if bytes.len() == 6 => [channel(&bytes[0..2]), channel(&bytes[2..4]), channel(&bytes[4..6])],
             _ => [None, None, None],
         };
         match rgb {

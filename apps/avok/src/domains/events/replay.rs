@@ -1,8 +1,6 @@
 //! Shared routing, cursor validation and read-time projection for replay and live lanes.
 
-use opencompany_stream::{
-    Cursor, EventEntry, EventEnvelope, EventPage, EventPageMeta, NextCursor, Topic,
-};
+use opencompany_stream::{Cursor, EventEntry, EventEnvelope, EventPage, EventPageMeta, NextCursor, Topic};
 use std::future::Future;
 use std::pin::Pin;
 
@@ -57,11 +55,7 @@ impl From<AccessLoss> for ReplayError {
 
 /// Validate a position against the current workspace's history and retention.
 /// A namespace recognized only in this workspace's retired history has expired.
-pub(crate) async fn validate(
-    scope: &WorkspaceScope,
-    state: LogState,
-    cursor: Cursor,
-) -> Result<(), ReplayError> {
+pub(crate) async fn validate(scope: &WorkspaceScope, state: LogState, cursor: Cursor) -> Result<(), ReplayError> {
     if cursor.namespace() != state.high.namespace() {
         let retired = event_store::retired(scope, cursor.namespace())
             .await
@@ -97,9 +91,7 @@ impl EventRoute {
             },
             Self::Notification => Topic::NotificationCreated,
             Self::Object => Topic::ObjectChanged,
-            Self::Run { run_id } => Topic::RunUpdated {
-                run_id: run_id.clone(),
-            },
+            Self::Run { run_id } => Topic::RunUpdated { run_id: run_id.clone() },
             Self::ChangeSet { change_set_id } => Topic::ChangeSetUpdated {
                 change_set_id: change_set_id.clone(),
             },
@@ -112,27 +104,20 @@ impl StoredEvent {
     pub(crate) fn matches(&self, topic: &Topic) -> bool {
         match topic {
             Topic::WorkspaceEvent { event_type } => event_type == &self.event.event_type,
-            _ => self
-                .route
-                .as_ref()
-                .is_some_and(|route| topic.matches(&route.topic())),
+            _ => self.route.as_ref().is_some_and(|route| topic.matches(&route.topic())),
         }
     }
 
     /// A removal may outlive the target row. Its governing audience is the
     /// authoritative subject for a previously installed lane.
     pub(crate) fn removes_target(&self) -> bool {
-        self.event.event_type.as_str().ends_with(".deleted")
-            || self.event.event_type.as_str().ends_with(".trashed")
+        self.event.event_type.as_str().ends_with(".deleted") || self.event.event_type.as_str().ends_with(".trashed")
     }
 
     /// Filter with current authorization, including when a broad lane is used.
     /// The stored summary is explicitly for this audience. Private payloads,
     /// causality parent links and external dedupe keys never reach this adapter.
-    pub(crate) async fn project(
-        &self,
-        auth: &dyn StreamAuthorization,
-    ) -> Result<Option<EventEnvelope>, AccessLoss> {
+    pub(crate) async fn project(&self, auth: &dyn StreamAuthorization) -> Result<Option<EventEnvelope>, AccessLoss> {
         auth.revalidate().await?;
         if !auth.audience(&self.audience).await? {
             return Ok(None);
@@ -144,9 +129,7 @@ impl StoredEvent {
             {
                 return Ok(None);
             }
-            Some(EventRoute::Notification)
-                if !matches!(self.audience, EventAudience::Recipient { .. }) =>
-            {
+            Some(EventRoute::Notification) if !matches!(self.audience, EventAudience::Recipient { .. }) => {
                 return Ok(None);
             }
             _ => {}
@@ -156,8 +139,7 @@ impl StoredEvent {
         {
             return Ok(None);
         }
-        if self.event.event_type.as_str() == "message.posted"
-            && !matches!(self.audience, EventAudience::Channel { .. })
+        if self.event.event_type.as_str() == "message.posted" && !matches!(self.audience, EventAudience::Channel { .. })
         {
             return Ok(None);
         }
@@ -179,11 +161,7 @@ impl StoredEvent {
 
         let mut event = self.event.clone();
         if let Some(run_id) = &event.run_id
-            && !auth
-                .topic(&Topic::RunUpdated {
-                    run_id: run_id.clone(),
-                })
-                .await?
+            && !auth.topic(&Topic::RunUpdated { run_id: run_id.clone() }).await?
         {
             event.run_id = None;
         }
@@ -233,10 +211,7 @@ pub async fn replay(
                 cursor: Cursor::new(through.namespace(), row.position),
                 event,
             };
-            let size = serde_json::to_vec(&item)
-                .map_err(|_| ReplayError::Unavailable)?
-                .len()
-                + 1;
+            let size = serde_json::to_vec(&item).map_err(|_| ReplayError::Unavailable)?.len() + 1;
             if bytes + size > MAX_PAGE_BYTES || data.len() == limit {
                 return Ok(page(data, scanned, through));
             }
@@ -246,11 +221,7 @@ pub async fn replay(
         scanned = row.position;
     }
     auth.revalidate().await?;
-    let scanned = if batch.complete {
-        through.position()
-    } else {
-        scanned
-    };
+    let scanned = if batch.complete { through.position() } else { scanned };
     Ok(page(data, scanned, through))
 }
 

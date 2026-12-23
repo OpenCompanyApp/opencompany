@@ -10,9 +10,7 @@ use laravel::{
 };
 use serde_json::{Value, json};
 
-use crate::models::workspace_scope::{
-    Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope,
-};
+use crate::models::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
 
 use super::{Lease, ToolPosition, executions::live_task};
 
@@ -78,9 +76,7 @@ impl RuntimeApproval {
 
     /// Legacy cards and native cards made before pinning can be approved once.
     pub(crate) fn pin(&self) -> Option<CallPin> {
-        let pin: CallPin =
-            serde_json::from_value(self.tool_execution_context.as_ref()?.get("pin")?.clone())
-                .ok()?;
+        let pin: CallPin = serde_json::from_value(self.tool_execution_context.as_ref()?.get("pin")?.clone()).ok()?;
         (pin.digest.len() == 64
             && pin
                 .digest
@@ -114,10 +110,7 @@ pub struct CallPin {
 }
 
 /// Load a Work decision through the runtime's workspace boundary.
-pub(crate) async fn find_approval(
-    scope: &WorkspaceScope,
-    id: &str,
-) -> laravel::Result<Option<RuntimeApproval>> {
+pub(crate) async fn find_approval(scope: &WorkspaceScope, id: &str) -> laravel::Result<Option<RuntimeApproval>> {
     scope.find::<RuntimeApproval>(id.to_owned()).await
 }
 
@@ -212,9 +205,7 @@ pub(crate) async fn request_approval(
                         .as_ref()
                         .and_then(|context| context.get("pin"))
                         .is_some_and(|existing| Some(existing) != binding.get("pin"))
-                    || change_set
-                        .as_ref()
-                        .is_some_and(|set| row.change_set() != Some(set))
+                    || change_set.as_ref().is_some_and(|set| row.change_set() != Some(set))
                 {
                     return Ok(None);
                 }
@@ -236,8 +227,7 @@ pub(crate) async fn request_approval(
             let preset = crate::models::global_tables::scoped_workspace_policy(scope)
                 .await?
                 .preset;
-            let requirement =
-                opencompany_authz::policy::approval_requirement(pin.action_class, preset);
+            let requirement = opencompany_authz::policy::approval_requirement(pin.action_class, preset);
             let id = Uuid::new_v4();
             let row = WorkspaceScope::create::<RuntimeApproval>(
                 scope,
@@ -245,14 +235,8 @@ pub(crate) async fn request_approval(
                 (),
                 ScopedChanges::default()
                     .set(RuntimeApproval::kind, "action")?
-                    .set(
-                        RuntimeApproval::required_approvals,
-                        requirement.count.max(1),
-                    )?
-                    .set(
-                        RuntimeApproval::requires_admin_approval,
-                        requirement.requires_admin,
-                    )?
+                    .set(RuntimeApproval::required_approvals, requirement.count.max(1))?
+                    .set(RuntimeApproval::requires_admin_approval, requirement.requires_admin)?
                     .set(RuntimeApproval::title, title)?
                     .set(RuntimeApproval::description, description)?
                     .set(RuntimeApproval::requester_id, agent)?

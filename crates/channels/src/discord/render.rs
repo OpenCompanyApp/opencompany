@@ -74,11 +74,7 @@ pub fn render_markdown(text: &RichText) -> String {
             // heading that always renders.
             Block::Heading(spans) => {
                 let line = line(spans);
-                if line.is_empty() {
-                    line
-                } else {
-                    format!("**{line}**")
-                }
+                if line.is_empty() { line } else { format!("**{line}**") }
             }
             Block::Quote(spans) => line(spans)
                 .split('\n')
@@ -316,11 +312,7 @@ mod tests {
             Block::Heading(vec![text("Results")]),
             line(vec![]),
             line(vec![Span::Bold("Check".into()), text(" & <raw>")]),
-            Block::Bullet(vec![
-                text("a "),
-                Span::Code("code<>`".into()),
-                text(" line"),
-            ]),
+            Block::Bullet(vec![text("a "), Span::Code("code<>`".into()), text(" line")]),
             Block::Quote(vec![text("quoted\nagain")]),
             line(vec![Span::Link {
                 label: "View".into(),

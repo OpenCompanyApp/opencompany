@@ -51,22 +51,19 @@ fn ls(cx: &mut CommandContext<'_, '_>, args: &Options<'_>, paths: Vec<String>) -
         let entries = if pageable {
             let cursor = cx.run.pending_cursor.take();
             let limits = cx.run.page_limits();
-            cx.run
-                .filesystem
-                .list_page(&path, limits, cursor)
-                .map(|page| {
-                    if let Some(token) = page.next_cursor {
-                        truncated = true;
-                        continuation_line = Some(truncation_line(
-                            page.seen_before.saturating_add(page.entries.len()),
-                            "entries",
-                            Some(&token),
-                            "maxEntries",
-                        ));
-                        cx.run.next_cursor.get_or_insert(token);
-                    }
-                    page.entries
-                })
+            cx.run.filesystem.list_page(&path, limits, cursor).map(|page| {
+                if let Some(token) = page.next_cursor {
+                    truncated = true;
+                    continuation_line = Some(truncation_line(
+                        page.seen_before.saturating_add(page.entries.len()),
+                        "entries",
+                        Some(&token),
+                        "maxEntries",
+                    ));
+                    cx.run.next_cursor.get_or_insert(token);
+                }
+                page.entries
+            })
         } else {
             bounded(cx, &path, remaining)
         };
@@ -96,11 +93,7 @@ fn ls(cx: &mut CommandContext<'_, '_>, args: &Options<'_>, paths: Vec<String>) -
             } else {
                 std::cmp::Ordering::Equal
             };
-            order.then_with(|| {
-                a.name
-                    .to_ascii_lowercase()
-                    .cmp(&b.name.to_ascii_lowercase())
-            })
+            order.then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
         });
         if args.has("-r") {
             entries.reverse();
@@ -134,8 +127,7 @@ fn ls(cx: &mut CommandContext<'_, '_>, args: &Options<'_>, paths: Vec<String>) -
     let mut result = output(lines, "browse");
     result.result = json!({"returned":returned,"limit":limit,"truncated":truncated});
     if truncated {
-        let line = continuation_line
-            .unwrap_or_else(|| truncation_line(returned, "entries", None, "maxEntries"));
+        let line = continuation_line.unwrap_or_else(|| truncation_line(returned, "entries", None, "maxEntries"));
         attach_truncation(&mut result, cx.displaying, "ls", &line);
     }
     Ok(result)
@@ -158,16 +150,11 @@ fn synthetic_dir(name: &str) -> Entry {
 /// Read one extra child to distinguish an exact fit from a cut listing.
 fn bounded(cx: &mut CommandContext<'_, '_>, path: &str, remaining: usize) -> Result<Vec<Entry>> {
     let request = remaining.saturating_add(1).min(1000);
-    cx.run
-        .filesystem
-        .list_bounded(path, request, request.saturating_mul(2))
+    cx.run.filesystem.list_bounded(path, request, request.saturating_mul(2))
 }
 
 pub(super) fn modified(entry: &Entry) -> Option<&str> {
-    entry
-        .metadata
-        .get("updated_at")
-        .and_then(serde_json::Value::as_str)
+    entry.metadata.get("updated_at").and_then(serde_json::Value::as_str)
 }
 
 pub(super) fn timestamp(entry: &Entry) -> i64 {
@@ -179,10 +166,7 @@ pub(super) fn timestamp(entry: &Entry) -> i64 {
 pub(super) fn date_column(entry: &Entry) -> String {
     DateTime::from_timestamp(timestamp(entry), 0)
         .filter(|date| date.timestamp() != 0)
-        .map_or_else(
-            || "-".into(),
-            |date| date.format("%Y-%m-%d %H:%M").to_string(),
-        )
+        .map_or_else(|| "-".into(), |date| date.format("%Y-%m-%d %H:%M").to_string())
 }
 
 pub(super) fn human_size(bytes: usize, binary_unit: bool) -> String {
@@ -234,16 +218,8 @@ fn format_entries(entries: Vec<Entry>, long: bool, human: bool, path_names: bool
             (entry, size, date_column(entry))
         })
         .collect();
-    let width = rows
-        .iter()
-        .map(|(_, size, _)| size.len())
-        .max()
-        .unwrap_or(1);
-    let time_width = rows
-        .iter()
-        .map(|(_, _, date)| date.len())
-        .max()
-        .unwrap_or(1);
+    let width = rows.iter().map(|(_, size, _)| size.len()).max().unwrap_or(1);
+    let time_width = rows.iter().map(|(_, _, date)| date.len()).max().unwrap_or(1);
     rows.into_iter()
         .map(|(entry, size, date)| {
             let directory = entry.kind == FileKind::Directory;
@@ -252,12 +228,10 @@ fn format_entries(entries: Vec<Entry>, long: bool, human: bool, path_names: bool
                     .capabilities
                     .iter()
                     .any(|cap| matches!(cap.as_str(), "read" | "browse" | "search"));
-            let write = entry.capabilities.iter().any(|cap| {
-                matches!(
-                    cap.as_str(),
-                    "write" | "patch" | "delete" | "create" | "append"
-                )
-            });
+            let write = entry
+                .capabilities
+                .iter()
+                .any(|cap| matches!(cap.as_str(), "write" | "patch" | "delete" | "create" | "append"));
             let mode = [
                 if directory { 'd' } else { '-' },
                 if read { 'r' } else { '-' },
@@ -292,18 +266,11 @@ pub(super) fn attach_truncation(result: &mut Segment, display: bool, command: &s
         result.stdout.extend_from_slice(line.as_bytes());
         result.stdout.push(b'\n');
     } else {
-        result
-            .stderr
-            .push_str(&format!("[truncated: {command} {line}]\n"));
+        result.stderr.push_str(&format!("[truncated: {command} {line}]\n"));
     }
 }
 
-pub(super) fn truncation_line(
-    shown: usize,
-    noun: &str,
-    token: Option<&str>,
-    budget: &str,
-) -> String {
+pub(super) fn truncation_line(shown: usize, noun: &str, token: Option<&str>, budget: &str) -> String {
     let more = shown.saturating_add(1);
     if let Some(token) = token {
         format!(
@@ -365,13 +332,7 @@ fn tree(cx: &mut CommandContext<'_, '_>, args: &Options<'_>, path: &str) -> Resu
 
 impl Tree {
     /// Traverse in mount order and probe at most 25 depth-limited entries.
-    fn append(
-        &mut self,
-        cx: &mut CommandContext<'_, '_>,
-        path: &str,
-        depth: usize,
-        prefix: &str,
-    ) -> Result<()> {
+    fn append(&mut self, cx: &mut CommandContext<'_, '_>, path: &str, depth: usize, prefix: &str) -> Result<()> {
         cx.checkpoint()?;
         let remaining = self.entry_limit.saturating_sub(self.returned);
         if remaining == 0 {
@@ -405,10 +366,7 @@ impl Tree {
             let directory = entry.kind == FileKind::Directory;
             (self.hidden || !entry.name.starts_with('.'))
                 && (!self.directories || directory)
-                && self
-                    .exclude
-                    .as_ref()
-                    .is_none_or(|p| !p.matches(&entry.name))
+                && self.exclude.as_ref().is_none_or(|p| !p.matches(&entry.name))
                 && (directory || self.include.as_ref().is_none_or(|p| p.matches(&entry.name)))
         });
         let count = entries.len();

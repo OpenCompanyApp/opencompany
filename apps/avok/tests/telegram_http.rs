@@ -18,8 +18,8 @@ use app::{
         runtime::{
             approvals::WorkApprovalHook,
             tools::{
-                Approval, ApprovalHook, CallPin, RunBudgets, Tool, ToolContext, ToolPolicy,
-                ToolRegistry, ToolSource, ToolSpec,
+                Approval, ApprovalHook, CallPin, RunBudgets, Tool, ToolContext, ToolPolicy, ToolRegistry, ToolSource,
+                ToolSpec,
             },
             turns::{DeltaKind, DeltaSink, ProviderTurn, TurnIdentity, TurnProvider},
             worker::{PreparedRun, RuntimeHost, RuntimeWorker},
@@ -38,9 +38,7 @@ use laravel::{
     testing::{MakesConsoleRequests, MakesHttpRequests},
     time::Timestamp,
 };
-use opencompany_ai::{
-    AiError, ChatRequest, Event, Message, StopReason, ToolCall, ToolDefinition, Usage,
-};
+use opencompany_ai::{AiError, ChatRequest, Event, Message, StopReason, ToolCall, ToolDefinition, Usage};
 use opencompany_authz::{Decision, facts::ToolContext as PolicyContext, policy::ActionClass};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -58,12 +56,7 @@ struct EchoHost;
 
 #[async_trait]
 impl ToolPolicy for EchoHost {
-    async fn context(
-        &self,
-        _: &ToolContext<'_>,
-        _: &ToolSpec,
-        _: &ToolCall,
-    ) -> laravel::Result<PolicyContext> {
+    async fn context(&self, _: &ToolContext<'_>, _: &ToolSpec, _: &ToolCall) -> laravel::Result<PolicyContext> {
         Ok(PolicyContext::default())
     }
 }
@@ -78,9 +71,7 @@ impl ApprovalHook for EchoHost {
         pin: &CallPin,
         decision: &Decision,
     ) -> laravel::Result<Approval> {
-        WorkApprovalHook
-            .resolve(context, call, position, pin, decision)
-            .await
+        WorkApprovalHook.resolve(context, call, position, pin, decision).await
     }
 }
 
@@ -113,16 +104,9 @@ impl DeltaSink for EchoHost {
 
 #[async_trait]
 impl RuntimeHost for EchoHost {
-    async fn prepare(
-        &self,
-        scope: &WorkspaceScope,
-        run: &AgentRun,
-    ) -> laravel::Result<PreparedRun> {
+    async fn prepare(&self, scope: &WorkspaceScope, run: &AgentRun) -> laravel::Result<PreparedRun> {
         let channel = run.channel_id.as_deref().ok_or_else(chat::not_found)?;
-        let trigger = run
-            .trigger_message_id
-            .as_deref()
-            .ok_or_else(chat::not_found)?;
+        let trigger = run.trigger_message_id.as_deref().ok_or_else(chat::not_found)?;
         let row = store::message(scope, channel, trigger)
             .await?
             .ok_or_else(chat::not_found)?;
@@ -145,12 +129,7 @@ impl RuntimeHost for EchoHost {
         Ok(None)
     }
 
-    async fn deliver(
-        &self,
-        scope: &WorkspaceScope,
-        run: &AgentRun,
-        text: &str,
-    ) -> laravel::Result<()> {
+    async fn deliver(&self, scope: &WorkspaceScope, run: &AgentRun, text: &str) -> laravel::Result<()> {
         chat::post_message(
             &EventLog::default(),
             MessageActor::Agent {
@@ -191,8 +170,7 @@ impl TurnProvider for EchoProvider {
     }
 
     async fn turn(&self, request: &ChatRequest) -> Result<ProviderTurn, AiError> {
-        let gated = self.0 == "ask approval"
-            && !matches!(request.messages.last(), Some(Message::Tool { .. }));
+        let gated = self.0 == "ask approval" && !matches!(request.messages.last(), Some(Message::Tool { .. }));
         let (output, reason) = if gated {
             (
                 Event::ToolCallEnd {
@@ -215,9 +193,10 @@ impl TurnProvider for EchoProvider {
                 StopReason::Stop,
             )
         };
-        Ok(ProviderTurn::Streaming(Box::pin(
-            futures_util::stream::iter([Ok(output), Ok(Event::Stop { reason })]),
-        )))
+        Ok(ProviderTurn::Streaming(Box::pin(futures_util::stream::iter([
+            Ok(output),
+            Ok(Event::Stop { reason }),
+        ]))))
     }
 }
 
@@ -226,10 +205,7 @@ impl TurnProvider for EchoProvider {
 async fn fake_bot() -> (String, Arc<Mutex<Vec<Value>>>, tokio::task::JoinHandle<()>) {
     use axum::{Json, Router, extract::State, http::StatusCode, routing::post};
 
-    async fn send(
-        State(writes): State<Arc<Mutex<Vec<Value>>>>,
-        Json(body): Json<Value>,
-    ) -> (StatusCode, Json<Value>) {
+    async fn send(State(writes): State<Arc<Mutex<Vec<Value>>>>, Json(body): Json<Value>) -> (StatusCode, Json<Value>) {
         let mut writes = writes.lock().unwrap();
         writes.push(body);
         if writes.len() == 1 {
@@ -240,10 +216,7 @@ async fn fake_bot() -> (String, Arc<Mutex<Vec<Value>>>, tokio::task::JoinHandle<
                 ),
             )
         } else {
-            (
-                StatusCode::OK,
-                Json(json!({"ok":true,"result":{"message_id":88}})),
-            )
+            (StatusCode::OK, Json(json!({"ok":true,"result":{"message_id":88}})))
         }
     }
 
@@ -292,27 +265,22 @@ async fn fake_bot() -> (String, Arc<Mutex<Vec<Value>>>, tokio::task::JoinHandle<
     (address, writes, task)
 }
 
-async fn seed(
-    db: &support::ScratchDatabase,
-    workspace: Uuid,
-    other: Uuid,
-    encrypted: &str,
-    other_encrypted: &str,
-) {
+async fn seed(db: &support::ScratchDatabase, workspace: Uuid, other: Uuid, encrypted: &str, other_encrypted: &str) {
     db.connection.query("INSERT INTO workspaces (id,name,slug,governance_preset) VALUES ($1,'Primary','primary-team','personal'),($2,'Other','other','personal')")
         .bind(workspace).bind(other).statement().await.unwrap();
     // The historical users table defaults to offline. This agent must be
     // available so the worker can admit its queued Telegram run.
-    db.connection.query(
-        "INSERT INTO users (id,name,type,status,workspace_id) VALUES
+    db.connection
+        .query(
+            "INSERT INTO users (id,name,type,status,workspace_id) VALUES
         ('tg-human','Telegram Human','human','offline',NULL),('tg-foreign','Other Human','human','offline',NULL),
         ('tg-member','Telegram Member','human','offline',NULL),
         ('tg-agent','Telegram Agent','agent','idle',$1)",
-    )
-    .bind(workspace)
-    .statement()
-    .await
-    .unwrap();
+        )
+        .bind(workspace)
+        .statement()
+        .await
+        .unwrap();
     db.connection
         .query(
             "INSERT INTO workspace_members (id,workspace_id,user_id,role) VALUES
@@ -341,16 +309,22 @@ async fn seed(
         .statement()
         .await
         .unwrap();
-    db.connection.query("INSERT INTO agent_permissions (id,agent_id,scope_type,scope_key,permission,requires_approval)
-        VALUES ('tg-fixture-gate','tg-agent','tool','telegram_fixture_gate','allow',true)")
-        .statement().await.unwrap();
-    db.connection.query(
-        "INSERT INTO user_external_identities (id,user_id,provider,external_id)
+    db.connection
+        .query(
+            "INSERT INTO agent_permissions (id,agent_id,scope_type,scope_key,permission,requires_approval)
+        VALUES ('tg-fixture-gate','tg-agent','tool','telegram_fixture_gate','allow',true)",
+        )
+        .statement()
+        .await
+        .unwrap();
+    db.connection
+        .query(
+            "INSERT INTO user_external_identities (id,user_id,provider,external_id)
         VALUES ('tg-link','tg-human','telegram','12'),('tg-member-link','tg-member','telegram','14')",
-    )
-    .statement()
-    .await
-    .unwrap();
+        )
+        .statement()
+        .await
+        .unwrap();
 }
 
 fn init_data() -> String {
@@ -394,10 +368,7 @@ async fn wait_for_queue(db: &support::ScratchDatabase, expected: i64) {
                 .await
                 .unwrap()
                 .unwrap();
-            assert_eq!(
-                queued, expected,
-                "Expected durable queue jobs before draining"
-            );
+            assert_eq!(queued, expected, "Expected durable queue jobs before draining");
             if due == expected && !deferred {
                 return;
             }

@@ -21,10 +21,7 @@ pub(crate) fn register(router: &mut Router) {
     router.prefix(avatar::PREFIX).group(|router| {
         router.get("/{avatar}", api_v1::agents::avatar);
     });
-    router.get(
-        "/cal/{token}",
-        api_v1::files_calendar::calendar::public_feed,
-    );
+    router.get("/cal/{token}", api_v1::files_calendar::calendar::public_feed);
     router.get("/storage/{*path}", storage::avatar);
 
     // Other processes of this installation forward volatile realtime updates here.

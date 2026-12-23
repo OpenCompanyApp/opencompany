@@ -17,18 +17,14 @@ impl Generator {
                 .wrapping_mul(words[i - 1] ^ (words[i - 1] >> 30))
                 .wrapping_add(i as u32);
         }
-        Self {
-            words,
-            cursor: SIZE,
-        }
+        Self { words, cursor: SIZE }
     }
 
     /// Twist one block then temper the next word. PHP exposes 31 bits.
     pub(super) fn next(&mut self) -> f64 {
         if self.cursor == SIZE {
             for i in 0..SIZE {
-                let joined =
-                    (self.words[i] & 0x8000_0000) | (self.words[(i + 1) % SIZE] & 0x7fff_ffff);
+                let joined = (self.words[i] & 0x8000_0000) | (self.words[(i + 1) % SIZE] & 0x7fff_ffff);
                 let odd = if joined & 1 == 1 { 0x9908_b0df } else { 0 };
                 self.words[i] = self.words[(i + 397) % SIZE] ^ (joined >> 1) ^ odd;
             }

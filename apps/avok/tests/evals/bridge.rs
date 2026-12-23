@@ -67,12 +67,7 @@ impl Bridge {
 
     /// Run one in-memory shell command and keep the internal VFS transcript
     /// separately from the model's single terminal call.
-    pub async fn run(
-        &mut self,
-        world: &mut World,
-        call: &ToolCall,
-        steps: &mut Vec<Step>,
-    ) -> Result<ToolResult> {
+    pub async fn run(&mut self, world: &mut World, call: &ToolCall, steps: &mut Vec<Step>) -> Result<ToolResult> {
         let result = if call.name == TOOL
             && let Some(command) = call.arguments["command"].as_str()
         {
@@ -88,19 +83,12 @@ impl Bridge {
         })
     }
 
-    async fn shell(
-        &mut self,
-        world: &mut World,
-        command: String,
-        steps: &mut Vec<Step>,
-    ) -> Result<Value> {
+    async fn shell(&mut self, world: &mut World, command: String, steps: &mut Vec<Step>) -> Result<Value> {
         let disk = std::mem::take(&mut self.disk);
         let session = self.session.clone();
         let definitions = world.registry.model_definitions();
         let (send, mut receive) = mpsc::unbounded_channel();
-        let worker = tokio::task::spawn_blocking(move || {
-            local_shell(disk, session, &command, send, &definitions)
-        });
+        let worker = tokio::task::spawn_blocking(move || local_shell(disk, session, &command, send, &definitions));
         while let Some(request) = receive.recv().await {
             match request {
                 Request::Pull(roots, reply) => {
@@ -143,23 +131,16 @@ impl Bridge {
             .await?;
         let data = tool_output(&step.result);
         let complete = step.ok() && data["truncated"] != true && data["next_cursor"].is_null();
-        Ok(data["content"]
-            .as_str()
-            .filter(|_| complete)
-            .map(|body| Origin {
-                path: path.into(),
-                version: data["version"].as_str().map(str::to_owned),
-                bytes: body.as_bytes().to_vec(),
-            }))
+        Ok(data["content"].as_str().filter(|_| complete).map(|body| Origin {
+            path: path.into(),
+            version: data["version"].as_str().map(str::to_owned),
+            bytes: body.as_bytes().to_vec(),
+        }))
     }
 
     async fn pull(&mut self, world: &mut World, roots: &[String]) -> Result<Image> {
         let mut image = Image::default();
-        let mut pending: Vec<_> = roots
-            .iter()
-            .rev()
-            .map(|root| (root.clone(), 0, false))
-            .collect();
+        let mut pending: Vec<_> = roots.iter().rev().map(|root| (root.clone(), 0, false)).collect();
         let mut bytes = 0;
         while let Some((path, depth, is_file)) = pending.pop() {
             if image.files.len() >= 5_000 || bytes >= 20 * CONTENT_BYTES {
@@ -169,9 +150,7 @@ impl Bridge {
                 if depth > 6 {
                     continue;
                 }
-                let listing = self
-                    .call(world, "vfs_ls", json!({"path":path,"limit":500}))
-                    .await?;
+                let listing = self.call(world, "vfs_ls", json!({"path":path,"limit":500})).await?;
                 if let Some(items) = tool_output(&listing.result)["items"].as_array() {
                     if image.directories.insert(path.clone()) {
                         let prefix = format!("{}/", path.trim_end_matches('/'));
@@ -196,9 +175,11 @@ impl Bridge {
     async fn stale(&mut self, world: &mut World, origins: Vec<Arc<Origin>>) -> Result<Vec<String>> {
         let mut stale = Vec::new();
         for origin in origins.into_iter().take(60) {
-            if self.read(world, &origin.path).await?.is_none_or(|current| {
-                current.version != origin.version || current.bytes != origin.bytes
-            }) {
+            if self
+                .read(world, &origin.path)
+                .await?
+                .is_none_or(|current| current.version != origin.version || current.bytes != origin.bytes)
+            {
                 stale.push(format!("{MOUNT}{}", origin.path));
             }
         }
@@ -292,14 +273,7 @@ fn local_shell(
                     configured_output_bytes: 60_000,
                     ..Limits::default()
                 };
-                match vfs_shell::execute_registered(
-                    &mut filesystem,
-                    source,
-                    &mut session,
-                    limits,
-                    None,
-                    &commands,
-                ) {
+                match vfs_shell::execute_registered(&mut filesystem, source, &mut session, limits, None, &commands) {
                     Ok(result) => terminal(result.exit_code, &result.stdout, &result.stderr),
                     Err(error) => terminal(
                         1,

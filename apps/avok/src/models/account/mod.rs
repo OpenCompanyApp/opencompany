@@ -7,6 +7,5 @@ pub(crate) mod search;
 pub(crate) mod sessions;
 
 pub(crate) use inbox::{
-    NewNotification, Notification, inbox_page, insert_notification, mark_all, set_read,
-    transaction, unread,
+    NewNotification, Notification, inbox_page, insert_notification, mark_all, set_read, transaction, unread,
 };

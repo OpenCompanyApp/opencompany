@@ -12,9 +12,7 @@ use crate::{
     },
 };
 
-use super::{
-    StagedObject, check_quota, content_hash, file_disk, item, mutate, object_bytes, storage_failed,
-};
+use super::{StagedObject, check_quota, content_hash, file_disk, item, mutate, object_bytes, storage_failed};
 
 /// Read a version after resolving the live File under the caller's authority.
 /// Historical PHP UTF-8 and base64 payloads are interpreted alongside
@@ -31,9 +29,7 @@ pub async fn version_contents(
         .ok_or_else(|| laravel::abort(404))?;
     match version.encoding.as_str() {
         "utf8" => Ok(version.content.into_bytes()),
-        "base64" => STANDARD
-            .decode(version.content)
-            .map_err(|_| storage_failed()),
+        "base64" => STANDARD.decode(version.content).map_err(|_| storage_failed()),
         "storage" => object_bytes(scope, settings, &file, &version.content).await,
         _ => Err(laravel::abort(404)),
     }
@@ -51,16 +47,7 @@ pub async fn replace_contents(
     bytes: &[u8],
 ) -> laravel::Result<WorkspaceFile> {
     let mut staged = None;
-    let result = stage_replacement(
-        scope,
-        settings,
-        id,
-        actor,
-        expected_hash,
-        bytes,
-        &mut staged,
-    )
-    .await;
+    let result = stage_replacement(scope, settings, id, actor, expected_hash, bytes, &mut staged).await;
     if result.is_err()
         && let Some(object) = staged
     {
@@ -89,10 +76,7 @@ pub(crate) async fn stage_replacement(
     }
     mutate(scope, || async {
         let mut current = item(scope, id, Some(false)).await?;
-        let path = current
-            .storage_path
-            .as_deref()
-            .ok_or_else(|| laravel::abort(404))?;
+        let path = current.storage_path.as_deref().ok_or_else(|| laravel::abort(404))?;
         let disk = file_disk(scope, settings, &current).await?;
         // Never set new bytes on a legacy public disk.
         if current.storage_disk.as_deref() == Some("public") {
@@ -117,10 +101,7 @@ pub(crate) async fn stage_replacement(
         let size = i64::try_from(bytes.len()).map_err(|_| storage_failed())?;
         check_quota(scope, settings, size).await?;
         let history = rows::versions(scope, id).await?;
-        let mut number = history
-            .first()
-            .map_or(0, |row| row.version_number)
-            .saturating_add(1);
+        let mut number = history.first().map_or(0, |row| row.version_number).saturating_add(1);
         // Existing PHP files may have no immutable object-backed version for
         // their current location. Snapshot it exactly once under the same lock.
         if !history

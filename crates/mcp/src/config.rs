@@ -154,10 +154,7 @@ pub fn import(config: &Value) -> Result<Vec<ImportedServer>, Error> {
     // A server list is an object keyed by name, or a list: PHP read a list's
     // indexes as its keys, so a listed server is named by its position.
     let entries: Vec<(String, &Value)> = match list {
-        Some((_, Value::Object(servers))) => servers
-            .iter()
-            .map(|(key, value)| (key.clone(), value))
-            .collect(),
+        Some((_, Value::Object(servers))) => servers.iter().map(|(key, value)| (key.clone(), value)).collect(),
         Some((_, Value::Array(items))) => items
             .iter()
             .enumerate()
@@ -173,9 +170,7 @@ pub fn import(config: &Value) -> Result<Vec<ImportedServer>, Error> {
     let mut imported = Vec::with_capacity(entries.len());
     for (key, entry) in entries {
         let Value::Object(entry) = entry else {
-            return Err(Error::InvalidConfig(ConfigError::EntryNotAnObject {
-                entry: key,
-            }));
+            return Err(Error::InvalidConfig(ConfigError::EntryNotAnObject { entry: key }));
         };
         // The entry's own `name` wins over its key, as `array_merge` let it.
         let mut config = entry.clone();
@@ -197,8 +192,7 @@ pub fn import(config: &Value) -> Result<Vec<ImportedServer>, Error> {
 /// [`ConfigError::NotAnObject`] when the text is not JSON, or is neither an
 /// object nor an array, and what [`import`] reports.
 pub fn import_str(text: &str) -> Result<Vec<ImportedServer>, Error> {
-    let config: Value =
-        serde_json::from_str(text).map_err(|_| Error::InvalidConfig(ConfigError::NotAnObject))?;
+    let config: Value = serde_json::from_str(text).map_err(|_| Error::InvalidConfig(ConfigError::NotAnObject))?;
     import(&config)
 }
 
@@ -239,10 +233,7 @@ mod tests {
         assert_eq!(import_str("[]"), Ok(Vec::new()));
         // A list has no `mcpServers` member, as in PHP.
         assert_eq!(import_str("[1]"), Ok(Vec::new()));
-        assert_eq!(
-            import_str("1"),
-            Err(Error::InvalidConfig(ConfigError::NotAnObject))
-        );
+        assert_eq!(import_str("1"), Err(Error::InvalidConfig(ConfigError::NotAnObject)));
         assert_eq!(import_str("{}"), Ok(Vec::new()));
     }
 

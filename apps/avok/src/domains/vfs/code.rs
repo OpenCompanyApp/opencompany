@@ -84,20 +84,10 @@ impl CodeStage {
     }
 
     /// Keep a successful shell or direct mutation in this private batch.
-    pub(super) async fn buffer(
-        &self,
-        actor: &Binding<'_>,
-        name: &str,
-        path: &str,
-        mut events: Vec<EventEnvelope>,
-    ) {
+    pub(super) async fn buffer(&self, actor: &Binding<'_>, name: &str, path: &str, mut events: Vec<EventEnvelope>) {
         // Preserve the callback's explicit deny on publication and accumulate
         // deferred approval without handing consent to Ruby.
-        actor
-            .tools
-            .lock()
-            .await
-            .insert(name.to_owned(), path.to_owned());
+        actor.tools.lock().await.insert(name.to_owned(), path.to_owned());
         *self.review.lock().await |= actor.context.review_required();
         for event in &mut events {
             if let Some(payload) = &mut event.payload {
@@ -120,8 +110,7 @@ impl CodeStage {
         if mutations.is_empty() {
             return Ok(output);
         }
-        let mut actor =
-            Binding::new(context, events, true).map_err(|error| laravel::Error::new(403, error))?;
+        let mut actor = Binding::new(context, events, true).map_err(|error| laravel::Error::new(403, error))?;
         actor.overlay = self.overlay;
         let frozen = FrozenCode {
             changes: actor.finish_staging(self.id, mutations).await,
@@ -147,24 +136,13 @@ impl CodeStage {
         approval: RuntimeApproval,
     ) -> Result<Value> {
         let card = approval.change_set().ok_or_else(|| laravel::abort(404))?;
-        let ciphertext = card["ciphertext"]
-            .as_str()
-            .ok_or_else(|| laravel::abort(404))?;
+        let ciphertext = card["ciphertext"].as_str().ok_or_else(|| laravel::abort(404))?;
         let frozen: FrozenCode = serde_json::from_str(&encryption.decrypt_string(ciphertext)?)?;
         if card["id"].as_str() != Some(frozen.changes.id.to_string().as_str()) {
             return Err(laravel::abort(403));
         }
-        let actor =
-            Binding::new(context, events, true).map_err(|error| laravel::Error::new(403, error))?;
-        Box::pin(publish(
-            &actor,
-            encryption,
-            call,
-            frozen,
-            false,
-            Some(approval),
-        ))
-        .await
+        let actor = Binding::new(context, events, true).map_err(|error| laravel::Error::new(403, error))?;
+        Box::pin(publish(&actor, encryption, call, frozen, false, Some(approval))).await
     }
 }
 
@@ -184,10 +162,7 @@ async fn publish(
     review: bool,
     approval: Option<RuntimeApproval>,
 ) -> Result<Value> {
-    let FrozenCode {
-        changes,
-        mut output,
-    } = frozen;
+    let FrozenCode { changes, mut output } = frozen;
     let id = changes.id;
     let items = changes.items();
     let approval_id = approval.as_ref().map(|approval| approval.id.clone());
@@ -233,8 +208,7 @@ async fn publish(
                         let mut row = runtime::find_approval(actor.scope(), &approval)
                             .await?
                             .ok_or_else(|| laravel::abort(404))?;
-                        runtime::complete_change_set(actor.scope(), &mut row, receipts.clone())
-                            .await
+                        runtime::complete_change_set(actor.scope(), &mut row, receipts.clone()).await
                     })
                     .await?;
             }

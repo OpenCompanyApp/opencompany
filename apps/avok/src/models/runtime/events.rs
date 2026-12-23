@@ -5,9 +5,7 @@ use opencompany_stream::Id;
 use serde_json::{Value, json};
 
 use crate::{
-    domains::events::{
-        Actor, ActorType, Causality, EventAudience, EventEnvelope, EventLog, EventRoute,
-    },
+    domains::events::{Actor, ActorType, Causality, EventAudience, EventEnvelope, EventLog, EventRoute},
     models::workspace_scope::WorkspaceScope,
 };
 
@@ -65,15 +63,7 @@ pub(super) async fn approval_requested(
     let route = EventRoute::Approval {
         approval_id: approval.to_string().parse()?,
     };
-    append(
-        scope,
-        run,
-        "approval.requested",
-        payload,
-        approval,
-        Some(route),
-    )
-    .await
+    append(scope, run, "approval.requested", payload, approval, Some(route)).await
 }
 
 /// Validate routing identifiers and use the shared event-log transaction API.
@@ -97,21 +87,12 @@ async fn append(
     let channel = run.channel_id.as_deref().and_then(|id| id.parse().ok());
     let audience = if let Some(channel_id) = channel {
         EventAudience::Channel { channel_id }
-    } else if let Some(user_id) = run
-        .on_behalf_of_user_id
-        .as_deref()
-        .and_then(|id| id.parse().ok())
-    {
+    } else if let Some(user_id) = run.on_behalf_of_user_id.as_deref().and_then(|id| id.parse().ok()) {
         EventAudience::Recipient { user_id }
     } else {
         EventAudience::Internal
     };
-    let mut envelope = EventEnvelope::new(
-        event_type.parse()?,
-        "agent-runtime".parse()?,
-        actor,
-        audience,
-    );
+    let mut envelope = EventEnvelope::new(event_type.parse()?, "agent-runtime".parse()?, actor, audience);
     let run_id: Id = run.id.to_string().parse()?;
     envelope.run_id = Some(run.id);
     envelope.source_ref = Some(run_id.clone());
@@ -159,8 +140,7 @@ pub(super) async fn routine_agent_status(
         },
         EventAudience::Workspace,
     );
-    let payload =
-        json!({"id": agent.id, "status": agent.status, "current_task": agent.current_task});
+    let payload = json!({"id": agent.id, "status": agent.status, "current_task": agent.current_task});
     event.causality = Causality::from_event(
         run.causality_id.unwrap_or(run.id),
         u32::try_from(run.causality_depth)?,

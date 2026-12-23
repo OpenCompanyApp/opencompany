@@ -11,8 +11,7 @@ use super::channels::{Channel, ChannelMember};
 use crate::models::{
     files,
     workspace_scope::{
-        Direct, OwnedThrough, ScopedChanges, ScopedModel, ScopedQuery, Through, WorkspaceOwned,
-        WorkspaceScope,
+        Direct, OwnedThrough, ScopedChanges, ScopedModel, ScopedQuery, Through, WorkspaceOwned, WorkspaceScope,
     },
 };
 
@@ -107,11 +106,7 @@ pub struct MessagePage<'a> {
 }
 
 /// Resolve a live message inside the specified channel and workspace.
-pub async fn message(
-    scope: &WorkspaceScope,
-    channel_id: &str,
-    id: &str,
-) -> laravel::Result<Option<Message>> {
+pub async fn message(scope: &WorkspaceScope, channel_id: &str, id: &str) -> laravel::Result<Option<Message>> {
     live_messages(scope)
         .filter(Message::channel_id.eq(channel_id) & Message::id.eq(id))
         .first()
@@ -135,10 +130,7 @@ pub async fn message_for_run(
 }
 
 /// Load the latest live message in a readable channel for its list preview.
-pub async fn latest_message(
-    scope: &WorkspaceScope,
-    channel_id: &str,
-) -> laravel::Result<Option<Message>> {
+pub async fn latest_message(scope: &WorkspaceScope, channel_id: &str) -> laravel::Result<Option<Message>> {
     live_messages(scope)
         .filter(Message::channel_id.eq(channel_id))
         .order_by(Message::created_at.desc())
@@ -148,11 +140,7 @@ pub async fn latest_message(
 }
 
 /// A trashed root remains a stable anchor for its already-visible replies.
-pub async fn thread_exists(
-    scope: &WorkspaceScope,
-    channel_id: &str,
-    id: &str,
-) -> laravel::Result<bool> {
+pub async fn thread_exists(scope: &WorkspaceScope, channel_id: &str, id: &str) -> laravel::Result<bool> {
     scope
         .query::<Message>()
         .filter(Message::channel_id.eq(channel_id) & Message::id.eq(id))
@@ -169,11 +157,7 @@ pub async fn has_other_dm_authors(
 ) -> laravel::Result<bool> {
     scope
         .query::<Message>()
-        .filter(
-            Message::channel_id.eq(channel_id)
-                & Message::author_id.ne(first)
-                & Message::author_id.ne(second),
-        )
+        .filter(Message::channel_id.eq(channel_id) & Message::author_id.ne(first) & Message::author_id.ne(second))
         .exists()
         .await
 }
@@ -185,11 +169,7 @@ pub async fn insert_message(
     channel_id: &str,
     data: NewMessage<'_>,
 ) -> laravel::Result<Option<Message>> {
-    if scope
-        .find::<Channel>(channel_id.to_owned())
-        .await?
-        .is_none()
-    {
+    if scope.find::<Channel>(channel_id.to_owned()).await?.is_none() {
         return Ok(None);
     }
     if let Some(reply) = data.reply_to_id
@@ -212,22 +192,14 @@ pub async fn insert_message(
             .set(Message::updated_at, data.now)?
             .set(Message::agent_run_id, data.run_id)?
             .set(Message::is_approval_request, data.approval_id.is_some())?
-            .set(
-                Message::approval_request_id,
-                data.approval_id.map(str::to_owned),
-            )?,
+            .set(Message::approval_request_id, data.approval_id.map(str::to_owned))?,
     )
     .await
 }
 
 /// Record an authorized edit. The service holds the channel lock and checks
 /// that the message is live before using this write.
-pub async fn edit_message(
-    scope: &WorkspaceScope,
-    id: &str,
-    content: &str,
-    now: Timestamp,
-) -> laravel::Result<u64> {
+pub async fn edit_message(scope: &WorkspaceScope, id: &str, content: &str, now: Timestamp) -> laravel::Result<u64> {
     WorkspaceScope::update(
         scope,
         id.to_owned(),
@@ -240,12 +212,7 @@ pub async fn edit_message(
 }
 
 /// Move a message to trash while retaining its links for restoration.
-pub async fn trash_message(
-    scope: &WorkspaceScope,
-    id: &str,
-    actor: &str,
-    now: Timestamp,
-) -> laravel::Result<u64> {
+pub async fn trash_message(scope: &WorkspaceScope, id: &str, actor: &str, now: Timestamp) -> laravel::Result<u64> {
     WorkspaceScope::update(
         scope,
         id.to_owned(),
@@ -257,20 +224,13 @@ pub async fn trash_message(
 }
 
 /// Change the pin and its provenance together.
-pub async fn set_pin(
-    scope: &WorkspaceScope,
-    id: &str,
-    pin: Option<(&str, Timestamp)>,
-) -> laravel::Result<u64> {
+pub async fn set_pin(scope: &WorkspaceScope, id: &str, pin: Option<(&str, Timestamp)>) -> laravel::Result<u64> {
     WorkspaceScope::update(
         scope,
         id.to_owned(),
         ScopedChanges::default()
             .set(Message::is_pinned, pin.is_some())?
-            .set(
-                Message::pinned_by_id,
-                pin.map(|(actor, _)| actor.to_owned()),
-            )?
+            .set(Message::pinned_by_id, pin.map(|(actor, _)| actor.to_owned()))?
             .set(Message::pinned_at, pin.map(|(_, now)| now))?,
     )
     .await
@@ -335,9 +295,7 @@ pub async fn unread_count(scope: &WorkspaceScope, member: &ChannelMember) -> lar
 }
 
 fn live_messages(scope: &WorkspaceScope) -> ScopedQuery<Message> {
-    scope
-        .query::<Message>()
-        .filter(Message::deleted_at.is_null())
+    scope.query::<Message>().filter(Message::deleted_at.is_null())
 }
 
 async fn page(
@@ -364,11 +322,7 @@ pub async fn reactions(scope: &WorkspaceScope, message_id: &str) -> laravel::Res
 }
 
 /// Resolve a reaction in its URL's parent message before authorizing removal.
-pub async fn reaction(
-    scope: &WorkspaceScope,
-    message_id: &str,
-    id: &str,
-) -> laravel::Result<Option<Reaction>> {
+pub async fn reaction(scope: &WorkspaceScope, message_id: &str, id: &str) -> laravel::Result<Option<Reaction>> {
     scope
         .query::<Reaction>()
         .filter(Reaction::message_id.eq(message_id) & Reaction::id.eq(id))
@@ -385,11 +339,7 @@ pub async fn reaction_by_emoji(
 ) -> laravel::Result<Option<Reaction>> {
     scope
         .query::<Reaction>()
-        .filter(
-            Reaction::message_id.eq(message_id)
-                & Reaction::user_id.eq(actor)
-                & Reaction::emoji.eq(emoji),
-        )
+        .filter(Reaction::message_id.eq(message_id) & Reaction::user_id.eq(actor) & Reaction::emoji.eq(emoji))
         .first()
         .await
 }
@@ -421,10 +371,7 @@ pub async fn drop_reaction(scope: &WorkspaceScope, id: &str) -> laravel::Result<
 }
 
 /// Fetch the Files references of a message after authorizing the channel.
-pub async fn attachments(
-    scope: &WorkspaceScope,
-    message_id: &str,
-) -> laravel::Result<Vec<Attachment>> {
+pub async fn attachments(scope: &WorkspaceScope, message_id: &str) -> laravel::Result<Vec<Attachment>> {
     scope
         .query::<Attachment>()
         .filter(Attachment::message_id.eq(message_id))
@@ -434,11 +381,7 @@ pub async fn attachments(
 }
 
 /// Scope an attachment to the exact channel from its URL.
-pub async fn attachment(
-    scope: &WorkspaceScope,
-    channel: &str,
-    id: &str,
-) -> laravel::Result<Option<Attachment>> {
+pub async fn attachment(scope: &WorkspaceScope, channel: &str, id: &str) -> laravel::Result<Option<Attachment>> {
     scope
         .query::<Attachment>()
         .filter(Attachment::channel_id.eq(channel) & Attachment::id.eq(id))
@@ -453,12 +396,7 @@ pub async fn stage_attachment(
     channel_id: &str,
     file_id: &str,
 ) -> laravel::Result<Option<Attachment>> {
-    if scope
-        .find::<Channel>(channel_id.to_owned())
-        .await?
-        .is_none()
-        || files::file(scope, file_id).await?.is_none()
-    {
+    if scope.find::<Channel>(channel_id.to_owned()).await?.is_none() || files::file(scope, file_id).await?.is_none() {
         return Ok(None);
     }
     WorkspaceScope::create(
@@ -474,11 +412,7 @@ pub async fn stage_attachment(
 
 /// Attach an uploader-owned staged file to a live message. The channel lock
 /// serializes competing claims. A false result rolls back the whole post.
-pub async fn claim_attachment(
-    scope: &WorkspaceScope,
-    message: &Message,
-    id: &str,
-) -> laravel::Result<bool> {
+pub async fn claim_attachment(scope: &WorkspaceScope, message: &Message, id: &str) -> laravel::Result<bool> {
     let Some(reference) = attachment(scope, &message.channel_id, id).await? else {
         return Ok(false);
     };
@@ -526,14 +460,11 @@ pub(crate) async fn transcript_messages(
     after: Option<(Timestamp, &str)>,
     limit: usize,
 ) -> laravel::Result<Vec<Message>> {
-    let mut query = live_messages(scope).filter(
-        Message::channel_id.eq(channel) & Message::timestamp.ge(start) & Message::timestamp.lt(end),
-    );
+    let mut query = live_messages(scope)
+        .filter(Message::channel_id.eq(channel) & Message::timestamp.ge(start) & Message::timestamp.lt(end));
     if let Some((timestamp, id)) = after {
-        query = query.filter(
-            Message::timestamp.gt(timestamp)
-                | (Message::timestamp.eq(timestamp) & Message::id.gt(id)),
-        );
+        query =
+            query.filter(Message::timestamp.gt(timestamp) | (Message::timestamp.eq(timestamp) & Message::id.gt(id)));
     }
     query
         .order_by(Message::timestamp.asc())

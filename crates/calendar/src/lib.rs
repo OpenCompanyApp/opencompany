@@ -49,6 +49,6 @@ mod php_time;
 pub use error::CalendarError;
 pub use event::{Attendee, Event};
 pub use expansion::{
-    InvalidRecurrenceRule, Listing, Occurrence, RecurrenceError, RecurrenceRule, SkipReason,
-    SkippedSeries, Window, list,
+    InvalidRecurrenceRule, Listing, Occurrence, RecurrenceError, RecurrenceRule, SkipReason, SkippedSeries, Window,
+    list,
 };

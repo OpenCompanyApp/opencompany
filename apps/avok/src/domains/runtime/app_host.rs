@@ -31,10 +31,7 @@ use super::{
     chat_tools::{ChatToolAccess, register_chat_tools},
     prompt::{FrameBudget, FrameInput, MemorySource},
     providers::{CodexCredentials, ProviderDefaults, ProviderResolver},
-    tools::{
-        Approval, ApprovalHook, CallPin, RunBudgets, ToolContext, ToolPolicy, ToolRegistry,
-        ToolSpec,
-    },
+    tools::{Approval, ApprovalHook, CallPin, RunBudgets, ToolContext, ToolPolicy, ToolRegistry, ToolSpec},
     turns::{DeltaKind, DeltaSink},
     worker::{PreparedRun, ProcessAgentRun, RuntimeHost, RuntimeWorker},
 };
@@ -56,16 +53,10 @@ impl RuntimeDefaults {
             limits: RunBudgets {
                 max_steps: env.get::<u32>("AGENT_MAX_STEPS").unwrap_or(40).max(1),
                 max_tool_calls: env.get::<u32>("AGENT_MAX_TOOL_CALLS").unwrap_or(100).max(1),
-                max_output_tokens: env
-                    .get::<u32>("AGENT_MAX_OUTPUT_TOKENS")
-                    .unwrap_or(4096)
-                    .max(1),
+                max_output_tokens: env.get::<u32>("AGENT_MAX_OUTPUT_TOKENS").unwrap_or(4096).max(1),
                 max_delegation_depth: env.get("AGENT_MAX_DELEGATION_DEPTH").unwrap_or(3),
             },
-            input_bytes: env
-                .get::<usize>("AGENT_MAX_INPUT_BYTES")
-                .unwrap_or(128 * 1024)
-                .max(1),
+            input_bytes: env.get::<usize>("AGENT_MAX_INPUT_BYTES").unwrap_or(128 * 1024).max(1),
             memory_bytes: env.get("AGENT_MAX_MEMORY_BYTES").unwrap_or(16 * 1024),
         }
     }
@@ -137,11 +128,7 @@ impl AppHost {
 
 #[async_trait]
 impl RuntimeHost for AppHost {
-    async fn prepare(
-        &self,
-        scope: &WorkspaceScope,
-        run: &runtime::AgentRun,
-    ) -> laravel::Result<PreparedRun> {
+    async fn prepare(&self, scope: &WorkspaceScope, run: &runtime::AgentRun) -> laravel::Result<PreparedRun> {
         let identity = Box::pin(runtime::agent_identity(scope, run)).await?;
         let actor = RunActor::from_run(scope, run)?;
         let use_history = run.kind != "routine_agent"
@@ -153,9 +140,7 @@ impl RuntimeHost for AppHost {
         let resolver = self.provider_resolver();
         let provider = Box::pin(resolver.resolve(scope, identity.brain.as_deref())).await?;
         let limits = self.defaults.limits;
-        let output = limits
-            .max_output_tokens
-            .min(provider.model_info.max_output_tokens);
+        let output = limits.max_output_tokens.min(provider.model_info.max_output_tokens);
         let available = provider.model_info.context_window.saturating_sub(output);
         let mut memory = match &self.memory {
             Some(source) => {
@@ -175,8 +160,7 @@ impl RuntimeHost for AppHost {
         };
         if use_history
             && let Some(channel) = run.channel_id.as_deref()
-            && let Some(summary) =
-                runtime::conversation_summary(scope, channel, actor.agent).await?
+            && let Some(summary) = runtime::conversation_summary(scope, channel, actor.agent).await?
             && !summary.summary.is_empty()
         {
             memory.insert(0, summary.summary);
@@ -215,13 +199,7 @@ impl RuntimeHost for AppHost {
             memory::tools::register(&mut registry)?;
         }
         if let Some(service) = &self.mcp {
-            Box::pin(mcp_tools::register(
-                service,
-                scope,
-                actor.agent,
-                &mut registry,
-            ))
-            .await?;
+            Box::pin(mcp_tools::register(service, scope, actor.agent, &mut registry)).await?;
         }
         Ok(PreparedRun {
             provider: Box::new(provider),
@@ -231,43 +209,26 @@ impl RuntimeHost for AppHost {
         })
     }
 
-    async fn delivered(
-        &self,
-        scope: &WorkspaceScope,
-        run: &runtime::AgentRun,
-    ) -> laravel::Result<Option<String>> {
+    async fn delivered(&self, scope: &WorkspaceScope, run: &runtime::AgentRun) -> laravel::Result<Option<String>> {
         let actor = RunActor::from_run(scope, run)?;
         let Some(channel) = run.channel_id.as_deref() else {
             return Ok(None);
         };
-        Ok(
-            chat_store::message_for_run(scope, channel, actor.agent, run.id)
-                .await?
-                .map(|message| message.content),
-        )
+        Ok(chat_store::message_for_run(scope, channel, actor.agent, run.id)
+            .await?
+            .map(|message| message.content))
     }
 
-    async fn deliver(
-        &self,
-        scope: &WorkspaceScope,
-        run: &runtime::AgentRun,
-        text: &str,
-    ) -> laravel::Result<()> {
+    async fn deliver(&self, scope: &WorkspaceScope, run: &runtime::AgentRun, text: &str) -> laravel::Result<()> {
         let actor = RunActor::from_run(scope, run)?;
         if let Some(channel) = run.channel_id.as_deref() {
             let access = actor.access().await?;
             let target = access.readable_channel(channel).await?;
-            if chat_store::ChannelKind::from_storage(&target.r#type)?
-                == chat_store::ChannelKind::External
-            {
+            if chat_store::ChannelKind::from_storage(&target.r#type)? == chat_store::ChannelKind::External {
                 return Err(chat::not_found());
             }
             let parent = match run.trigger_message_id.as_deref() {
-                Some(id) => {
-                    Box::pin(chat::get_message(&access, channel, id))
-                        .await?
-                        .reply_to_id
-                }
+                Some(id) => Box::pin(chat::get_message(&access, channel, id)).await?.reply_to_id,
                 None => None,
             };
             let draft = MessageDraft::new(text, parent.as_deref(), &[])?;
@@ -285,12 +246,7 @@ impl RuntimeHost for AppHost {
 
 #[async_trait]
 impl ToolPolicy for AppHost {
-    async fn context(
-        &self,
-        _: &ToolContext<'_>,
-        _: &ToolSpec,
-        _: &ToolCall,
-    ) -> laravel::Result<PolicyContext> {
+    async fn context(&self, _: &ToolContext<'_>, _: &ToolSpec, _: &ToolCall) -> laravel::Result<PolicyContext> {
         Ok(PolicyContext::default())
     }
 }
@@ -305,9 +261,7 @@ impl ApprovalHook for AppHost {
         pin: &CallPin,
         decision: &Decision,
     ) -> laravel::Result<Approval> {
-        WorkApprovalHook
-            .resolve(context, call, position, pin, decision)
-            .await
+        WorkApprovalHook.resolve(context, call, position, pin, decision).await
     }
 }
 
@@ -404,8 +358,7 @@ async fn prompt_messages(
                 }
             } else {
                 Message::user(
-                    json!({"trust": "untrusted", "author": message.author_id, "text": message.content})
-                        .to_string(),
+                    json!({"trust": "untrusted", "author": message.author_id, "text": message.content}).to_string(),
                 )
             }
         })
@@ -422,20 +375,8 @@ impl ChatToolAccess for Messenger {
     async fn read_current_channel(&self, context: &ToolContext<'_>) -> laravel::Result<Value> {
         let actor = RunActor::from_run(context.scope, context.run)?;
         let access = actor.access().await?;
-        let channel = context
-            .run
-            .channel_id
-            .as_deref()
-            .ok_or_else(chat::not_found)?;
-        let page = Box::pin(chat::history(
-            &access,
-            channel,
-            None,
-            None,
-            None,
-            (20, None),
-        ))
-        .await?;
+        let channel = context.run.channel_id.as_deref().ok_or_else(chat::not_found)?;
+        let page = Box::pin(chat::history(&access, channel, None, None, None, (20, None))).await?;
         Ok(Value::Array(
             page.into_items()
                 .into_iter()
@@ -445,37 +386,19 @@ impl ChatToolAccess for Messenger {
         ))
     }
 
-    async fn send_current_channel(
-        &self,
-        context: &ToolContext<'_>,
-        text: &str,
-    ) -> laravel::Result<Value> {
+    async fn send_current_channel(&self, context: &ToolContext<'_>, text: &str) -> laravel::Result<Value> {
         let actor = RunActor::from_run(context.scope, context.run)?;
         let access = actor.access().await?;
-        let channel_id = context
-            .run
-            .channel_id
-            .as_deref()
-            .ok_or_else(chat::not_found)?;
+        let channel_id = context.run.channel_id.as_deref().ok_or_else(chat::not_found)?;
         let channel = access.readable_channel(channel_id).await?;
-        if chat_store::ChannelKind::from_storage(&channel.r#type)?
-            == chat_store::ChannelKind::External
-        {
+        if chat_store::ChannelKind::from_storage(&channel.r#type)? == chat_store::ChannelKind::External {
             return Err(chat::not_found());
         }
         if !context.checkpoint().await? {
-            return Err(laravel::Error::msg(
-                "Run ownership was lost before posting.",
-            ));
+            return Err(laravel::Error::msg("Run ownership was lost before posting."));
         }
         let draft = MessageDraft::new(text, None, &[])?;
-        let message = Box::pin(chat::post_message(
-            &self.0,
-            actor.posting(None),
-            channel_id,
-            draft,
-        ))
-        .await?;
+        let message = Box::pin(chat::post_message(&self.0, actor.posting(None), channel_id, draft)).await?;
         Ok(json!({"id": message.id}))
     }
 }
@@ -515,10 +438,7 @@ pub(crate) async fn plan_verified_message_replies(
     if kind == chat_store::ChannelKind::External {
         return Ok(Vec::new());
     }
-    if kind != chat_store::ChannelKind::Dm
-        && default_agent.is_none()
-        && !message.content.contains('@')
-    {
+    if kind != chat_store::ChannelKind::Dm && default_agent.is_none() && !message.content.contains('@') {
         return Ok(Vec::new());
     }
 
@@ -552,12 +472,7 @@ pub(crate) async fn plan_verified_message_replies(
         let access = ChatAccess::for_agent(scope, agent_id, Some(actor_id)).await?;
         match access.require_channel_post(&channel.id).await {
             Ok(()) => {}
-            Err(error)
-                if matches!(
-                    error.status(),
-                    StatusCode::NOT_FOUND | StatusCode::FORBIDDEN
-                ) =>
-            {
+            Err(error) if matches!(error.status(), StatusCode::NOT_FOUND | StatusCode::FORBIDDEN) => {
                 continue;
             }
             Err(error) => return Err(error),

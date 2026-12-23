@@ -32,8 +32,7 @@ impl PageQuery {
             .cursor
             .as_deref()
             .map(|value| {
-                DirectoryCursor::parse(value)
-                    .ok_or_else(|| invalid("cursor", "The cursor does not match this list."))
+                DirectoryCursor::parse(value).ok_or_else(|| invalid("cursor", "The cursor does not match this list."))
             })
             .transpose()?;
         Ok((limit, cursor))
@@ -59,11 +58,7 @@ pub(crate) fn page<T>(
         let (name, id) = key(entry);
         DirectoryCursor::encode(name, id, direction)
     };
-    let next_cursor = data
-        .last()
-        .filter(|_| next)
-        .map(|row| encode(row, true))
-        .transpose()?;
+    let next_cursor = data.last().filter(|_| next).map(|row| encode(row, true)).transpose()?;
     let prev_cursor = data
         .first()
         .filter(|_| prev)

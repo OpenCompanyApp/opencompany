@@ -8,8 +8,8 @@
 mod support;
 
 use opencompany_render::xlsx::{
-    self, Cell, CellProblem, CellReason, Column, ColumnKind, FreezePanes, NumberFormat, Sheet,
-    SheetProblem, Workbook, XlsxError,
+    self, Cell, CellProblem, CellReason, Column, ColumnKind, FreezePanes, NumberFormat, Sheet, SheetProblem, Workbook,
+    XlsxError,
 };
 use opencompany_render::{LimitError, Limits};
 use serde_json::json;
@@ -83,10 +83,7 @@ fn writes_typed_cells_and_reads_them_back() {
         ] }])
     );
     // The stored formula is there for a spreadsheet application to evaluate.
-    let sheet = support::part_text(
-        &support::zip_parts(&spreadsheet.bytes),
-        "xl/worksheets/sheet1.xml",
-    );
+    let sheet = support::part_text(&support::zip_parts(&spreadsheet.bytes), "xl/worksheets/sheet1.xml");
     assert!(sheet.contains("<f>1/8</f><v>0.125</v>"), "{sheet}");
 }
 
@@ -157,11 +154,7 @@ fn sheets_carry_names_styled_headers_widths_and_frozen_panes() {
                     Column::named("Q"),
                     Column::named("EUR"),
                 ],
-                rows: vec![vec![
-                    "a short value".into(),
-                    "x".into(),
-                    Cell::number(1.0).unwrap(),
-                ]],
+                rows: vec![vec!["a short value".into(), "x".into(), Cell::number(1.0).unwrap()]],
                 ..Sheet::default()
             },
             Sheet {
@@ -169,10 +162,7 @@ fn sheets_carry_names_styled_headers_widths_and_frozen_panes() {
                 columns: vec![Column::named("Note")],
                 rows: vec![vec!["wide enough to be measured".into()]],
                 header: false,
-                freeze: Some(FreezePanes {
-                    rows: 0,
-                    columns: 1,
-                }),
+                freeze: Some(FreezePanes { rows: 0, columns: 1 }),
             },
         ],
         ..Workbook::default()
@@ -181,20 +171,12 @@ fn sheets_carry_names_styled_headers_widths_and_frozen_panes() {
     let parts = support::zip_parts(&spreadsheet.bytes);
 
     let workbook_xml = support::part_text(&parts, "xl/workbook.xml");
-    assert!(
-        workbook_xml.contains("<sheet name=\"Revenue\""),
-        "{workbook_xml}"
-    );
-    assert!(
-        workbook_xml.contains("<sheet name=\"Notes\""),
-        "{workbook_xml}"
-    );
+    assert!(workbook_xml.contains("<sheet name=\"Revenue\""), "{workbook_xml}");
+    assert!(workbook_xml.contains("<sheet name=\"Notes\""), "{workbook_xml}");
 
     let first = support::part_text(&parts, "xl/worksheets/sheet1.xml");
     assert!(
-        first.contains(
-            "<pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/>"
-        ),
+        first.contains("<pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/>"),
         "{first}"
     );
     assert!(
@@ -214,10 +196,7 @@ fn sheets_carry_names_styled_headers_widths_and_frozen_panes() {
 
     let second = support::part_text(&parts, "xl/worksheets/sheet2.xml");
     assert!(second.contains("<pane xSplit=\"1\""), "{second}");
-    assert!(
-        !second.contains("s=\"1\" t=\"s\">"),
-        "no header row: {second}"
-    );
+    assert!(!second.contains("s=\"1\" t=\"s\">"), "no header row: {second}");
 
     // Style 1 is bold on a grey band with a thin rule underneath.
     let styles = support::part_text(&parts, "xl/styles.xml");
@@ -226,12 +205,7 @@ fn sheets_carry_names_styled_headers_widths_and_frozen_panes() {
     let first_format = document
         .descendants()
         .find(|node| node.has_tag_name((namespace, "cellXfs")))
-        .and_then(|cell_formats| {
-            cell_formats
-                .children()
-                .filter(|node| node.is_element())
-                .nth(1)
-        })
+        .and_then(|cell_formats| cell_formats.children().filter(|node| node.is_element()).nth(1))
         .expect("a cell format");
     assert_eq!(first_format.attribute("applyFont"), Some("1"));
     assert_eq!(first_format.attribute("applyFill"), Some("1"));
@@ -239,10 +213,7 @@ fn sheets_carry_names_styled_headers_widths_and_frozen_panes() {
         .descendants()
         .find(|node| node.has_tag_name((namespace, "fonts")))
         .and_then(|fonts| fonts.children().filter(|node| node.is_element()).nth(1))
-        .is_some_and(|font| {
-            font.children()
-                .any(|child| child.has_tag_name((namespace, "b")))
-        });
+        .is_some_and(|font| font.children().any(|child| child.has_tag_name((namespace, "b"))));
     assert!(first_font_is_bold, "the header font is bold: {styles}");
     assert!(styles.contains("<fgColor rgb=\"FFF3F4F6\"/>"), "{styles}");
     assert!(
@@ -259,10 +230,7 @@ fn a_sheet_without_columns_keeps_its_shape() {
         &Workbook {
             sheets: vec![Sheet {
                 name: "Loose".into(),
-                rows: vec![
-                    vec![Cell::number(1.0).unwrap()],
-                    vec!["a".into(), "b".into()],
-                ],
+                rows: vec![vec![Cell::number(1.0).unwrap()], vec!["a".into(), "b".into()]],
                 ..Sheet::default()
             }],
             ..Workbook::default()
@@ -275,10 +243,7 @@ fn a_sheet_without_columns_keeps_its_shape() {
         json!([{ "name": "Loose", "rows": [[1.0, null], ["a", "b"]] }])
     );
     assert_eq!(spreadsheet.rows, 2);
-    let sheet = support::part_text(
-        &support::zip_parts(&spreadsheet.bytes),
-        "xl/worksheets/sheet1.xml",
-    );
+    let sheet = support::part_text(&support::zip_parts(&spreadsheet.bytes), "xl/worksheets/sheet1.xml");
     assert!(!sheet.contains("<pane"), "{sheet}");
 }
 
@@ -318,9 +283,7 @@ fn cells_that_cannot_be_held_are_refused_with_their_position() {
             Column::typed("Day", ColumnKind::Date),
             "2026-02-30".into(),
             CellReason::InvalidDate {
-                error: "2026-02-30"
-                    .parse::<opencompany_render::Date>()
-                    .unwrap_err(),
+                error: "2026-02-30".parse::<opencompany_render::Date>().unwrap_err(),
             },
         ),
         (
@@ -379,10 +342,7 @@ fn cells_that_cannot_be_held_are_refused_with_their_position() {
         );
         assert_eq!(
             error.to_string(),
-            format!(
-                "sheet Ledger, row 2, column {}: {reason}",
-                reason_column(&reason)
-            ),
+            format!("sheet Ledger, row 2, column {}: {reason}", reason_column(&reason)),
             "{name}"
         );
     }
@@ -406,10 +366,7 @@ fn cells_that_cannot_be_held_are_refused_with_their_position() {
             sheet: "Wide".into(),
             row: 3,
             column: "C".into(),
-            problem: CellReason::RowTooWide {
-                expected: 2,
-                found: 3
-            },
+            problem: CellReason::RowTooWide { expected: 2, found: 3 },
         }
     );
 
@@ -516,10 +473,7 @@ fn limits_bound_rows_columns_and_the_file() {
             }
         )
         .unwrap_err(),
-        XlsxError::Limit(LimitError::Rows {
-            limit: 3,
-            actual: 4
-        })
+        XlsxError::Limit(LimitError::Rows { limit: 3, actual: 4 })
     );
     assert_eq!(
         xlsx::build(
@@ -530,10 +484,7 @@ fn limits_bound_rows_columns_and_the_file() {
             }
         )
         .unwrap_err(),
-        XlsxError::Limit(LimitError::Columns {
-            limit: 1,
-            actual: 2
-        })
+        XlsxError::Limit(LimitError::Columns { limit: 1, actual: 2 })
     );
     let full = xlsx::build(&workbook, &Limits::DEFAULT).unwrap();
     let error = xlsx::build(
@@ -581,20 +532,20 @@ fn output_is_reproducible_and_carries_the_request_date() {
     let first = xlsx::build(&workbook(None), &Limits::DEFAULT).unwrap();
     assert_eq!(
         first.bytes,
-        xlsx::build(&workbook(None), &Limits::DEFAULT)
-            .unwrap()
-            .bytes
+        xlsx::build(&workbook(None), &Limits::DEFAULT).unwrap().bytes
     );
     let dated = xlsx::build(&workbook(Some("2026-12-02T10:20:30")), &Limits::DEFAULT).unwrap();
     assert_ne!(first.bytes, dated.bytes);
 
     let core = |bytes: &[u8]| support::part_text(&support::zip_parts(bytes), "docProps/core.xml");
-    assert!(core(&first.bytes).contains(
-        "<dcterms:created xsi:type=\"dcterms:W3CDTF\">1980-01-01T00:00:00Z</dcterms:created>"
-    ));
-    assert!(core(&dated.bytes).contains(
-        "<dcterms:modified xsi:type=\"dcterms:W3CDTF\">2026-12-02T10:20:30Z</dcterms:modified>"
-    ));
+    assert!(
+        core(&first.bytes)
+            .contains("<dcterms:created xsi:type=\"dcterms:W3CDTF\">1980-01-01T00:00:00Z</dcterms:created>")
+    );
+    assert!(
+        core(&dated.bytes)
+            .contains("<dcterms:modified xsi:type=\"dcterms:W3CDTF\">2026-12-02T10:20:30Z</dcterms:modified>")
+    );
 
     // The zip entries carry a fixed date too, so nothing else varies.
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(dated.bytes.as_slice())).unwrap();

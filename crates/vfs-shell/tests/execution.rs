@@ -9,9 +9,9 @@ use std::{
     path::Path,
 };
 use vfs_shell::{
-    Content, CursorBinding, CursorPayload, Entry, FileKind, Filesystem, Limits, ListPage, Mutation,
-    MutationResult, PageLimits, ReadPage, Session, ShellError, WriteAuthorization, classify_effect,
-    execute, execute_with_cursor, parse,
+    Content, CursorBinding, CursorPayload, Entry, FileKind, Filesystem, Limits, ListPage, Mutation, MutationResult,
+    PageLimits, ReadPage, Session, ShellError, WriteAuthorization, classify_effect, execute, execute_with_cursor,
+    parse,
 };
 
 #[derive(Default)]
@@ -139,7 +139,9 @@ impl Filesystem for Memory {
                     _ => "text/plain",
                 };
                 json!({"size":bytes.len(),"mime_type":mime,"updated_at":"2026-01-02T03:04:05+00:00"})
-                    .as_object().cloned().expect("metadata object")
+                    .as_object()
+                    .cloned()
+                    .expect("metadata object")
             } else {
                 Default::default()
             },
@@ -147,12 +149,7 @@ impl Filesystem for Memory {
         })
     }
 
-    fn list_bounded(
-        &mut self,
-        path: &str,
-        max_entries: usize,
-        max_scanned: usize,
-    ) -> Result<Vec<Entry>, ShellError> {
+    fn list_bounded(&mut self, path: &str, max_entries: usize, max_scanned: usize) -> Result<Vec<Entry>, ShellError> {
         self.check_directory(path)?;
         let paths: Vec<_> = self
             .nodes
@@ -186,12 +183,7 @@ impl Filesystem for Memory {
         Ok(serde_json::to_string(payload).expect("fixture token"))
     }
 
-    fn list_page(
-        &mut self,
-        path: &str,
-        limits: PageLimits,
-        cursor: Option<&str>,
-    ) -> Result<ListPage, ShellError> {
+    fn list_page(&mut self, path: &str, limits: PageLimits, cursor: Option<&str>) -> Result<ListPage, ShellError> {
         let binding = CursorBinding {
             path,
             adapter: "compatibility-offset-v1",
@@ -201,9 +193,7 @@ impl Filesystem for Memory {
             let payload = self.open_cursor(token)?;
             let (state, seen) = payload.bind(&binding)?;
             (
-                state["offset"]
-                    .as_u64()
-                    .ok_or_else(invalid_fixture_cursor)? as usize,
+                state["offset"].as_u64().ok_or_else(invalid_fixture_cursor)? as usize,
                 seen as usize,
             )
         } else {
@@ -248,12 +238,7 @@ impl Filesystem for Memory {
         }
     }
 
-    fn read_page(
-        &mut self,
-        path: &str,
-        limits: PageLimits,
-        cursor: Option<&str>,
-    ) -> Result<ReadPage, ShellError> {
+    fn read_page(&mut self, path: &str, limits: PageLimits, cursor: Option<&str>) -> Result<ReadPage, ShellError> {
         let mut bytes = self.read_content(path, limits.content)?.bytes;
         if path != "/files/paged.ndjson" {
             if cursor.is_some() {
@@ -279,8 +264,7 @@ impl Filesystem for Memory {
             scope: "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
         };
         let (offset, seen_before) = if let Some(cursor) = cursor {
-            let value: Value =
-                serde_json::from_str(cursor).map_err(|_| invalid_fixture_cursor())?;
+            let value: Value = serde_json::from_str(cursor).map_err(|_| invalid_fixture_cursor())?;
             let payload = CursorPayload::decode(value)?;
             let (state, seen) = payload.bind(&binding)?;
             (
@@ -296,11 +280,7 @@ impl Filesystem for Memory {
         let returned = chunk.len();
         let offset = offset + returned;
         let next_cursor = if offset < total {
-            let payload = CursorPayload::new(
-                &binding,
-                json!({ "offset": offset }),
-                (seen_before + returned) as u64,
-            )?;
+            let payload = CursorPayload::new(&binding, json!({ "offset": offset }), (seen_before + returned) as u64)?;
             Some(serde_json::to_string(&payload).expect("fixture token"))
         } else {
             None
@@ -411,15 +391,8 @@ impl Filesystem for Memory {
                     json!({"operation":"touch","path":path}),
                 )
             }
-            Mutation::Copy {
-                source,
-                destination,
-            } => {
-                let node = self
-                    .nodes
-                    .get(source)
-                    .cloned()
-                    .ok_or_else(|| missing(source))?;
+            Mutation::Copy { source, destination } => {
+                let node = self.nodes.get(source).cloned().ok_or_else(|| missing(source))?;
                 self.check_directory(parent_path(destination))?;
                 self.stage_node(destination, Some(node), "copy");
                 (
@@ -444,17 +417,12 @@ impl Filesystem for Memory {
                 if replace && self.nodes.contains_key(destination) {
                     self.stage_node(destination, None, "remove");
                     if self.preview_base.is_none() {
-                        self.events
-                            .push(json!({"operation":"remove","path":destination}));
+                        self.events.push(json!({"operation":"remove","path":destination}));
                     }
                 }
                 for path in self.subtree(source) {
                     let node = self.nodes.get(&path).cloned();
-                    self.stage_node(
-                        &format!("{destination}{}", &path[source.len()..]),
-                        node,
-                        "move",
-                    );
+                    self.stage_node(&format!("{destination}{}", &path[source.len()..]), node, "move");
                     self.stage_node(&path, None, "move");
                 }
                 (
@@ -491,19 +459,10 @@ impl Filesystem for Memory {
         Ok("r".repeat(length))
     }
 
-    fn overwrite(
-        &mut self,
-        path: &str,
-        bytes: &[u8],
-        version: Option<&str>,
-    ) -> Result<(), ShellError> {
-        let parent =
-            path.rsplit_once('/').map_or(
-                "/",
-                |(parent, _)| {
-                    if parent.is_empty() { "/" } else { parent }
-                },
-            );
+    fn overwrite(&mut self, path: &str, bytes: &[u8], version: Option<&str>) -> Result<(), ShellError> {
+        let parent = path
+            .rsplit_once('/')
+            .map_or("/", |(parent, _)| if parent.is_empty() { "/" } else { parent });
         match self.nodes.get(parent) {
             Some(None) => {}
             Some(Some(_)) => {
@@ -516,10 +475,7 @@ impl Filesystem for Memory {
             None => return Err(missing(parent)),
         }
         self.check_version(path, version)?;
-        let old = self
-            .nodes
-            .insert(path.into(), Some(bytes.to_vec()))
-            .flatten();
+        let old = self.nodes.insert(path.into(), Some(bytes.to_vec())).flatten();
         if self.preview_base.is_some() {
             self.preview_changes.push(vfs_shell::IntendedChange {
                 path: path.into(),
@@ -534,11 +490,7 @@ impl Filesystem for Memory {
         }
         self.write_items.push(self.item_key.clone());
         let content = match std::str::from_utf8(bytes) {
-            _ if matches!(
-                path,
-                "/files/fixture.tar" | "/files/fixture.tgz" | "/files/fixture.zip"
-            ) =>
-            {
+            _ if matches!(path, "/files/fixture.tar" | "/files/fixture.tgz" | "/files/fixture.zip") => {
                 json!({"archive":path.rsplit('.').next()})
             }
             Ok(text) if !text.contains('\0') => json!(text),
@@ -550,12 +502,7 @@ impl Filesystem for Memory {
         }));
         Ok(())
     }
-    fn patch_text(
-        &mut self,
-        path: &str,
-        patch: &str,
-        version: Option<&str>,
-    ) -> Result<(), ShellError> {
+    fn patch_text(&mut self, path: &str, patch: &str, version: Option<&str>) -> Result<(), ShellError> {
         self.check_version(path, version)?;
         let changes: Value = serde_json::from_str(patch).expect("patch JSON");
         let entry = self
@@ -585,9 +532,8 @@ impl Filesystem for Memory {
             });
             return Ok(());
         }
-        self.events.push(
-            json!({ "operation": "patch", "path": path, "patch": patch, "version": version }),
-        );
+        self.events
+            .push(json!({ "operation": "patch", "path": path, "patch": patch, "version": version }));
         Ok(())
     }
 }
@@ -604,11 +550,7 @@ fn parent_path(path: &str) -> &str {
 }
 
 fn missing(path: &str) -> ShellError {
-    ShellError::new(
-        "not_found",
-        format!("Path not found: {path}"),
-        json!({ "path": path }),
-    )
+    ShellError::new("not_found", format!("Path not found: {path}"), json!({ "path": path }))
 }
 
 #[test]
@@ -619,13 +561,8 @@ fn transform_programs_share_shell_limits() {
             max_steps: 10,
             ..Limits::default()
         };
-        let error = execute(
-            &mut Memory::new(&json!({})),
-            command,
-            &mut Session::new("/"),
-            limits,
-        )
-        .expect_err("engine work must debit the shell meter");
+        let error = execute(&mut Memory::new(&json!({})), command, &mut Session::new("/"), limits)
+            .expect_err("engine work must debit the shell meter");
         assert!(error.message.contains("step budget"), "{error}");
     }
 }
@@ -678,19 +615,13 @@ fn shell_conformance_ratchet() {
     let mut total_pass = 0;
     let mut total_failed = 0;
     for path in suites {
-        let family = path
-            .file_stem()
-            .and_then(|name| name.to_str())
-            .expect("suite name");
-        let suite: Value = serde_json::from_slice(&fs::read(path.as_path()).expect("vectors file"))
-            .expect("vectors JSON");
+        let family = path.file_stem().and_then(|name| name.to_str()).expect("suite name");
+        let suite: Value =
+            serde_json::from_slice(&fs::read(path.as_path()).expect("vectors file")).expect("vectors JSON");
         if suite["format"] == "opencompany.vfs-reference/v1" {
             continue;
         }
-        assert_eq!(
-            suite["format"], "opencompany.vfs-shell/v1",
-            "{family} format"
-        );
+        assert_eq!(suite["format"], "opencompany.vfs-shell/v1", "{family} format");
         let mut pass = 0;
         let mut failed = 0;
         for case in suite["cases"].as_array().expect("cases") {
@@ -772,13 +703,7 @@ fn replay_case(fixture: &Value, case: &Value) -> Vec<String> {
         }
     };
 
-    let result = execute_with_cursor(
-        &mut fs,
-        command,
-        &mut Session::new(cwd),
-        limits,
-        cursor.as_deref(),
-    );
+    let result = execute_with_cursor(&mut fs, command, &mut Session::new(cwd), limits, cursor.as_deref());
     let mut actual = match result {
         Ok(execution) => {
             let mut actual = serde_json::to_value(execution).expect("result JSON");
@@ -853,11 +778,7 @@ fn decode_fixture_cursor(token: &str) -> Value {
 }
 
 fn normalize_cursor(output: &mut serde_json::Map<String, Value>) {
-    if let Some(token) = output
-        .get("next_cursor")
-        .and_then(Value::as_str)
-        .map(str::to_owned)
-    {
+    if let Some(token) = output.get("next_cursor").and_then(Value::as_str).map(str::to_owned) {
         output.insert("next_cursor".into(), decode_fixture_cursor(&token));
     }
     for key in ["stdout", "stderr"] {
@@ -935,10 +856,7 @@ fn persists_session_and_resolves_app_commands_in_bin() {
     struct Report;
 
     impl vfs_shell::Command for Report {
-        fn run(
-            &self,
-            context: &mut vfs_shell::CommandContext<'_, '_>,
-        ) -> Result<vfs_shell::CommandOutput, ShellError> {
+        fn run(&self, context: &mut vfs_shell::CommandContext<'_, '_>) -> Result<vfs_shell::CommandOutput, ShellError> {
             context.session().variables.insert(
                 "REPORT_SENT".to_owned(),
                 vfs_shell::Variable {
@@ -1003,10 +921,7 @@ fn stops_at_the_execution_budget_before_the_next_mutation() {
         },
     )
     .expect_err("step budget prevents the second command");
-    assert_eq!(
-        error.message,
-        "VFS script exceeded its execution step budget."
-    );
+    assert_eq!(error.message, "VFS script exceeded its execution step budget.");
     assert_eq!(error.context["stdout"], "first\n");
     assert_eq!(session.last_status, 2);
     assert!(fs.events.is_empty());
@@ -1041,10 +956,7 @@ fn previews_changes_with_read_your_writes_and_discards_them_on_exit() {
         vfs_shell::ChangeDetail::BeforeAfter { old: Some(old), new: Some(new) }
             if old == b"old\n" && new == b"old\nnew\n"
     ));
-    assert_eq!(
-        fs.nodes["/files/target"].as_deref(),
-        Some(b"old\n".as_slice())
-    );
+    assert_eq!(fs.nodes["/files/target"].as_deref(), Some(b"old\n".as_slice()));
     assert_eq!(session.cwd, "/");
     assert!(fs.events.is_empty());
 
@@ -1064,8 +976,8 @@ fn previews_changes_with_read_your_writes_and_discards_them_on_exit() {
 #[test]
 fn receipts_skip_only_prior_successes_and_survive_approval() {
     use vfs_shell::{
-        Command, CommandContext, CommandHelp, CommandOutput, CommandRegistry, ExecutionMode,
-        ExecutionOptions, ItemOutcome, ItemReceipt, execute_with_options,
+        Command, CommandContext, CommandHelp, CommandOutput, CommandRegistry, ExecutionMode, ExecutionOptions,
+        ItemOutcome, ItemReceipt, execute_with_options,
     };
     struct Batch;
     impl Command for Batch {
@@ -1077,11 +989,7 @@ fn receipts_skip_only_prior_successes_and_survive_approval() {
                         return Err(ShellError::invalid("Fixture item failed."));
                     }
                     if key == "approval" {
-                        return Err(ShellError::new(
-                            "approval_required",
-                            "Fixture approval.",
-                            json!({}),
-                        ));
+                        return Err(ShellError::new("approval_required", "Fixture approval.", json!({})));
                     }
                     cx.authorize_write(&path)?;
                     cx.filesystem().overwrite(&path, b"done\n", None)
@@ -1135,10 +1043,7 @@ fn receipts_skip_only_prior_successes_and_survive_approval() {
         },
     )
     .expect_err("app commands must opt into previews before any writes");
-    assert_eq!(
-        preview_error.message,
-        "This command cannot run in dry-run mode."
-    );
+    assert_eq!(preview_error.message, "This command cannot run in dry-run mode.");
     assert!(!fs.nodes.contains_key("/files/first"));
 
     let result = execute_with_options(
@@ -1153,8 +1058,8 @@ fn receipts_skip_only_prior_successes_and_survive_approval() {
         },
     )
     .expect_err("pending batch approval");
-    let receipts: Vec<ItemReceipt> = serde_json::from_value(result.context["receipts"].clone())
-        .expect("typed receipts survive the error envelope");
+    let receipts: Vec<ItemReceipt> =
+        serde_json::from_value(result.context["receipts"].clone()).expect("typed receipts survive the error envelope");
     assert_eq!(
         receipts.iter().map(|r| r.outcome).collect::<Vec<_>>(),
         [
@@ -1193,10 +1098,7 @@ fn xargs_mutations_stage_and_resume_with_item_receipts() {
         },
     )
     .expect("preview sees staged directories");
-    assert_eq!(
-        preview.stdout,
-        "created /files/one\ncreated /files/two\none/\ntwo/\n"
-    );
+    assert_eq!(preview.stdout, "created /files/one\ncreated /files/two\none/\ntwo/\n");
     let changes = preview.intended_changes.expect("staged directories");
     assert_eq!(changes.len(), 2);
     assert_eq!(preview.receipts.len(), 2);
@@ -1276,13 +1178,7 @@ fn truncated_archives_never_stage_even_the_complete_members() {
     }));
     let limits = Limits::default();
     let mut session = Session::new("/files");
-    execute(
-        &mut fs,
-        "tar -cf a.tar a b; zip -q a.zip a b",
-        &mut session,
-        limits,
-    )
-    .expect("create fixtures");
+    execute(&mut fs, "tar -cf a.tar a b; zip -q a.zip a b", &mut session, limits).expect("create fixtures");
     fs.nodes
         .get_mut("/files/a.tar")
         .and_then(Option::as_mut)
@@ -1290,11 +1186,7 @@ fn truncated_archives_never_stage_even_the_complete_members() {
         .truncate(3 * 512 + 2);
     let prefix = fs.nodes["/files/a.tar"].as_ref().expect("tar bytes")[..1024].to_vec();
     fs.nodes.insert("/files/prefix.tar".into(), Some(prefix));
-    let zip = fs
-        .nodes
-        .get_mut("/files/a.zip")
-        .and_then(Option::as_mut)
-        .expect("zip");
+    let zip = fs.nodes.get_mut("/files/a.zip").and_then(Option::as_mut).expect("zip");
     zip.truncate(zip.len() - 10);
     for command in [
         "tar -xf a.tar -C out",

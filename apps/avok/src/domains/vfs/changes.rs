@@ -33,27 +33,18 @@ pub(super) async fn page(
     let log = event_store::state(actor.scope())
         .await
         .map_err(|error| domain_error(path, error))?;
-    let invalid =
-        || ShellError::invalid("The change cursor is expired or belongs to another workspace.");
+    let invalid = || ShellError::invalid("The change cursor is expired or belongs to another workspace.");
     let mut at = match state {
-        Some(state) => {
-            serde_json::from_value::<Cursor>(state["after"].clone()).map_err(|_| invalid())?
-        }
+        Some(state) => serde_json::from_value::<Cursor>(state["after"].clone()).map_err(|_| invalid())?,
         None => Cursor::new(log.high.namespace(), log.floor),
     };
-    if at.namespace() != log.high.namespace()
-        || at.position() < log.floor
-        || at.position() > log.high.position()
-    {
+    if at.namespace() != log.high.namespace() || at.position() < log.floor || at.position() > log.high.position() {
         return Err(invalid());
     }
     let mut bytes = Vec::new();
     let mut returned = 0;
     let mut scanned = 0;
-    'pages: while at.position() < log.high.position()
-        && scanned < limits.scanned
-        && returned < limits.entries
-    {
+    'pages: while at.position() < log.high.position() && scanned < limits.scanned && returned < limits.entries {
         let batch = event_store::scan(actor.scope(), at, log.high.position())
             .await
             .map_err(|error| domain_error(path, error))?;
@@ -75,9 +66,7 @@ pub(super) async fn page(
                 let size = line.len().saturating_add(1);
                 if size > limits.bytes.saturating_sub(bytes.len()) {
                     if returned == 0 {
-                        return Err(ShellError::invalid(
-                            "A change-feed record exceeds the byte budget.",
-                        ));
+                        return Err(ShellError::invalid("A change-feed record exceeds the byte budget."));
                     }
                     break 'pages;
                 }
@@ -97,11 +86,7 @@ pub(super) async fn page(
     })
 }
 
-async fn visible_line(
-    actor: &Binding<'_>,
-    objects: &MountRegistry,
-    record: StoredEvent,
-) -> Option<Vec<u8>> {
+async fn visible_line(actor: &Binding<'_>, objects: &MountRegistry, record: StoredEvent) -> Option<Vec<u8>> {
     let event = record.event;
     let audience = match &record.audience {
         EventAudience::Workspace => true,
@@ -114,12 +99,7 @@ async fn visible_line(
     let payload = event.payload?;
     let path = payload["canonicalPath"].as_str()?;
     let deleted = event.event_type.as_str().ends_with(".deleted");
-    let own_delete = deleted
-        && event
-            .actor
-            .id
-            .as_ref()
-            .is_some_and(|id| id.as_str() == actor.agent);
+    let own_delete = deleted && event.actor.id.as_ref().is_some_and(|id| id.as_str() == actor.agent);
     if !own_delete && !visible(actor, objects, path, deleted).await {
         return None;
     }
@@ -143,14 +123,8 @@ async fn visible(actor: &Binding<'_>, objects: &MountRegistry, path: &str, delet
         return true;
     }
     // Docs use their live canonical ID even in a deletion event.
-    if deleted
-        && let Some(id) = path
-            .strip_prefix("/docs/by-id/")
-            .filter(|id| !id.contains('/'))
-    {
-        return host::stat(actor, objects, &format!("/docs/.trash/{id}"))
-            .await
-            .is_ok();
+    if deleted && let Some(id) = path.strip_prefix("/docs/by-id/").filter(|id| !id.contains('/')) {
+        return host::stat(actor, objects, &format!("/docs/.trash/{id}")).await.is_ok();
     }
     false
 }

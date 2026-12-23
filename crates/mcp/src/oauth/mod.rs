@@ -44,9 +44,8 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rmcp::transport::auth::{
-    AuthClient, AuthError, AuthorizationManager, AuthorizationMetadata, AuthorizationRequest,
-    AuthorizationSession, ClientRegistrationResponse, OAuthClientConfig, OAuthHttpClient,
-    OAuthHttpRedirectPolicy,
+    AuthClient, AuthError, AuthorizationManager, AuthorizationMetadata, AuthorizationRequest, AuthorizationSession,
+    ClientRegistrationResponse, OAuthClientConfig, OAuthHttpClient, OAuthHttpRedirectPolicy,
 };
 use rmcp::transport::streamable_http_client::StreamableHttpClientTransport;
 use serde_json::{Value, json};
@@ -66,8 +65,8 @@ pub use error::OAuthError;
 pub use http::SafeOAuthHttpClient;
 pub use rmcp::transport::auth::CredentialRefreshGuard;
 pub use store::{
-    AuthorizationStateStore, InMemoryAuthorizationStateStore, InMemoryTokenStore,
-    PendingAuthorization, StoredToken, TokenStore,
+    AuthorizationStateStore, InMemoryAuthorizationStateStore, InMemoryTokenStore, PendingAuthorization, StoredToken,
+    TokenStore,
 };
 
 /// The OIDC registration `application_type` this client registers as: a server-side
@@ -91,10 +90,7 @@ impl std::fmt::Debug for ClientIdentity {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ClientIdentity")
             .field("client_id", &self.client_id)
-            .field(
-                "client_secret",
-                &self.client_secret.as_ref().map(|_| "<redacted>"),
-            )
+            .field("client_secret", &self.client_secret.as_ref().map(|_| "<redacted>"))
             .finish()
     }
 }
@@ -145,9 +141,7 @@ impl OAuthOptions {
             Some(url::Host::Domain(domain)) => domain == "localhost",
             None => false,
         };
-        if parsed.fragment().is_some()
-            || !(parsed.scheme() == "https" || (parsed.scheme() == "http" && loopback))
-        {
+        if parsed.fragment().is_some() || !(parsed.scheme() == "https" || (parsed.scheme() == "http" && loopback)) {
             return Err(Error::InvalidConfig(ConfigError::InvalidRedirectUri));
         }
         Ok(Self {
@@ -194,9 +188,7 @@ pub struct OAuth {
 
 impl std::fmt::Debug for OAuth {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("OAuth")
-            .field("options", &self.options)
-            .finish()
+        f.debug_struct("OAuth").field("options", &self.options).finish()
     }
 }
 
@@ -304,10 +296,7 @@ impl OAuth {
                 self.tokens
                     .save(
                         server,
-                        &StoredToken::registration(
-                            identity.client_id.clone(),
-                            identity.client_secret.clone(),
-                        ),
+                        &StoredToken::registration(identity.client_id.clone(), identity.client_secret.clone()),
                     )
                     .await?;
                 identity
@@ -381,24 +370,18 @@ impl OAuth {
             return Err(Error::OAuth(OAuthError::UnknownAuthorizationState));
         }
         let server = Url::parse(&pending.server).map_err(|_| Error::InvalidUrl)?;
-        let mut manager = self
-            .manager(&server, pending.client_secret.as_deref())
-            .await?;
+        let mut manager = self.manager(&server, pending.client_secret.as_deref()).await?;
         // The resource indicator and the issuer must be the ones the authorization
         // server publishes now; the authorization request used them too.
         let resolution = manager.resolve_metadata().await.map_err(map_auth)?;
         manager.set_metadata(resolution.metadata);
-        let mut client =
-            OAuthClientConfig::new(pending.client_id.clone(), pending.redirect_uri.clone())
-                .with_application_type(APPLICATION_TYPE);
+        let mut client = OAuthClientConfig::new(pending.client_id.clone(), pending.redirect_uri.clone())
+            .with_application_type(APPLICATION_TYPE);
         if let Some(secret) = &pending.client_secret {
             client = client.with_client_secret(secret.clone());
         }
         manager.configure_client(client).map_err(map_auth)?;
-        manager.set_state_store(StateStoreAdapter::replaying(
-            Arc::clone(&self.states),
-            pending,
-        ));
+        manager.set_state_store(StateStoreAdapter::replaying(Arc::clone(&self.states), pending));
         manager
             .exchange_code_for_token_with_issuer(&code, &state, issuer.as_deref())
             .await
@@ -413,20 +396,14 @@ impl OAuth {
     ///
     /// [`OAuthError::AuthorizationRequired`] when there is no token to widen, and
     /// what [`OAuth::authorize`] reports.
-    pub async fn upgrade_scope(
-        &self,
-        server: &Url,
-        required_scope: &str,
-    ) -> Result<Authorization, Error> {
+    pub async fn upgrade_scope(&self, server: &Url, required_scope: &str) -> Result<Authorization, Error> {
         let session = self.session(server).await?;
         let stored = session
             .stored
             .filter(|token: &StoredToken| token.is_authorized())
             .ok_or(Error::OAuth(OAuthError::AuthorizationRequired))?;
         let Session {
-            mut manager,
-            metadata,
-            ..
+            mut manager, metadata, ..
         } = session;
         // The grant grows: the scopes already held stay and the new one is added,
         // whatever a fresh manager may remember of the previous round.
@@ -465,11 +442,7 @@ impl OAuth {
         limits: Limits,
     ) -> Result<StreamableHttpClientTransport<AuthClient<reqwest::Client>>, Error> {
         let session = self.session(server.url()).await?;
-        if !session
-            .stored
-            .as_ref()
-            .is_some_and(StoredToken::is_authorized)
-        {
+        if !session.stored.as_ref().is_some_and(StoredToken::is_authorized) {
             return Err(Error::OAuth(OAuthError::AuthorizationRequired));
         }
         transport::authorized(http, server, limits, session.manager)
@@ -498,11 +471,8 @@ impl OAuth {
             } else {
                 manager.set_metadata(resolution.metadata.clone());
                 metadata = Some(resolution.metadata);
-                let mut client = OAuthClientConfig::new(
-                    token.client_id.clone(),
-                    self.options.redirect_uri.clone(),
-                )
-                .with_application_type(APPLICATION_TYPE);
+                let mut client = OAuthClientConfig::new(token.client_id.clone(), self.options.redirect_uri.clone())
+                    .with_application_type(APPLICATION_TYPE);
                 if let Some(secret) = &token.client_secret {
                     client = client.with_client_secret(secret.clone());
                 }
@@ -517,11 +487,7 @@ impl OAuth {
     }
 
     /// A bare manager for `server`: the OAuth HTTP client and the credential store.
-    async fn manager(
-        &self,
-        server: &Url,
-        client_secret: Option<&str>,
-    ) -> Result<AuthorizationManager, Error> {
+    async fn manager(&self, server: &Url, client_secret: Option<&str>) -> Result<AuthorizationManager, Error> {
         let client: Arc<dyn OAuthHttpClient> = Arc::new(self.client.clone());
         let mut manager = AuthorizationManager::new_with_oauth_http_client(server.clone(), client)
             .await
@@ -536,11 +502,7 @@ impl OAuth {
 
     /// Resolves the client identity for a first authorization: CIMD, then Dynamic
     /// Client Registration, then admin credentials.
-    async fn register(
-        &self,
-        metadata: &AuthorizationMetadata,
-        scopes: &[String],
-    ) -> Result<ClientIdentity, Error> {
+    async fn register(&self, metadata: &AuthorizationMetadata, scopes: &[String]) -> Result<ClientIdentity, Error> {
         let cimd_supported = metadata
             .additional_fields
             .get("client_id_metadata_document_supported")
@@ -580,11 +542,7 @@ impl OAuth {
     /// The request is the one the MCP authorization specification prescribes: a
     /// public client (no client authentication) for the authorization code and
     /// refresh token grants, with PKCE.
-    async fn dynamic_registration(
-        &self,
-        endpoint: &str,
-        scopes: &[String],
-    ) -> Result<ClientIdentity, Error> {
+    async fn dynamic_registration(&self, endpoint: &str, scopes: &[String]) -> Result<ClientIdentity, Error> {
         let mut registration = json!({
             "client_name": self.options.client_name,
             "redirect_uris": [self.options.redirect_uri],
@@ -602,27 +560,20 @@ impl OAuth {
             .method("POST")
             .uri(endpoint)
             .header("content-type", "application/json")
-            .body(
-                serde_json::to_vec(&registration).map_err(|_| Error::Internal {
-                    detail: "registration request could not be serialised",
-                })?,
-            )
+            .body(serde_json::to_vec(&registration).map_err(|_| Error::Internal {
+                detail: "registration request could not be serialised",
+            })?)
             .map_err(|_| Error::OAuth(OAuthError::InvalidServerMetadata))?;
-        let response = self
-            .client
-            .send(request, OAuthHttpRedirectPolicy::Follow)
-            .await?;
+        let response = self.client.send(request, OAuthHttpRedirectPolicy::Follow).await?;
         if !response.status().is_success() {
             return Err(Error::OAuth(OAuthError::RegistrationFailed));
         }
-        let registration: ClientRegistrationResponse = serde_json::from_slice(response.body())
-            .map_err(|_| Error::OAuth(OAuthError::RegistrationFailed))?;
+        let registration: ClientRegistrationResponse =
+            serde_json::from_slice(response.body()).map_err(|_| Error::OAuth(OAuthError::RegistrationFailed))?;
         Ok(ClientIdentity {
             client_id: registration.client_id,
             // An empty secret means a public client.
-            client_secret: registration
-                .client_secret
-                .filter(|secret| !secret.is_empty()),
+            client_secret: registration.client_secret.filter(|secret| !secret.is_empty()),
         })
     }
 }
@@ -650,8 +601,7 @@ fn validate_for_authorization_code(metadata: &AuthorizationMetadata) -> Result<(
 /// `true` for an HTTPS URL with a host and a non-root path, which is the only shape
 /// a URL-based client ID may have (SEP-991).
 fn is_client_id_url(candidate: &str) -> bool {
-    Url::parse(candidate)
-        .is_ok_and(|url| url.scheme() == "https" && url.host_str().is_some() && url.path() != "/")
+    Url::parse(candidate).is_ok_and(|url| url.scheme() == "https" && url.host_str().is_some() && url.path() != "/")
 }
 
 /// Maps an `rmcp` auth failure to this crate's error, recovering the typed network
@@ -705,11 +655,7 @@ mod tests {
                 .with_client_metadata_url("https://app.example/client-metadata.json")
                 .is_ok()
         );
-        assert!(
-            options
-                .with_client_metadata_url("http://app.example/x")
-                .is_err()
-        );
+        assert!(options.with_client_metadata_url("http://app.example/x").is_err());
         assert!(
             OAuthOptions::new("https://app.example/cb")
                 .expect("valid")
@@ -720,15 +666,11 @@ mod tests {
 
     #[test]
     fn query_parameters_are_read_from_the_callback() {
-        let url = Url::parse("https://app.example/cb?code=a&state=s&iss=https%3A%2F%2Fas.example")
-            .expect("parses");
+        let url = Url::parse("https://app.example/cb?code=a&state=s&iss=https%3A%2F%2Fas.example").expect("parses");
 
         assert_eq!(query_parameter(&url, "code").as_deref(), Some("a"));
         assert_eq!(query_parameter(&url, "state").as_deref(), Some("s"));
-        assert_eq!(
-            query_parameter(&url, "iss").as_deref(),
-            Some("https://as.example")
-        );
+        assert_eq!(query_parameter(&url, "iss").as_deref(), Some("https://as.example"));
         assert_eq!(query_parameter(&url, "missing"), None);
     }
 

@@ -21,9 +21,11 @@ pub fn classify_effect(line: &str) -> Effect {
         return Effect::Write;
     };
     for command in groups.iter().flat_map(|group| &group.pipeline) {
-        if command.redirections.iter().any(|r| {
-            r.stream != Stream::Stdin && r.mode != RedirectMode::Merge && r.path != "/dev/null"
-        }) {
+        if command
+            .redirections
+            .iter()
+            .any(|r| r.stream != Stream::Stdin && r.mode != RedirectMode::Merge && r.path != "/dev/null")
+        {
             return Effect::Write;
         }
         let mut words = command.words.as_slice();
@@ -32,19 +34,13 @@ pub fn classify_effect(line: &str) -> Effect {
             let name = name.strip_prefix("/bin/").unwrap_or(name);
             // Avok's app commands stage changes only after the same composed
             // write preflight as built-in redirections.
-            if name == "render"
-                || name == "sql" && crate::SqlArgs::parse(args).is_ok_and(|sql| sql.into.is_some())
-            {
+            if name == "render" || name == "sql" && crate::SqlArgs::parse(args).is_ok_and(|sql| sql.into.is_some()) {
                 return Effect::Write;
             }
             let Some((name, spec)) = registry.resolve(name) else {
                 break;
             };
-            if matches!(
-                spec.class.as_str(),
-                "write" | "destructive" | "binary-archive"
-            ) || spec.writes.is_some()
-            {
+            if matches!(spec.class.as_str(), "write" | "destructive" | "binary-archive") || spec.writes.is_some() {
                 return Effect::Write;
             }
             let arg_literal = &literal[1..];
@@ -78,17 +74,8 @@ pub fn write_action(line: &str) -> Option<&'static str> {
 
 /// The declared shell action is a floor. The host can raise it according
 /// to the resource paths, and its own commands must apply their own policy.
-pub(crate) fn declared_action_class(
-    script: &crate::Script,
-    registry: &crate::Reference,
-) -> &'static str {
-    let order = [
-        "read",
-        "reversible_edit",
-        "delete",
-        "structural",
-        "governance",
-    ];
+pub(crate) fn declared_action_class(script: &crate::Script, registry: &crate::Reference) -> &'static str {
+    let order = ["read", "reversible_edit", "delete", "structural", "governance"];
     let mut rank = 1;
     for stage in script.pipelines.iter().flat_map(|group| &group.stages) {
         let command = stage.simple();
@@ -138,10 +125,7 @@ pub(crate) fn inner_command(words: &[String], literal: &[bool]) -> Option<usize>
             continue;
         }
         if matches!(word.as_str(), "-0" | "--null" | "-r" | "--no-run-if-empty")
-            || word.len() > 2
-                && ["-I", "-n", "-d"]
-                    .iter()
-                    .any(|prefix| word.starts_with(prefix))
+            || word.len() > 2 && ["-I", "-n", "-d"].iter().any(|prefix| word.starts_with(prefix))
             || word.starts_with("--max-args=")
             || word.starts_with("--delimiter=")
         {

@@ -33,10 +33,7 @@ impl BudgetReservation for Reservation {
 }
 
 impl BudgetHook for Ledger {
-    fn before_request(
-        &self,
-        estimate: &BudgetEstimate,
-    ) -> Result<Box<dyn BudgetReservation>, BudgetDenied> {
+    fn before_request(&self, estimate: &BudgetEstimate) -> Result<Box<dyn BudgetReservation>, BudgetDenied> {
         self.estimates.lock().unwrap().push(estimate.clone());
         if self.allow {
             Ok(Box::new(Reservation(self.charges.clone())))
@@ -52,9 +49,7 @@ fn cheap_alias_prefers_workspace_override_and_resolves_provider_aliases() {
     let (info, model, _) = catalog.resolve_cheap(" OpenAI ", None).unwrap();
     assert_eq!(Some(&model), info.cheap_model.as_ref());
     assert_ne!(Some(&model), info.default_model.as_ref());
-    let (_, model, _) = catalog
-        .resolve_cheap("openai", Some(" custom/model "))
-        .unwrap();
+    let (_, model, _) = catalog.resolve_cheap("openai", Some(" custom/model ")).unwrap();
     assert_eq!(model, "custom/model");
     let (info, model, _) = catalog.resolve_cheap("ollama", Some(" ")).unwrap();
     assert_eq!(Some(&model), info.default_model.as_ref());
@@ -66,18 +61,12 @@ async fn refusal_prevents_http_and_creates_no_reservation() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let ledger = Ledger::new(false);
-    let client = support::client(
-        "openai",
-        &format!("http://{}", listener.local_addr().unwrap()),
-    )
-    .with_budget_hook(ledger.clone());
+    let client = support::client("openai", &format!("http://{}", listener.local_addr().unwrap()))
+        .with_budget_hook(ledger.clone());
     let turn = ChatRequest::new("gpt-4o", vec![Message::user("Forecast?")]);
     let result = client.generate(&turn).await;
     assert!(matches!(result, Err(AiError::BudgetDenied)));
-    assert_eq!(
-        listener.accept().unwrap_err().kind(),
-        std::io::ErrorKind::WouldBlock
-    );
+    assert_eq!(listener.accept().unwrap_err().kind(), std::io::ErrorKind::WouldBlock);
     assert_eq!(ledger.estimates.lock().unwrap().len(), 1);
     assert!(ledger.charges.lock().unwrap().is_empty());
 }
@@ -121,10 +110,7 @@ async fn failed_stream_preserves_reported_usage_before_the_error() {
     );
     let (endpoint, request) = support::server(Reply::ok("text/event-stream", body.into()));
     let client = support::client("anthropic", &endpoint).with_budget_hook(ledger.clone());
-    let turn = ChatRequest::new(
-        "claude-sonnet-4-5-20250929",
-        vec![Message::user("Forecast?")],
-    );
+    let turn = ChatRequest::new("claude-sonnet-4-5-20250929", vec![Message::user("Forecast?")]);
     let (_, error) = support::drain(client.stream(&turn).await).await;
     assert!(matches!(error, Some(AiError::Overloaded { .. })));
     request.join().unwrap();

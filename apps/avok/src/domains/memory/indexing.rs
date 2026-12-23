@@ -150,23 +150,14 @@ async fn index_document(
             .await?;
             if let Some(space) = space {
                 for (hash, vector) in &vectors {
-                    index::remember(
-                        scope,
-                        &space.cache_key(hash),
-                        &space.provider,
-                        &space.model,
-                        vector,
-                    )
-                    .await?;
+                    index::remember(scope, &space.cache_key(hash), &space.provider, &space.model, vector).await?;
                 }
             }
             Ok(true)
         })
         .await?;
     if published && failed {
-        return Err(laravel::Error::msg(
-            "Memory embedding request did not complete.",
-        ));
+        return Err(laravel::Error::msg("Memory embedding request did not complete."));
     }
     Ok(())
 }
@@ -195,15 +186,10 @@ async fn load_vectors(
     }
     let misses = misses.into_iter().collect::<Vec<_>>();
     for batch in misses.chunks(32) {
-        let texts = batch
-            .iter()
-            .map(|(_, text)| text.clone())
-            .collect::<Vec<_>>();
+        let texts = batch.iter().map(|(_, text)| text.clone()).collect::<Vec<_>>();
         let output = embedder.embed(scope, &texts).await?;
         if output.len() != batch.len() || output.iter().any(|vector| !valid_vector(vector)) {
-            return Err(laravel::Error::msg(
-                "Embedding provider returned invalid vectors.",
-            ));
+            return Err(laravel::Error::msg("Embedding provider returned invalid vectors."));
         }
         vectors.extend(batch.iter().map(|(hash, _)| hash.clone()).zip(output));
     }
@@ -226,10 +212,7 @@ pub(super) fn valid_vector(vector: &[f32]) -> bool {
 /// Resolve the stored collection from the trusted agent root, never from a
 /// title supplied by a user or an agent argument. Search independently checks
 /// current paths and access so old metadata cannot grant visibility.
-async fn collection(
-    scope: &WorkspaceScope,
-    source: &Document,
-) -> laravel::Result<(&'static str, Option<String>)> {
+async fn collection(scope: &WorkspaceScope, source: &Document) -> laravel::Result<(&'static str, Option<String>)> {
     let mut path = Vec::new();
     let mut seen = BTreeSet::new();
     let mut parent = source.parent_id.clone();
@@ -247,10 +230,7 @@ async fn collection(
         && base.title == "agents"
         && root.is_system
         && let Some(agent) = find_agent(scope, &root.author_id).await?
-        && agent
-            .docs_folder_id
-            .as_deref()
-            .is_none_or(|id| id == root.id)
+        && agent.docs_folder_id.as_deref().is_none_or(|id| id == root.id)
     {
         let kind = match tail {
             [first, ..] if first.title == "identity" && source.title != "MEMORY.md" => "identity",
@@ -273,8 +253,9 @@ fn index_text(content: &str, format: &str) -> String {
     for node in html.tree.root().descendants() {
         if let Some(element) = node.value().as_element() {
             match element.name() {
-                "p" | "div" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "li" | "tr"
-                | "blockquote" => output.push_str("\n\n"),
+                "p" | "div" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "li" | "tr" | "blockquote" => {
+                    output.push_str("\n\n")
+                }
                 "br" => output.push('\n'),
                 _ => {}
             }

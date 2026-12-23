@@ -41,10 +41,7 @@ pub async fn status_counts(
     };
     Ok(StatusCounts {
         tasks_active: tasks().filter(RunTask::status.eq("active")).count().await?,
-        tasks_completed: tasks()
-            .filter(RunTask::status.eq("completed"))
-            .count()
-            .await?,
+        tasks_completed: tasks().filter(RunTask::status.eq("completed")).count().await?,
         tasks_today: tasks()
             .filter(RunTask::status.eq("completed") & RunTask::updated_at.ge(today))
             .count()
@@ -57,10 +54,7 @@ pub async fn status_counts(
             .count()
             .await?,
         messages_total: messages().count().await?,
-        messages_today: messages()
-            .filter(Message::created_at.ge(today))
-            .count()
-            .await?,
+        messages_today: messages().filter(Message::created_at.ge(today)).count().await?,
     })
 }
 

@@ -28,20 +28,12 @@ pub(super) fn dispatch(
     let (output, entry) = match name {
         "help" | "man" => {
             if words.len() > 1 {
-                return Err(ShellError::invalid(
-                    "help accepts at most one command name.",
-                ));
+                return Err(ShellError::invalid("help accepts at most one command name."));
             }
             if let Some(extra) = words.first().and_then(|word| commands.help(word)) {
                 return Ok(document(extra.markdown.clone(), Value::Null));
             }
-            return help(
-                registry,
-                words
-                    .first()
-                    .map(|name| lookup(registry, name))
-                    .transpose()?,
-            );
+            return help(registry, words.first().map(|name| lookup(registry, name)).transpose()?);
         }
         "which" | "command" => {
             let words = if name == "command" {
@@ -56,9 +48,7 @@ pub(super) fn dispatch(
                 words
             };
             if words.is_empty() {
-                return Err(ShellError::invalid(
-                    "which requires at least one command name.",
-                ));
+                return Err(ShellError::invalid("which requires at least one command name."));
             }
             let mut output = String::new();
             let mut entry = Value::Null;
@@ -85,9 +75,7 @@ pub(super) fn dispatch(
         }
         "type" => {
             let [word] = words else {
-                return Err(ShellError::invalid(
-                    "type requires exactly one command name.",
-                ));
+                return Err(ShellError::invalid("type requires exactly one command name."));
             };
             if commands.help(word).is_some() {
                 let name = super::registry::bin_name(word);
@@ -115,24 +103,20 @@ pub(super) fn dispatch(
             )
         }
         _ => {
-            return Err(ShellError::unsupported(
-                "Unsupported command discovery operation.",
-            ));
+            return Err(ShellError::unsupported("Unsupported command discovery operation."));
         }
     };
     Ok(document(output, entry))
 }
 
 fn lookup<'a>(registry: &'a Reference, name: &str) -> Result<(&'a str, &'a CommandSpec)> {
-    registry
-        .resolve(super::registry::bin_name(name))
-        .ok_or_else(|| {
-            ShellError::new(
-                "not_found",
-                format!("Unknown VFS command: {name}. Run `help` to list commands."),
-                json!({ "command": name, "status": "unknown" }),
-            )
-        })
+    registry.resolve(super::registry::bin_name(name)).ok_or_else(|| {
+        ShellError::new(
+            "not_found",
+            format!("Unknown VFS command: {name}. Run `help` to list commands."),
+            json!({ "command": name, "status": "unknown" }),
+        )
+    })
 }
 
 fn help(registry: &Reference, selected: Option<(&str, &CommandSpec)>) -> Result<Segment> {
@@ -202,11 +186,7 @@ fn command_markdown(name: &str, spec: &CommandSpec, entry: &Value) -> String {
     if spec.numeric_shorthand {
         output.push_str("- Numeric shorthand: supported\n");
     }
-    if let Some(aliases) = spec
-        .long_aliases
-        .as_object()
-        .filter(|aliases| !aliases.is_empty())
-    {
+    if let Some(aliases) = spec.long_aliases.as_object().filter(|aliases| !aliases.is_empty()) {
         let aliases: Vec<_> = aliases
             .iter()
             .map(|(long, short)| format!("`{long}`=`{}`", short.as_str().unwrap_or_default()))

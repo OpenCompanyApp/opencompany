@@ -31,9 +31,7 @@ impl LinearScale {
         let last = (high / step).ceil();
         // Multiplying from whole tick indices keeps every tick exact, instead
         // of accumulating the step's rounding error along the axis.
-        let ticks = (first as i64..=last as i64)
-            .map(|tick| tick as f64 * step)
-            .collect();
+        let ticks = (first as i64..=last as i64).map(|tick| tick as f64 * step).collect();
         Self {
             min: first * step,
             max: last * step,
@@ -99,11 +97,7 @@ mod tests {
 
         let scale = LinearScale::covering(0.1, 0.9, 5);
         // Three times 0.2 is not exactly 0.6 in binary; labels round anyway.
-        let ticks: Vec<f64> = scale
-            .ticks
-            .iter()
-            .map(|tick| (tick * 10.0).round() / 10.0)
-            .collect();
+        let ticks: Vec<f64> = scale.ticks.iter().map(|tick| (tick * 10.0).round() / 10.0).collect();
         assert_eq!(ticks, [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]);
         assert_eq!(scale.decimals, 1);
 
@@ -112,10 +106,7 @@ mod tests {
         assert_eq!(scale.decimals, 2);
 
         let scale = LinearScale::covering(2_500_000.0, 7_500_000.0, 5);
-        assert_eq!(
-            scale.ticks,
-            [2_000_000.0, 4_000_000.0, 6_000_000.0, 8_000_000.0]
-        );
+        assert_eq!(scale.ticks, [2_000_000.0, 4_000_000.0, 6_000_000.0, 8_000_000.0]);
     }
 
     // A subnormal range can round to zero when divided into ticks.

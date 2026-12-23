@@ -37,21 +37,16 @@ fn message(content: &str) -> NewMessage<'_> {
 }
 
 #[laravel::test]
-async fn chat_children_and_files_do_not_resolve_in_another_workspace(
-    _app: Application,
-) -> laravel::Result<()> {
+async fn chat_children_and_files_do_not_resolve_in_another_workspace(_app: Application) -> laravel::Result<()> {
     let (owner, foreign) = scopes().await?;
-    let channel =
-        chat::insert_channel(&owner, "Private", ChannelKind::Private, None, "chat-a").await?;
+    let channel = chat::insert_channel(&owner, "Private", ChannelKind::Private, None, "chat-a").await?;
     let member = chat::insert_member(&owner, &channel.id, "chat-a", ChannelRole::Admin)
         .await?
         .unwrap();
     let post = chat::insert_message(&owner, &channel.id, message("private"))
         .await?
         .unwrap();
-    let emoji = chat::insert_reaction(&owner, &post.id, "chat-a", "👍")
-        .await?
-        .unwrap();
+    let emoji = chat::insert_reaction(&owner, &post.id, "chat-a", "👍").await?.unwrap();
     let file = files::insert_file(
         &owner,
         NewFile {
@@ -65,9 +60,7 @@ async fn chat_children_and_files_do_not_resolve_in_another_workspace(
         },
     )
     .await?;
-    let attachment = chat::stage_attachment(&owner, &channel.id, &file.id)
-        .await?
-        .unwrap();
+    let attachment = chat::stage_attachment(&owner, &channel.id, &file.id).await?.unwrap();
     let dm_channel = chat::insert_channel(&owner, "DM", ChannelKind::Dm, None, "chat-a").await?;
     let dm = chat::insert_dm(&owner, &dm_channel.id, "chat-a", "chat-b")
         .await?
@@ -75,31 +68,11 @@ async fn chat_children_and_files_do_not_resolve_in_another_workspace(
 
     // Child predicates cannot be bypassed by presenting the right ID in another workspace.
     assert!(chat::channel(&foreign, &channel.id).await?.is_none());
-    assert!(
-        chat::membership(&foreign, &channel.id, "chat-a")
-            .await?
-            .is_none()
-    );
-    assert!(
-        chat::message(&foreign, &channel.id, &post.id)
-            .await?
-            .is_none()
-    );
-    assert!(
-        chat::reaction(&foreign, &post.id, &emoji.id)
-            .await?
-            .is_none()
-    );
-    assert!(
-        chat::attachment(&foreign, &channel.id, &attachment.id)
-            .await?
-            .is_none()
-    );
-    assert!(
-        chat::direct_message(&foreign, "chat-a", "chat-b")
-            .await?
-            .is_none()
-    );
+    assert!(chat::membership(&foreign, &channel.id, "chat-a").await?.is_none());
+    assert!(chat::message(&foreign, &channel.id, &post.id).await?.is_none());
+    assert!(chat::reaction(&foreign, &post.id, &emoji.id).await?.is_none());
+    assert!(chat::attachment(&foreign, &channel.id, &attachment.id).await?.is_none());
+    assert!(chat::direct_message(&foreign, "chat-a", "chat-b").await?.is_none());
     assert!(files::file(&foreign, &file.id).await?.is_none());
     assert!(
         chat::insert_member(&foreign, &channel.id, "chat-b", ChannelRole::Member)
@@ -116,11 +89,7 @@ async fn chat_children_and_files_do_not_resolve_in_another_workspace(
             .await?
             .is_none()
     );
-    assert!(
-        chat::stage_attachment(&foreign, &channel.id, &file.id)
-            .await?
-            .is_none()
-    );
+    assert!(chat::stage_attachment(&foreign, &channel.id, &file.id).await?.is_none());
     assert!(
         chat::insert_dm(&foreign, &channel.id, "chat-a", "chat-b")
             .await?
@@ -133,30 +102,19 @@ async fn chat_children_and_files_do_not_resolve_in_another_workspace(
     );
     assert_eq!(chat::drop_reaction(&foreign, &emoji.id).await?, 0);
 
-    let other =
-        chat::insert_channel(&foreign, "Other", ChannelKind::Private, None, "chat-b").await?;
-    assert!(
-        chat::stage_attachment(&foreign, &other.id, &file.id)
-            .await?
-            .is_none()
-    );
+    let other = chat::insert_channel(&foreign, "Other", ChannelKind::Private, None, "chat-b").await?;
+    assert!(chat::stage_attachment(&foreign, &other.id, &file.id).await?.is_none());
     assert_eq!(
-        chat::direct_message(&owner, "chat-b", "chat-a")
-            .await?
-            .unwrap()
-            .id,
+        chat::direct_message(&owner, "chat-b", "chat-a").await?.unwrap().id,
         dm.id
     );
     Ok(())
 }
 
 #[laravel::test]
-async fn history_preserves_threads_unread_counts_and_literal_search(
-    _app: Application,
-) -> laravel::Result<()> {
+async fn history_preserves_threads_unread_counts_and_literal_search(_app: Application) -> laravel::Result<()> {
     let (scope, _) = scopes().await?;
-    let channel =
-        chat::insert_channel(&scope, "Public", ChannelKind::Public, None, "chat-a").await?;
+    let channel = chat::insert_channel(&scope, "Public", ChannelKind::Public, None, "chat-a").await?;
     let member = chat::insert_member(&scope, &channel.id, "chat-b", ChannelRole::Member)
         .await?
         .unwrap();
@@ -177,9 +135,7 @@ async fn history_preserves_threads_unread_counts_and_literal_search(
     )
     .await?
     .unwrap();
-    let current = chat::membership(&scope, &channel.id, "chat-b")
-        .await?
-        .unwrap();
+    let current = chat::membership(&scope, &channel.id, "chat-b").await?.unwrap();
     assert_eq!(chat::unread_count(&scope, &current).await?, 1);
     let history = chat::history(
         &scope,
@@ -193,37 +149,18 @@ async fn history_preserves_threads_unread_counts_and_literal_search(
     )
     .await?;
     assert_eq!(
-        history
-            .items()
-            .iter()
-            .map(|message| &message.id)
-            .collect::<Vec<_>>(),
+        history.items().iter().map(|message| &message.id).collect::<Vec<_>>(),
         vec![&reply.id]
     );
-    let search = chat::search(
-        &scope,
-        std::slice::from_ref(&channel.id),
-        "delivery at 100%",
-        25,
-        None,
-    )
-    .await?;
+    let search = chat::search(&scope, std::slice::from_ref(&channel.id), "delivery at 100%", 25, None).await?;
     assert_eq!(
-        search
-            .items()
-            .iter()
-            .map(|message| &message.id)
-            .collect::<Vec<_>>(),
+        search.items().iter().map(|message| &message.id).collect::<Vec<_>>(),
         vec![&root.id]
     );
 
     // Trash removes a message from history without detaching its replies.
     chat::trash_message(&scope, &root.id, "chat-a", Timestamp::now()).await?;
-    assert!(
-        chat::message(&scope, &channel.id, &root.id)
-            .await?
-            .is_none()
-    );
+    assert!(chat::message(&scope, &channel.id, &root.id).await?.is_none());
     assert_eq!(
         chat::message(&scope, &channel.id, &reply.id)
             .await?
@@ -242,12 +179,9 @@ async fn history_preserves_threads_unread_counts_and_literal_search(
 }
 
 #[laravel::test]
-async fn failed_attachment_claim_rolls_back_the_message_and_prior_claim(
-    _app: Application,
-) -> laravel::Result<()> {
+async fn failed_attachment_claim_rolls_back_the_message_and_prior_claim(_app: Application) -> laravel::Result<()> {
     let (scope, _) = scopes().await?;
-    let channel =
-        chat::insert_channel(&scope, "Uploads", ChannelKind::Private, None, "chat-a").await?;
+    let channel = chat::insert_channel(&scope, "Uploads", ChannelKind::Private, None, "chat-a").await?;
     let first = files::insert_file(
         &scope,
         NewFile {
@@ -274,12 +208,8 @@ async fn failed_attachment_claim_rolls_back_the_message_and_prior_claim(
         },
     )
     .await?;
-    let first = chat::stage_attachment(&scope, &channel.id, &first.id)
-        .await?
-        .unwrap();
-    let other = chat::stage_attachment(&scope, &channel.id, &other.id)
-        .await?
-        .unwrap();
+    let first = chat::stage_attachment(&scope, &channel.id, &first.id).await?.unwrap();
+    let other = chat::stage_attachment(&scope, &channel.id, &other.id).await?.unwrap();
 
     // A later rejection must leave the author's first file unclaimed.
     let result = chat::transaction(|| async {
@@ -293,9 +223,7 @@ async fn failed_attachment_claim_rolls_back_the_message_and_prior_claim(
     })
     .await;
     assert!(result.is_err());
-    let first_after = chat::attachment(&scope, &channel.id, &first.id)
-        .await?
-        .unwrap();
+    let first_after = chat::attachment(&scope, &channel.id, &first.id).await?.unwrap();
     assert!(first_after.message_id.is_none());
     assert!(
         chat::history(&scope, &channel.id, MessagePage::default(), 25, None)
@@ -312,22 +240,16 @@ async fn failed_attachment_claim_rolls_back_the_message_and_prior_claim(
             .unwrap();
         assert!(chat::claim_attachment(&scope, &post, &first.id).await?);
         assert!(!chat::claim_attachment(&scope, &post, &first.id).await?);
-        assert_eq!(
-            chat::attachments(&scope, &post.id).await?[0].file_id,
-            first.file_id
-        );
+        assert_eq!(chat::attachments(&scope, &post.id).await?[0].file_id, first.file_id);
         Ok(())
     })
     .await
 }
 
 #[laravel::test]
-async fn tied_history_rows_have_stable_cursors_and_anchors(
-    _app: Application,
-) -> laravel::Result<()> {
+async fn tied_history_rows_have_stable_cursors_and_anchors(_app: Application) -> laravel::Result<()> {
     let (scope, _) = scopes().await?;
-    let channel =
-        chat::insert_channel(&scope, "History", ChannelKind::Public, None, "chat-a").await?;
+    let channel = chat::insert_channel(&scope, "History", ChannelKind::Public, None, "chat-a").await?;
     let now = Timestamp::now();
     for content in ["first", "second", "third"] {
         chat::insert_message(
@@ -343,14 +265,7 @@ async fn tied_history_rows_have_stable_cursors_and_anchors(
     let full = chat::history(&scope, &channel.id, MessagePage::default(), 25, None).await?;
     let first = chat::history(&scope, &channel.id, MessagePage::default(), 1, None).await?;
     let cursor = first.next_cursor().unwrap();
-    let second = chat::history(
-        &scope,
-        &channel.id,
-        MessagePage::default(),
-        1,
-        Some(&cursor),
-    )
-    .await?;
+    let second = chat::history(&scope, &channel.id, MessagePage::default(), 1, Some(&cursor)).await?;
     let before = chat::history(
         &scope,
         &channel.id,

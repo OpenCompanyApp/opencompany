@@ -81,10 +81,7 @@ impl SavedRules {
         })
     }
 
-    pub(super) fn check(
-        &self,
-        columns: &[DataTableColumn],
-    ) -> Result<(Vec<RowFilter>, Vec<RowSort>)> {
+    pub(super) fn check(&self, columns: &[DataTableColumn]) -> Result<(Vec<RowFilter>, Vec<RowSort>)> {
         Ok((
             check_filters("filters", &self.filters, columns)?,
             check_sorts("sorts", &self.sorts, columns)?,
@@ -95,12 +92,8 @@ impl SavedRules {
 /// Drop the rules of a view that no longer fit after a column changed, so the
 /// view keeps opening. Returns whether it dropped any.
 pub(super) fn prune(view: &mut ViewFields, columns: &[DataTableColumn]) -> bool {
-    let filters = retain(&mut view.filters, |rule: FilterRule| {
-        rule.check(columns).is_ok()
-    });
-    let sorts = retain(&mut view.sorts, |rule: SortRule| {
-        rule.check(columns).is_ok()
-    });
+    let filters = retain(&mut view.filters, |rule: FilterRule| rule.check(columns).is_ok());
+    let sorts = retain(&mut view.sorts, |rule: SortRule| rule.check(columns).is_ok());
     filters || sorts
 }
 
@@ -118,9 +111,7 @@ fn read_rules<T: DeserializeOwned>(field: &str, rules: Option<&Value>) -> Result
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .map(|rule| {
-            read_rule(rule).ok_or_else(|| invalid(field, "Replace the rules in an unknown form."))
-        })
+        .map(|rule| read_rule(rule).ok_or_else(|| invalid(field, "Replace the rules in an unknown form.")))
         .collect()
 }
 
@@ -128,22 +119,14 @@ fn read_rule<T: DeserializeOwned>(rule: &Value) -> Option<T> {
     serde_json::from_value(Value::Object(rows::snake_keys(rule))).ok()
 }
 
-fn check_filters(
-    field: &str,
-    rules: &[FilterRule],
-    columns: &[DataTableColumn],
-) -> Result<Vec<RowFilter>> {
+fn check_filters(field: &str, rules: &[FilterRule], columns: &[DataTableColumn]) -> Result<Vec<RowFilter>> {
     if rules.len() > MAX_FILTERS {
         return Err(invalid(field, "Use at most 20 filters."));
     }
     check_each(field, rules, |rule| rule.check(columns))
 }
 
-fn check_sorts(
-    field: &str,
-    rules: &[SortRule],
-    columns: &[DataTableColumn],
-) -> Result<Vec<RowSort>> {
+fn check_sorts(field: &str, rules: &[SortRule], columns: &[DataTableColumn]) -> Result<Vec<RowSort>> {
     let unique: BTreeSet<_> = rules.iter().map(|rule| rule.column_id).collect();
     if rules.len() > MAX_SORTS || unique.len() < rules.len() {
         return Err(invalid(
@@ -160,9 +143,7 @@ fn check_each<R, T>(field: &str, rules: &[R], check: impl Fn(&R) -> Checked<T>) 
         .iter()
         .enumerate()
         .map(|(index, rule)| {
-            check(rule).map_err(|misfit| {
-                invalid(&format!("{field}.{index}.{}", misfit.field), misfit.reason)
-            })
+            check(rule).map_err(|misfit| invalid(&format!("{field}.{index}.{}", misfit.field), misfit.reason))
         })
         .collect()
 }
@@ -224,8 +205,8 @@ impl FilterRule {
     /// Build the comparison for this column's type.
     fn check(&self, columns: &[DataTableColumn]) -> Checked<RowFilter> {
         use Operator::{
-            AllOf, AnyOf, AtLeast, AtMost, Contains, Equals, GreaterThan, IsEmpty, IsNotEmpty,
-            LessThan, NoneOf, NotContains, NotEquals,
+            AllOf, AnyOf, AtLeast, AtMost, Contains, Equals, GreaterThan, IsEmpty, IsNotEmpty, LessThan, NoneOf,
+            NotContains, NotEquals,
         };
 
         let column = find(columns, self.column_id)?;
@@ -253,9 +234,7 @@ impl FilterRule {
                 CellTest::Empty
             }
             ("text" | "url" | "email", Equals | NotEquals, _) => CellTest::TextIs(self.text()?),
-            ("text" | "url" | "email", Contains | NotContains, _) => {
-                CellTest::TextContains(self.text()?)
-            }
+            ("text" | "url" | "email", Contains | NotContains, _) => CellTest::TextContains(self.text()?),
             ("number", _, Some(comparison)) => CellTest::Number(comparison, self.number()?),
             ("date", _, Some(comparison)) => CellTest::Date(comparison, self.date()?),
             ("select" | "user", AnyOf | NoneOf, _) => CellTest::OneOf(self.options()?),
@@ -335,10 +314,7 @@ const fn misfit(field: &'static str, reason: &'static str) -> Misfit {
 }
 
 fn unsupported() -> Misfit {
-    misfit(
-        "operator",
-        "This column type does not support the operator.",
-    )
+    misfit("operator", "This column type does not support the operator.")
 }
 
 fn find(columns: &[DataTableColumn], id: Uuid) -> Checked<&DataTableColumn> {

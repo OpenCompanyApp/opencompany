@@ -83,10 +83,8 @@ pub(crate) async fn workspaces(
     }
     let meta = CursorMeta {
         has_more: end < ids.len(),
-        next_cursor: (end < ids.len())
-            .then(|| encode_cursor(ids[end - 1].workspace.scope().id(), false)),
-        prev_cursor: (start > 0 && start < ids.len())
-            .then(|| encode_cursor(ids[start].workspace.scope().id(), true)),
+        next_cursor: (end < ids.len()).then(|| encode_cursor(ids[end - 1].workspace.scope().id(), false)),
+        prev_cursor: (start > 0 && start < ids.len()).then(|| encode_cursor(ids[start].workspace.scope().id(), true)),
     };
     Ok(Json(serde_json::to_value(CursorPage { data: rows, meta })?))
 }
@@ -127,11 +125,7 @@ pub(crate) async fn panel(
     ))
 }
 
-async fn panel_resource(
-    session: &Session,
-    panel: Option<&str>,
-    target: Option<&str>,
-) -> laravel::Result<Value> {
+async fn panel_resource(session: &Session, panel: Option<&str>, target: Option<&str>) -> laravel::Result<Value> {
     if target.is_some_and(|id| id.is_empty() || id.contains('\0') || id.chars().count() > 255) {
         return Err(invalid("target_id", "Enter a valid target ID."));
     }
@@ -154,11 +148,7 @@ async fn panel_resource(
     }))
 }
 
-async fn session(
-    settings: &TelegramSettings,
-    workspace: &str,
-    data: &str,
-) -> laravel::Result<Session> {
+async fn session(settings: &TelegramSettings, workspace: &str, data: &str) -> laravel::Result<Session> {
     let mut sessions = mini_app::sessions(settings, checked(data)?).await?;
     let id = Uuid::parse_str(workspace).map_err(|_| laravel::abort(404))?;
     sessions.remove(&id).ok_or_else(|| laravel::abort(404))
@@ -228,8 +218,8 @@ pub(crate) async fn command(
         work::approvals::{self, ExceptionScope, Responder},
     };
     use laravel::http::{Json as LaravelJson, StatusCode};
-    let input: Recovery = serde_json::from_value(request.json()?)
-        .map_err(|_| invalid("command", "Enter a valid Telegram command."))?;
+    let input: Recovery =
+        serde_json::from_value(request.json()?).map_err(|_| invalid("command", "Enter a valid Telegram command."))?;
     let session = session(&settings, &path.workspace, &input.init_data).await?;
     operations::require(&session.workspace, &session.human, "workspace.write")?;
     if let Some(decision) = match input.command.as_str() {
@@ -348,8 +338,7 @@ pub(crate) async fn legacy_panel(
             .as_deref()
             .ok_or_else(|| invalid("workspace_id", "Supply the workspace ID."))?;
         let session = session(&settings, workspace, &input.init_data).await?;
-        let result =
-            panel_resource(&session, input.panel.as_deref(), input.target_id.as_deref()).await?;
+        let result = panel_resource(&session, input.panel.as_deref(), input.target_id.as_deref()).await?;
         Ok(json!({"panel": input.panel, "data": result}))
     }
     .await;
@@ -401,13 +390,9 @@ pub(crate) async fn legacy_action(
             "replay_telegram_receipt" | "retry_telegram_delivery" => {
                 operations::require(&session.workspace, &session.human, "settings.update")?;
                 let receipt = action == "replay_telegram_receipt";
-                let id = if receipt {
-                    input.receipt_id
-                } else {
-                    input.delivery_id
-                }
-                .and_then(|id| Uuid::parse_str(&id).ok())
-                .ok_or_else(|| laravel::abort(404))?;
+                let id = if receipt { input.receipt_id } else { input.delivery_id }
+                    .and_then(|id| Uuid::parse_str(&id).ok())
+                    .ok_or_else(|| laravel::abort(404))?;
                 if receipt {
                     operations::replay(scope, &session.connection.id, id).await?;
                 } else {

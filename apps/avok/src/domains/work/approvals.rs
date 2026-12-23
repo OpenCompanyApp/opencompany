@@ -24,9 +24,7 @@ use crate::{
         auth::{AuthorizationLedger, AuthorizedWorkspace, Identity, Principal},
     },
     models::{
-        runtime::{
-            RuntimeApproval, change_set_receipts, complete_change_set, find_approval, find_run,
-        },
+        runtime::{RuntimeApproval, change_set_receipts, complete_change_set, find_approval, find_run},
         work::approvals as repository,
         workspace_admin::grants::{self, GrantInput},
         workspace_scope::WorkspaceScope,
@@ -55,11 +53,7 @@ impl<'a> RequestedApprovals<'a> {
             .into_iter()
             .map(|channel| channel.id)
             .collect();
-        Ok(Self {
-            scope,
-            agent,
-            readable,
-        })
+        Ok(Self { scope, agent, readable })
     }
 
     pub(crate) async fn find(&self, id: &str, pending: bool) -> laravel::Result<RuntimeApproval> {
@@ -77,15 +71,7 @@ impl<'a> RequestedApprovals<'a> {
         limit: u64,
         cursor: Option<&str>,
     ) -> laravel::Result<laravel::pagination::CursorPaginator<RuntimeApproval>> {
-        repository::page_requested(
-            self.scope,
-            &self.readable,
-            self.agent,
-            pending,
-            limit,
-            cursor,
-        )
-        .await
+        repository::page_requested(self.scope, &self.readable, self.agent, pending, limit, cursor).await
     }
 }
 
@@ -170,16 +156,13 @@ impl ExceptionScope {
         let Some(run) = find_run(scope, row.run_id().ok_or_else(invalid_scope)?)
             .await?
             .filter(|run| {
-                run.agent_id.as_deref() == Some(row.requester_id.as_str())
-                    && run.channel_id == row.channel_id
+                run.agent_id.as_deref() == Some(row.requester_id.as_str()) && run.channel_id == row.channel_id
             })
         else {
             return Err(invalid_scope());
         };
         let expires_at = match self {
-            Self::Until(expiry) if expiry.as_second() > Timestamp::now().as_second() => {
-                Some(expiry)
-            }
+            Self::Until(expiry) if expiry.as_second() > Timestamp::now().as_second() => Some(expiry),
             Self::Until(_) => return Err(invalid("expires_at", "Choose a future expiry.")),
             _ => None,
         };
@@ -221,27 +204,14 @@ pub(crate) async fn can_resolve(
             let decisions = repository::decisions(workspace.scope(), &row.id).await?;
             Ok(!decisions.iter().any(|decision| decision.actor_id == actor))
         }
-        Err(error)
-            if matches!(
-                error.status(),
-                StatusCode::NOT_FOUND | StatusCode::FORBIDDEN
-            ) =>
-        {
-            Ok(false)
-        }
+        Err(error) if matches!(error.status(), StatusCode::NOT_FOUND | StatusCode::FORBIDDEN) => Ok(false),
         Err(error) => Err(error),
     }
 }
 
-async fn require_visible(
-    workspace: &AuthorizedWorkspace,
-    actor: &str,
-    row: &RuntimeApproval,
-) -> laravel::Result<()> {
+async fn require_visible(workspace: &AuthorizedWorkspace, actor: &str, row: &RuntimeApproval) -> laravel::Result<()> {
     if let Some(channel) = row.channel_id.as_deref() {
-        ChatAccess::human(workspace, actor)
-            .readable_channel(channel)
-            .await?;
+        ChatAccess::human(workspace, actor).readable_channel(channel).await?;
     }
     trash::require_visible(workspace, actor, row).await
 }
@@ -273,9 +243,7 @@ pub(crate) async fn resolve(
             }
             (principal.id(), Some(principal))
         }
-        Responder::TelegramHuman(human) if matches!(exception, ExceptionScope::Once) => {
-            (human, None)
-        }
+        Responder::TelegramHuman(human) if matches!(exception, ExceptionScope::Once) => (human, None),
         Responder::TelegramHuman(_) => {
             return Err(invalid("scope", "Telegram decisions apply only once."));
         }
@@ -288,9 +256,7 @@ pub(crate) async fn resolve(
     }
     let mut result = scope
         .serialize(async || {
-            let mut row = repository::lock_approval(scope, id)
-                .await?
-                .ok_or_else(not_found)?;
+            let mut row = repository::lock_approval(scope, id).await?.ok_or_else(not_found)?;
             // Refresh membership under the workspace lock before claiming.
             let workspace = AuthorizedWorkspace::read_for_human(responder, scope.id()).await?;
             require_visible(&workspace, responder, &row).await?;
@@ -338,10 +304,7 @@ pub(crate) async fn resolve(
                 return Ok(Err(conflict("This approval has expired.")));
             }
             if !row.is_open() {
-                if status == "approved"
-                    && matches!(exception, ExceptionScope::Once)
-                    && purge::file_in_progress(&row)
-                {
+                if status == "approved" && matches!(exception, ExceptionScope::Once) && purge::file_in_progress(&row) {
                     let decisions = repository::decisions(scope, &row.id).await?;
                     return Ok(Ok(Resolution { row, decisions }));
                 }
@@ -354,16 +317,10 @@ pub(crate) async fn resolve(
             // A quorum approves the recorded call once. A single reviewer
             // cannot add a reusable exception to the other reviewer's consent.
             if row.required_approvals > 1 && !matches!(exception, ExceptionScope::Once) {
-                return Ok(Err(invalid(
-                    "scope",
-                    "A quorum approves only the recorded call.",
-                )));
+                return Ok(Err(invalid("scope", "A quorum approves only the recorded call.")));
             }
             let admin = workspace.role().is_some_and(Role::is_admin);
-            let approved = prior
-                .iter()
-                .filter(|decision| decision.decision == "approved")
-                .count();
+            let approved = prior.iter().filter(|decision| decision.decision == "approved").count();
             let enough = approved + 1 >= row.required_approvals as usize;
             if status == "approved"
                 && enough
@@ -407,18 +364,12 @@ pub(crate) async fn resolve(
                 Box::pin(trash::apply_approved(scope, &row)).await?;
             }
             let actor = public_decision_actor(scope, responder).await?;
-            prior.push(
-                repository::record_decision(scope, &row, responder, actor, status, admin).await?,
-            );
+            prior.push(repository::record_decision(scope, &row, responder, actor, status, admin).await?);
             let decision_scope = grant.as_ref().map(|_| exception.as_str());
-            let mut row =
-                repository::claim(scope, row, responder, final_status, decision_scope).await?;
+            let mut row = repository::claim(scope, row, responder, final_status, decision_scope).await?;
             if row.is_open() {
                 emit_for_human(&workspace, responder, &row, "decision_recorded").await?;
-                return Ok(Ok(Resolution {
-                    row,
-                    decisions: prior,
-                }));
+                return Ok(Ok(Resolution { row, decisions: prior }));
             }
             if status == "rejected"
                 && let Some(items) = row.change_set().and_then(|set| set["items"].as_array())
@@ -427,12 +378,9 @@ pub(crate) async fn resolve(
                 complete_change_set(scope, &mut row, receipts).await?;
             }
             if let Some((input, pin)) = grant {
-                let principal = principal.ok_or_else(|| {
-                    invalid("scope", "This approval cannot create that exception.")
-                })?;
-                let grant =
-                    grants::issue_with_pin(scope, &row.requester_id, responder, input, Some(pin))
-                        .await?;
+                let principal =
+                    principal.ok_or_else(|| invalid("scope", "This approval cannot create that exception."))?;
+                let grant = grants::issue_with_pin(scope, &row.requester_id, responder, input, Some(pin)).await?;
                 workspace_admin::change(
                     &workspace,
                     principal,
@@ -454,20 +402,12 @@ pub(crate) async fn resolve(
                 repository::record_imported_outcome(scope, &mut row, context).await?;
             }
             emit_for_human(&workspace, responder, &row, "resolved").await?;
-            Ok(Ok(Resolution {
-                row,
-                decisions: prior,
-            }))
+            Ok(Ok(Resolution { row, decisions: prior }))
         })
         .await??;
 
     if status == "approved" && purge::file_in_progress(&result.row) {
-        result.row = Box::pin(purge::finish_approved_file(
-            workspace,
-            responder,
-            &result.row.id,
-        ))
-        .await?;
+        result.row = Box::pin(purge::finish_approved_file(workspace, responder, &result.row.id)).await?;
         return Ok(result);
     }
 
@@ -480,11 +420,7 @@ pub(crate) async fn resolve(
 }
 
 /// Publish the SPA invalidation without its tool input or any expanded scope.
-pub(crate) async fn emit(
-    access: &WorkAccess<'_>,
-    row: &RuntimeApproval,
-    action: &str,
-) -> laravel::Result<()> {
+pub(crate) async fn emit(access: &WorkAccess<'_>, row: &RuntimeApproval, action: &str) -> laravel::Result<()> {
     emit_for_human(access.workspace, access.principal.id(), row, action).await
 }
 
@@ -512,10 +448,7 @@ pub(super) async fn emit_for_human(
 
 /// Public preview of the immutable request. Executable data and arbitrary
 /// legacy preview blobs never leave the runtime boundary.
-pub(crate) async fn resource(
-    access: &WorkAccess<'_>,
-    row: RuntimeApproval,
-) -> laravel::Result<Value> {
+pub(crate) async fn resource(access: &WorkAccess<'_>, row: RuntimeApproval) -> laravel::Result<Value> {
     let decisions = repository::decisions(access.scope(), &row.id).await?;
     resolution_resource(access, Resolution { row, decisions }).await
 }
@@ -563,16 +496,13 @@ pub(crate) async fn resolution_resource(
         });
     let detail = change_set.and_then(change_set_detail).or_else(|| {
         vfs.map(|data| {
-            let operation = data["operation"]
-                .as_str()
-                .map_or_else(|| "unknown".into(), redact);
+            let operation = data["operation"].as_str().map_or_else(|| "unknown".into(), redact);
             let subject = subject.as_deref().unwrap_or("unknown");
             let tool = scope.as_deref().unwrap_or("unknown");
             format!("Operation: {operation}\nSubject: {subject}\nApproval tool: {tool}")
         })
         .or_else(|| {
-            let disposition =
-                row.tool_execution_context.as_ref()?.get("execution")?["disposition"].as_str()?;
+            let disposition = row.tool_execution_context.as_ref()?.get("execution")?["disposition"].as_str()?;
             match disposition {
                 "posted" => Some("Approved message posted.".into()),
                 "denied" => Some("Current permissions denied the approved action.".into()),
@@ -582,8 +512,7 @@ pub(crate) async fn resolution_resource(
             }
         })
     });
-    let purge =
-        purge::PurgeTarget::from_approval(&row).map(|target| target.preview(&row, can_answer));
+    let purge = purge::PurgeTarget::from_approval(&row).map(|target| target.preview(&row, can_answer));
     let trash = trash::TrashTarget::from_approval(&row).map(|target| target.preview());
     Ok(json!({
         "id": row.id, "type": row.kind, "status": row.effective_status(), "title": redact(&row.title),
@@ -640,26 +569,16 @@ pub(crate) async fn project_decisions(
 
 /// Display the reviewed objects, with their disposition once known.
 fn change_set_detail(set: &Value) -> Option<String> {
-    let items = set["receipts"]
-        .as_array()
-        .or_else(|| set["items"].as_array())?;
+    let items = set["receipts"].as_array().or_else(|| set["items"].as_array())?;
     let lines = items
         .iter()
         .map(|item| {
-            let operation = item["operation"]
-                .as_str()
-                .map_or_else(|| "change".into(), redact);
-            let kind = item["object_type"]
-                .as_str()
-                .map_or_else(|| "object".into(), redact);
+            let operation = item["operation"].as_str().map_or_else(|| "change".into(), redact);
+            let kind = item["object_type"].as_str().map_or_else(|| "object".into(), redact);
             let id = item["object_id"].as_str().map_or_else(String::new, redact);
-            let disposition = item["error_code"]
-                .as_str()
-                .or_else(|| item["status"].as_str());
+            let disposition = item["error_code"].as_str().or_else(|| item["status"].as_str());
             let label = format!("{operation} {kind} {id}").trim_end().to_owned();
-            disposition.map_or(label.clone(), |status| {
-                format!("{label} ({})", redact(status))
-            })
+            disposition.map_or(label.clone(), |status| format!("{label} ({})", redact(status)))
         })
         .collect::<Vec<_>>();
     Some(lines.join("\n"))
@@ -674,10 +593,7 @@ pub(crate) fn redact(value: &str) -> String {
             r#"(?i)(?:\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}|\b(?:password|passwd|passphrase|pwd|secret|token|api[_-]?key|authorization|auth|cookie|credential|signature|otp|access[_-]?key|private[_-]?key|client[_-]?secret|session[_-]?id)[\w-]*[\\'"\s]*[:=]|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk[-_]|rk[-_]|pk[-_]|gh[pousr]_|github_pat_|glpat-|xox[abposr]-|AKIA|ASIA|AIza|eyJ)[A-Za-z0-9_-]{10,})"#,
         )
     });
-    if SECRET
-        .as_ref()
-        .is_ok_and(|pattern| !pattern.is_match(value))
-    {
+    if SECRET.as_ref().is_ok_and(|pattern| !pattern.is_match(value)) {
         value.into()
     } else {
         "[redacted]".into()

@@ -46,10 +46,7 @@ impl Change {
                             .is_some_and(|cron| calendar::RecurrenceRule::parse(cron).is_ok())
                 }
                 "timezone" => {
-                    text(value, 255)
-                        && value
-                            .as_str()
-                            .is_some_and(|zone| jiff::tz::TimeZone::get(zone).is_ok())
+                    text(value, 255) && value.as_str().is_some_and(|zone| jiff::tz::TimeZone::get(zone).is_ok())
                 }
                 "instructions" => text(value, 10_000),
                 "script" => value
@@ -63,10 +60,7 @@ impl Change {
                 _ => false,
             };
             if !valid {
-                errors.add(
-                    field.as_str(),
-                    "The field does not match the documented input.",
-                );
+                errors.add(field.as_str(), "The field does not match the documented input.");
             }
         }
         let change = Self(input);
@@ -85,10 +79,7 @@ impl Change {
         if let Some(field) = source
             && !change.0.contains_key(field)
         {
-            errors.add(
-                field,
-                "This field is required for the selected routine kind.",
-            );
+            errors.add(field, "This field is required for the selected routine kind.");
         }
         if errors.is_empty() {
             Ok(change)
@@ -125,10 +116,7 @@ fn text(value: &Value, max: usize) -> bool {
 /// Reject writes to registry-managed definitions even when visible.
 pub(crate) fn editable(routine: &Routine) -> laravel::Result<()> {
     if routine.kind == "builtin" {
-        return Err(invalid(
-            "routine",
-            "Built-in routines are managed by OpenCompany.",
-        ));
+        return Err(invalid("routine", "Built-in routines are managed by OpenCompany."));
     }
     Ok(())
 }
@@ -182,8 +170,7 @@ pub(crate) async fn save(
     };
     let assignment = change.string("agent_id");
     // A newly assigned agent should not inherit the previous agent's output history.
-    let reset_channel =
-        assignment.is_some_and(|agent| old.is_some_and(|r| r.agent_id.as_deref() != Some(agent)));
+    let reset_channel = assignment.is_some_and(|agent| old.is_some_and(|r| r.agent_id.as_deref() != Some(agent)));
     let mut changes = RoutineWrite {
         name: Some(name.into()),
         kind: Some(kind.into()),
@@ -271,11 +258,7 @@ pub(crate) async fn save(
 
 /// Acquire the update lock before checking lifecycle, so edits, tick and trash
 /// cannot operate on different versions of the same definition.
-pub(crate) async fn locked(
-    scope: &WorkspaceScope,
-    id: &str,
-    trashed: bool,
-) -> laravel::Result<Routine> {
+pub(crate) async fn locked(scope: &WorkspaceScope, id: &str, trashed: bool) -> laravel::Result<Routine> {
     routines::definition(scope, id, true)
         .await?
         .filter(|r| r.deleted_at.is_some() == trashed)
@@ -298,8 +281,7 @@ pub(crate) async fn finish_purge(
     approval: Option<&str>,
 ) -> laravel::Result<()> {
     routines::purge(scope, id).await?;
-    crate::domains::work::purge::record_purge(scope, "routine", id, actor, represented, approval)
-        .await?;
+    crate::domains::work::purge::record_purge(scope, "routine", id, actor, represented, approval).await?;
     event(scope, "routine.purge", actor, id).await
 }
 
@@ -325,8 +307,7 @@ pub(crate) async fn mutate_trash(
         TrashAction::Delete | TrashAction::ApprovedDelete => ActionClass::Delete,
         TrashAction::Restore => ActionClass::ReversibleEdit,
     };
-    if !matches!(action, TrashAction::ApprovedDelete) && preset_gate(gate, preset) != Effect::Allow
-    {
+    if !matches!(action, TrashAction::ApprovedDelete) && preset_gate(gate, preset) != Effect::Allow {
         return Err(problem(
             StatusCode::FORBIDDEN,
             ErrorCode::ApprovalRequired,

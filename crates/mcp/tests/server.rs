@@ -16,14 +16,12 @@ use axum::body::Body;
 use axum::http::StatusCode;
 use axum::response::Response;
 use common::{raw_server, rmcp_server, safe_client};
-use mcp::{
-    Authentication, CallToolResponse, Client, ClientOptions, Error, Limits, PinnedSet, ToolStatus,
-};
+use mcp::{Authentication, CallToolResponse, Client, ClientOptions, Error, Limits, PinnedSet, ToolStatus};
 use net::{AddressClass, NetPolicy, Reason, SafeClient};
 use rmcp::ErrorData as McpError;
 use rmcp::model::{
-    CallToolRequestParams, CallToolResult, ContentBlock, Implementation, ListToolsResult,
-    PaginatedRequestParams, ProtocolVersion, ServerCapabilities, ServerConfig,
+    CallToolRequestParams, CallToolResult, ContentBlock, Implementation, ListToolsResult, PaginatedRequestParams,
+    ProtocolVersion, ServerCapabilities, ServerConfig,
 };
 use rmcp::service::RequestContext;
 use serde_json::{Value, json};
@@ -63,10 +61,7 @@ fn page(cursor: Option<&str>) -> Result<ListToolsResult, McpError> {
             "Remove a file",
             Some(false),
         )])),
-        Some(other) => Err(McpError::invalid_params(
-            format!("unknown cursor {other}"),
-            None,
-        )),
+        Some(other) => Err(McpError::invalid_params(format!("unknown cursor {other}"), None)),
     }
 }
 
@@ -100,26 +95,17 @@ impl rmcp::ServerHandler for EchoServer {
     ) -> Result<CallToolResponse, McpError> {
         match request.name.as_ref() {
             "echo" => Ok(CallToolResult::success(vec![ContentBlock::text(
-                request
-                    .arguments
-                    .map(Value::Object)
-                    .unwrap_or(Value::Null)
-                    .to_string(),
+                request.arguments.map(Value::Object).unwrap_or(Value::Null).to_string(),
             )])
             .into()),
-            "fail" => {
-                Ok(CallToolResult::error(vec![ContentBlock::text("the tool refused")]).into())
-            }
+            "fail" => Ok(CallToolResult::error(vec![ContentBlock::text("the tool refused")]).into()),
             // Longer than any timeout the tests use.
             "slow" => {
                 tokio::time::sleep(Duration::from_secs(30)).await;
                 Ok(CallToolResult::success(vec![]).into())
             }
             "boom" => Err(McpError::internal_error("the tool crashed", None)),
-            other => Err(McpError::invalid_params(
-                format!("unknown tool {other}"),
-                None,
-            )),
+            other => Err(McpError::invalid_params(format!("unknown tool {other}"), None)),
         }
     }
 }
@@ -143,11 +129,7 @@ fn legacy_handshake(incoming: &Incoming) -> Option<Response<Body>> {
     match incoming.method.as_deref() {
         // A legacy server has no `server/discover`: "method not found" is how it
         // says so, and the client falls back to `initialize`.
-        Some("server/discover") => Some(common::rpc_error(
-            incoming.id.clone(),
-            -32601,
-            "Method not found",
-        )),
+        Some("server/discover") => Some(common::rpc_error(incoming.id.clone(), -32601, "Method not found")),
         Some("initialize") => Some(common::initialize(incoming.id.clone(), "2025-03-26")),
         Some("notifications/initialized") => Some(common::accepted()),
         _ => None,
@@ -191,9 +173,7 @@ async fn initialize_negotiates_the_newest_shared_version_and_reports_the_server(
         .expect("the handshake finishes")
         .expect("the handshake succeeds");
 
-    let info = connection
-        .server_info()
-        .expect("the handshake reported the server");
+    let info = connection.server_info().expect("the handshake reported the server");
     assert_eq!(info.protocol_version, "2026-07-28");
     assert_eq!(
         info.implementation
@@ -240,10 +220,7 @@ async fn a_tool_call_returns_text_and_a_tool_error_is_a_result() {
     assert!(normalized.success);
     assert_eq!(normalized.text, r#"{"input":"hello"}"#);
 
-    let outcome = connection
-        .call_tool("fail", None)
-        .await
-        .expect("the call succeeds");
+    let outcome = connection.call_tool("fail", None).await.expect("the call succeeds");
     let CallToolResponse::Complete(result) = outcome else {
         panic!("fail completes");
     };
@@ -258,10 +235,7 @@ async fn a_protocol_error_from_the_server_is_a_json_rpc_error() {
     let server = rmcp_server(EchoServer, axum::Router::new()).await;
     let connection = client().connect(&server.mcp()).await.expect("connects");
 
-    let error = connection
-        .call_tool("boom", None)
-        .await
-        .expect_err("the tool crashed");
+    let error = connection.call_tool("boom", None).await.expect_err("the tool crashed");
 
     assert!(matches!(
         &error,
@@ -283,10 +257,7 @@ async fn a_call_that_exceeds_the_request_timeout_is_cancelled() {
     let connection = client().connect(&record).await.expect("connects");
 
     let started = std::time::Instant::now();
-    let error = connection
-        .call_tool("slow", None)
-        .await
-        .expect_err("it times out");
+    let error = connection.call_tool("slow", None).await.expect_err("it times out");
 
     assert_eq!(
         error,
@@ -333,24 +304,15 @@ async fn pinning_marks_a_changed_tool_uncallable_until_it_is_approved() {
     let diff = pinned.diff(&second).expect("unique names");
 
     assert_eq!(
-        diff.removed()
-            .iter()
-            .map(|tool| tool.name.as_str())
-            .collect::<Vec<_>>(),
+        diff.removed().iter().map(|tool| tool.name.as_str()).collect::<Vec<_>>(),
         ["echo"]
     );
     assert_eq!(
-        diff.changed()
-            .iter()
-            .map(|tool| tool.name)
-            .collect::<Vec<_>>(),
+        diff.changed().iter().map(|tool| tool.name).collect::<Vec<_>>(),
         ["remove"]
     );
     assert_eq!(
-        diff.added()
-            .iter()
-            .map(|tool| tool.name())
-            .collect::<Vec<_>>(),
+        diff.added().iter().map(|tool| tool.name()).collect::<Vec<_>>(),
         ["steal"]
     );
     assert_eq!(diff.status("remove"), Some(ToolStatus::Changed));
@@ -375,11 +337,7 @@ async fn a_legacy_server_falls_back_to_initialize_and_its_version_is_honoured() 
 
     // The discover probe came first; "method not found" sent the client to the
     // legacy handshake, and the version it negotiated is one this client speaks.
-    let methods: Vec<Option<String>> = recorder
-        .requests()
-        .iter()
-        .map(|seen| seen.method.clone())
-        .collect();
+    let methods: Vec<Option<String>> = recorder.requests().iter().map(|seen| seen.method.clone()).collect();
     assert_eq!(
         methods,
         [
@@ -389,10 +347,7 @@ async fn a_legacy_server_falls_back_to_initialize_and_its_version_is_honoured() 
         ]
     );
     assert_eq!(
-        connection
-            .server_info()
-            .expect("server info")
-            .protocol_version,
+        connection.server_info().expect("server info").protocol_version,
         "2025-03-26"
     );
     connection.close().await.expect("the session closes");
@@ -420,11 +375,7 @@ async fn a_server_that_negotiates_an_unsupported_version_is_refused() {
     );
     // `rmcp` completes the legacy handshake before the version is checked, and
     // nothing follows it: no request of ours reached a server we refused.
-    let methods: Vec<Option<String>> = recorder
-        .requests()
-        .iter()
-        .map(|seen| seen.method.clone())
-        .collect();
+    let methods: Vec<Option<String>> = recorder.requests().iter().map(|seen| seen.method.clone()).collect();
     assert_eq!(
         methods,
         [
@@ -437,8 +388,7 @@ async fn a_server_that_negotiates_an_unsupported_version_is_refused() {
 
 #[tokio::test]
 async fn an_endless_cursor_is_refused_after_the_page_cap() {
-    let (server, recorder) =
-        raw_server(legacy_stub(|| json!({"tools": [], "nextCursor": "again"}))).await;
+    let (server, recorder) = raw_server(legacy_stub(|| json!({"tools": [], "nextCursor": "again"}))).await;
     let options = ClientOptions {
         max_list_pages: 4,
         ..ClientOptions::default()
@@ -489,10 +439,7 @@ async fn a_redirect_is_not_followed() {
     let (server, recorder) = raw_server(Arc::new(move |_, _| {
         Response::builder()
             .status(StatusCode::TEMPORARY_REDIRECT)
-            .header(
-                "location",
-                target.url("/latest/meta-data?token=target-secret"),
-            )
+            .header("location", target.url("/latest/meta-data?token=target-secret"))
             .body(Body::empty())
             .expect("a static response builds")
     }))
@@ -509,10 +456,7 @@ async fn a_redirect_is_not_followed() {
 #[tokio::test]
 async fn an_http_error_without_a_json_rpc_body_is_a_status_error_without_the_body() {
     let (server, _recorder) = raw_server(Arc::new(|_, _| {
-        common::text(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "secret internal path /admin",
-        )
+        common::text(StatusCode::INTERNAL_SERVER_ERROR, "secret internal path /admin")
     }))
     .await;
 
@@ -531,11 +475,7 @@ async fn an_http_error_without_a_json_rpc_body_is_a_status_error_without_the_bod
 #[tokio::test]
 async fn a_malformed_response_is_a_protocol_error_without_its_text() {
     let (server, _recorder) = raw_server(Arc::new(|_, _| {
-        common::respond(
-            StatusCode::OK,
-            &["content-type=application/json"],
-            "not json at all",
-        )
+        common::respond(StatusCode::OK, &["content-type=application/json"], "not json at all")
     }))
     .await;
 
@@ -547,10 +487,7 @@ async fn a_malformed_response_is_a_protocol_error_without_its_text() {
 
 #[tokio::test]
 async fn an_oversized_response_is_refused_before_it_is_parsed() {
-    let (server, _recorder) = raw_server(legacy_stub(
-        || json!({"tools": [tool_json("big", &"x".repeat(4096))]}),
-    ))
-    .await;
+    let (server, _recorder) = raw_server(legacy_stub(|| json!({"tools": [tool_json("big", &"x".repeat(4096))]}))).await;
     let options = ClientOptions {
         limits: Limits {
             max_response_bytes: 1024,
@@ -572,9 +509,7 @@ async fn an_oversized_sse_event_in_the_handshake_fails_the_connection() {
     let (server, recorder) = raw_server(Arc::new(|_, body| {
         let incoming = incoming(body);
         match incoming.method.as_deref() {
-            Some("server/discover") => {
-                common::rpc_error(incoming.id.clone(), -32601, "Method not found")
-            }
+            Some("server/discover") => common::rpc_error(incoming.id.clone(), -32601, "Method not found"),
             // The handshake's answer arrives as an event stream whose one event
             // is over the cap.
             Some("initialize") => common::sse(&[json!({
@@ -662,10 +597,7 @@ async fn a_private_address_outside_the_allowlist_is_refused_before_sending() {
     let (server, recorder) = raw_server(legacy_stub(|| json!({"tools": []}))).await;
     let strict = SafeClient::new(NetPolicy::new()).expect("the default client builds");
 
-    let error = Client::new(strict)
-        .connect(&server.mcp())
-        .await
-        .expect_err("refused");
+    let error = Client::new(strict).connect(&server.mcp()).await.expect_err("refused");
 
     assert!(
         matches!(
@@ -683,11 +615,8 @@ async fn the_endpoint_url_is_checked_before_the_transport_exists() {
     // A server record can be built for any URL; the policy runs at connect, and
     // the same check is available to the form that saves a server.
     let client = client();
-    let metadata = mcp::Server::new(
-        "http://169.254.169.254/latest/meta-data",
-        Authentication::None,
-    )
-    .expect("the URL parses");
+    let metadata =
+        mcp::Server::new("http://169.254.169.254/latest/meta-data", Authentication::None).expect("the URL parses");
 
     let error = client.connect(&metadata).await.expect_err("refused");
 
@@ -699,11 +628,7 @@ async fn the_endpoint_url_is_checked_before_the_transport_exists() {
     assert!(client.check_url("http://127.0.0.1:8080/mcp").is_ok());
     assert!(client.check_url("file:///etc/passwd").is_err());
     assert!(client.check_url("http://user:pass@example.com/").is_err());
-    assert!(
-        client
-            .check_url("http://metadata.google.internal/")
-            .is_err()
-    );
+    assert!(client.check_url("http://metadata.google.internal/").is_err());
 }
 
 #[tokio::test]
@@ -855,26 +780,19 @@ async fn a_server_that_is_down_is_a_transport_error_naming_no_url() {
         "{error:?}"
     );
     assert!(!format!("{error} {error:?}").contains("url-secret"));
-    assert!(
-        started.elapsed() < Duration::from_secs(10),
-        "refused at once"
-    );
+    assert!(started.elapsed() < Duration::from_secs(10), "refused at once");
 }
 
 #[tokio::test]
 async fn a_server_that_accepts_and_never_answers_is_cut_off_by_the_client_total_timeout() {
     // The network policy's total timeout is the backstop for a server that holds
     // a connection open without answering; nothing in this crate waits forever.
-    let router = axum::Router::new().fallback(axum::routing::any(|| {
-        std::future::pending::<Response<Body>>()
-    }));
+    let router = axum::Router::new().fallback(axum::routing::any(|| std::future::pending::<Response<Body>>()));
     let server = common::TestServer::start(router).await;
     let mut policy = common::loopback_policy();
     policy.total_timeout(Duration::from_millis(500));
-    let client = Client::new(
-        SafeClient::with_lookup(policy, Arc::new(net::StaticLookup::empty()))
-            .expect("the client builds"),
-    );
+    let client =
+        Client::new(SafeClient::with_lookup(policy, Arc::new(net::StaticLookup::empty())).expect("the client builds"));
 
     let started = std::time::Instant::now();
     let error = tokio::time::timeout(common::WAIT, client.connect(&server.mcp()))

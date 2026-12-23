@@ -62,17 +62,11 @@ impl Sheet {
     }
 
     fn path(&self) -> String {
-        format!(
-            "/tables/{}/rows/{}",
-            text(&self.row, "table_id"),
-            text(&self.row, "id")
-        )
+        format!("/tables/{}/rows/{}", text(&self.row, "table_id"), text(&self.row, "id"))
     }
 
     async fn read(&self) -> Value {
-        self.api
-            .call("get", &self.path(), ROW, 200, Value::Null)
-            .await
+        self.api.call("get", &self.path(), ROW, 200, Value::Null).await
     }
 
     /// Save cells as a person who read the row at `version`.
@@ -91,9 +85,7 @@ async fn edits_to_different_cells_merge_and_the_same_cell_conflicts(app: Applica
 
     let second = sheet.save(&first, 200, won.clone()).await;
     assert_ne!(second["version"], first["version"]);
-    let merged = sheet
-        .save(&first, 200, json!({"data":{owner:"Grace"}}))
-        .await;
+    let merged = sheet.save(&first, 200, json!({"data":{owner:"Grace"}})).await;
     assert_eq!(merged["data"], json!({status:"Won", owner:"Grace"}));
 
     // Nothing is saved, and the answer has the values to choose from.
@@ -135,12 +127,7 @@ async fn an_edit_needs_the_version_it_is_based_on(app: Application) {
     };
     assert_eq!(send(None, 428).await["code"], "precondition_required");
     let version = text(&sheet.row, "version");
-    for tag in [
-        version.clone(),
-        format!("W/\"{version}\""),
-        "\"1\"".into(),
-        "*".into(),
-    ] {
+    for tag in [version.clone(), format!("W/\"{version}\""), "\"1\"".into(), "*".into()] {
         let refused = send(Some(tag.clone()), 422).await;
         assert!(refused["errors"]["if_match"].is_array(), "{tag}: {refused}");
     }
@@ -157,12 +144,9 @@ async fn trash_and_restore_do_not_hide_a_newer_edit(app: Application) {
     let sheet = Sheet::new(app).await;
     let (status, owner) = (sheet.status.as_str(), sheet.owner.as_str());
     let first = sheet.row.clone();
-    let second = sheet
-        .save(&first, 200, json!({"data":{status:"Won"}}))
-        .await;
+    let second = sheet.save(&first, 200, json!({"data":{status:"Won"}})).await;
     let api = &sheet.api;
-    api.call("delete", &sheet.path(), ROW, 204, Value::Null)
-        .await;
+    api.call("delete", &sheet.path(), ROW, 204, Value::Null).await;
     let restored = api
         .call(
             "post",
@@ -178,9 +162,7 @@ async fn trash_and_restore_do_not_hide_a_newer_edit(app: Application) {
     let lost = json!({"data":{status:"Lost"}});
     let conflict = sheet.save(&first, 412, lost.clone()).await;
     assert_eq!(conflict["conflicts"], json!([status]));
-    sheet
-        .save(&first, 200, json!({"data":{owner:"Grace"}}))
-        .await;
+    sheet.save(&first, 200, json!({"data":{owner:"Grace"}})).await;
     // The cell did not change since this version, only the row's place.
     sheet.save(&second, 200, lost).await;
 }
@@ -195,12 +177,8 @@ async fn a_row_without_history_has_a_version(app: Application) {
         .unwrap();
     let status = sheet.status.as_str();
     let first = sheet.read().await;
-    sheet
-        .save(&first, 200, json!({"data":{status:"Won"}}))
-        .await;
-    let conflict = sheet
-        .save(&first, 412, json!({"data":{status:"Lost"}}))
-        .await;
+    sheet.save(&first, 200, json!({"data":{status:"Won"}})).await;
+    let conflict = sheet.save(&first, 412, json!({"data":{status:"Lost"}})).await;
     assert_eq!(conflict["conflicts"], json!([status]));
 }
 
@@ -211,9 +189,7 @@ async fn a_person_wins_over_an_agent(app: Application) {
     let scope = WorkspaceScope::new(Uuid::parse_str(&sheet.api.tenant).unwrap());
     let agent = "deals-agent";
     let run_id = agent_run(&sheet.api, agent).await;
-    let facts = runtime_facts(&scope, agent, Some(&sheet.api.actor))
-        .await
-        .unwrap();
+    let facts = runtime_facts(&scope, agent, Some(&sheet.api.actor)).await.unwrap();
     let log = EventLog::default();
     let edit = AgentRunEdit {
         run_id,
@@ -239,15 +215,11 @@ async fn a_person_wins_over_an_agent(app: Application) {
     let first = sheet.row.clone();
     as_agent(&first, json!({status:"Qualified"})).await.unwrap();
     let qualified = sheet.read().await;
-    let won = sheet
-        .save(&first, 200, json!({"data":{status:"Won"}}))
-        .await;
+    let won = sheet.save(&first, 200, json!({"data":{status:"Won"}})).await;
     assert_eq!(won["data"][status], "Won");
 
     // The agent read the row before the person's edit.
-    let refused = as_agent(&qualified, json!({status:"Lost"}))
-        .await
-        .unwrap_err();
+    let refused = as_agent(&qualified, json!({status:"Lost"})).await.unwrap_err();
     assert_eq!(refused.status(), StatusCode::PRECONDITION_FAILED);
     let conflict = refused.downcast_ref::<RowConflict>().unwrap();
     assert_eq!(conflict.columns, [status]);
@@ -257,12 +229,7 @@ async fn a_person_wins_over_an_agent(app: Application) {
     // An agent's later edit does not hide the edit of another person.
     let reviewed = sheet.read().await;
     as_agent(&reviewed, json!({status:"Paid"})).await.unwrap();
-    let conflict = sheet
-        .save(&first, 412, json!({"data":{status:"Lost"}}))
-        .await;
+    let conflict = sheet.save(&first, 412, json!({"data":{status:"Lost"}})).await;
     assert_eq!(conflict["conflicts"], json!([status]));
-    assert_eq!(
-        conflict["current"]["data"],
-        json!({status:"Paid", owner:"Grace"})
-    );
+    assert_eq!(conflict["current"]["data"], json!({status:"Paid", owner:"Grace"}));
 }

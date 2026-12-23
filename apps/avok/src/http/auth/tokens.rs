@@ -13,12 +13,7 @@ use crate::{
 pub(super) const PERSONAL_PREFIX: &str = "oc_pat_";
 const HOST_PREFIX: &str = "oc_host_";
 const SECRET_LENGTH: usize = 48;
-const HOST_CAPABILITIES: &[&str] = &[
-    "computer",
-    "local_mcp_bridge",
-    "vfs_projection",
-    "event_source",
-];
+const HOST_CAPABILITIES: &[&str] = &["computer", "local_mcp_bridge", "vfs_projection", "event_source"];
 
 /// Credential metadata returned by management operations. No digest is exposed.
 #[derive(Clone, Debug, Serialize)]
@@ -122,8 +117,7 @@ impl Tokens {
         lifetime_seconds: i64,
     ) -> laravel::Result<IssuedToken> {
         let (secret, hash) = create_secret(HOST_PREFIX)?;
-        let metadata =
-            global_tables::save_token(approval.new_token(name, &hash, lifetime_seconds)).await?;
+        let metadata = global_tables::save_token(approval.new_token(name, &hash, lifetime_seconds)).await?;
         Ok(IssuedToken { metadata, secret })
     }
 
@@ -135,11 +129,7 @@ impl Tokens {
 
     /// Rotate the exact authenticated host credential. The old ID and digest
     /// cease to resolve in the same transaction that stores the new credential.
-    pub async fn rotate_host(
-        host: &Principal,
-        name: &str,
-        lifetime_seconds: i64,
-    ) -> laravel::Result<IssuedToken> {
+    pub async fn rotate_host(host: &Principal, name: &str, lifetime_seconds: i64) -> laravel::Result<IssuedToken> {
         let Authentication::HostToken { id, scopes } = host.authentication() else {
             return Err(laravel::abort(403));
         };
@@ -150,11 +140,8 @@ impl Tokens {
         let token_id = Uuid::parse_str(id).map_err(|_| laravel::abort(401))?;
         let approval = ApprovedHost::from_approval(workspace, host_id, scopes.clone())?;
         let (secret, hash) = create_secret(HOST_PREFIX)?;
-        let metadata = global_tables::rotate_host_token(
-            token_id,
-            approval.new_token(name, &hash, lifetime_seconds),
-        )
-        .await?;
+        let metadata =
+            global_tables::rotate_host_token(token_id, approval.new_token(name, &hash, lifetime_seconds)).await?;
         Ok(IssuedToken { metadata, secret })
     }
 }
@@ -169,11 +156,7 @@ pub struct ApprovedHost {
 
 impl ApprovedHost {
     /// Bind an approved connected host to its workspace and exact capabilities.
-    pub fn from_approval(
-        workspace: Uuid,
-        host: Uuid,
-        capabilities: Vec<String>,
-    ) -> laravel::Result<Self> {
+    pub fn from_approval(workspace: Uuid, host: Uuid, capabilities: Vec<String>) -> laravel::Result<Self> {
         if capabilities.is_empty()
             || capabilities
                 .iter()
@@ -188,12 +171,7 @@ impl ApprovedHost {
         })
     }
 
-    fn new_token<'a>(
-        &'a self,
-        name: &'a str,
-        hash: &'a str,
-        lifetime_seconds: i64,
-    ) -> NewToken<'a> {
+    fn new_token<'a>(&'a self, name: &'a str, hash: &'a str, lifetime_seconds: i64) -> NewToken<'a> {
         NewToken {
             id: laravel::str::uuid(),
             workspace: self.workspace,
@@ -264,17 +242,13 @@ pub(crate) fn personal_scope(scope: &str) -> Option<opencompany_authz::policy::C
 }
 
 /// Token issuers request only recognized capabilities of their effective role.
-pub(crate) fn validate_personal_scopes(
-    workspace: &AuthorizedWorkspace,
-    scopes: &[String],
-) -> laravel::Result<()> {
+pub(crate) fn validate_personal_scopes(workspace: &AuthorizedWorkspace, scopes: &[String]) -> laravel::Result<()> {
     use opencompany_authz::policy;
     let allowed = !scopes.is_empty()
         && scopes.len() <= 32
-        && scopes.iter().all(|scope| {
-            personal_scope(scope)
-                .is_some_and(|capability| policy::has(workspace.role(), capability))
-        });
+        && scopes
+            .iter()
+            .all(|scope| personal_scope(scope).is_some_and(|capability| policy::has(workspace.role(), capability)));
     if allowed {
         Ok(())
     } else {

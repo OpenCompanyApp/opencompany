@@ -31,11 +31,7 @@ pub enum Span {
 impl Span {
     pub fn label(&self) -> &str {
         match self {
-            Self::Text(text)
-            | Self::Bold(text)
-            | Self::Italic(text)
-            | Self::Strike(text)
-            | Self::Code(text) => text,
+            Self::Text(text) | Self::Bold(text) | Self::Italic(text) | Self::Strike(text) | Self::Code(text) => text,
             Self::Link { label, .. } => label,
         }
     }
@@ -129,9 +125,9 @@ impl Card {
         }
         blocks.push(Block::Heading(vec![Span::Text(self.title.clone())]));
         blocks.extend(
-            self.fields.iter().map(|(label, value)| {
-                Block::Paragraph(vec![Span::Text(format!("{label}: {value}"))])
-            }),
+            self.fields
+                .iter()
+                .map(|(label, value)| Block::Paragraph(vec![Span::Text(format!("{label}: {value}"))])),
         );
         if let CardKind::Approval {
             reason,
@@ -139,14 +135,10 @@ impl Card {
             expires_in,
         } = &self.kind
         {
-            blocks.push(Block::Paragraph(vec![Span::Text(format!(
-                "From: {source}"
-            ))]));
+            blocks.push(Block::Paragraph(vec![Span::Text(format!("From: {source}"))]));
             blocks.push(Block::Paragraph(vec![Span::Text(format!("Why: {reason}"))]));
             if let Some(expiry) = expires_in {
-                blocks.push(Block::Paragraph(vec![Span::Text(format!(
-                    "Button expiry: {expiry}"
-                ))]));
+                blocks.push(Block::Paragraph(vec![Span::Text(format!("Button expiry: {expiry}"))]));
             }
         }
         if !self.body.0.is_empty() {

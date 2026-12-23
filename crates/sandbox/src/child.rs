@@ -119,11 +119,9 @@ fn serve(registry: &Registry) -> Result<i32, ChildFailure> {
     // `isolation::close_descriptors`. Everything after it is isolated before any
     // input is read.
     let descriptors_closed = isolation::close_descriptors().map_err(failed)?;
-    let report = isolation::enter(&limits, parent_pid, descriptors_closed, payload.threads)
-        .map_err(failed)?;
-    let args: Value = serde_json::from_slice(&read_frame(MAX_HEADER_BYTES)?).map_err(|error| {
-        ChildFailure::protocol(format!("arguments are not valid JSON: {error}"))
-    })?;
+    let report = isolation::enter(&limits, parent_pid, descriptors_closed, payload.threads).map_err(failed)?;
+    let args: Value = serde_json::from_slice(&read_frame(MAX_HEADER_BYTES)?)
+        .map_err(|error| ChildFailure::protocol(format!("arguments are not valid JSON: {error}")))?;
     let input = read_frame(limits.max_input_bytes)?;
     let context = ChildContext { limits };
     let outcome = run_payload(payload.run, &args, &input, &context);
@@ -135,8 +133,7 @@ fn serve(registry: &Registry) -> Result<i32, ChildFailure> {
 }
 
 fn read_limits() -> Result<Limits, ChildFailure> {
-    let raw = std::env::var(LIMITS_ENV)
-        .map_err(|_| ChildFailure::protocol(format!("{LIMITS_ENV} is not set")))?;
+    let raw = std::env::var(LIMITS_ENV).map_err(|_| ChildFailure::protocol(format!("{LIMITS_ENV} is not set")))?;
     let limits: Limits = serde_json::from_str(&raw)
         .map_err(|error| ChildFailure::protocol(format!("{LIMITS_ENV} is not valid: {error}")))?;
     limits
@@ -146,8 +143,8 @@ fn read_limits() -> Result<Limits, ChildFailure> {
 }
 
 fn read_parent_pid() -> Result<i32, ChildFailure> {
-    let raw = std::env::var(PARENT_PID_ENV)
-        .map_err(|_| ChildFailure::protocol(format!("{PARENT_PID_ENV} is not set")))?;
+    let raw =
+        std::env::var(PARENT_PID_ENV).map_err(|_| ChildFailure::protocol(format!("{PARENT_PID_ENV} is not set")))?;
     raw.parse()
         .map_err(|_| ChildFailure::protocol(format!("{PARENT_PID_ENV} is not a process id")))
 }
@@ -175,9 +172,8 @@ fn read_frame(cap: u64) -> Result<Vec<u8>, ChildFailure> {
 /// they hold. End of stream inside the buffer is a protocol failure.
 fn read_exact(stdin: &io::Stdin, mut buffer: &mut [u8]) -> Result<(), ChildFailure> {
     while !buffer.is_empty() {
-        let read = rustix::io::read(stdin, &mut buffer[..]).map_err(|errno| {
-            ChildFailure::protocol(format!("stdin read failed: {}", io::Error::from(errno)))
-        })?;
+        let read = rustix::io::read(stdin, &mut buffer[..])
+            .map_err(|errno| ChildFailure::protocol(format!("stdin read failed: {}", io::Error::from(errno))))?;
         if read == 0 {
             return Err(ChildFailure::protocol("stdin closed inside a frame"));
         }
@@ -189,12 +185,7 @@ fn read_exact(stdin: &io::Stdin, mut buffer: &mut [u8]) -> Result<(), ChildFailu
 /// Runs the payload with panics converted into a payload error. The hook keeps the
 /// panic text (and echoes it to stderr for logs) so a parser bug is reported with its
 /// location instead of as an unexplained exit.
-fn run_payload(
-    payload: PayloadFn,
-    args: &Value,
-    input: &[u8],
-    context: &ChildContext,
-) -> Result<Value, PayloadError> {
+fn run_payload(payload: PayloadFn, args: &Value, input: &[u8], context: &ChildContext) -> Result<Value, PayloadError> {
     let captured = Arc::new(Mutex::new(None::<String>));
     let previous = panic::take_hook();
     {
@@ -247,11 +238,7 @@ fn panic_text(info: &panic::PanicHookInfo<'_>) -> String {
 
 /// Serializes into a bounded buffer. Check the cap as the JSON grows so oversized
 /// results never need another result-sized allocation just to be rejected.
-fn write_response(
-    response: &Response,
-    report: isolation::IsolationReport,
-    cap: u64,
-) -> Result<i32, ChildFailure> {
+fn write_response(response: &Response, report: isolation::IsolationReport, cap: u64) -> Result<i32, ChildFailure> {
     let mut body = ResponseBuffer {
         bytes: Vec::new(),
         cap,
@@ -261,10 +248,7 @@ fn write_response(
         if !body.overflow {
             return Err(ChildFailure::protocol(error.to_string()));
         }
-        let error = PayloadError::new(
-            codes::OUTPUT_TOO_LARGE,
-            "payload result exceeds the output cap",
-        );
+        let error = PayloadError::new(codes::OUTPUT_TOO_LARGE, "payload result exceeds the output cap");
         body.bytes.clear();
         serde_json::to_writer(&mut body, &Response::failed(error, report))
             .map_err(|error| ChildFailure::protocol(error.to_string()))?;
@@ -290,9 +274,7 @@ impl io::Write for ResponseBuffer {
         }
         if next_len > self.bytes.capacity() {
             let cap = self.cap.min(usize::MAX as u64) as usize;
-            let capacity = next_len
-                .max(self.bytes.capacity().saturating_mul(2))
-                .min(cap);
+            let capacity = next_len.max(self.bytes.capacity().saturating_mul(2)).min(cap);
             self.bytes.reserve_exact(capacity - self.bytes.len());
         }
         self.bytes.extend_from_slice(chunk);
@@ -311,9 +293,8 @@ fn write_all(frame: &[u8]) -> Result<(), ChildFailure> {
     let stdout = io::stdout();
     let mut sent = 0;
     while sent < frame.len() {
-        let written = rustix::io::write(&stdout, &frame[sent..]).map_err(|errno| {
-            ChildFailure::protocol(format!("stdout write failed: {}", io::Error::from(errno)))
-        })?;
+        let written = rustix::io::write(&stdout, &frame[sent..])
+            .map_err(|errno| ChildFailure::protocol(format!("stdout write failed: {}", io::Error::from(errno))))?;
         if written == 0 {
             return Err(ChildFailure::protocol("supervisor stopped reading"));
         }

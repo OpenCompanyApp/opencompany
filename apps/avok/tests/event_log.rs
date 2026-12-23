@@ -45,9 +45,7 @@ async fn append_serializes_commits_and_only_notifies_committed_events() {
             .unwrap();
         let (scope, foreign) = (WorkspaceScope::new(workspace), WorkspaceScope::new(other));
         let database = scratch.url().parse().unwrap();
-        let mut listener = Listener::connect(&database, "oc_workspace_event")
-            .await
-            .unwrap();
+        let mut listener = Listener::connect(&database, "oc_workspace_event").await.unwrap();
         let log = EventLog::default();
         let mut first = connection.begin().await.unwrap();
         let mut original = event("once");
@@ -57,10 +55,7 @@ async fn append_serializes_commits_and_only_notifies_committed_events() {
         // A second transaction can start before the first commits, but it cannot
         // advance the same workspace's committed fence. Another workspace can.
         let mut independent = connection.begin().await.unwrap();
-        let b = log
-            .append(&foreign, event("once"), &mut independent)
-            .await
-            .unwrap();
+        let b = log.append(&foreign, event("once"), &mut independent).await.unwrap();
         assert_ne!(a.cursor.namespace(), b.cursor.namespace());
         assert_eq!(a.cursor.position(), 1);
         assert_eq!(b.cursor.position(), 1);
@@ -100,10 +95,7 @@ async fn append_serializes_commits_and_only_notifies_committed_events() {
         assert_eq!(replayed.cursor, a.cursor);
         assert!(a.inserted);
         assert!(!replayed.inserted);
-        let b = log
-            .append(&foreign, event("once"), &mut retry)
-            .await
-            .unwrap();
+        let b = log.append(&foreign, event("once"), &mut retry).await.unwrap();
         assert_ne!(a.id, b.id);
         assert_eq!(b.cursor.position(), 1);
         retry.commit().await.unwrap();
@@ -163,32 +155,10 @@ async fn event_and_log_rows_require_their_workspace(
         assert!(log.append(&owner_scope, too_deep, tx).await.is_err());
         let entry = log.append_current(&owner_scope, event("test")).await?;
         assert_eq!(entry.cursor.position(), 1);
-        assert!(
-            foreign_scope
-                .find::<WorkspaceEvent>(entry.id)
-                .await?
-                .is_none()
-        );
-        assert!(
-            foreign_scope
-                .find::<WorkspaceEventLog>(owner)
-                .await?
-                .is_none()
-        );
-        assert!(
-            owner_scope
-                .find::<WorkspaceEvent>(entry.id)
-                .await?
-                .is_some()
-        );
-        assert_eq!(
-            owner_scope
-                .find::<WorkspaceEventLog>(owner)
-                .await?
-                .unwrap()
-                .position,
-            1
-        );
+        assert!(foreign_scope.find::<WorkspaceEvent>(entry.id).await?.is_none());
+        assert!(foreign_scope.find::<WorkspaceEventLog>(owner).await?.is_none());
+        assert!(owner_scope.find::<WorkspaceEvent>(entry.id).await?.is_some());
+        assert_eq!(owner_scope.find::<WorkspaceEventLog>(owner).await?.unwrap().position, 1);
         Ok(())
     })
     .await

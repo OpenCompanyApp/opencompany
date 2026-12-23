@@ -39,9 +39,7 @@ impl Command for Oc<'_> {
         if vfs != "vfs" {
             return Ok(usage());
         }
-        let (verb, args) = tail
-            .split_first()
-            .map_or(("help", &[][..]), |(v, a)| (v.as_str(), a));
+        let (verb, args) = tail.split_first().map_or(("help", &[][..]), |(v, a)| (v.as_str(), a));
         match verb {
             "help" | "--help" => Ok(output(0, self.help(), String::new())),
             "pull" => self.pull(args.first().map(String::as_str)),
@@ -125,19 +123,12 @@ impl Oc<'_> {
         } else {
             format!("changed upstream since pull:\n  {}\n", stale.join("\n  "))
         };
-        Ok(output(
-            0,
-            format!("snapshot pulled at {time}\n{status}"),
-            String::new(),
-        ))
+        Ok(output(0, format!("snapshot pulled at {time}\n{status}"), String::new()))
     }
 
     fn forward(&self, verb: &str, args: &[String]) -> Result<CommandOutput> {
         let Some((_, slug)) = VERBS.into_iter().find(|(name, _)| *name == verb) else {
-            return Ok(complaint(
-                2,
-                format!("oc vfs: unknown verb {verb}; run `oc vfs help`"),
-            ));
+            return Ok(complaint(2, format!("oc vfs: unknown verb {verb}; run `oc vfs help`")));
         };
         let parsed = match arguments(verb, args) {
             Ok(value) => value,
@@ -194,19 +185,13 @@ impl Oc<'_> {
         });
         let data = if is_row(&target) {
             let Some(base) = base else {
-                return Ok(complaint(
-                    2,
-                    "oc vfs push: pull the row before changing its columns",
-                ));
+                return Ok(complaint(2, "oc vfs push: pull the row before changing its columns"));
             };
             let Some(before) = row(&base.bytes) else {
                 return Ok(complaint(2, "oc vfs push: pulled row is not valid JSON"));
             };
             let Some(after) = row(&file.bytes) else {
-                return Ok(complaint(
-                    2,
-                    format!("oc vfs push: {local} is not valid row JSON"),
-                ));
+                return Ok(complaint(2, format!("oc vfs push: {local} is not valid row JSON")));
             };
             let mut changed = Map::new();
             let mut compared = Map::new();
@@ -220,11 +205,7 @@ impl Oc<'_> {
                 }
             }
             if changed.is_empty() {
-                return Ok(output(
-                    0,
-                    "nothing to push: no columns changed\n".into(),
-                    String::new(),
-                ));
+                return Ok(output(0, "nothing to push: no columns changed\n".into(), String::new()));
             }
             self.call(
                 "vfs_patch",
@@ -242,11 +223,7 @@ impl Oc<'_> {
             }
             self.call("vfs_write", args)?
         };
-        Ok(output(
-            u8::from(data["ok"] != true),
-            format!("{data}\n"),
-            String::new(),
-        ))
+        Ok(output(u8::from(data["ok"] != true), format!("{data}\n"), String::new()))
     }
 }
 
@@ -289,9 +266,7 @@ fn arguments(verb: &str, args: &[String]) -> std::result::Result<Value, &'static
                 if matches!(flag, "offset" | "limit" | "cursor" | "maxBytes")
                     && let Some(arg) = flags.next()
                 {
-                    parsed[flag] = arg
-                        .parse::<u64>()
-                        .map_or_else(|_| json!(arg), |value| json!(value));
+                    parsed[flag] = arg.parse::<u64>().map_or_else(|_| json!(arg), |value| json!(value));
                 }
             }
             Ok(parsed)

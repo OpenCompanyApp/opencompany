@@ -150,10 +150,7 @@ pub(crate) async fn insert_notification(
             .set(Notification::kind, notice.kind)?
             .set(Notification::title, notice.title)?
             .set(Notification::message, notice.message)?
-            .set(
-                Notification::action_url,
-                notice.action_url.map(str::to_owned),
-            )?
+            .set(Notification::action_url, notice.action_url.map(str::to_owned))?
             .set(Notification::is_read, false)?
             .set(Notification::created_at, now)?
             .set(Notification::updated_at, now)?,

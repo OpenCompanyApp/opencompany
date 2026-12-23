@@ -56,17 +56,11 @@ impl WorkspaceOwned for PolicyGrant {
 
 /// Look up the agent before exposing any grant facts.
 pub(crate) async fn agent(scope: &WorkspaceScope, id: &str) -> Result<Agent> {
-    find_agent(scope, id)
-        .await?
-        .ok_or_else(|| laravel::abort(404))
+    find_agent(scope, id).await?.ok_or_else(|| laravel::abort(404))
 }
 
 /// Resolve one grant under both tenant and agent.
-pub(crate) async fn grant_for_agent(
-    scope: &WorkspaceScope,
-    agent: &str,
-    id: Uuid,
-) -> Result<PolicyGrant> {
+pub(crate) async fn grant_for_agent(scope: &WorkspaceScope, agent: &str, id: Uuid) -> Result<PolicyGrant> {
     scope
         .query::<PolicyGrant>()
         .filter(PolicyGrant::agent_id.eq(agent))
@@ -84,9 +78,7 @@ pub(crate) async fn list(
     cursor: Option<&str>,
 ) -> Result<Page<PolicyGrant>> {
     super::page(
-        scope
-            .query::<PolicyGrant>()
-            .filter(PolicyGrant::agent_id.eq(agent)),
+        scope.query::<PolicyGrant>().filter(PolicyGrant::agent_id.eq(agent)),
         limit,
         cursor,
         PolicyGrant::id.expr(),
@@ -98,11 +90,7 @@ pub(crate) async fn list(
 
 /// Validate that task and run references are visible in this scope and the run
 /// is assigned to the named agent. Call before consulting a replay receipt.
-pub(crate) async fn check_references(
-    scope: &WorkspaceScope,
-    agent: &str,
-    input: &GrantInput,
-) -> Result<()> {
+pub(crate) async fn check_references(scope: &WorkspaceScope, agent: &str, input: &GrantInput) -> Result<()> {
     if let Some(run) = input.run_id
         && !scope
             .query::<AgentRun>()
@@ -122,12 +110,7 @@ pub(crate) async fn check_references(
 }
 
 /// Persist a grant following the policy check and reference validation.
-pub(crate) async fn issue(
-    scope: &WorkspaceScope,
-    agent: &str,
-    actor: &str,
-    input: GrantInput,
-) -> Result<PolicyGrant> {
+pub(crate) async fn issue(scope: &WorkspaceScope, agent: &str, actor: &str, input: GrantInput) -> Result<PolicyGrant> {
     issue_with_pin(scope, agent, actor, input, None).await
 }
 
@@ -157,11 +140,7 @@ pub(crate) async fn issue_with_pin(
 
 /// Record the first revocation time while holding the workspace transition lock.
 pub(crate) async fn revoke(scope: &WorkspaceScope, agent: &str, id: Uuid) -> Result<bool> {
-    if grant_for_agent(scope, agent, id)
-        .await?
-        .revoked_at
-        .is_some()
-    {
+    if grant_for_agent(scope, agent, id).await?.revoked_at.is_some() {
         return Ok(false);
     }
     WorkspaceScope::update(
@@ -206,10 +185,7 @@ pub(crate) async fn live_for_call(
         .get()
         .await?;
     for grant in rows {
-        if grant
-            .exact_call
-            .as_deref()
-            .is_some_and(|digest| digest != pin)
+        if grant.exact_call.as_deref().is_some_and(|digest| digest != pin)
             || grant
                 .expires_at
                 .is_some_and(|expiry| expiry.as_second() <= now.as_second())

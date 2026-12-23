@@ -48,6 +48,6 @@ pub mod value_objects;
 
 pub use error::WebError;
 pub use value_objects::{
-    ExtractedPage, JsonMap, OutlineEntry, SectionMap, WebCapability, WebFetchResponse,
-    WebSearchRequest, WebSearchResponse, WebSearchResult,
+    ExtractedPage, JsonMap, OutlineEntry, SectionMap, WebCapability, WebFetchResponse, WebSearchRequest,
+    WebSearchResponse, WebSearchResult,
 };

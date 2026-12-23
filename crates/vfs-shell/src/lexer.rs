@@ -1,15 +1,12 @@
 //! Quote-aware lexer for virtual command lists, pipelines, and redirections.
 
-use crate::{
-    Connector, Group, Redirect, RedirectMode, ShellError, SimpleCommand as Command, Stream,
-};
+use crate::{Connector, Group, Redirect, RedirectMode, ShellError, SimpleCommand as Command, Stream};
 use serde_json::json;
 use std::mem;
 
 /// Marker for the previous pipeline's status, substituted by execution.
 pub const STATUS_PLACEHOLDER: &str = "\0VFS_STATUS\0";
-const CODE_MODE_HINT: &str =
-    "Use literal values, xargs for loops, or Code Mode (code_exec) for scripting.";
+const CODE_MODE_HINT: &str = "Use literal values, xargs for loops, or Code Mode (code_exec) for scripting.";
 const TARGET_HINT: &str = "Write the target directly after the operator, e.g. > /files/out.txt.";
 const BACKTICK_ERROR: &str = "Backtick command substitution is not supported in VFS commands.";
 
@@ -41,10 +38,7 @@ struct Draft {
 
 impl Draft {
     fn is_empty(&self) -> bool {
-        self.words.is_empty()
-            && self.redirections.is_empty()
-            && self.stdin.is_none()
-            && !self.negate
+        self.words.is_empty() && self.redirections.is_empty() && self.stdin.is_none() && !self.negate
     }
 }
 
@@ -334,10 +328,7 @@ impl Lexer<'_> {
             None
         };
         if self.pending.is_some() {
-            return Err(ShellError::hint(
-                "Redirection requires a target path.",
-                TARGET_HINT,
-            ));
+            return Err(ShellError::hint("Redirection requires a target path.", TARGET_HINT));
         }
         if operator == b'<' {
             self.read_input_redirect(fd.unwrap_or(0))
@@ -357,9 +348,7 @@ impl Lexer<'_> {
             (Some(b'('), _) => {
                 return Err(ShellError::suggestion(
                     "Process substitution is not supported in VFS commands.",
-                    format!(
-                        "Write intermediate output to a /files path first, then compare files. {CODE_MODE_HINT}"
-                    ),
+                    format!("Write intermediate output to a /files path first, then compare files. {CODE_MODE_HINT}"),
                 ));
             }
             (Some(b'<'), Some(b'<')) => (Target::HereString, 3),
@@ -384,11 +373,7 @@ impl Lexer<'_> {
                 "Only stdout (>, 1>) and stderr (2>) can be redirected.",
             ));
         }
-        let stream = if fd == 2 {
-            Stream::Stderr
-        } else {
-            Stream::Stdout
-        };
+        let stream = if fd == 2 { Stream::Stderr } else { Stream::Stdout };
         match self.peek(1) {
             Some(b'&') => self.read_descriptor_duplication(fd, stream),
             Some(b'>') => {
@@ -449,8 +434,8 @@ impl Lexer<'_> {
             return Ok(());
         }
         let word = mem::take(&mut self.word);
-        let text = String::from_utf8(word.bytes)
-            .map_err(|_| ShellError::invalid("Command word is not valid UTF-8."))?;
+        let text =
+            String::from_utf8(word.bytes).map_err(|_| ShellError::invalid("Command word is not valid UTF-8."))?;
         match self.pending.take() {
             Some(Target::HereString) => {
                 self.draft.stdin = Some(format!("{text}\n"));
@@ -514,9 +499,7 @@ impl Lexer<'_> {
     fn end_command(&mut self, terminator: &str) -> Result<()> {
         self.assert_no_pending()?;
         if self.draft.is_empty() {
-            return Err(ShellError::invalid(format!(
-                "Missing command before {terminator}."
-            )));
+            return Err(ShellError::invalid(format!("Missing command before {terminator}.")));
         }
         if self.draft.words.is_empty() {
             return Err(ShellError::hint(
@@ -652,8 +635,8 @@ fn missing_after(operator: &str) -> ShellError {
 /// Reject syntax the virtual shell cannot execute before dispatch sees it.
 fn assert_supported_command_word(word: &str) -> Result<()> {
     match word {
-        "if" | "then" | "else" | "elif" | "fi" | "for" | "while" | "until" | "do" | "done"
-        | "case" | "esac" | "function" | "select" => Err(ShellError::suggestion(
+        "if" | "then" | "else" | "elif" | "fi" | "for" | "while" | "until" | "do" | "done" | "case" | "esac"
+        | "function" | "select" => Err(ShellError::suggestion(
             format!("Shell control flow ({word}) is not supported in VFS commands."),
             "Chain commands with && / || / ;, loop with `... | xargs -I{} cmd {}`, test conditions with `test` or `[ ]`, or use Code Mode (code_exec) for real scripts.",
         )),

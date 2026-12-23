@@ -15,10 +15,7 @@ pub(crate) use super::super::docs::Document as IdentityDoc;
 
 /// Resolve the three fixed filenames. Prefer the current memory folder, with
 /// fallback for installations where MEMORY.md lived alongside identity.
-pub(crate) async fn files(
-    scope: &WorkspaceScope,
-    agent: &Agent,
-) -> laravel::Result<Vec<IdentityDoc>> {
+pub(crate) async fn files(scope: &WorkspaceScope, agent: &Agent) -> laravel::Result<Vec<IdentityDoc>> {
     let Some(root) = root(scope, agent).await? else {
         return Ok(Vec::new());
     };
@@ -51,10 +48,7 @@ async fn files_in_root(scope: &WorkspaceScope, root: &str) -> laravel::Result<Ve
 
 /// Follow only a live system folder. When the legacy profile omitted the
 /// pointer, resolve by slug and the agent's original authorship.
-pub(crate) async fn root(
-    scope: &WorkspaceScope,
-    agent: &Agent,
-) -> laravel::Result<Option<IdentityDoc>> {
+pub(crate) async fn root(scope: &WorkspaceScope, agent: &Agent) -> laravel::Result<Option<IdentityDoc>> {
     if let Some(id) = &agent.docs_folder_id {
         return scope
             .query::<IdentityDoc>()
@@ -87,10 +81,7 @@ async fn find_item(
     title: &str,
     folder: bool,
 ) -> laravel::Result<Option<IdentityDoc>> {
-    let parent = parent.map_or_else(
-        || IdentityDoc::parent_id.is_null(),
-        |id| IdentityDoc::parent_id.eq(id),
-    );
+    let parent = parent.map_or_else(|| IdentityDoc::parent_id.is_null(), |id| IdentityDoc::parent_id.eq(id));
     scope
         .query::<IdentityDoc>()
         .filter(parent)
@@ -165,15 +156,7 @@ pub(crate) async fn provision(
     content: [&str; 3],
 ) -> laravel::Result<String> {
     let base = folder(scope, owner, None, "agents").await?;
-    let root = insert_item(
-        scope,
-        &agent.id,
-        Some(&base.id),
-        &folder_name(agent),
-        true,
-        "",
-    )
-    .await?;
+    let root = insert_item(scope, &agent.id, Some(&base.id), &folder_name(agent), true, "").await?;
     let identity = folder(scope, &agent.id, Some(&root.id), "identity").await?;
     let memory = folder(scope, &agent.id, Some(&root.id), "memory").await?;
     for (title, parent, text) in [
@@ -201,10 +184,7 @@ pub(crate) async fn replace_file(
     title: &str,
     content: &str,
 ) -> laravel::Result<Option<IdentityDoc>> {
-    let Some(root) = root(scope, agent)
-        .await?
-        .filter(|root| root.author_id == agent.id)
-    else {
+    let Some(root) = root(scope, agent).await?.filter(|root| root.author_id == agent.id) else {
         return Ok(None);
     };
     if let Some(doc) = files_in_root(scope, &root.id)
@@ -224,11 +204,7 @@ pub(crate) async fn replace_file(
         .await?;
         return scope.find::<IdentityDoc>(id).await;
     }
-    let slot = if title == "MEMORY.md" {
-        "memory"
-    } else {
-        "identity"
-    };
+    let slot = if title == "MEMORY.md" { "memory" } else { "identity" };
     let parent = folder(scope, &agent.id, Some(&root.id), slot).await?;
     insert_item(scope, &agent.id, Some(&parent.id), title, false, content)
         .await
@@ -237,11 +213,7 @@ pub(crate) async fn replace_file(
 
 /// Remove only the agent-owned root and preserve the shared folder, which
 /// older installations attributed to the first agent.
-pub(crate) async fn remove_tree(
-    scope: &WorkspaceScope,
-    agent: &Agent,
-    actor: &str,
-) -> laravel::Result<()> {
+pub(crate) async fn remove_tree(scope: &WorkspaceScope, agent: &Agent, actor: &str) -> laravel::Result<()> {
     if let Some(root) = root(scope, agent).await?
         && root.author_id == agent.id
         && root.parent_id.is_some()
@@ -370,10 +342,7 @@ pub(crate) async fn restore_area_child(
 
 /// Resolve a node for ancestry checks. The domain still proves it descends
 /// from the authorized agent root and matches the requested area.
-pub(crate) async fn area_node(
-    scope: &WorkspaceScope,
-    id: &str,
-) -> laravel::Result<Option<IdentityDoc>> {
+pub(crate) async fn area_node(scope: &WorkspaceScope, id: &str) -> laravel::Result<Option<IdentityDoc>> {
     scope
         .query::<IdentityDoc>()
         .filter(IdentityDoc::id.eq(id))
@@ -437,11 +406,7 @@ pub(crate) async fn write_memory(
         return Err(laravel::Error::msg("Agent memory file is unavailable."));
     }
     let content = if append && !existing.content.is_empty() {
-        if existing
-            .content
-            .split("\n\n---\n\n")
-            .any(|entry| entry == content)
-        {
+        if existing.content.split("\n\n---\n\n").any(|entry| entry == content) {
             return Ok(existing);
         }
         format!("{}\n\n---\n\n{content}", existing.content)

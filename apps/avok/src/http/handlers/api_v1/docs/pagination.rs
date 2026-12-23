@@ -25,51 +25,34 @@ struct Cursor {
 impl Page {
     /// Decode the opaque position and reject malformed keys before querying.
     pub fn from_request(request: &Request) -> laravel::Result<Self> {
-        let mut fields =
-            url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
-                .into_owned()
-                .collect::<BTreeMap<_, _>>();
+        let mut fields = url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
+            .into_owned()
+            .collect::<BTreeMap<_, _>>();
         let query = CursorQuery {
             cursor: fields.remove("cursor"),
             limit: fields
                 .remove("limit")
                 .map(|limit| limit.parse())
                 .transpose()
-                .map_err(|_| {
-                    InvalidInput::new().with("limit", "Enter an integer from 1 to 100.")
-                })?,
+                .map_err(|_| InvalidInput::new().with("limit", "Enter an integer from 1 to 100."))?,
         };
         let limit = query.validated_limit()? as usize;
         let seek = query.cursor.as_deref().map(decode).transpose()?;
-        Ok(Self {
-            limit,
-            seek,
-            fields,
-        })
+        Ok(Self { limit, seek, fields })
     }
 
     /// Page an ID-ordered collection even if its anchor was removed or moved.
-    pub fn ordered<T>(
-        self,
-        mut rows: Vec<T>,
-        id: impl Fn(&T) -> &str,
-    ) -> laravel::Result<(Vec<T>, CursorMeta)> {
+    pub fn ordered<T>(self, mut rows: Vec<T>, id: impl Fn(&T) -> &str) -> laravel::Result<(Vec<T>, CursorMeta)> {
         rows.sort_by(|left, right| id(left).cmp(id(right)));
         let position = self.seek.as_ref().map(|cursor| {
-            rows.partition_point(|row| {
-                id(row) < cursor.id.as_str() || (!cursor.previous && id(row) == cursor.id)
-            })
+            rows.partition_point(|row| id(row) < cursor.id.as_str() || (!cursor.previous && id(row) == cursor.id))
         });
         self.window(rows, id, position)
     }
 
     /// Take one page in the domain's order. A deleted or reranked anchor
     /// invalidates that cursor without surfacing an inaccessible row.
-    pub fn slice<T>(
-        self,
-        rows: Vec<T>,
-        id: impl Fn(&T) -> &str,
-    ) -> laravel::Result<(Vec<T>, CursorMeta)> {
+    pub fn slice<T>(self, rows: Vec<T>, id: impl Fn(&T) -> &str) -> laravel::Result<(Vec<T>, CursorMeta)> {
         let position = if let Some(cursor) = &self.seek {
             let Some(index) = rows.iter().position(|row| id(row) == cursor.id) else {
                 return Ok((
@@ -102,11 +85,7 @@ impl Page {
         };
 
         let has_more = end < rows.len() && end > start;
-        let data = rows
-            .into_iter()
-            .skip(start)
-            .take(end - start)
-            .collect::<Vec<_>>();
+        let data = rows.into_iter().skip(start).take(end - start).collect::<Vec<_>>();
         let meta = CursorMeta {
             next_cursor: data
                 .last()

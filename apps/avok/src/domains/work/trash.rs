@@ -117,25 +117,14 @@ impl Target<'_> {
     }
 
     /// Inspect live topology and policy under the workspace transition lock.
-    async fn select(
-        &self,
-        workspace: &AuthorizedWorkspace,
-        actor: &str,
-    ) -> Result<(TrashTarget, Vec<String>)> {
+    async fn select(&self, workspace: &AuthorizedWorkspace, actor: &str) -> Result<(TrashTarget, Vec<String>)> {
         let scope = workspace.scope();
         let mut children = BTreeMap::new();
         let (name, location, parent, updated_at) = match self.area {
             Area::Documents => {
-                let (selection, location) = Documents::for_human(workspace, actor)
-                    .trash_selection(self.id)
-                    .await?;
-                let (root, descendants) =
-                    selection.split_first().ok_or_else(|| laravel::abort(404))?;
-                children.extend(
-                    descendants
-                        .iter()
-                        .map(|row| (row.id.clone(), row.parent_id.clone())),
-                );
+                let (selection, location) = Documents::for_human(workspace, actor).trash_selection(self.id).await?;
+                let (root, descendants) = selection.split_first().ok_or_else(|| laravel::abort(404))?;
+                children.extend(descendants.iter().map(|row| (row.id.clone(), row.parent_id.clone())));
                 (
                     root.title.clone(),
                     location,
@@ -173,12 +162,7 @@ impl Target<'_> {
                 let table = self.table.ok_or_else(|| laravel::abort(404))?;
                 let parent = tables::lock_table_state(scope, table, false).await?;
                 let row = tables::row(scope, table, parse_id(self.id)?, false).await?;
-                (
-                    format!("Row {}", row.id),
-                    Some(parent.name),
-                    None,
-                    row.updated_on,
-                )
+                (format!("Row {}", row.id), Some(parent.name), None, row.updated_on)
             }
             Area::ListItems => {
                 let root = lists::item(scope, self.id, Some(false)).await?;
@@ -191,10 +175,7 @@ impl Target<'_> {
                     .into_iter()
                     .filter(|id| id != self.id)
                 {
-                    children.insert(
-                        id.clone(),
-                        lists::item(scope, &id, Some(false)).await?.parent_id,
-                    );
+                    children.insert(id.clone(), lists::item(scope, &id, Some(false)).await?.parent_id);
                 }
                 (root.title, location, root.parent_id, root.updated_on)
             }
@@ -249,12 +230,7 @@ impl Target<'_> {
             Area::Documents => Documents::for_human(workspace, actor).trash(self.id).await,
             Area::Files => files::trash::move_to_trash(scope, &log, actor, self.id).await,
             Area::Tables => {
-                schema::table_trash(
-                    &editor,
-                    parse_id(self.id)?,
-                    schema::TrashOperation::ApprovedDelete,
-                )
-                .await
+                schema::table_trash(&editor, parse_id(self.id)?, schema::TrashOperation::ApprovedDelete).await
             }
             Area::TableRows => {
                 rows::trash_row(
@@ -304,15 +280,7 @@ pub(crate) async fn request(
             let preset = workspace.facts().workspace.preset;
             if preset_gate(ActionClass::Delete, preset) == Effect::Allow {
                 target.apply(&workspace, principal.id()).await?;
-                expire_overlapping(
-                    scope,
-                    &workspace,
-                    principal.id(),
-                    target.area,
-                    &affected,
-                    None,
-                )
-                .await?;
+                expire_overlapping(scope, &workspace, principal.id(), target.area, &affected, None).await?;
                 return Ok((204, Value::Null));
             }
             let existing = repository::trash_proposals(scope, None, true)
@@ -321,8 +289,7 @@ pub(crate) async fn request(
                 .find(|row| {
                     row.requester_id == principal.id()
                         && TrashTarget::from_approval(row).is_some_and(|prior| {
-                            prior.selection_hash == selection.selection_hash
-                                && prior.on_behalf_of_user_id.is_none()
+                            prior.selection_hash == selection.selection_hash && prior.on_behalf_of_user_id.is_none()
                         })
                 });
             let row = match existing {
@@ -345,15 +312,7 @@ pub(crate) async fn request(
         })
     };
     let outcome = if let Some(key) = key {
-        replay_response(
-            scope,
-            principal.id(),
-            &target.operation(),
-            key,
-            &Value::Null,
-            operation,
-        )
-        .await?
+        replay_response(scope, principal.id(), &target.operation(), key, &Value::Null, operation).await?
     } else {
         scope.serialize(async || operation().await).await?
     };
@@ -377,17 +336,13 @@ pub(super) async fn apply_approved(scope: &WorkspaceScope, row: &RuntimeApproval
         table: original.table_id,
     };
     let workspace = purge::current_writer(scope, &row.requester_id).await?;
-    let (fresh, affected) =
-        target
-            .select(&workspace, &row.requester_id)
-            .await
-            .map_err(|error| {
-                if error.status() == StatusCode::NOT_FOUND {
-                    stale()
-                } else {
-                    error
-                }
-            })?;
+    let (fresh, affected) = target.select(&workspace, &row.requester_id).await.map_err(|error| {
+        if error.status() == StatusCode::NOT_FOUND {
+            stale()
+        } else {
+            error
+        }
+    })?;
     if fresh.selection_hash != original.selection_hash {
         return Err(stale());
     }
@@ -444,11 +399,7 @@ async fn expire_overlapping(
 }
 
 /// A private document proposal inherits the sharing rules of every affected record.
-pub(crate) async fn require_visible(
-    workspace: &AuthorizedWorkspace,
-    actor: &str,
-    row: &RuntimeApproval,
-) -> Result<()> {
+pub(crate) async fn require_visible(workspace: &AuthorizedWorkspace, actor: &str, row: &RuntimeApproval) -> Result<()> {
     if row.kind != "trash" {
         return Ok(());
     }
@@ -466,10 +417,7 @@ pub(crate) async fn hidden(workspace: &AuthorizedWorkspace, actor: &str) -> Resu
     let mut hidden = Vec::new();
     for row in repository::trash_proposals(workspace.scope(), Some("documents"), false).await? {
         if let Err(error) = require_visible(workspace, actor, &row).await {
-            if !matches!(
-                error.status(),
-                StatusCode::NOT_FOUND | StatusCode::FORBIDDEN
-            ) {
+            if !matches!(error.status(), StatusCode::NOT_FOUND | StatusCode::FORBIDDEN) {
                 return Err(error);
             }
             hidden.push(row.id);

@@ -2,11 +2,7 @@
 
 /// Create a fixture human of this ID and bind a real membership to it. The
 /// test owns the transaction; production paths use the identity repositories.
-pub async fn actor_in_workspace(
-    user_id: &str,
-    workspace_id: laravel::str::Uuid,
-    role: &str,
-) -> laravel::Result<()> {
+pub async fn actor_in_workspace(user_id: &str, workspace_id: laravel::str::Uuid, role: &str) -> laravel::Result<()> {
     laravel::db::query!(
         "INSERT INTO users (id, name, type) VALUES ({user_id}, {user_id}, 'human') ON CONFLICT (id) DO NOTHING"
     )

@@ -24,12 +24,17 @@ pub(super) struct Authors(BTreeMap<String, Value>);
 impl Authors {
     pub async fn assemble(scope: &WorkspaceScope, ids: Vec<String>) -> laravel::Result<Self> {
         let ids = ids.into_iter().collect::<BTreeSet<_>>();
-        let participants =
-            workspaces::participants(scope, &ids.into_iter().collect::<Vec<_>>()).await?;
-        Ok(Self(participants.into_iter().map(|author| {
-            let resource = json!({"id": author.id, "type": author.kind, "name": author.name, "avatar_url": author.avatar});
-            (author.id, resource)
-        }).collect()))
+        let participants = workspaces::participants(scope, &ids.into_iter().collect::<Vec<_>>()).await?;
+        Ok(Self(
+            participants
+                .into_iter()
+                .map(|author| {
+                    let resource =
+                        json!({"id": author.id, "type": author.kind, "name": author.name, "avatar_url": author.avatar});
+                    (author.id, resource)
+                })
+                .collect(),
+        ))
     }
 
     pub fn get(&self, id: &str) -> Option<&Value> {
@@ -59,11 +64,7 @@ pub(super) fn summary(doc: &DocumentHeader, authors: &Authors) -> Value {
 }
 
 /// A single resource or precondition problem with its current strong ETag.
-pub(super) async fn document(
-    scope: &WorkspaceScope,
-    doc: Document,
-    status: StatusCode,
-) -> laravel::Result<Response> {
+pub(super) async fn document(scope: &WorkspaceScope, doc: Document, status: StatusCode) -> laravel::Result<Response> {
     let token = version_token(&doc);
     let etag = [("etag", format!("\"{token}\""))];
     let error = match status {

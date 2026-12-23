@@ -139,13 +139,7 @@ impl<'a> ToolContext<'a> {
 
     /// Compute the child lineage before a delegation tool creates a task.
     pub async fn check_delegation(&self, agent: &str) -> laravel::Result<runtime::Delegation> {
-        runtime::check_delegation(
-            self.scope,
-            self.run,
-            agent,
-            self.budgets.max_delegation_depth,
-        )
-        .await
+        runtime::check_delegation(self.scope, self.run, agent, self.budgets.max_delegation_depth).await
     }
 
     /// Cooperative checkpoint for long-running tool implementations. Check
@@ -173,12 +167,7 @@ pub trait Tool: Send + Sync {
     }
 
     /// Record a rejection or approval pause before any tool effects are claimed.
-    async fn gate_audit(
-        &self,
-        _: &ToolContext<'_>,
-        _: &ToolCall,
-        _: GateNotice,
-    ) -> laravel::Result<()> {
+    async fn gate_audit(&self, _: &ToolContext<'_>, _: &ToolCall, _: GateNotice) -> laravel::Result<()> {
         Ok(())
     }
 
@@ -250,30 +239,16 @@ impl RegistryCall<'_> {
     pub(crate) async fn park_change_set(&self, review: Value) -> laravel::Result<Uuid> {
         let context = self.guard.context;
         if !self.stages_approval || context.human_approved() {
-            return Err(laravel::Error::msg(
-                "Cannot park a change set in this slot.",
-            ));
+            return Err(laravel::Error::msg("Cannot park a change set in this slot."));
         }
         context
             .scope
             .serialize(async || {
-                let row = runtime::request_approval(
-                    context.scope,
-                    context.lease,
-                    *self.position,
-                    self.pin,
-                    Some(review),
-                )
-                .await?
-                .ok_or_else(|| laravel::Error::msg("Could not request change-set approval."))?;
-                if !runtime::release_parked_tool(
-                    context.scope,
-                    context.lease,
-                    self.claim,
-                    self.position,
-                )
-                .await?
-                {
+                let row =
+                    runtime::request_approval(context.scope, context.lease, *self.position, self.pin, Some(review))
+                        .await?
+                        .ok_or_else(|| laravel::Error::msg("Could not request change-set approval."))?;
+                if !runtime::release_parked_tool(context.scope, context.lease, self.claim, self.position).await? {
                     return Err(laravel::Error::msg("VFS run ownership was lost."));
                 }
                 Ok(Uuid::parse_str(&row.id)?)
@@ -282,9 +257,7 @@ impl RegistryCall<'_> {
     }
 
     /// Load only a decision accepted by normal preflight at this exact slot.
-    pub(crate) async fn approved_change_set(
-        &self,
-    ) -> laravel::Result<Option<runtime::RuntimeApproval>> {
+    pub(crate) async fn approved_change_set(&self) -> laravel::Result<Option<runtime::RuntimeApproval>> {
         let context = self.guard.context;
         if !self.stages_approval || !context.human_approved() {
             return Ok(None);
@@ -300,11 +273,7 @@ impl RegistryCall<'_> {
     /// each entry. Explicitly denied tools leave no discoverable entry.
     pub(crate) async fn discover(&self) -> laravel::Result<Vec<ToolDefinition>> {
         let context = self.guard.context;
-        let agent = context
-            .run
-            .agent_id
-            .as_deref()
-            .ok_or_else(|| laravel::abort(404))?;
+        let agent = context.run.agent_id.as_deref().ok_or_else(|| laravel::abort(404))?;
         let mut facts = Box::pin(runtime_facts(context.scope, agent, context.on_behalf_of)).await?;
         let request = Request {
             workspace: Some(context.scope.id().to_string()),
@@ -321,19 +290,11 @@ impl RegistryCall<'_> {
                 arguments: json!({}),
                 signature: None,
             };
-            let mut tool = self
-                .guard
-                .policy
-                .context(context, &entry.spec, &call)
-                .await?;
+            let mut tool = self.guard.policy.context(context, &entry.spec, &call).await?;
             tool.action_class = entry.spec.action_class;
-            tool.explicit_permission =
-                Box::pin(runtime::tool_permission(context.scope, agent, name)).await?;
+            tool.explicit_permission = Box::pin(runtime::tool_permission(context.scope, agent, name)).await?;
             tool.approval_exempt = false;
-            tool.trigger_started |= matches!(
-                context.run.kind.as_str(),
-                "routine_agent" | "routine_script"
-            );
+            tool.trigger_started |= matches!(context.run.kind.as_str(), "routine_agent" | "routine_script");
             facts.context = Context::Tool(tool);
             // Discovery has no arguments to match an exact live grant. Keep
             // approvalable tools visible and let preflight decide the call.
@@ -366,19 +327,14 @@ impl RegistryCall<'_> {
             || !(1..=50).contains(&index)
             || call.name.starts_with("code_")
         {
-            return Ok(rejected(
-                &call,
-                "The capability cannot run inside Code Mode.",
-            ));
+            return Ok(rejected(&call, "The capability cannot run inside Code Mode."));
         }
         let sequence = self
             .parent
             .sequence
             .checked_mul(64)
             .and_then(|base| base.checked_add(index))
-            .ok_or_else(|| {
-                laravel::Error::msg("Code Mode callback sequence exceeded its limit.")
-            })?;
+            .ok_or_else(|| laravel::Error::msg("Code Mode callback sequence exceeded its limit."))?;
         let context = ToolContext {
             staged_vfs: Some(stage),
             ..*self.guard.context
@@ -403,29 +359,18 @@ impl RegistryCall<'_> {
     /// The stable identity of the outer provider claim, independent of the
     /// engine process identifier and bound to this run and tool position.
     pub(crate) fn code_execution_id(&self) -> String {
-        format!(
-            "code-{}-{}",
-            self.guard.context.run.id, self.parent.sequence
-        )
+        format!("code-{}-{}", self.guard.context.run.id, self.parent.sequence)
     }
 
     /// Combine the shell-local index with the provider slot. The run ID
     /// keeps persisted task-step IDs unique across runs of the same task.
-    pub(crate) async fn invoke(
-        &self,
-        index: i32,
-        call: &mut ToolCall,
-        can_park: bool,
-    ) -> laravel::Result<Invocation> {
+    pub(crate) async fn invoke(&self, index: i32, call: &mut ToolCall, can_park: bool) -> laravel::Result<Invocation> {
         const SLOTS: i32 = 4096;
         if self.parent.surface.as_str() != Surface::Provider.as_str()
             || !(1..SLOTS).contains(&index)
             || call.name == "vfs_exec"
         {
-            return Ok(rejected(
-                call,
-                "The VFS command is unavailable for this invocation.",
-            ));
+            return Ok(rejected(call, "The VFS command is unavailable for this invocation."));
         }
         let sequence = self
             .parent
@@ -615,11 +560,7 @@ impl ToolRegistry {
                 .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
             || self.entries.contains_key(name)
             || spec.action_class == ActionClass::Unknown
-            || (spec.source != ToolSource::BuiltIn
-                && spec
-                    .definition_revision
-                    .as_ref()
-                    .is_none_or(String::is_empty))
+            || (spec.source != ToolSource::BuiltIn && spec.definition_revision.as_ref().is_none_or(String::is_empty))
         {
             return Err(laravel::Error::msg("Invalid or duplicate tool definition."));
         }
@@ -665,12 +606,7 @@ impl ToolRegistry {
 
     /// Validate, authorize, claim, and execute a single tool in that order.
     /// Replays use encrypted results and perform no side effects.
-    pub async fn invoke(
-        &self,
-        guard: &ToolGuard<'_>,
-        slot: CallSlot,
-        call: &ToolCall,
-    ) -> laravel::Result<Invocation> {
+    pub async fn invoke(&self, guard: &ToolGuard<'_>, slot: CallSlot, call: &ToolCall) -> laravel::Result<Invocation> {
         self.invoke_inner(guard, slot, call, false).await
     }
 
@@ -696,35 +632,26 @@ impl ToolRegistry {
             return Ok(rejected(call, "Unknown tool."));
         };
         if matches!(slot.surface, Surface::Provider) && !entry.spec.model_visible {
-            return Ok(rejected(
-                call,
-                "Tool is available through the VFS command surface.",
-            ));
+            return Ok(rejected(call, "Tool is available through the VFS command surface."));
         }
         if !call.arguments.is_object() || !entry.validator.is_valid(&call.arguments) {
             return Ok(rejected(call, "Input does not match the tool schema."));
         }
-        let composed = entry
-            .executable
-            .composed_policy(&call.arguments)
-            .map(|mut policy| {
-                policy.class = classify(
-                    policy.name,
-                    ToolMetadata {
-                        declared_class: Some(policy.class),
-                        read_only: false,
-                    },
-                    &self.install_floor,
-                );
-                policy
-            });
+        let composed = entry.executable.composed_policy(&call.arguments).map(|mut policy| {
+            policy.class = classify(
+                policy.name,
+                ToolMetadata {
+                    declared_class: Some(policy.class),
+                    read_only: false,
+                },
+                &self.install_floor,
+            );
+            policy
+        });
         // Routine runs keep their read-only mode from the routine definition (GIN-2869).
         // Checked before the serialized preflight, which owns grants, approvals and the
         // trigger provenance fact for routine runs.
-        if matches!(
-            context.run.kind.as_str(),
-            "routine_agent" | "routine_script"
-        ) {
+        if matches!(context.run.kind.as_str(), "routine_agent" | "routine_script") {
             let task = Box::pin(runtime::task_for(context.scope, context.run)).await?;
             let live = Box::pin(crate::domains::routines::execution::live_definition(
                 context.scope,
@@ -735,14 +662,10 @@ impl ToolRegistry {
             let Some(live) = live else {
                 return Ok(Invocation::Inactive);
             };
-            let originally_read_only = task
-                .context
-                .as_ref()
-                .is_some_and(|ctx| ctx["mode"] == "read_only");
+            let originally_read_only = task.context.as_ref().is_some_and(|ctx| ctx["mode"] == "read_only");
             if (originally_read_only || live.mode == "read_only")
                 && (entry.spec.action_class != ActionClass::Read
-                    || composed
-                        .is_some_and(|policy| !policy.preview && policy.class != ActionClass::Read))
+                    || composed.is_some_and(|policy| !policy.preview && policy.class != ActionClass::Read))
             {
                 return Ok(rejected(call, "Routine is read-only."));
             }
@@ -764,8 +687,7 @@ impl ToolRegistry {
         let stageable = code_callback && entry.executable.stages_code_writes();
         let code_mutation = code_callback
             && (entry.spec.action_class != ActionClass::Read
-                || composed
-                    .is_some_and(|policy| !policy.preview && policy.class != ActionClass::Read));
+                || composed.is_some_and(|policy| !policy.preview && policy.class != ActionClass::Read));
         // Never hold the workspace lock during tool execution. Keep only the
         // live grant decision, optional consumption and execution claim atomic.
         let outcome = context
@@ -790,23 +712,22 @@ impl ToolRegistry {
                 .await
             })
             .await?;
-        let (claim, human_approved, review_required, grant_authorized, authorized_class) =
-            match outcome {
-                Preflight::Claim {
-                    claim,
-                    human_approved,
-                    review_required,
-                    grant_authorized,
-                    authorized_class,
-                } => (
-                    claim,
-                    human_approved,
-                    review_required,
-                    grant_authorized,
-                    authorized_class,
-                ),
-                Preflight::Return(invocation) => return Ok(invocation),
-            };
+        let (claim, human_approved, review_required, grant_authorized, authorized_class) = match outcome {
+            Preflight::Claim {
+                claim,
+                human_approved,
+                review_required,
+                grant_authorized,
+                authorized_class,
+            } => (
+                claim,
+                human_approved,
+                review_required,
+                grant_authorized,
+                authorized_class,
+            ),
+            Preflight::Return(invocation) => return Ok(invocation),
+        };
         match claim {
             Claim::Inactive => Ok(Invocation::Inactive),
             Claim::Ambiguous => Err(laravel::Error::msg(
@@ -853,22 +774,13 @@ impl ToolRegistry {
                         ParkedTool::ChangeSet(approval) if stages_approval => {
                             entry
                                 .executable
-                                .gate_audit(
-                                    active_guard.context,
-                                    call,
-                                    GateNotice::Pending(*approval),
-                                )
+                                .gate_audit(active_guard.context, call, GateNotice::Pending(*approval))
                                 .await?;
                             return Ok(Invocation::Parked(*approval));
                         }
                         ParkedTool::NestedShell(approval) if call.name == "vfs_exec" => {
-                            if !Box::pin(runtime::release_parked_tool(
-                                context.scope,
-                                guard.lease,
-                                id,
-                                &position,
-                            ))
-                            .await?
+                            if !Box::pin(runtime::release_parked_tool(context.scope, guard.lease, id, &position))
+                                .await?
                             {
                                 return Ok(Invocation::Inactive);
                             }
@@ -889,14 +801,7 @@ impl ToolRegistry {
                     .encrypter
                     .encrypt_string(&plain)
                     .map_err(|_| laravel::Error::msg("Tool output could not be encrypted."))?;
-                if !Box::pin(runtime::finish_tool(
-                    context.scope,
-                    guard.lease,
-                    id,
-                    Some(ciphertext),
-                ))
-                .await?
-                {
+                if !Box::pin(runtime::finish_tool(context.scope, guard.lease, id, Some(ciphertext))).await? {
                     return Ok(Invocation::Inactive);
                 }
                 Ok(success(call, output, slot.surface))
@@ -924,9 +829,7 @@ impl ToolRegistry {
             code_mutation,
         } = policy;
         let context = guard.context;
-        let Some((run, task)) =
-            runtime::live_task(context.scope, guard.lease, Timestamp::now()).await?
-        else {
+        let Some((run, task)) = runtime::live_task(context.scope, guard.lease, Timestamp::now()).await? else {
             return Ok(Preflight::Return(Invocation::Inactive));
         };
         // A loaded runtime context cannot retain a former actor or destination.
@@ -948,23 +851,11 @@ impl ToolRegistry {
         // The grant belongs to the agent. The represented human supplies their
         // current membership independently and cannot lend tool authority.
         let mut facts = Box::pin(runtime_facts(context.scope, agent, context.on_behalf_of)).await?;
-        let grants = grants::live_for_call(
-            context.scope,
-            &run,
-            agent,
-            position.name,
-            &pin.digest,
-            pin.action_class,
-        )
-        .await?;
+        let grants =
+            grants::live_for_call(context.scope, &run, agent, position.name, &pin.digest, pin.action_class).await?;
         tool.grant = grants.facts;
         tool.action_class = pin.action_class;
-        tool.explicit_permission = Box::pin(runtime::tool_permission(
-            context.scope,
-            agent,
-            position.name,
-        ))
-        .await?;
+        tool.explicit_permission = Box::pin(runtime::tool_permission(context.scope, agent, position.name)).await?;
         tool.approval_exempt = false;
         tool.trigger_started |= matches!(run.kind.as_str(), "routine_agent" | "routine_script")
             || task.source.as_deref() == Some("routine");
@@ -979,31 +870,23 @@ impl ToolRegistry {
             tool.grant = Default::default();
             tool.action_class = additional.class;
             authorized_class = additional.class;
-            tool.explicit_permission = Box::pin(runtime::tool_permission(
-                context.scope,
-                agent,
-                additional.name,
-            ))
-            .await?;
+            tool.explicit_permission =
+                Box::pin(runtime::tool_permission(context.scope, agent, additional.name)).await?;
             facts.context = Context::Tool(tool);
             let extra = opencompany_authz::decide(&request, &facts);
-            if extra.effect == Effect::Deny
-                || (extra.effect == Effect::ApprovalRequired && !additional.preview)
-            {
+            if extra.effect == Effect::Deny || (extra.effect == Effect::ApprovalRequired && !additional.preview) {
                 decision = extra;
             }
         }
         if decision.effect == Effect::Deny {
             if stages_approval
-                && let Some(mut row) =
-                    runtime::approval_for_position(context.scope, run.id, position).await?
+                && let Some(mut row) = runtime::approval_for_position(context.scope, run.id, position).await?
                 && row.status == "approved"
                 && let Some(set) = row.change_set()
                 && set["ciphertext"].is_string()
                 && let Some(items) = set["items"].as_array()
             {
-                let receipts =
-                    runtime::change_set_receipts(items, "aborted", Some(decision.reason_code));
+                let receipts = runtime::change_set_receipts(items, "aborted", Some(decision.reason_code));
                 runtime::complete_change_set(context.scope, &mut row, receipts).await?;
             }
             executable
@@ -1026,8 +909,7 @@ impl ToolRegistry {
             return Ok(Preflight::Return(rejected(call, "approval_required")));
         }
         // Completed replays have no effect and never ask again or spend a grant.
-        if let Some(prior) = runtime::existing_tool(context.scope, context.run.id, position).await?
-        {
+        if let Some(prior) = runtime::existing_tool(context.scope, context.run.id, position).await? {
             return Ok(Preflight::Claim {
                 claim: prior,
                 human_approved: false,
@@ -1038,10 +920,7 @@ impl ToolRegistry {
         }
         // Only a standalone VFS command can park its outer shell safely.
         // A live grant can still authorize a command whose backing gate allows it.
-        if decision.effect == Effect::ApprovalRequired
-            && position.surface == Surface::Vfs.as_str()
-            && !can_park
-        {
+        if decision.effect == Effect::ApprovalRequired && position.surface == Surface::Vfs.as_str() && !can_park {
             executable
                 .gate_audit(context, call, GateNotice::Denied("approval_required"))
                 .await?;
@@ -1053,22 +932,17 @@ impl ToolRegistry {
         // A later grant cannot silently override an existing rejection or
         // change the binding of a step that already asked a human.
         let prior = runtime::approval_for_position(context.scope, context.run.id, position).await?;
-        let review_required = ((stages_approval && position.name != "code_exec")
-            || (stageable && code_mutation))
+        let review_required = ((stages_approval && position.name != "code_exec") || (stageable && code_mutation))
             && prior.is_none()
             && decision.effect == Effect::ApprovalRequired;
-        let human_approved = if (decision.effect == Effect::ApprovalRequired && !review_required)
-            || prior.is_some()
-        {
+        let human_approved = if (decision.effect == Effect::ApprovalRequired && !review_required) || prior.is_some() {
             match context
                 .approval
                 .resolve(context, call, position, pin, &decision)
                 .await?
             {
                 Approval::Pending(id) => {
-                    executable
-                        .gate_audit(context, call, GateNotice::Pending(id))
-                        .await?;
+                    executable.gate_audit(context, call, GateNotice::Pending(id)).await?;
                     return Ok(Preflight::Return(Invocation::Parked(id)));
                 }
                 Approval::Denied => {
@@ -1154,8 +1028,7 @@ fn signature(spec: &ToolSpec, arguments: &Value) -> laravel::Result<String> {
         "arguments": arguments,
     });
     definition.sort_all_objects();
-    let bytes = serde_json::to_vec(&definition)
-        .map_err(|_| laravel::Error::msg("Tool inputs could not be hashed."))?;
+    let bytes = serde_json::to_vec(&definition).map_err(|_| laravel::Error::msg("Tool inputs could not be hashed."))?;
     Ok(hex::encode(Sha256::digest(bytes)))
 }
 

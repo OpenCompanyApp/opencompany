@@ -2,10 +2,7 @@
 
 use super::{Check, Evaluation, RuleResult, allow, deny, mismatch};
 use crate::{
-    facts::{
-        Actor, Channel, ChannelRole, ChannelType, Context, Document, Resource, ResourceKind,
-        ShareRole,
-    },
+    facts::{Actor, Channel, ChannelRole, ChannelType, Context, Document, Resource, ResourceKind, ShareRole},
     policy::{Capability::*, Preset, Role, Rule},
 };
 
@@ -22,9 +19,7 @@ impl Evaluation<'_> {
             return Err(mismatch("This action needs a channel."));
         };
 
-        if matches!(rule, Rule::ChannelManageMembers | Rule::ChannelLeave)
-            && channel.channel_type == ChannelType::Dm
-        {
+        if matches!(rule, Rule::ChannelManageMembers | Rule::ChannelLeave) && channel.channel_type == ChannelType::Dm {
             return Err(deny(
                 "dm_membership_fixed",
                 "Direct message participants cannot be changed.",
@@ -34,28 +29,19 @@ impl Evaluation<'_> {
             return if channel.members.contains_key(self.id) {
                 Ok(allow("channel_member", "Members may leave a channel."))
             } else {
-                Err(deny(
-                    "channel_not_member",
-                    "The actor is not a member of this channel.",
-                ))
+                Err(deny("channel_not_member", "The actor is not a member of this channel."))
             };
         }
 
         self.channel_readable(channel, id, trace)?;
         match rule {
-            Rule::ChannelRead => Ok(allow(
-                "channel_readable",
-                "The actor can read this channel.",
-            )),
+            Rule::ChannelRead => Ok(allow("channel_readable", "The actor can read this channel.")),
             Rule::ChannelPost => {
                 // Agent writes have a separate tool gate, enforced by the caller.
                 if matches!(self.actor, Actor::Human(_)) {
                     self.require(WorkspaceWrite, trace)?;
                 }
-                Ok(allow(
-                    "channel_postable",
-                    "The actor can post in this channel.",
-                ))
+                Ok(allow("channel_postable", "The actor can post in this channel."))
             }
             Rule::ChannelJoin => {
                 if channel.channel_type != ChannelType::Public {
@@ -89,10 +75,7 @@ impl Evaluation<'_> {
                         "Only a channel admin or a workspace admin can change channel members.",
                     ));
                 }
-                Ok(allow(
-                    "channel_admin",
-                    "The actor administers this channel.",
-                ))
+                Ok(allow("channel_admin", "The actor administers this channel."))
             }
             _ => Err(deny("unknown_action", "This is not a channel action.")),
         }
@@ -151,8 +134,7 @@ impl Evaluation<'_> {
         let is_message = self.request.action == "message.delete";
         let kind = if is_message { "message" } else { "reaction" };
         let item = match (is_message, self.resource_kind()) {
-            (true, Some(ResourceKind::Message(item)))
-            | (false, Some(ResourceKind::Reaction(item))) => Some(item),
+            (true, Some(ResourceKind::Message(item))) | (false, Some(ResourceKind::Reaction(item))) => Some(item),
             _ => None,
         };
         let (item, channel) = item
@@ -168,11 +150,7 @@ impl Evaluation<'_> {
         self.channel_readable(channel, "", trace)?;
         self.require(WorkspaceWrite, trace)?;
         if item.owner_id.as_deref() == Some(self.id) {
-            let code = if is_message {
-                "message_owner"
-            } else {
-                "reaction_owner"
-            };
+            let code = if is_message { "message_owner" } else { "reaction_owner" };
             return Ok(allow(code, format!("The actor owns this {kind}.")));
         }
         if channel.channel_type != ChannelType::Dm && self.channel_moderator(channel) {
@@ -203,16 +181,10 @@ impl Evaluation<'_> {
             } = &self.facts.context
         {
             // A preset only sets the default. Explicit grants replace it.
-            let shared = shared_folder.as_deref().filter(|_| {
-                allowed_folders.is_empty() && self.facts.workspace.preset != Preset::Company
-            });
-            return self.runtime_document_rule(
-                rule,
-                allowed_folders,
-                denied_folders,
-                shared,
-                trace,
-            );
+            let shared = shared_folder
+                .as_deref()
+                .filter(|_| allowed_folders.is_empty() && self.facts.workspace.preset != Preset::Company);
+            return self.runtime_document_rule(rule, allowed_folders, denied_folders, shared, trace);
         }
         match rule {
             Rule::DocumentCreate => return self.document_create(trace),
@@ -226,25 +198,16 @@ impl Evaluation<'_> {
             Rule::DocumentRead => {
                 self.require(WorkspaceRead, trace)?;
                 self.document_visible(document, trace)?;
-                Ok(allow(
-                    "document_readable",
-                    "The actor can read this document.",
-                ))
+                Ok(allow("document_readable", "The actor can read this document."))
             }
             Rule::DocumentWrite => {
                 self.document_writable(document, trace)?;
-                Ok(allow(
-                    "document_writable",
-                    "The actor can edit this document.",
-                ))
+                Ok(allow("document_writable", "The actor can edit this document."))
             }
             Rule::DocumentComment => {
                 self.document_visible(document, trace)?;
                 self.require(WorkspaceWrite, trace)?;
-                Ok(allow(
-                    "document_commentable",
-                    "Readers with write access may comment.",
-                ))
+                Ok(allow("document_commentable", "Readers with write access may comment."))
             }
             _ => Err(deny("unknown_action", "This is not a document action.")),
         }
@@ -267,8 +230,7 @@ impl Evaluation<'_> {
         let doc = match self.resource_kind() {
             Some(ResourceKind::Document(doc)) => doc,
             Some(ResourceKind::DocumentComment {
-                document: Some(doc),
-                ..
+                document: Some(doc), ..
             }) if matches!(rule, Rule::DocumentCommentManage) => doc,
             Some(ResourceKind::Workspace) if matches!(rule, Rule::DocumentCreate) => {
                 return Err(deny(
@@ -278,11 +240,7 @@ impl Evaluation<'_> {
             }
             _ => return Err(mismatch("This action needs a document.")),
         };
-        if doc
-            .chain
-            .iter()
-            .any(|node| denied_folders.contains(&node.id))
-        {
+        if doc.chain.iter().any(|node| denied_folders.contains(&node.id)) {
             return Err(deny(
                 "document_folder_denied",
                 "A folder grant denies access to this document.",
@@ -293,9 +251,7 @@ impl Evaluation<'_> {
         } else {
             doc.chain.get(1..).unwrap_or_default()
         };
-        let covered = folders
-            .iter()
-            .any(|node| allowed_folders.contains(&node.id));
+        let covered = folders.iter().any(|node| allowed_folders.contains(&node.id));
         if !allowed_folders.is_empty() && !covered {
             return Err(deny(
                 "document_folder_denied",
@@ -310,10 +266,7 @@ impl Evaluation<'_> {
             ));
         }
         if matches!(rule, Rule::DocumentRead) {
-            return Ok(allow(
-                "document_readable",
-                "The actor can read this document.",
-            ));
+            return Ok(allow("document_readable", "The actor can read this document."));
         }
         let shared = shared_folder.is_some_and(|shared| {
             let inside = usize::from(!matches!(rule, Rule::DocumentCreate));
@@ -350,16 +303,10 @@ impl Evaluation<'_> {
         }
         if matches!(self.resource_kind(), Some(ResourceKind::DocumentComment { owner_id: Some(owner), .. }) if owner == self.id)
         {
-            return Ok(allow_write(
-                "comment_owner",
-                "The actor wrote this comment.",
-            ));
+            return Ok(allow_write("comment_owner", "The actor wrote this comment."));
         }
         self.document_shares(doc, true, trace)?;
-        Ok(allow_write(
-            "document_writable",
-            "The actor can edit this document.",
-        ))
+        Ok(allow_write("document_writable", "The actor can edit this document."))
     }
 
     /// Root create needs workspace write. Nested create additionally needs a
@@ -383,10 +330,7 @@ impl Evaluation<'_> {
             ));
         }
         self.document_writable(parent, trace)?;
-        Ok(allow(
-            "document_parent_writable",
-            "The actor can write in this folder.",
-        ))
+        Ok(allow("document_parent_writable", "The actor can write in this folder."))
     }
 
     /// Comment authors and document editors can manage comments on readable
@@ -397,9 +341,7 @@ impl Evaluation<'_> {
             document: Some(document),
         }) = self.resource_kind()
         else {
-            return Err(mismatch(
-                "This action needs a document comment with its document.",
-            ));
+            return Err(mismatch("This action needs a document comment with its document."));
         };
         self.document_visible(document, trace)?;
         self.require(WorkspaceWrite, trace)?;
@@ -407,10 +349,7 @@ impl Evaluation<'_> {
             return Ok(allow("comment_owner", "The actor wrote this comment."));
         }
         if self.document_writable(document, &mut Vec::new()).is_ok() {
-            return Ok(allow(
-                "document_editor",
-                "Document editors may manage comments.",
-            ));
+            return Ok(allow("document_editor", "Document editors may manage comments."));
         }
         Err(deny(
             "comment_owner_required",
@@ -431,20 +370,17 @@ impl Evaluation<'_> {
     }
 
     /// Every shared ancestor restricts access. An admin has no override.
-    fn document_shares(
-        &self,
-        document: &Document,
-        editor_required: bool,
-        trace: &mut Vec<String>,
-    ) -> Check {
+    fn document_shares(&self, document: &Document, editor_required: bool, trace: &mut Vec<String>) -> Check {
         for node in &document.chain {
             if node.shares.is_empty() || node.author_id.as_deref() == Some(self.id) {
                 continue;
             }
-            let role = node.shares.get(self.id).ok_or_else(|| deny(
-                "document_not_shared",
-                "This document is shared with specific people and the actor is not one of them.",
-            ))?;
+            let role = node.shares.get(self.id).ok_or_else(|| {
+                deny(
+                    "document_not_shared",
+                    "This document is shared with specific people and the actor is not one of them.",
+                )
+            })?;
             if editor_required && *role != ShareRole::Editor {
                 return Err(deny(
                     "document_editor_required",

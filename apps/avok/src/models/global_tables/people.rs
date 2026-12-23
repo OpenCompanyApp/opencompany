@@ -103,7 +103,9 @@ pub(in crate::models) async fn directory_people(
          ORDER BY CASE WHEN {forward} THEN u.name END, CASE WHEN {forward} THEN u.id END,
                   CASE WHEN NOT {forward} THEN u.name END DESC, CASE WHEN NOT {forward} THEN u.id END DESC
          LIMIT {limit}"
-    ).select_as().await
+    )
+    .select_as()
+    .await
 }
 
 /// Mutate only the caller's human account while their path membership exists.
@@ -124,19 +126,25 @@ pub(in crate::models) async fn record_heartbeat(
          UPDATE public.users u SET presence = {presence}, last_seen_at = timezone('UTC', now()),
                                    updated_at = timezone('UTC', now())
          FROM prior WHERE u.id = prior.id RETURNING u.presence IS DISTINCT FROM prior.presence AS changed"
-    ).select_one().await?.map(|row| row.try_get("changed")).transpose()
+    )
+    .select_one()
+    .await?
+    .map(|row| row.try_get("changed"))
+    .transpose()
 }
 
 /// Other workspaces in which the already-authenticated human has a membership.
 /// The publisher refreshes read authority independently for each workspace.
-pub(in crate::models) async fn presence_workspaces(
-    scope: &WorkspaceScope,
-    actor: &str,
-) -> laravel::Result<Vec<Uuid>> {
+pub(in crate::models) async fn presence_workspaces(scope: &WorkspaceScope, actor: &str) -> laravel::Result<Vec<Uuid>> {
     let workspace = scope.id();
     db::query!(
         "SELECT workspace_id FROM public.workspace_members WHERE user_id = {actor} AND workspace_id <> {workspace}"
-    ).select().await?.into_iter().map(|row| row.try_get("workspace_id")).collect()
+    )
+    .select()
+    .await?
+    .into_iter()
+    .map(|row| row.try_get("workspace_id"))
+    .collect()
 }
 
 /// Convert retained history's foreign-key violation to the v1 conflict status.

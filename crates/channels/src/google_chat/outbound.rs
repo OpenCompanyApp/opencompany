@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 use url::Url;
 
 use crate::{
-    Adapter, Capabilities, Delivered, Destination, Dialect, Error, FileLimits, Inbound, MessageRef,
-    Outbound, RichText, Streaming, Threads, Webhook, connector_http,
+    Adapter, Capabilities, Delivered, Destination, Dialect, Error, FileLimits, Inbound, MessageRef, Outbound, RichText,
+    Streaming, Threads, Webhook, connector_http,
 };
 
 use super::{
@@ -45,11 +45,7 @@ impl GoogleChat {
     }
 
     /// Inject an alternate trusted signing-key source for this auth mode.
-    pub fn with_keys(
-        config: Config,
-        keys: Arc<dyn KeySource>,
-        tokens: Arc<dyn TokenSource>,
-    ) -> Result<Self, Error> {
+    pub fn with_keys(config: Config, keys: Arc<dyn KeySource>, tokens: Arc<dyn TokenSource>) -> Result<Self, Error> {
         config.audience.validate()?;
         if config
             .bot_user_id
@@ -78,8 +74,7 @@ impl GoogleChat {
                 let mut body = message(content);
                 if let Some((address, reply_option)) = thread(to)? {
                     body["thread"] = address;
-                    url.query_pairs_mut()
-                        .append_pair("messageReplyOption", reply_option);
+                    url.query_pairs_mut().append_pair("messageReplyOption", reply_option);
                 }
                 (*to, None, Method::POST, Some(body))
             }
@@ -90,39 +85,23 @@ impl GoogleChat {
                 let mut body = message(content);
                 // The patch API cannot update fallbackText. Use visible text
                 // for the replacement's fallback and clear old cards on text edits.
-                if let Some(fallback) = body
-                    .as_object_mut()
-                    .and_then(|object| object.remove("fallbackText"))
-                {
+                if let Some(fallback) = body.as_object_mut().and_then(|object| object.remove("fallbackText")) {
                     body["text"] = json!(literal(fallback.as_str().unwrap_or_default()));
                     body["markupSyntax"] = json!(MARKUP_SYNTAX);
                 } else {
                     body["cardsV2"] = json!([]);
                 }
-                url.query_pairs_mut()
-                    .append_pair("updateMask", "text,cardsV2");
-                (
-                    &target.destination,
-                    Some(target.id.as_str()),
-                    Method::PATCH,
-                    Some(body),
-                )
+                url.query_pairs_mut().append_pair("updateMask", "text,cardsV2");
+                (&target.destination, Some(target.id.as_str()), Method::PATCH, Some(body))
             }
-            Outbound::Delete { message } => (
-                &message.destination,
-                Some(message.id.as_str()),
-                Method::DELETE,
-                None,
-            ),
+            Outbound::Delete { message } => (&message.destination, Some(message.id.as_str()), Method::DELETE, None),
             _ => return Err(Error::Unsupported("Google Chat operation")),
         };
         let space = space_id(to)?;
         let mut segments = url
             .path_segments_mut()
             .map_err(|_| Error::Invalid("Google Chat API URL"))?;
-        segments
-            .pop_if_empty()
-            .extend(["spaces", space, "messages"]);
+        segments.pop_if_empty().extend(["spaces", space, "messages"]);
         if let Some(name) = id {
             segments.push(child_id(name, space, "messages")?);
         }
@@ -329,9 +308,7 @@ mod tests {
             body,
             Some(json!({"text":"Hi","cardsV2":[],"markupSyntax":"MARKUP_SYNTAX_CHAT"}))
         );
-        let (method, url, body) = chat
-            .request(&Outbound::Delete { message: &target })
-            .unwrap();
+        let (method, url, body) = chat.request(&Outbound::Delete { message: &target }).unwrap();
         assert_eq!(method, Method::DELETE);
         assert_eq!(url.path(), "/v1/spaces/AAA/messages/XYZ.FOO");
         assert!(body.is_none());
@@ -341,10 +318,7 @@ mod tests {
         unicode.thread = Some(format!("key:{}", "é".repeat(4000)));
         assert!(thread(&unicode).unwrap().is_some());
         unicode.thread.as_mut().unwrap().push('é');
-        assert_eq!(
-            thread(&unicode),
-            Err(Error::Invalid("Google Chat thread key"))
-        );
+        assert_eq!(thread(&unicode), Err(Error::Invalid("Google Chat thread key")));
 
         let foreign = MessageRef {
             id: "spaces/ZZZ/messages/XYZ.FOO".into(),

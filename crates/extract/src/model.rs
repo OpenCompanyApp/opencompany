@@ -43,13 +43,7 @@ impl Extraction {
     /// Whether the file has no text layer and needs a vision model (or another OCR
     /// route) to become searchable.
     pub fn needs_ocr(&self) -> bool {
-        matches!(
-            self.output,
-            Output::Text {
-                needs_ocr: true,
-                ..
-            } | Output::Image { .. }
-        )
+        matches!(self.output, Output::Text { needs_ocr: true, .. } | Output::Image { .. })
     }
 }
 
@@ -130,9 +124,7 @@ pub enum Warning {
 
 impl Warning {
     pub(crate) fn skipped(what: &str) -> Self {
-        Self::Skipped {
-            what: what.to_string(),
-        }
+        Self::Skipped { what: what.to_string() }
     }
 
     pub(crate) fn transcoded(encoding: &str) -> Self {
@@ -204,10 +196,7 @@ mod tests {
             },
             warnings: vec![],
         };
-        assert_eq!(
-            extraction.searchable_text(),
-            "## First\na\n\n## Second\nb\n"
-        );
+        assert_eq!(extraction.searchable_text(), "## First\na\n\n## Second\nb\n");
         assert!(!extraction.needs_ocr());
     }
 

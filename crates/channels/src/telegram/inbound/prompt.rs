@@ -17,11 +17,7 @@ pub(super) fn message_text(body: &Value) -> String {
     if body["is_paid_post"] == true {
         context.push("Telegram paid post".into());
     }
-    field(
-        &mut context,
-        "Telegram paid stars",
-        &body["paid_star_count"],
-    );
+    field(&mut context, "Telegram paid stars", &body["paid_star_count"]);
     if body["suggested_post_info"].is_object() {
         context.push(suggested_post(&body["suggested_post_info"]));
     }
@@ -41,9 +37,7 @@ pub(super) fn message_text(body: &Value) -> String {
     if context.is_empty() {
         base.trim().into()
     } else {
-        format!("{base}{separator}{}", context.join("\n"))
-            .trim()
-            .into()
+        format!("{base}{separator}{}", context.join("\n")).trim().into()
     }
 }
 
@@ -113,20 +107,9 @@ fn heading(text: &str) -> Vec<String> {
 fn checklist(data: &Value) -> String {
     let mut lines = heading("checklist");
     field(&mut lines, "Title", &data["title"]);
-    for task in items(&data["tasks"])
-        .iter()
-        .take(20)
-        .filter(|task| task.is_object())
-    {
-        let marker = if task["is_checked"] == true {
-            "[x]"
-        } else {
-            "[ ]"
-        };
-        lines.push(format!(
-            "{marker} {}",
-            task["text"].as_str().unwrap_or("Task").trim()
-        ));
+    for task in items(&data["tasks"]).iter().take(20).filter(|task| task.is_object()) {
+        let marker = if task["is_checked"] == true { "[x]" } else { "[ ]" };
+        lines.push(format!("{marker} {}", task["text"].as_str().unwrap_or("Task").trim()));
     }
     lines.join("\n")
 }
@@ -136,10 +119,7 @@ fn paid_media(data: &Value) -> String {
     field(&mut lines, "Stars", &data["star_count"]);
     let items = items(&data["paid_media"]);
     if !items.is_empty() {
-        let types: Vec<_> = items
-            .iter()
-            .filter_map(|item| item["type"].as_str())
-            .collect();
+        let types: Vec<_> = items.iter().filter_map(|item| item["type"].as_str()).collect();
         let types = if types.is_empty() {
             String::new()
         } else {
@@ -152,11 +132,7 @@ fn paid_media(data: &Value) -> String {
 
 fn live_photo(data: &Value) -> String {
     let mut lines = heading("live photo");
-    for (label, key) in [
-        ("Width", "width"),
-        ("Height", "height"),
-        ("Duration", "duration"),
-    ] {
+    for (label, key) in [("Width", "width"), ("Height", "height"), ("Duration", "duration")] {
         field(&mut lines, label, &data[key]);
     }
     lines.join("\n")

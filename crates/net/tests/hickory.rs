@@ -18,16 +18,11 @@ use hickory_proto::op::{Message, OpCode, ResponseCode};
 use hickory_proto::rr::rdata::{A, AAAA};
 use hickory_proto::rr::{RData, Record, RecordType};
 use hickory_resolver::TokioResolver;
-use hickory_resolver::config::{
-    ConnectionConfig, NameServerConfig, ProtocolConfig, ResolverConfig, ResolverOpts,
-};
+use hickory_resolver::config::{ConnectionConfig, NameServerConfig, ProtocolConfig, ResolverConfig, ResolverOpts};
 use hickory_resolver::net::runtime::TokioRuntimeProvider;
 use tokio::net::UdpSocket;
 
-use net::{
-    AddressClass, DeniedAddress, Error, HickoryLookup, Lookup, NetPolicy, Reason, SafeClient,
-    TransportKind,
-};
+use net::{AddressClass, DeniedAddress, Error, HickoryLookup, Lookup, NetPolicy, Reason, SafeClient, TransportKind};
 
 /// A UDP DNS server on loopback that answers from `table`. A name that is not in the table
 /// is NXDOMAIN; a name that is, but has no record of the queried type, is an empty answer.
@@ -64,11 +59,7 @@ fn answer(query: &Message, table: &HashMap<String, Vec<IpAddr>>) -> Message {
     };
     response.add_query(question.clone());
 
-    let name = question
-        .name
-        .to_string()
-        .trim_end_matches('.')
-        .to_ascii_lowercase();
+    let name = question.name.to_string().trim_end_matches('.').to_ascii_lowercase();
     let Some(addresses) = table.get(&name) else {
         response.metadata.response_code = ResponseCode::NXDomain;
         return response;
@@ -76,9 +67,7 @@ fn answer(query: &Message, table: &HashMap<String, Vec<IpAddr>>) -> Message {
     let wanted = question.query_type;
     for address in addresses {
         let record = match (wanted, address) {
-            (RecordType::A, IpAddr::V4(v4)) => {
-                Record::from_rdata(question.name.clone(), 300, RData::A(A(*v4)))
-            }
+            (RecordType::A, IpAddr::V4(v4)) => Record::from_rdata(question.name.clone(), 300, RData::A(A(*v4))),
             (RecordType::AAAA, IpAddr::V6(v6)) => {
                 Record::from_rdata(question.name.clone(), 300, RData::AAAA(AAAA(*v6)))
             }
@@ -145,10 +134,7 @@ async fn hickory_reports_a_missing_name_as_not_found() {
     let dns = dns_server(HashMap::new()).await;
     let lookup = lookup_pointing_at(dns);
 
-    let error = lookup
-        .lookup("missing.example")
-        .await
-        .expect_err("no such name");
+    let error = lookup.lookup("missing.example").await.expect_err("no such name");
     assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "{error}");
 }
 

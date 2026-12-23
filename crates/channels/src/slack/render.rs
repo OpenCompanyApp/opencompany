@@ -8,11 +8,7 @@ use crate::{Block, ButtonAction, Card, CardKind, Error, RichText, Span};
 
 /// Render Slack mrkdwn without implicitly creating mentions from display text.
 pub fn render_mrkdwn(text: &RichText) -> String {
-    text.0
-        .iter()
-        .map(render_block)
-        .collect::<Vec<_>>()
-        .join("\n")
+    text.0.iter().map(render_block).collect::<Vec<_>>().join("\n")
 }
 
 /// Render one block, keeping authored Slack syntax separate from escaped data.
@@ -41,10 +37,7 @@ fn render_spans(spans: &[Span]) -> String {
             Span::Bold(text) => styled(&escape(text), '*'),
             Span::Italic(text) => styled(&escape(text), '_'),
             Span::Strike(text) => styled(&escape(text), '~'),
-            Span::Code(text) => styled(
-                &escape(text).replace('`', "ˋ").replace(['\n', '\r'], " "),
-                '`',
-            ),
+            Span::Code(text) => styled(&escape(text).replace('`', "ˋ").replace(['\n', '\r'], " "), '`'),
             Span::Link { label, url } => link(label, url),
         })
         .collect()
@@ -63,16 +56,12 @@ fn styled(text: &str, marker: char) -> String {
 
 /// Slack decodes these three control characters. Other entities would display as written.
 fn escape(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
 /// Decode exactly one layer of the three entities Slack documents.
 fn unescape(text: &str) -> String {
-    text.replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&amp;", "&")
+    text.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 }
 
 /// Validate destinations before interpolating any Slack link syntax. Reject
@@ -80,9 +69,7 @@ fn unescape(text: &str) -> String {
 fn safe_link(text: &str, mail: bool) -> bool {
     !text.chars().any(|ch| ch.is_whitespace() || ch.is_control())
         && Url::parse(text).is_ok_and(|url| match url.scheme() {
-            "http" | "https" => {
-                url.host_str().is_some() && url.username().is_empty() && url.password().is_none()
-            }
+            "http" | "https" => url.host_str().is_some() && url.username().is_empty() && url.password().is_none(),
             "mailto" => mail && !url.path().is_empty(),
             _ => false,
         })
@@ -93,11 +80,7 @@ fn link(label: &str, url: &str) -> String {
     if !safe_link(url, true) {
         return escape(label);
     }
-    let url = escape(
-        &url.replace('|', "%7C")
-            .replace('<', "%3C")
-            .replace('>', "%3E"),
-    );
+    let url = escape(&url.replace('|', "%7C").replace('<', "%3C").replace('>', "%3E"));
     let label = escape(&label.replace('|', "¦").replace(['\n', '\r'], " "));
     if label.is_empty() {
         format!("<{url}>")
@@ -132,11 +115,7 @@ fn section(text: &str) -> Result<Value, Error> {
 pub fn render_card(card: &Card) -> Result<Vec<Value>, Error> {
     let mut fields = Vec::new();
     let approval = matches!(card.kind, CardKind::Approval { .. });
-    let title = if approval {
-        "Approval needed"
-    } else {
-        &card.title
-    };
+    let title = if approval { "Approval needed" } else { &card.title };
     bounded(title, 150, "Slack card title")?;
     let mut blocks = vec![json!({"type": "header", "text": plain(title)})];
     if let CardKind::Approval {
@@ -175,9 +154,7 @@ pub fn render_card(card: &Card) -> Result<Vec<Value>, Error> {
             continue;
         }
         let separate = matches!(block, Block::Code(_));
-        if !body.is_empty()
-            && (separate || body.chars().count() + 1 + rendered.chars().count() > 3000)
-        {
+        if !body.is_empty() && (separate || body.chars().count() + 1 + rendered.chars().count() > 3000) {
             blocks.push(section(&std::mem::take(&mut body))?);
         }
         if separate {
@@ -196,12 +173,7 @@ pub fn render_card(card: &Card) -> Result<Vec<Value>, Error> {
     if card.buttons.iter().any(|row| !row.is_empty()) {
         blocks.push(json!({"type": "divider"}));
     }
-    for (row_index, row) in card
-        .buttons
-        .iter()
-        .enumerate()
-        .filter(|(_, row)| !row.is_empty())
-    {
+    for (row_index, row) in card.buttons.iter().enumerate().filter(|(_, row)| !row.is_empty()) {
         if row.len() > 25 {
             return Err(Error::Invalid("Slack actions row size"));
         }
@@ -257,9 +229,7 @@ pub fn to_markdown(text: &str) -> String {
         output.push_str(&markdown_styles(&rest[..index]));
         rest = &rest[index..];
         if let Some(after) = rest.strip_prefix('<') {
-            if let Some(end) = after
-                .find(['<', '>', '`'])
-                .filter(|end| after[*end..].starts_with('>'))
+            if let Some(end) = after.find(['<', '>', '`']).filter(|end| after[*end..].starts_with('>'))
                 && let Some(reference) = markdown_reference(&after[..end])
             {
                 output.push_str(&reference);
@@ -310,9 +280,7 @@ fn markdown_reference(reference: &str) -> Option<String> {
     }
     Some(match label {
         Some(label) => {
-            let label = markdown_styles(label)
-                .replace('[', "\\[")
-                .replace(']', "\\]");
+            let label = markdown_styles(label).replace('[', "\\[").replace(']', "\\]");
             // Markdown destinations cannot contain unbalanced parentheses.
             let target = target.replace('(', "%28").replace(')', "%29");
             format!("[{label}]({target})")
@@ -338,10 +306,7 @@ fn markdown_styles(text: &str) -> String {
             && !after[..end].ends_with(char::is_whitespace)
             && !after[end + 1..].starts_with(marker)
         {
-            output.push_str(&format!(
-                "{marker}{marker}{}{marker}{marker}",
-                &after[..end]
-            ));
+            output.push_str(&format!("{marker}{marker}{}{marker}{marker}", &after[..end]));
             rest = &after[end + 1..];
         } else {
             output.push_str(&rest[..run]);

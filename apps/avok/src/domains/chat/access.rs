@@ -3,10 +3,7 @@
 use laravel::{http::StatusCode, validation::InvalidInput};
 use opencompany_authz::{
     Effect, Facts, Request, decide,
-    facts::{
-        Channel as ChannelFacts, ChannelRole as RoleFacts, ChannelType, Context, Resource,
-        ResourceKind,
-    },
+    facts::{Channel as ChannelFacts, ChannelRole as RoleFacts, ChannelType, Context, Resource, ResourceKind},
 };
 
 use crate::{
@@ -98,9 +95,7 @@ impl<'a> ChatAccess<'a> {
     /// changes. Call in a transaction and keep it open for the entire mutation.
     pub(super) async fn lock_readable(&self, id: &str) -> laravel::Result<(Channel, ChannelFacts)> {
         require_id(id)?;
-        let channel = chat::lock_channel(self.scope, id)
-            .await?
-            .ok_or_else(not_found)?;
+        let channel = chat::lock_channel(self.scope, id).await?.ok_or_else(not_found)?;
         let facts = self.channel_facts(&channel).await?;
         self.require_read(id, facts.clone())?;
         Ok((channel, facts))
@@ -139,21 +134,13 @@ impl<'a> ChatAccess<'a> {
 
     /// Apply a channel action to the same snapshot used for visibility.
     pub(super) fn require_post(&self, id: &str, facts: ChannelFacts) -> laravel::Result<()> {
-        self.authorize(
-            "channel.post",
-            Some((id, ResourceKind::Channel(facts))),
-            Context::None,
-        )
+        self.authorize("channel.post", Some((id, ResourceKind::Channel(facts))), Context::None)
     }
 
     /// Apply channel visibility to a policy snapshot already held under lock.
     pub(super) fn require_read(&self, id: &str, facts: ChannelFacts) -> laravel::Result<()> {
-        self.authorize(
-            "channel.read",
-            Some((id, ResourceKind::Channel(facts))),
-            Context::None,
-        )
-        .map_err(|_| not_found())
+        self.authorize("channel.read", Some((id, ResourceKind::Channel(facts))), Context::None)
+            .map_err(|_| not_found())
     }
 
     /// Adapt the engine result for an already-visible target. Preserve the
@@ -223,20 +210,13 @@ impl<'a> ChatAccess<'a> {
                 (member.user_id, role)
             })
             .collect();
-        Ok(ChannelFacts {
-            channel_type,
-            members,
-        })
+        Ok(ChannelFacts { channel_type, members })
     }
 }
 
 /// Conceal malformed route identifiers before they reach a SQL text bind.
 pub(super) fn require_id(id: &str) -> laravel::Result<()> {
-    if super::valid_id(id) {
-        Ok(())
-    } else {
-        Err(not_found())
-    }
+    if super::valid_id(id) { Ok(()) } else { Err(not_found()) }
 }
 
 /// Render all invisible or missing chat resources consistently.

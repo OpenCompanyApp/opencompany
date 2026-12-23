@@ -7,10 +7,7 @@ use chrono::DateTime;
 
 use crate::{
     Decision, Effect, VERSION,
-    facts::{
-        Actor, ActorKind, ApiKey, Context, Facts, GatewayOperation, MemberRole, Request,
-        ResourceKind, Workspace,
-    },
+    facts::{Actor, ActorKind, ApiKey, Context, Facts, GatewayOperation, MemberRole, Request, ResourceKind, Workspace},
     policy::{self, Capability, Role, Rule},
 };
 
@@ -78,8 +75,7 @@ fn evaluate(request: &Request, facts: &Facts, trace: &mut Vec<String>) -> RuleRe
     let action = request.action.as_str();
 
     // Unknown actions fail closed even when other facts are absent.
-    let spec = policy::spec(action)
-        .ok_or_else(|| deny("unknown_action", format!("Unknown action \"{action}\".")))?;
+    let spec = policy::spec(action).ok_or_else(|| deny("unknown_action", format!("Unknown action \"{action}\".")))?;
     trace.push(format!("action:{action}"));
 
     let workspace = &facts.workspace;
@@ -126,10 +122,7 @@ fn evaluate(request: &Request, facts: &Facts, trace: &mut Vec<String>) -> RuleRe
     // Self-governance is a floor violation even though these actions are human-only.
     if kind == ActorKind::Agent
         && matches!(action, "agent.update_grants" | "agent.reassign_manager")
-        && facts
-            .resource
-            .as_ref()
-            .is_some_and(|resource| resource.id == id)
+        && facts.resource.as_ref().is_some_and(|resource| resource.id == id)
     {
         return Err(deny(
             "floor_self_governance",
@@ -201,10 +194,7 @@ impl Evaluation<'_> {
             Rule::Capability(capability) => self.capability_rule(capability, trace),
             Rule::PlatformOperator => {
                 if matches!(self.actor, Actor::Human(human) if human.platform_operator) {
-                    Ok(allow(
-                        "platform_operator",
-                        "The actor is a platform operator.",
-                    ))
+                    Ok(allow("platform_operator", "The actor is a platform operator."))
                 } else {
                     Err(deny(
                         "platform_operator_required",
@@ -311,15 +301,12 @@ impl Evaluation<'_> {
         if *revoked {
             return Err(deny("api_key_revoked", "This API key has been revoked."));
         }
-        let expires_at = expires_at
-            .as_deref()
-            .filter(|value| !value.is_empty())
-            .ok_or_else(|| {
-                deny(
-                    "api_key_expiry_required",
-                    "This API key has no expiry; create a new key with an expiry.",
-                )
-            })?;
+        let expires_at = expires_at.as_deref().filter(|value| !value.is_empty()).ok_or_else(|| {
+            deny(
+                "api_key_expiry_required",
+                "This API key has no expiry; create a new key with an expiry.",
+            )
+        })?;
         let expiry = DateTime::parse_from_rfc3339(expires_at).ok();
         let now = self
             .facts
@@ -327,8 +314,7 @@ impl Evaluation<'_> {
             .as_deref()
             .and_then(|now| DateTime::parse_from_rfc3339(now).ok());
         // PHP strtotime evaluates at second precision.
-        if !matches!((expiry, now), (Some(expiry), Some(now)) if expiry.timestamp() > now.timestamp())
-        {
+        if !matches!((expiry, now), (Some(expiry), Some(now)) if expiry.timestamp() > now.timestamp()) {
             return Err(deny("api_key_expired", "This API key has expired."));
         }
 
@@ -345,20 +331,14 @@ impl Evaluation<'_> {
 
         if let Some(resource) = &self.facts.resource
             && matches!(resource.kind, ResourceKind::AiModel)
-            && !scopes
-                .models
-                .iter()
-                .any(|model| model == "*" || model == &resource.id)
+            && !scopes.models.iter().any(|model| model == "*" || model == &resource.id)
         {
             return Err(deny(
                 "api_key_scope_model",
                 "This API key is not scoped for this model.",
             ));
         }
-        Ok(allow(
-            "api_key_scoped",
-            "The key is live and scoped for this call.",
-        ))
+        Ok(allow("api_key_scoped", "The key is live and scoped for this call."))
     }
 
     fn resource_kind(&self) -> Option<&ResourceKind> {
@@ -375,16 +355,13 @@ fn resolve_approval(id: &str, actor: &Actor, facts: &Facts) -> RuleResult {
             "Agents cannot approve or reject approval requests.",
         ));
     }
-    let approval = facts
-        .resource
-        .as_ref()
-        .and_then(|resource| match &resource.kind {
-            ResourceKind::Approval { requester_id } => resource
-                .workspace_id
-                .as_deref()
-                .map(|workspace| (workspace, requester_id)),
-            _ => None,
-        });
+    let approval = facts.resource.as_ref().and_then(|resource| match &resource.kind {
+        ResourceKind::Approval { requester_id } => resource
+            .workspace_id
+            .as_deref()
+            .map(|workspace| (workspace, requester_id)),
+        _ => None,
+    });
     let (workspace, requester) = approval.ok_or_else(|| {
         deny(
             "approval_workspace_unknown",
@@ -409,20 +386,12 @@ fn resolve_approval(id: &str, actor: &Actor, facts: &Facts) -> RuleResult {
             "Only workspace admins and approvers can resolve approval requests.",
         ));
     }
-    Ok(allow(
-        "approval_resolver",
-        "The responder may resolve this approval.",
-    ))
+    Ok(allow("approval_resolver", "The responder may resolve this approval."))
 }
 
 /// Checks the human's workspace membership and, when applicable, the same
 /// action. A denial for the agent never reaches this step.
-fn intersection(
-    evaluation: &Evaluation<'_>,
-    principal: &str,
-    allowed: &[ActorKind],
-    trace: &mut Vec<String>,
-) -> Check {
+fn intersection(evaluation: &Evaluation<'_>, principal: &str, allowed: &[ActorKind], trace: &mut Vec<String>) -> Check {
     let facts = evaluation.facts;
     let human = human_principal(principal, facts, principal)?;
     if !allowed.contains(&ActorKind::Human) {
@@ -439,10 +408,7 @@ fn intersection(
         let name = human.name().unwrap_or(principal);
         deny(
             "on_behalf_of_denied",
-            format!(
-                "Acting on behalf of {name}, who may not do this ({}).",
-                denial.code
-            ),
+            format!("Acting on behalf of {name}, who may not do this ({}).", denial.code),
         )
     })?;
     if principal_verdict.effect == Effect::ApprovalRequired {
@@ -455,11 +421,7 @@ fn intersection(
 }
 
 /// Resolve a current human principal and name them if their membership fails.
-fn human_principal<'a>(
-    id: &str,
-    facts: &'a Facts,
-    missing_name: &str,
-) -> Result<&'a Actor, Verdict> {
+fn human_principal<'a>(id: &str, facts: &'a Facts, missing_name: &str) -> Result<&'a Actor, Verdict> {
     let actor = facts.actors.get(id);
     if let Some(actor @ Actor::Human(_)) = actor
         && belongs(id, actor, &facts.workspace)
@@ -480,9 +442,7 @@ fn principal_id(request: &Request) -> Option<&str> {
 /// Checks membership independently of any effective role or capability.
 fn belongs(id: &str, actor: &Actor, workspace: &Workspace) -> bool {
     match actor {
-        Actor::Human(human) => {
-            human.workspace_role.is_some() || workspace.owner_id.as_deref() == Some(id)
-        }
+        Actor::Human(human) => human.workspace_role.is_some() || workspace.owner_id.as_deref() == Some(id),
         Actor::Agent(agent) => agent.workspace_id.as_deref() == Some(workspace.id.as_str()),
         Actor::ApiKey(key) => key.workspace_id == workspace.id,
         Actor::Unknown => false,

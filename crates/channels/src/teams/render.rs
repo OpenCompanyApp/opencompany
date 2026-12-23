@@ -38,11 +38,7 @@ fn render_spans(spans: &[Span]) -> String {
             Span::Strike(text) => format!("~~{}~~", escape(text)),
             Span::Code(text) => format!("`{}`", text.replace('`', "ˋ").replace(['\r', '\n'], " ")),
             Span::Link { label, url } if safe_web_url(url) => {
-                format!(
-                    "[{}]({})",
-                    escape(label),
-                    url.replace('(', "%28").replace(')', "%29")
-                )
+                format!("[{}]({})", escape(label), url.replace('(', "%28").replace(')', "%29"))
             }
             Span::Link { label, .. } => escape(label),
         })

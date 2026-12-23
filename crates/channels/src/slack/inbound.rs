@@ -7,10 +7,7 @@ use http::{Method, Response, header::CONTENT_TYPE};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::{
-    Actor, ConversationKind, Destination, Error, Event, EventKind, FileRef, Inbound, Message,
-    Webhook,
-};
+use crate::{Actor, ConversationKind, Destination, Error, Event, EventKind, FileRef, Inbound, Message, Webhook};
 
 use super::{Config, to_markdown};
 
@@ -45,9 +42,7 @@ pub(super) fn receive(config: &Config, request: Webhook<'_>) -> Result<Inbound, 
                 return Err(Error::Invalid("Slack form payload"));
             }
         }
-        Some(value) if value.eq_ignore_ascii_case("application/json") => {
-            (decode(request.body)?, false)
-        }
+        Some(value) if value.eq_ignore_ascii_case("application/json") => (decode(request.body)?, false),
         _ => return Err(Error::Invalid("Slack content type")),
     };
 
@@ -116,8 +111,7 @@ fn verify(secret: &str, request: &Webhook<'_>) -> Result<(), Error> {
         .ok_or(Error::Unauthorized)?;
     let mut tag = [0; 32];
     hex::decode_to_slice(signature, &mut tag).map_err(|_| Error::Unauthorized)?;
-    let mut mac =
-        Hmac::<Sha256>::new_from_slice(secret.as_bytes()).map_err(|_| Error::Unauthorized)?;
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).map_err(|_| Error::Unauthorized)?;
     mac.update(b"v0:");
     mac.update(timestamp.as_bytes());
     mac.update(b":");
@@ -127,8 +121,7 @@ fn verify(secret: &str, request: &Webhook<'_>) -> Result<(), Error> {
 
 /// Reject non-object payloads before dispatch.
 fn decode(bytes: &[u8]) -> Result<Value, Error> {
-    let value: Value =
-        serde_json::from_slice(bytes).map_err(|_| Error::Invalid("Slack JSON payload"))?;
+    let value: Value = serde_json::from_slice(bytes).map_err(|_| Error::Invalid("Slack JSON payload"))?;
     if !value.is_object() {
         return Err(Error::Invalid("Slack JSON object"));
     }
@@ -222,8 +215,7 @@ fn normalize(config: &Config, envelope: Value) -> Result<Option<Event>, Error> {
         ("member_joined_channel" | "member_left_channel", _)
         | ("message", Some("channel_join" | "channel_leave" | "group_join" | "group_leave")) => {
             let member = user.ok_or(Error::Invalid("Slack member ID"))?;
-            let left = event_type == "member_left_channel"
-                || matches!(subtype, Some("channel_leave" | "group_leave"));
+            let left = event_type == "member_left_channel" || matches!(subtype, Some("channel_leave" | "group_leave"));
             EventKind::MemberChange {
                 member_id: member.into(),
                 old_status: None,
@@ -231,10 +223,7 @@ fn normalize(config: &Config, envelope: Value) -> Result<Option<Event>, Error> {
                 own_bot: own_user,
             }
         }
-        (
-            "message",
-            None | Some("bot_message" | "file_share" | "thread_broadcast" | "reply_broadcast"),
-        )
+        ("message", None | Some("bot_message" | "file_share" | "thread_broadcast" | "reply_broadcast"))
         | ("app_mention", _) => {
             let message = normalize_message(message, thread)?;
             if message.files.is_empty() {
@@ -244,8 +233,7 @@ fn normalize(config: &Config, envelope: Value) -> Result<Option<Event>, Error> {
             }
         }
         ("reaction_added" | "reaction_removed", _) if field(item, "type") == Some("message") => {
-            let message_id =
-                field(item, "ts").ok_or(Error::Invalid("Slack reaction message ID"))?;
+            let message_id = field(item, "ts").ok_or(Error::Invalid("Slack reaction message ID"))?;
             let reaction = field(event, "reaction").ok_or(Error::Invalid("Slack reaction name"))?;
             let (added, removed) = if event_type == "reaction_added" {
                 (vec![reaction.into()], Vec::new())
@@ -261,10 +249,7 @@ fn normalize(config: &Config, envelope: Value) -> Result<Option<Event>, Error> {
         }
         _ => EventKind::Provider,
     };
-    let provider_kind = subtype
-        .filter(|_| event_type == "message")
-        .unwrap_or(event_type)
-        .into();
+    let provider_kind = subtype.filter(|_| event_type == "message").unwrap_or(event_type).into();
     Ok(Some(Event {
         idempotency_key: format!("slack:event:{id}"),
         actor: actor(user.or(bot), field(message, "username"), is_bot),
@@ -286,10 +271,7 @@ fn normalize_message(message: &Value, parent: Option<&str>) -> Result<Message, E
             let file_id = field(file, "id")?;
             let mime = field(file, "mimetype");
             Some(FileRef {
-                kind: match mime
-                    .and_then(|mime| mime.split_once('/'))
-                    .map(|(major, _)| major)
-                {
+                kind: match mime.and_then(|mime| mime.split_once('/')).map(|(major, _)| major) {
                     Some("image") => "image",
                     Some("video") => "video",
                     Some("audio") => "audio",
@@ -339,8 +321,7 @@ fn interaction(payload: Value, fallback: impl FnOnce() -> String) -> Result<Vec<
         let actions = payload["actions"]
             .as_array()
             .ok_or(Error::Invalid("Slack block actions"))?;
-        let message_id =
-            field(&payload["message"], "ts").or_else(|| field(&payload["container"], "message_ts"));
+        let message_id = field(&payload["message"], "ts").or_else(|| field(&payload["container"], "message_ts"));
         return Ok(actions
             .iter()
             .enumerate()

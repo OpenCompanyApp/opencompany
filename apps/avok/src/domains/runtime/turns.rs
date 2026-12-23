@@ -8,8 +8,8 @@ use async_trait::async_trait;
 use futures_util::{StreamExt, future::BoxFuture};
 use laravel::{crypt::Encrypter, str::Uuid};
 use opencompany_ai::{
-    AiError, AssistantPart, ChatOptions, ChatRequest, ChatResponse, ChatStream, Event, Message,
-    ResponseCollector, StopReason, ToolCall, ToolResult,
+    AiError, AssistantPart, ChatOptions, ChatRequest, ChatResponse, ChatStream, Event, Message, ResponseCollector,
+    StopReason, ToolCall, ToolResult,
 };
 use serde::{Deserialize, Serialize};
 
@@ -22,8 +22,7 @@ use super::{
     lease::{RENEWAL, while_renewed},
     providers::ResolvedProvider,
     tools::{
-        ApprovalHook, CallSlot, Invocation, RunBudgets, Surface, ToolContext, ToolGuard,
-        ToolPolicy, ToolRegistry,
+        ApprovalHook, CallSlot, Invocation, RunBudgets, Surface, ToolContext, ToolGuard, ToolPolicy, ToolRegistry,
     },
 };
 
@@ -77,15 +76,9 @@ impl TurnProvider for ResolvedProvider {
 
     async fn turn(&self, request: &ChatRequest) -> Result<ProviderTurn, AiError> {
         if self.model_info.supports_streaming {
-            self.client
-                .stream(request)
-                .await
-                .map(ProviderTurn::Streaming)
+            self.client.stream(request).await.map(ProviderTurn::Streaming)
         } else {
-            self.client
-                .generate(request)
-                .await
-                .map(ProviderTurn::Collected)
+            self.client.generate(request).await.map(ProviderTurn::Collected)
         }
     }
 }
@@ -158,9 +151,7 @@ impl ReachedLimit {
             Self::Steps(count) => format!("{count} steps"),
             Self::ToolCalls(count) => format!("{count} tool calls"),
         };
-        let note = format!(
-            "I stopped here because one run is limited to {limit}. Reply if you want me to continue."
-        );
+        let note = format!("I stopped here because one run is limited to {limit}. Reply if you want me to continue.");
         match reply.trim() {
             "" => format!("I could not finish this.\n\n{note}"),
             reply => format!("{reply}\n\n{note}"),
@@ -240,13 +231,8 @@ impl TurnLoop<'_> {
                     .map_err(|_| laravel::Error::msg("Run replay state could not be decrypted."))?;
                 let journal: Journal = serde_json::from_str(&plain)
                     .map_err(|_| laravel::Error::msg("Run replay state could not be decoded."))?;
-                if journal.provider != identity.resolved_provider
-                    || journal.model != identity.resolved_model
-                {
-                    return Err(laravel::Error::msg(
-                        "Run provider or model changed after a checkpoint.",
-                    )
-                    .into());
+                if journal.provider != identity.resolved_provider || journal.model != identity.resolved_model {
+                    return Err(laravel::Error::msg("Run provider or model changed after a checkpoint.").into());
                 }
                 journal
             }
@@ -261,17 +247,9 @@ impl TurnLoop<'_> {
                 final_text: None,
             },
         };
-        let output_cap = self
-            .budgets
-            .max_output_tokens
-            .min(self.provider.output_limit());
-        journal.options.max_output_tokens = Some(
-            journal
-                .options
-                .max_output_tokens
-                .unwrap_or(output_cap)
-                .min(output_cap),
-        );
+        let output_cap = self.budgets.max_output_tokens.min(self.provider.output_limit());
+        journal.options.max_output_tokens =
+            Some(journal.options.max_output_tokens.unwrap_or(output_cap).min(output_cap));
         let context = ToolContext::for_run(&run, scope, lease, self.budgets, self.approvals);
         let guard = ToolGuard {
             context: &context,
@@ -285,9 +263,7 @@ impl TurnLoop<'_> {
                 return Ok(TurnOutcome::Ready(text));
             }
             if journal.pending.is_some() {
-                if let Some(outcome) =
-                    Box::pin(self.run_tools(scope, lease, &guard, &mut journal)).await?
-                {
+                if let Some(outcome) = Box::pin(self.run_tools(scope, lease, &guard, &mut journal)).await? {
                     return Ok(outcome);
                 }
                 continue;
@@ -383,10 +359,7 @@ impl TurnLoop<'_> {
                     )));
                 }
             }
-            if !self
-                .write_state(scope, lease, &journal, Some(turn_usage))
-                .await?
-            {
+            if !self.write_state(scope, lease, &journal, Some(turn_usage)).await? {
                 return Ok(TurnOutcome::Fenced);
             }
             if let Some(failure) = failure {
@@ -452,8 +425,7 @@ impl TurnLoop<'_> {
             .take()
             .ok_or_else(|| laravel::Error::msg("Run has no pending assistant turn."))?;
         let results: Option<Vec<_>> = pending.results.into_iter().collect();
-        let results =
-            results.ok_or_else(|| laravel::Error::msg("Run has unresolved tool calls."))?;
+        let results = results.ok_or_else(|| laravel::Error::msg("Run has unresolved tool calls."))?;
         journal.next_sequence = i32::try_from(results.len())
             .ok()
             .and_then(|count| journal.next_sequence.checked_add(count))
@@ -487,18 +459,10 @@ impl TurnLoop<'_> {
 
     /// Collect all provider blocks in their original order, publishing only
     /// visible deltas while waiting for the terminal Stop event.
-    async fn collect(
-        &self,
-        run: &AgentRun,
-        turn: u32,
-        request: &ChatRequest,
-    ) -> Result<ChatResponse, AiError> {
+    async fn collect(&self, run: &AgentRun, turn: u32, request: &ChatRequest) -> Result<ChatResponse, AiError> {
         match self.provider.turn(request).await? {
             ProviderTurn::Collected(response) => {
-                if matches!(
-                    response.stop_reason,
-                    StopReason::Stop | StopReason::MaxTokens
-                ) {
+                if matches!(response.stop_reason, StopReason::Stop | StopReason::MaxTokens) {
                     let text = response.text();
                     if !text.is_empty() {
                         self.deltas.publish(run, turn, DeltaKind::Text, &text);
@@ -511,9 +475,7 @@ impl TurnLoop<'_> {
                 while let Some(event) = stream.next().await {
                     let event = event?;
                     match &event {
-                        Event::TextDelta { delta, .. } => {
-                            self.deltas.publish(run, turn, DeltaKind::Text, delta)
-                        }
+                        Event::TextDelta { delta, .. } => self.deltas.publish(run, turn, DeltaKind::Text, delta),
                         Event::ReasoningDelta { delta, .. } => {
                             self.deltas.publish(run, turn, DeltaKind::Reasoning, delta)
                         }

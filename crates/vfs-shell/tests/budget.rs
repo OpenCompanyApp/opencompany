@@ -13,8 +13,7 @@ fn matches_php_output_capping_and_utf8_boundaries() {
             continue;
         };
         let mut output = DisplayBudget::new(Some(cap), 100_000, 100_000);
-        for group in parse(case["command"].as_str().expect("command")).expect("valid shell syntax")
-        {
+        for group in parse(case["command"].as_str().expect("command")).expect("valid shell syntax") {
             let [command] = group.pipeline.as_slice() else {
                 panic!("expected direct display");
             };
@@ -22,10 +21,7 @@ fn matches_php_output_capping_and_utf8_boundaries() {
             output.append(&shell_printf(&command.words[1..]).expect("formatted output"));
         }
         let (stdout, truncated) = output.finish();
-        assert_eq!(
-            truncated,
-            case["output_truncated"].as_bool().expect("truncation flag")
-        );
+        assert_eq!(truncated, case["output_truncated"].as_bool().expect("truncation flag"));
         assert_eq!(stdout, case["stdout"].as_str().expect("stdout").as_bytes());
         matched += 1;
     }

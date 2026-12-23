@@ -13,10 +13,7 @@ use crate::{Cursor, EventType, Id, Topic};
 #[serde(try_from = "String")]
 #[schemars(!try_from, rename = "StreamTimestamp")]
 pub struct Timestamp(
-    #[schemars(regex(
-        pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
-    ))]
-    String,
+    #[schemars(regex(pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"))] String,
 );
 
 /// An event timestamp was invalid or outside the v1 UTC syntax.
@@ -42,14 +39,11 @@ impl Timestamp {
         let utc = value.strip_suffix('Z').ok_or(InvalidTimestamp)?;
         let (date_time, fraction) = utc
             .split_once('.')
-            .map_or((utc, None), |(date_time, fraction)| {
-                (date_time, Some(fraction))
-            });
+            .map_or((utc, None), |(date_time, fraction)| (date_time, Some(fraction)));
         if date_time.len() != 19
             || date_time.as_bytes()[10] != b'T'
-            || fraction.is_some_and(|part| {
-                part.is_empty() || part.len() > 9 || !part.bytes().all(|b| b.is_ascii_digit())
-            })
+            || fraction
+                .is_some_and(|part| part.is_empty() || part.len() > 9 || !part.bytes().all(|b| b.is_ascii_digit()))
         {
             return Err(InvalidTimestamp);
         }

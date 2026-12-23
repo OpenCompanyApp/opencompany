@@ -18,10 +18,7 @@ const RED: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" heigh
 fn rasterises_at_the_svg_size_or_a_requested_one() {
     let intrinsic = to_png(RED, &PngOptions::default(), &Limits::DEFAULT).unwrap();
     assert_eq!((intrinsic.width, intrinsic.height), (200, 100));
-    assert_eq!(
-        support::rgba(&intrinsic.bytes).get_pixel(199, 99).0,
-        [255, 0, 0, 255]
-    );
+    assert_eq!(support::rgba(&intrinsic.bytes).get_pixel(199, 99).0, [255, 0, 0, 255]);
 
     let wide = to_png(
         RED,
@@ -55,11 +52,7 @@ fn rasterises_at_the_svg_size_or_a_requested_one() {
     .unwrap();
     assert_eq!((square.width, square.height), (100, 100));
     let pixels = support::rgba(&square.bytes);
-    assert_eq!(
-        pixels.get_pixel(50, 25).0,
-        [255, 0, 0, 255],
-        "the drawing is centred"
-    );
+    assert_eq!(pixels.get_pixel(50, 25).0, [255, 0, 0, 255], "the drawing is centred");
     assert_eq!(
         pixels.get_pixel(50, 2).0,
         [0, 0, 0, 0],
@@ -67,10 +60,7 @@ fn rasterises_at_the_svg_size_or_a_requested_one() {
     );
 
     let same = to_png(RED, &PngOptions::default(), &Limits::DEFAULT).unwrap();
-    assert_eq!(
-        same.bytes, intrinsic.bytes,
-        "the same SVG gives the same PNG"
-    );
+    assert_eq!(same.bytes, intrinsic.bytes, "the same SVG gives the same PNG");
 }
 
 // Text is drawn with the bundled fonts, whichever family the SVG names.
@@ -90,23 +80,10 @@ fn draws_text_with_the_bundled_fonts() {
         &Limits::DEFAULT,
     )
     .unwrap();
-    let bold = to_png(
-        &text("font-weight=\"bold\""),
-        &PngOptions::default(),
-        &Limits::DEFAULT,
-    )
-    .unwrap();
-    let serif = to_png(
-        &text("font-family=\"serif\""),
-        &PngOptions::default(),
-        &Limits::DEFAULT,
-    )
-    .unwrap();
+    let bold = to_png(&text("font-weight=\"bold\""), &PngOptions::default(), &Limits::DEFAULT).unwrap();
+    let serif = to_png(&text("font-family=\"serif\""), &PngOptions::default(), &Limits::DEFAULT).unwrap();
     for image in [&plain, &mono, &bold, &serif] {
-        assert!(
-            support::ink(&support::rgba(&image.bytes)) > 200,
-            "text was drawn"
-        );
+        assert!(support::ink(&support::rgba(&image.bytes)) > 200, "text was drawn");
     }
     // Each of the three fonts draws the word differently.
     assert_ne!(plain.bytes, mono.bytes);
@@ -183,10 +160,7 @@ fn refuses_what_it_cannot_rasterise() {
     )
     .unwrap_err();
     assert!(matches!(error, SvgError::Parse(_)), "{error}");
-    assert!(
-        matches!(error, SvgError::Parse(_) | SvgError::Size(_)),
-        "{error}"
-    );
+    assert!(matches!(error, SvgError::Parse(_) | SvgError::Size(_)), "{error}");
     let error = to_png(
         RED,
         &PngOptions {
@@ -254,12 +228,7 @@ fn a_job_renders_an_svg_to_a_png() {
             height: 100
         })
     );
-    assert!(
-        output
-            .bytes
-            .as_slice()
-            .starts_with(&[0x89, b'P', b'N', b'G'])
-    );
+    assert!(output.bytes.as_slice().starts_with(&[0x89, b'P', b'N', b'G']));
     assert_eq!(
         serde_json::from_str::<SvgInput>(r#"{"svg": "<svg/>", "png": {"width": 300}}"#)
             .unwrap()

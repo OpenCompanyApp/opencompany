@@ -56,9 +56,7 @@ pub(crate) fn email(value: &str, require_lowercase: bool) -> laravel::Result<&st
         || !email_address::EmailAddress::is_valid(value)
         || (require_lowercase && value != value.to_lowercase())
     {
-        return Err(InvalidInput::new()
-            .with("email", "Enter a valid email address.")
-            .into());
+        return Err(InvalidInput::new().with("email", "Enter a valid email address.").into());
     }
     Ok(value)
 }
@@ -66,15 +64,9 @@ pub(crate) fn email(value: &str, require_lowercase: bool) -> laravel::Result<&st
 /// Refuse passwords bcrypt would truncate, and validate confirmation before hashing.
 pub(crate) fn new_password(password: &Password, confirmation: &Password) -> laravel::Result<()> {
     let value = password.as_str();
-    if value.chars().count() < 8
-        || value.len() > laravel::hash::MAX_PASSWORD_BYTES
-        || value.contains('\0')
-    {
+    if value.chars().count() < 8 || value.len() > laravel::hash::MAX_PASSWORD_BYTES || value.contains('\0') {
         return Err(InvalidInput::new()
-            .with(
-                "password",
-                "Use at least eight characters and at most 72 bytes.",
-            )
+            .with("password", "Use at least eight characters and at most 72 bytes.")
             .into());
     }
     if value != confirmation.as_str() {

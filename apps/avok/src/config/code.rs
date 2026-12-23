@@ -41,11 +41,8 @@ impl Code {
         let expected = self.expected_sha256.clone();
         tokio::task::spawn_blocking(move || {
             use sha2::{Digest, Sha256};
-            let unavailable = || {
-                laravel::Error::msg(
-                    "The configured Ruby engine is unavailable or failed verification.",
-                )
-            };
+            let unavailable =
+                || laravel::Error::msg("The configured Ruby engine is unavailable or failed verification.");
             let path = path.canonicalize().map_err(|_| unavailable())?;
             let bytes = std::fs::read(&path).map_err(|_| unavailable())?;
             let digest = hex::encode(Sha256::digest(bytes));

@@ -57,10 +57,7 @@ impl Audit {
         event.run_id = Some(run.id);
         if effect == Some("read") && error.is_none() {
             let input = json!([actor.scope().id(), actor.agent, run.id, operation, path]);
-            event.idempotency_key = Some(format!(
-                "vfs:read:{}",
-                hex::encode(Sha256::digest(input.to_string()))
-            ));
+            event.idempotency_key = Some(format!("vfs:read:{}", hex::encode(Sha256::digest(input.to_string()))));
         }
 
         event.causality = Causality::from_event(
@@ -120,11 +117,7 @@ impl Audit {
         error: &ShellError,
     ) -> laravel::Result<()> {
         let denied = error.code == "permission_denied";
-        let kind = if denied {
-            "vfs.denied"
-        } else {
-            "vfs.operation.failed"
-        };
+        let kind = if denied { "vfs.denied" } else { "vfs.operation.failed" };
         let mut event = write_event(actor, kind, path)?;
         event.payload = Some(json!({
             "subject": {"path": path, "backend_type": null, "backend_id": null},
@@ -156,10 +149,7 @@ pub(super) fn mutation(
     let noun = if entry.kind == vfs_shell::FileKind::Directory {
         "directory"
     } else if matches!(
-        entry
-            .metadata
-            .get("backend_type")
-            .and_then(serde_json::Value::as_str),
+        entry.metadata.get("backend_type").and_then(serde_json::Value::as_str),
         Some("data_table_row" | "list_item" | "task")
     ) {
         "record"
@@ -194,11 +184,7 @@ pub(super) fn mutation(
             Some("agent_document") => EventAudience::Recipient {
                 user_id: actor.agent.parse()?,
             },
-            Some("task") => match entry
-                .metadata
-                .get("channel_id")
-                .and_then(serde_json::Value::as_str)
-            {
+            Some("task") => match entry.metadata.get("channel_id").and_then(serde_json::Value::as_str) {
                 Some(id) => EventAudience::Channel {
                     channel_id: id.parse()?,
                 },
@@ -219,11 +205,7 @@ pub(super) fn mutation(
 
 /// One receipt for the applied shell bundle. Object invalidations each carry
 /// this ID, and the summary is written in the same commit as the objects.
-pub(super) fn change_set(
-    actor: &Binding<'_>,
-    id: laravel::str::Uuid,
-    count: usize,
-) -> laravel::Result<EventEnvelope> {
+pub(super) fn change_set(actor: &Binding<'_>, id: laravel::str::Uuid, count: usize) -> laravel::Result<EventEnvelope> {
     let mut event = write_event(actor, "vfs.change_set.applied", &id.to_string())?;
     event.payload = Some(json!({"change_set_id": id, "mutation_count": count}));
     Ok(event)
@@ -259,8 +241,7 @@ pub(super) async fn tool_gate(
     notice: crate::domains::runtime::tools::GateNotice,
 ) -> laravel::Result<()> {
     use crate::domains::runtime::tools::GateNotice;
-    let actor =
-        Binding::new(context, log, false).map_err(|error| laravel::Error::new(422, error))?;
+    let actor = Binding::new(context, log, false).map_err(|error| laravel::Error::new(422, error))?;
     let path = call.arguments["path"]
         .as_str()
         .filter(|path| path.len() <= 4096 && !path.contains('\0'))

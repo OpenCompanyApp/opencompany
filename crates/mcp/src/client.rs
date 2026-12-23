@@ -39,9 +39,8 @@ use http::{HeaderName, HeaderValue};
 
 use rmcp::RoleClient;
 use rmcp::model::{
-    CallToolRequest, CallToolRequestParams, ClientCapabilities, ClientConfig, ClientRequest,
-    Implementation, ListToolsRequest, PaginatedRequestParams, ProtocolVersion, ServerPeerInfo,
-    ServerResult,
+    CallToolRequest, CallToolRequestParams, ClientCapabilities, ClientConfig, ClientRequest, Implementation,
+    ListToolsRequest, PaginatedRequestParams, ProtocolVersion, ServerPeerInfo, ServerResult,
 };
 use rmcp::service::{ClientCacheConfig, ClientLifecycleMode, ClientServiceExt, PeerRequestOptions};
 use serde::Serialize;
@@ -288,10 +287,7 @@ impl Server {
     ///
     /// [`Error::ReservedHeader`] for names owned by the HTTP or MCP transport,
     /// or for authorization supplied alongside another authentication method.
-    pub fn with_headers(
-        mut self,
-        mut headers: HashMap<HeaderName, HeaderValue>,
-    ) -> Result<Self, Error> {
+    pub fn with_headers(mut self, mut headers: HashMap<HeaderName, HeaderValue>) -> Result<Self, Error> {
         for (name, value) in &mut headers {
             if matches!(
                 name.as_str(),
@@ -309,12 +305,9 @@ impl Server {
                     | "mcp-protocol-version"
                     | "mcp-session-id"
                     | "last-event-id"
-            ) || (name == http::header::AUTHORIZATION
-                && self.authentication != Authentication::None)
+            ) || (name == http::header::AUTHORIZATION && self.authentication != Authentication::None)
             {
-                return Err(Error::ReservedHeader {
-                    name: name.to_string(),
-                });
+                return Err(Error::ReservedHeader { name: name.to_string() });
             }
             value.set_sensitive(true);
         }
