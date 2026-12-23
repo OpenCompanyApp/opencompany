@@ -5,6 +5,7 @@ use laravel::str::Uuid;
 use serde_json::Value;
 
 use super::{docs::Document, workspace_admin::settings::Setting, workspace_scope::WorkspaceScope};
+use crate::domains::docs::new_token;
 
 #[path = "../workspace_scope/memory_index.rs"]
 pub(crate) mod index;
@@ -139,7 +140,7 @@ pub(crate) async fn replace_content(
         id.to_owned(),
         ScopedChanges::default()
             .set(Document::content, content)?
-            .set(Document::content_token, Uuid::new_v4().to_string())?
+            .set(Document::content_token, new_token())?
             .set(Document::updated_at, laravel::time::Timestamp::now())?,
     )
     .await?;
