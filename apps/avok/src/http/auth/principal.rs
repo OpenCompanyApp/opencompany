@@ -17,7 +17,7 @@ use opencompany_authz::facts::ActorKind;
 use super::tokens::{self, TokenRecord};
 use crate::{
     http::api_v1::{ErrorCode, problem},
-    models::{accounts::Account, global_tables},
+    models::{global_tables, user::Account},
 };
 
 /// Laravel's web session identity slot.

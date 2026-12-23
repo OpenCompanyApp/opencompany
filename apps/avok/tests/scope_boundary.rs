@@ -311,8 +311,7 @@ fn runtime_database_access_is_confined_to_scoped_repositories() {
         .collect();
     let relations = relation_names(&files);
 
-    // Amend only with review. The first file implements the workspace scope;
-    // the second holds the installation-wide allowlist and fixed operations.
+    // Amend only with review. The first file implements the workspace scope.
     let exceptions = [
         "models/workspace_scope/mod.rs",
         // The event store's fixed queries take a WorkspaceScope and use an explicit
@@ -323,7 +322,17 @@ fn runtime_database_access_is_confined_to_scoped_repositories() {
         "models/workspace_scope/listener.rs",
         // Fixed, tenant-bound pgvector and full-text operations need native SQL.
         "models/workspace_scope/memory_index.rs",
-        "models/global_tables.rs",
+        // Installation-wide reads and writes, one file per subject.
+        "models/global_tables/accounts.rs",
+        "models/global_tables/credentials.rs",
+        "models/global_tables/documents.rs",
+        "models/global_tables/fixtures.rs",
+        "models/global_tables/ingress.rs",
+        "models/global_tables/invitations.rs",
+        "models/global_tables/maintenance.rs",
+        "models/global_tables/mod.rs",
+        "models/global_tables/people.rs",
+        "models/global_tables/workspaces.rs",
     ];
     let failures: Vec<_> = files
         .iter()

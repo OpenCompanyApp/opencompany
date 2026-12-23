@@ -24,8 +24,8 @@ use crate::{
     },
     models::{
         account::sessions::{self, SessionDevice},
-        accounts::Account,
         tables_lists_page::{Page, PageRequest, page_directory},
+        user::Account,
     },
 };
 

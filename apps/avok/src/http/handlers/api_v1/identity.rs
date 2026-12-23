@@ -4,8 +4,8 @@ use laravel::{hash::Password, validation::InvalidInput};
 use serde::Serialize;
 
 use crate::models::{
-    accounts::{Account, User},
     global_tables::{self, Membership, WorkspaceSummary},
+    user::{Account, User},
 };
 
 /// A current identity and all memberships visible to that identity.

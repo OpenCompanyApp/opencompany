@@ -10,8 +10,8 @@ use serde::Deserialize;
 
 use super::identity::{self, Me, WorkspaceEntry};
 use crate::models::{
-    accounts::Account,
     global_tables::{self, Invitation, Recipient},
+    user::Account,
 };
 
 /// Guest credentials for an invite. The signed invitation supplies the email.
