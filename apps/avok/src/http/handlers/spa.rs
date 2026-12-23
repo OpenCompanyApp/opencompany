@@ -8,7 +8,7 @@ use std::{
 use laravel::{
     config::{Env, app::App},
     container::Inject,
-    http::{File, Redirect, Request, Response, StatusCode},
+    http::{File, Redirect, Request, Response, StatusCode, header},
 };
 use percent_encoding::percent_decode_str;
 use tower::ServiceExt;
@@ -74,6 +74,9 @@ impl Spa {
 
 /// Serve files from the build directory, falling back only for frontend navigation.
 /// Laravel runs this fallback for GET and HEAD requests outside the /api prefix.
+///
+/// An HTML page names the scripts of one build. Without `no-cache` a browser may show its own copy
+/// after a release and ask for scripts that are gone. An unchanged page still answers 304.
 pub(crate) async fn serve(spa: Inject<Spa>, request: Request) -> laravel::Result<Response> {
     let path = request.uri().path();
     if path.starts_with("/up/") {
@@ -140,9 +143,15 @@ pub(crate) async fn serve(spa: Inject<Spa>, request: Request) -> laravel::Result
         .oneshot(file_request)
         .await?;
     if response.status() == StatusCode::NOT_FOUND && html_navigation {
-        return Ok(Response::new(File::new(spa.distribution.join("index.html"))));
+        let page = Response::new(File::new(spa.distribution.join("index.html")));
+        return Ok(page.with_header(header::CACHE_CONTROL, "no-cache"));
     }
-    Ok(Response::from_http(response.map(axum::body::Body::new)))
+    let response = Response::from_http(response.map(axum::body::Body::new));
+    Ok(if path.ends_with(".html") {
+        response.with_header(header::CACHE_CONTROL, "no-cache")
+    } else {
+        response
+    })
 }
 
 fn is_navigation(path: &str, accept: Option<&str>) -> bool {
