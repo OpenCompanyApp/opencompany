@@ -3,12 +3,30 @@
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use laravel::{
     Result,
-    db::{Expr, IntoExpr},
+    db::{Condition, Direction, Expr, IntoExpr},
     validation::InvalidInput,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use super::workspace_scope::{ScopedModel, ScopedQuery};
+
+pub(crate) fn invalid_cursor() -> laravel::Error {
+    InvalidInput::new()
+        .with("cursor", "The cursor is invalid.")
+        .into()
+}
+
+/// Read the opaque text that [`encode_cursor`] produced.
+pub(crate) fn decode_cursor<C: DeserializeOwned>(encoded: &str) -> Result<C> {
+    let bytes = URL_SAFE_NO_PAD
+        .decode(encoded)
+        .map_err(|_| invalid_cursor())?;
+    serde_json::from_slice(&bytes).map_err(|_| invalid_cursor())
+}
+
+pub(crate) fn encode_cursor(cursor: &impl Serialize) -> Result<String> {
+    Ok(URL_SAFE_NO_PAD.encode(serde_json::to_vec(cursor)?))
+}
 
 /// Validated pagination request with the exact ordering types of this collection.
 pub(crate) struct PageRequest<K, I> {
@@ -30,9 +48,7 @@ impl<K, I> PageRequest<K, I> {
         if let Some(cursor) = &self.cursor
             && !valid(cursor.key.as_ref(), &cursor.id)
         {
-            return Err(InvalidInput::new()
-                .with("cursor", "The cursor is invalid.")
-                .into());
+            return Err(invalid_cursor());
         }
         Ok(self)
     }
@@ -41,13 +57,7 @@ impl<K, I> PageRequest<K, I> {
 impl<K: DeserializeOwned, I: DeserializeOwned> PageRequest<K, I> {
     /// Decode before accessing the parent so an invalid cursor has its own field error.
     pub(crate) fn parse(limit: u32, encoded: Option<&str>) -> Result<Self> {
-        let invalid = || InvalidInput::new().with("cursor", "The cursor is invalid.");
-        let cursor = encoded
-            .map(|value| {
-                let bytes = URL_SAFE_NO_PAD.decode(value).map_err(|_| invalid())?;
-                serde_json::from_slice(&bytes).map_err(|_| invalid())
-            })
-            .transpose()?;
+        let cursor = encoded.map(decode_cursor).transpose()?;
         Ok(Self {
             limit: limit as usize,
             cursor,
@@ -68,9 +78,7 @@ impl<K: DeserializeOwned, I: DeserializeOwned> PageRequest<K, I> {
             .as_ref()
             .is_some_and(|cursor| !valid(&cursor.key, &cursor.id))
         {
-            return Err(InvalidInput::new()
-                .with("cursor", "The cursor is invalid.")
-                .into());
+            return Err(invalid_cursor());
         }
         Ok(())
     }
@@ -83,76 +91,121 @@ pub(crate) struct Page<T> {
     pub previous: Option<String>,
 }
 
-/// Apply a total order by the selected column and primary key. PostgreSQL
-/// orders NULL first in descending order and last in ascending order.
-pub(crate) async fn page_by<M, K, I>(
-    mut query: ScopedQuery<M>,
-    request: PageRequest<K, I>,
-    key: Expr,
-    id: Expr,
-    descending: bool,
-    keys: impl Fn(&M) -> (Option<K>, I),
-) -> Result<Page<M>>
-where
-    M: ScopedModel,
-    K: Serialize + IntoExpr + Clone,
-    I: Serialize + IntoExpr,
-{
-    let backward = request
-        .cursor
-        .as_ref()
-        .is_some_and(|cursor| cursor.backward);
-    let scan_descending = descending ^ backward;
-    let order = |column: Expr| {
-        if scan_descending {
-            column.desc()
-        } else {
-            column.asc()
-        }
-    };
-    let compare = |column: Expr, value: Expr| {
-        if scan_descending {
-            column.lt(value)
-        } else {
-            column.gt(value)
-        }
-    };
+/// One key of a total order. PostgreSQL puts NULL last in ascending order and
+/// first in descending order, so any other place needs its own sort key.
+#[derive(Clone)]
+pub(crate) struct OrderKey {
+    pub expr: Expr,
+    pub descending: bool,
+    pub nulls_last: bool,
+}
 
-    let has_cursor = request.cursor.is_some();
-    if let Some(cursor) = request.cursor {
-        let tie = compare(id.clone(), cursor.id.into_expr());
-        let next = match cursor.key {
-            None if scan_descending => (key.clone().is_null() & tie) | key.clone().is_not_null(),
-            None => key.clone().is_null() & tie,
-            Some(value) => {
-                let value = value.into_expr();
-                let next = compare(key.clone(), value.clone()) | (key.clone().eq(value) & tie);
-                if scan_descending {
-                    next
-                } else {
-                    next | key.clone().is_null()
-                }
+impl OrderKey {
+    /// Order by a column with PostgreSQL's own place for NULL.
+    pub(crate) fn new(expr: Expr, descending: bool) -> Self {
+        Self {
+            expr,
+            descending,
+            nulls_last: !descending,
+        }
+    }
+
+    /// The same key read from the end of the collection.
+    fn reversed(self) -> Self {
+        Self {
+            descending: !self.descending,
+            nulls_last: !self.nulls_last,
+            ..self
+        }
+    }
+
+    fn sort<M: ScopedModel>(self, query: ScopedQuery<M>) -> ScopedQuery<M> {
+        let direction = |descending| {
+            if descending {
+                Direction::Desc
+            } else {
+                Direction::Asc
             }
         };
-        query = query.filter(next);
+        let query = if self.nulls_last == self.descending {
+            let empty = self.expr.clone().is_null().into_expr();
+            query.order_by(empty.order(direction(!self.nulls_last)))
+        } else {
+            query
+        };
+        query.order_by(self.expr.order(direction(self.descending)))
     }
-    let mut data = query
-        .order_by(order(key))
-        .order_by(order(id))
-        .limit(request.limit as u64 + 1)
-        .get()
-        .await?;
-    let more = data.len() > request.limit;
-    data.truncate(request.limit);
+
+    /// Match what follows `value`, or equals it and passes the `rest` of the keys.
+    fn after(self, value: Option<Expr>, rest: Condition) -> Condition {
+        let key = self.expr;
+        let Some(value) = value else {
+            let same = key.clone().is_null() & rest;
+            return if self.nulls_last {
+                same
+            } else {
+                same | key.is_not_null()
+            };
+        };
+        // The first comparison repeats what the second one implies, because
+        // PostgreSQL can start an index scan only at a plain comparison.
+        let (from, beyond) = if self.descending {
+            (key.clone().le(value.clone()), key.clone().lt(value))
+        } else {
+            (key.clone().ge(value.clone()), key.clone().gt(value))
+        };
+        let next = from & (beyond | rest);
+        if self.nulls_last {
+            next | key.is_null()
+        } else {
+            next
+        }
+    }
+}
+
+/// The place of a cursor in a total order.
+pub(crate) struct Position {
+    /// One value for each key.
+    pub values: Vec<Option<Expr>>,
+    pub backward: bool,
+}
+
+/// Read one page of a total order, whose last key must be unique. `encode`
+/// makes the cursor at a row, reading backward when its flag is set.
+pub(crate) async fn read_page<M: ScopedModel>(
+    mut query: ScopedQuery<M>,
+    keys: Vec<OrderKey>,
+    position: Option<Position>,
+    limit: usize,
+    encode: impl Fn(&M, bool) -> Result<String>,
+) -> Result<Page<M>> {
+    let has_cursor = position.is_some();
+    let backward = position.as_ref().is_some_and(|position| position.backward);
+    let keys: Vec<_> = keys
+        .into_iter()
+        .map(|key| if backward { key.reversed() } else { key })
+        .collect();
+    if let Some(position) = position {
+        // Nothing follows a row that is equal in every key.
+        let end = Condition::from(false.into_expr());
+        query = query.filter(
+            keys.iter()
+                .cloned()
+                .zip(position.values)
+                .rev()
+                .fold(end, |rest, (key, value)| key.after(value, rest)),
+        );
+    }
+    for key in keys {
+        query = key.sort(query);
+    }
+    let mut data = query.limit(limit as u64 + 1).get().await?;
+    let more = data.len() > limit;
+    data.truncate(limit);
     if backward {
         data.reverse();
     }
 
-    let encode = |row: &M, backward| -> Result<String> {
-        let (key, id) = keys(row);
-        let cursor = Cursor { key, id, backward };
-        Ok(URL_SAFE_NO_PAD.encode(serde_json::to_vec(&cursor)?))
-    };
     let next = data
         .last()
         .filter(|_| if backward { has_cursor } else { more })
@@ -170,6 +223,42 @@ where
     })
 }
 
+/// Apply a total order by the selected column and primary key.
+pub(crate) async fn page_by<M, K, I>(
+    query: ScopedQuery<M>,
+    request: PageRequest<K, I>,
+    key: Expr,
+    id: Expr,
+    descending: bool,
+    keys: impl Fn(&M) -> (Option<K>, I),
+) -> Result<Page<M>>
+where
+    M: ScopedModel,
+    K: Serialize + IntoExpr + Clone,
+    I: Serialize + IntoExpr,
+{
+    read_page(
+        query,
+        vec![
+            OrderKey::new(key, descending),
+            OrderKey::new(id, descending),
+        ],
+        request.cursor.map(|cursor| Position {
+            values: vec![
+                cursor.key.map(IntoExpr::into_expr),
+                Some(cursor.id.into_expr()),
+            ],
+            backward: cursor.backward,
+        }),
+        request.limit,
+        |row, backward| {
+            let (key, id) = keys(row);
+            encode_cursor(&Cursor { key, id, backward })
+        },
+    )
+    .await
+}
+
 /// Paginate directory projections after the existing facts loaders and access
 /// checks have completed. Only these small reference collections use this path.
 pub(crate) fn page_directory<T>(
@@ -184,9 +273,7 @@ pub(crate) fn page_directory<T>(
         .is_some_and(|cursor| cursor.backward);
     let has_cursor = request.cursor.is_some();
     if let Some(cursor) = request.cursor {
-        let key = cursor
-            .key
-            .ok_or_else(|| InvalidInput::new().with("cursor", "The cursor is invalid."))?;
+        let key = cursor.key.ok_or_else(invalid_cursor)?;
         let anchor = (key, cursor.id);
         data.retain(|row| {
             if backward {
@@ -204,11 +291,11 @@ pub(crate) fn page_directory<T>(
     }
     let encode = |row: &T, backward| -> Result<String> {
         let (key, id) = keys(row);
-        Ok(URL_SAFE_NO_PAD.encode(serde_json::to_vec(&Cursor {
+        encode_cursor(&Cursor {
             key: Some(key),
             id,
             backward,
-        })?))
+        })
     };
     let next = data
         .last()

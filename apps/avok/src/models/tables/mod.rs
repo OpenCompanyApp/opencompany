@@ -9,7 +9,10 @@ use serde_json::Value;
 
 use super::workspace_scope::{Direct, OwnedThrough, ScopedModel, Through, WorkspaceOwned};
 
+mod cells;
 pub(crate) mod repository;
+pub(crate) mod row_query;
+
 /// The workspace-owned table model.
 pub type DataTable = TableDefinition;
 

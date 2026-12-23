@@ -3821,11 +3821,17 @@ export interface paths {
         get: operations["getTableColumn"];
         put?: never;
         post?: never;
-        /** Delete a table column */
+        /**
+         * Delete a table column
+         * @description Saved views lose their filters and sorts on the column.
+         */
         delete: operations["deleteTableColumn"];
         options?: never;
         head?: never;
-        /** Update a table column */
+        /**
+         * Update a table column
+         * @description When the type changes, saved views lose the filters and sorts that no longer fit the column.
+         */
         patch: operations["updateTableColumn"];
         trace?: never;
     };
@@ -3861,7 +3867,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** List table rows */
+        /**
+         * List table rows
+         * @description Without a sort the newest rows come first. Rows with equal sorted cells keep that order, and then follow their ID, so the order is always complete. Empty cells come last in both directions. A cursor belongs to the state, search, filter and sort it was made with. Use with others is a validation error on `cursor`.
+         */
         get: operations["listTableRows"];
         put?: never;
         /** Create a table row */
@@ -3918,6 +3927,30 @@ export interface paths {
         put?: never;
         /** Restore a table row from trash */
         post: operations["restoreTableRow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/rows/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Count table rows
+         * @description Count every row that `listTableRows` returns for the same parameters.
+         */
+        get: operations["countTableRows"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7724,6 +7757,58 @@ export interface components {
                 position: number;
             }[];
         };
+        /** @description For every column type except checkbox. */
+        TableRowEmptyFilter: {
+            column_id: components["schemas"]["Id"];
+            /** @enum {string} */
+            operator: "is_empty" | "is_not_empty";
+        };
+        /** @description For text, url and email columns. It ignores case. */
+        TableRowTextFilter: {
+            column_id: components["schemas"]["Id"];
+            /** @enum {string} */
+            operator: "equals" | "not_equals" | "contains" | "not_contains";
+            value: string;
+        };
+        /** @description For number columns. A cell that holds no number, or one of more than 75 characters, does not compare. */
+        TableRowNumberFilter: {
+            column_id: components["schemas"]["Id"];
+            /** @enum {string} */
+            operator: "equals" | "not_equals" | "less_than" | "at_most" | "greater_than" | "at_least";
+            value: number;
+        };
+        /** @description For date columns. It compares days. A cell that holds no ISO date does not compare. */
+        TableRowDateFilter: {
+            column_id: components["schemas"]["Id"];
+            /** @enum {string} */
+            operator: "equals" | "not_equals" | "less_than" | "at_most" | "greater_than" | "at_least";
+            /** Format: date */
+            value: string;
+        };
+        /** @description For checkbox columns. An empty cell is an unchecked box. */
+        TableRowCheckboxFilter: {
+            column_id: components["schemas"]["Id"];
+            /** @constant */
+            operator: "equals";
+            value: boolean;
+        };
+        /** @description For select, user and multiselect columns. Only multiselect supports `all_of`. Options match exactly. */
+        TableRowOptionFilter: {
+            column_id: components["schemas"]["Id"];
+            /** @enum {string} */
+            operator: "any_of" | "all_of" | "none_of";
+            value: string[];
+        };
+        /** @description One test of one column. An operator or a value that the column's type does not support is a validation error. An empty cell has no value, null, empty text or an empty list. The negative operators also match empty cells. The other comparisons never do. */
+        TableRowFilter: components["schemas"]["TableRowEmptyFilter"] | components["schemas"]["TableRowTextFilter"] | components["schemas"]["TableRowNumberFilter"] | components["schemas"]["TableRowDateFilter"] | components["schemas"]["TableRowCheckboxFilter"] | components["schemas"]["TableRowOptionFilter"];
+        TableRowFilters: components["schemas"]["TableRowFilter"][];
+        /** @description Order by one column, at most once each. Numbers and dates sort by value, a checked box after an unchecked one, and other types by their first 75 characters without regard to case. A list sorts by its first option. A number or date column sorts a cell it cannot read with the empty cells. Attachments have no order. */
+        TableRowSort: {
+            column_id: components["schemas"]["Id"];
+            /** @enum {string} */
+            direction: "asc" | "desc";
+        };
+        TableRowSorts: components["schemas"]["TableRowSort"][];
         /**
          * Format: uuid
          * @description Opaque revision token of the row, shared with the VFS. Every change to the row replaces it.
@@ -7769,6 +7854,9 @@ export interface components {
             /** @description IDs of the columns whose cells changed. Send the edit again with the version of the current row to replace them. */
             conflicts: components["schemas"]["Id"][];
         };
+        TableRowCount: {
+            count: number;
+        };
         TableRowsCreate: {
             rows: components["schemas"]["TableRowCreate"][];
         };
@@ -7785,14 +7873,8 @@ export interface components {
             /** @enum {string} */
             type: "grid" | "kanban" | "gallery" | "calendar";
             hidden_columns: components["schemas"]["Id"][] | null;
-            filters: {
-                [key: string]: unknown;
-            }[] | null;
-            sorts: {
-                column_id: components["schemas"]["Id"];
-                /** @enum {string} */
-                direction: "asc" | "desc";
-            }[] | null;
+            filters: components["schemas"]["TableRowFilters"] | null;
+            sorts: components["schemas"]["TableRowSorts"] | null;
             config: {
                 group_by_column_id?: components["schemas"]["Id"] | null;
                 date_column_id?: components["schemas"]["Id"] | null;
@@ -7808,14 +7890,8 @@ export interface components {
             /** @enum {string} */
             type: "grid" | "kanban" | "gallery" | "calendar";
             hidden_columns?: components["schemas"]["Id"][] | null;
-            filters?: {
-                [key: string]: unknown;
-            }[] | null;
-            sorts?: {
-                column_id: components["schemas"]["Id"];
-                /** @enum {string} */
-                direction: "asc" | "desc";
-            }[] | null;
+            filters?: components["schemas"]["TableRowFilters"] | null;
+            sorts?: components["schemas"]["TableRowSorts"] | null;
             config?: {
                 group_by_column_id?: components["schemas"]["Id"] | null;
                 date_column_id?: components["schemas"]["Id"] | null;
@@ -7827,14 +7903,8 @@ export interface components {
             /** @enum {string} */
             type?: "grid" | "kanban" | "gallery" | "calendar";
             hidden_columns?: components["schemas"]["Id"][] | null;
-            filters?: {
-                [key: string]: unknown;
-            }[] | null;
-            sorts?: {
-                column_id: components["schemas"]["Id"];
-                /** @enum {string} */
-                direction: "asc" | "desc";
-            }[] | null;
+            filters?: components["schemas"]["TableRowFilters"] | null;
+            sorts?: components["schemas"]["TableRowSorts"] | null;
             config?: {
                 group_by_column_id?: components["schemas"]["Id"] | null;
                 date_column_id?: components["schemas"]["Id"] | null;
@@ -8862,6 +8932,16 @@ export interface components {
         AttachmentId: components["schemas"]["Id"];
         AttachmentGrantExpires: number;
         AttachmentGrantSignature: string;
+        /** @description Whether to list active records or trash. */
+        TableRowState: "live" | "trashed";
+        /** @description Case-insensitive literal search over serialized cell data. */
+        TableRowSearch: string;
+        /** @description ID of a saved view of this table. Its filters and its sorts apply. */
+        TableRowView: components["schemas"]["Id"];
+        /** @description Filters as JSON. A row must pass all of them, and all filters of the view. */
+        TableRowFilters: string;
+        /** @description Sorted columns as JSON, the most important first. It replaces the sorts of the view. */
+        TableRowSorts: string;
         /** @description The strong ETag, or the quoted version, of the row this edit is based on. */
         TableRowIfMatch: components["schemas"]["TableRowEntityTag"];
     };
@@ -17069,9 +17149,15 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Whether to list active records or trash. */
-                state?: "live" | "trashed";
+                state?: components["parameters"]["TableRowState"];
                 /** @description Case-insensitive literal search over serialized cell data. */
-                search?: string;
+                search?: components["parameters"]["TableRowSearch"];
+                /** @description ID of a saved view of this table. Its filters and its sorts apply. */
+                view?: components["parameters"]["TableRowView"];
+                /** @description Filters as JSON. A row must pass all of them, and all filters of the view. */
+                filter?: components["parameters"]["TableRowFilters"];
+                /** @description Sorted columns as JSON, the most important first. It replaces the sorts of the view. */
+                sort?: components["parameters"]["TableRowSorts"];
                 /** @description Opaque cursor issued by this list and reused with the same filters and order. */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
@@ -17313,6 +17399,47 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    countTableRows: {
+        parameters: {
+            query?: {
+                /** @description Whether to list active records or trash. */
+                state?: components["parameters"]["TableRowState"];
+                /** @description Case-insensitive literal search over serialized cell data. */
+                search?: components["parameters"]["TableRowSearch"];
+                /** @description ID of a saved view of this table. Its filters and its sorts apply. */
+                view?: components["parameters"]["TableRowView"];
+                /** @description Filters as JSON. A row must pass all of them, and all filters of the view. */
+                filter?: components["parameters"]["TableRowFilters"];
+                /** @description Sorted columns as JSON, the most important first. It replaces the sorts of the view. */
+                sort?: components["parameters"]["TableRowSorts"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Count table rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableRowCount"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
         };

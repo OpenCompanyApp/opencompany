@@ -322,6 +322,9 @@ fn runtime_database_access_is_confined_to_scoped_repositories() {
         "models/workspace_scope/listener.rs",
         // Fixed, tenant-bound pgvector and full-text operations need native SQL.
         "models/workspace_scope/memory_index.rs",
+        // Typed reads of a JSON cell need native casts. This file only builds
+        // expressions with bound parameters for a scoped query.
+        "models/tables/cells.rs",
         // Installation-wide reads and writes, one file per subject.
         "models/global_tables/accounts.rs",
         "models/global_tables/credentials.rs",

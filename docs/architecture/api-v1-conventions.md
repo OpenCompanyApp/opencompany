@@ -63,6 +63,18 @@ A list takes `?cursor=<opaque>&limit=25`. Limits are integers from 1 to 100 and 
 
 For SPA queries that need a complete snapshot, use the shared cursor collector. It keeps the original query’s abort signal, forwards cursors unchanged, and rejects a repeated cursor before storing a partial snapshot. Infinite queries stop if the next cursor already appears in the loaded page parameters. Scope query keys through `workspaceKey` and share the key for equivalent reads. A materialized list and infinite pages have distinct cache shapes and keys.
 
+### Filters and sorts
+
+`GET …/tables/{table}/rows` filters and sorts by column. The contract lists the operators of each column type.
+
+- `filter` and `sort` hold JSON, because their rules have a type. `view` takes the ID of a saved view of the table. `filter` adds to the filters of the view and `sort` replaces its order.
+- A rule that does not fit the type of its column returns `422 validation_failed` on that rule, such as `filter.0.operator`. It never becomes an empty list. The server looks each column up in the table and binds its ID and every value as parameters.
+- Empty cells sort last in both directions. Rows with equal cells keep the default order, newest first, and then follow their ID.
+- A cursor carries a fingerprint of the state, search, filters and sorts. With any other combination it returns `422 validation_failed` on `cursor`, and the client starts from the first page. This also happens when someone changes the view that a client is paging through.
+- `GET …/tables/{table}/rows/count` takes the same parameters and returns the exact number of rows.
+
+When a column is deleted or gets another type, saved views lose the rules that no longer fit it.
+
 ## Sessions and email links
 
 Other clients send a personal access token as `Authorization: Bearer oc_pat_…`. An explicit bearer never falls back to a session. A token is valid in one workspace, and its scopes narrow its owner's permissions.

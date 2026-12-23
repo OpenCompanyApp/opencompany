@@ -1,24 +1,25 @@
 //! Translate table and row API inputs and project only the documented fields.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use laravel::{
     Result,
     http::{IntoResponse, Json, Request, Response, StatusCode},
     str::Uuid,
 };
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value, json};
 
 use super::{
-    Body, Input, Path, choice, created, json_page, parse_page, query_fields, replay, response,
-    timestamp, uuid,
+    Body, Input, Path, choice, created, json_page, page_params, parse_page, query_fields, replay,
+    response, timestamp, uuid,
 };
 use crate::{
     domains::{
         events::EventLog,
         tables_lists::{
             Editor, invalid,
+            row_rules::{FilterRule, RowSelection, SortRule},
             rows::{self, CellEdit, Cells, RowBase, RowConflict},
             schema,
         },
@@ -27,9 +28,12 @@ use crate::{
         api_v1::{CursorPage, ErrorCode, problem},
         auth::{AuthorizedWorkspace, Principal},
     },
-    models::tables::{
-        DataTable, DataTableColumn, DataTableRow, DataTableView,
-        repository::{self, ColumnFields, ViewFields},
+    models::{
+        tables::{
+            DataTable, DataTableColumn, DataTableRow, DataTableView,
+            repository::{self, ColumnFields, ViewFields},
+        },
+        tables_lists_page::decode_cursor,
     },
 };
 
@@ -117,30 +121,14 @@ fn view_resource(view: DataTableView) -> Value {
             .as_array()
             .into_iter()
             .flatten()
-            .map(snake_keys)
+            .map(rows::snake_keys)
             .collect::<Vec<_>>()
     };
     json!({
         "id": view.id, "table_id": view.table_id, "name": view.name, "type": view.r#type,
         "filters": view.filters.map(rules), "sorts": view.sorts.map(rules), "hidden_columns": view.hidden_columns,
-        "config": view.config.as_ref().map(snake_keys),
+        "config": view.config.as_ref().map(rows::snake_keys),
     })
-}
-
-fn snake_keys(value: &Value) -> Map<String, Value> {
-    rows::cells(value)
-        .into_iter()
-        .map(|(key, value)| {
-            let mut snake = String::new();
-            for c in key.chars() {
-                if c.is_ascii_uppercase() {
-                    snake.push('_');
-                }
-                snake.push(c.to_ascii_lowercase());
-            }
-            (snake, value)
-        })
-        .collect()
 }
 
 pub(crate) async fn index(
@@ -531,29 +519,67 @@ pub(crate) async fn rows_index(
     request: Request,
 ) -> Result<Json<CursorPage<Value>>> {
     let query = query_fields(&request);
-    let page = parse_page(&query)?;
+    let page = page_params(&query)?;
+    let limit = page.validated_limit()?;
+    let cursor = page.cursor.as_deref().map(decode_cursor).transpose()?;
+    let selection = row_selection(&query)?;
+    let table = uuid(&path, "table")?;
+    repository::live_table(workspace.scope(), table).await?;
+    let rows = selection.resolve(workspace.scope(), table).await?;
+    Ok(json_page(
+        rows.page(workspace.scope(), table, cursor, limit).await?,
+        row_resource,
+    ))
+}
+
+/// Count the rows that the same parameters list, without a page limit.
+pub(crate) async fn rows_count(
+    workspace: AuthorizedWorkspace,
+    path: Path,
+    request: Request,
+) -> Result<Body> {
+    let selection = row_selection(&query_fields(&request))?;
+    let table = uuid(&path, "table")?;
+    repository::live_table(workspace.scope(), table).await?;
+    let rows = selection.resolve(workspace.scope(), table).await?;
+    let count = rows.count(workspace.scope(), table).await?;
+    Ok(response(json!({ "count": count })))
+}
+
+/// Read the parameters that choose and order rows.
+fn row_selection(query: &BTreeMap<String, String>) -> Result<RowSelection> {
     let state = choice(
         "state",
         query.get("state").map_or("live", String::as_str),
         &["live", "trashed"],
     )?;
-    let search = query
-        .get("search")
-        .map(|value| super::bounded("search", value, 255))
-        .transpose()?;
-    let table = uuid(&path, "table")?;
-    repository::live_table(workspace.scope(), table).await?;
-    Ok(json_page(
-        repository::row_page(
-            workspace.scope(),
-            table,
-            state == "trashed",
-            search.as_deref(),
-            page,
-        )
-        .await?,
-        row_resource,
-    ))
+    Ok(RowSelection {
+        trashed: state == "trashed",
+        search: query
+            .get("search")
+            .map(|value| super::bounded("search", value, 255))
+            .transpose()?,
+        view: query
+            .get("view")
+            .map(|id| Uuid::parse_str(id).map_err(|_| invalid("view", "Supply a view ID.")))
+            .transpose()?,
+        filters: json_param(query, "filter")?.unwrap_or_default(),
+        sorts: json_param(query, "sort")?,
+    })
+}
+
+/// Decode a query parameter that holds a JSON list.
+fn json_param<T: DeserializeOwned>(
+    query: &BTreeMap<String, String>,
+    field: &str,
+) -> Result<Option<Vec<T>>> {
+    query
+        .get(field)
+        .map(|text| {
+            serde_json::from_str(text)
+                .map_err(|_| invalid(field, "Supply a JSON list in the documented form."))
+        })
+        .transpose()
 }
 
 pub(crate) async fn row_show(workspace: AuthorizedWorkspace, path: Path) -> Result<Response> {
@@ -777,21 +803,6 @@ pub(crate) async fn view_show(workspace: AuthorizedWorkspace, path: Path) -> Res
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Sort {
-    #[serde(rename(serialize = "columnId"))]
-    column_id: Uuid,
-    direction: Direction,
-}
-
-#[derive(Deserialize, Serialize)]
-#[serde(rename_all = "snake_case")]
-enum Direction {
-    Asc,
-    Desc,
-}
-
-#[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 struct ViewConfig {
     #[serde(
         rename(serialize = "groupByColumnId"),
@@ -828,7 +839,7 @@ impl ViewEdit {
             choice("type", kind, VIEW_TYPES)?;
         }
         let hidden = input.nullable_value::<Vec<Uuid>>("hidden_columns")?;
-        let sorts = input.nullable_value::<Vec<Sort>>("sorts")?;
+        let sorts = input.nullable_value::<Vec<SortRule>>("sorts")?;
         let config = match input.payload().get("config") {
             None => None,
             Some(Value::Null) => Some(None),
@@ -844,6 +855,7 @@ impl ViewEdit {
                 }))
             }
         };
+        let filters = input.nullable_value::<Vec<FilterRule>>("filters")?;
         let mut columns = BTreeSet::new();
         if let Some(hidden) = hidden.as_ref().and_then(Option::as_ref) {
             columns.extend(hidden);
@@ -853,6 +865,9 @@ impl ViewEdit {
         }
         if let Some(sorts) = sorts.as_ref().and_then(Option::as_ref) {
             columns.extend(sorts.iter().map(|sort| sort.column_id));
+        }
+        if let Some(filters) = filters.as_ref().and_then(Option::as_ref) {
+            columns.extend(filters.iter().map(|filter| filter.column_id));
         }
         if let Some(config) = config.as_ref().and_then(Option::as_ref) {
             columns.extend(
@@ -869,9 +884,7 @@ impl ViewEdit {
             name,
             kind,
             columns: columns.into_iter().collect(),
-            filters: input
-                .nullable_value::<Vec<Map<String, Value>>>("filters")?
-                .map(|value| value.map(|v| json!(v))),
+            filters: filters.map(|value| value.map(|v| json!(v))),
             sorts: sorts.map(|value| value.map(|v| json!(v))),
             hidden_columns: hidden.map(|value| value.map(|v| json!(v))),
             config: config.map(|value| value.map(|v| json!(v))),

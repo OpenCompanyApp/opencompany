@@ -58,10 +58,8 @@ fn query_fields(request: &Request) -> BTreeMap<String, String> {
         .collect()
 }
 
-fn parse_page<K: DeserializeOwned, I: DeserializeOwned>(
-    query: &BTreeMap<String, String>,
-) -> Result<PageRequest<K, I>> {
-    let params = CursorQuery {
+fn page_params(query: &BTreeMap<String, String>) -> Result<CursorQuery> {
+    Ok(CursorQuery {
         cursor: query.get("cursor").cloned(),
         limit: query
             .get("limit")
@@ -71,7 +69,13 @@ fn parse_page<K: DeserializeOwned, I: DeserializeOwned>(
                     .map_err(|_| invalid("limit", "Enter an integer from 1 to 100."))
             })
             .transpose()?,
-    };
+    })
+}
+
+fn parse_page<K: DeserializeOwned, I: DeserializeOwned>(
+    query: &BTreeMap<String, String>,
+) -> Result<PageRequest<K, I>> {
+    let params = page_params(query)?;
     PageRequest::parse(params.validated_limit()?, params.cursor.as_deref())
 }
 

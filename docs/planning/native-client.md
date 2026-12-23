@@ -135,7 +135,7 @@ Rules for the embedded engine:
 | Bearer tokens on `/api/v1/workspaces/*`, personal access tokens | Present |
 | Device sign-in | Present, see [Sessions and email links](../architecture/api-v1-conventions.md#sessions-and-email-links) |
 | Live updates with cursors and replay | Present |
-| Filter and sort table rows on the server | Missing. Rows take only state, search and a cursor, up to 100 per page |
+| Filter and sort table rows on the server | Present, [by column or by saved view](../architecture/api-v1-conventions.md#filters-and-sorts) |
 | Version check when editing a row | Present, [per cell](../architecture/api-v1-conventions.md#mutation-retries-and-record-versions) |
 | Push notifications and device registration | Missing |
 | User-content origin for artifacts | Missing |

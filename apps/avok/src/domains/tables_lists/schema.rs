@@ -6,7 +6,11 @@ use laravel::{Result, str::Uuid};
 use opencompany_authz::policy::ActionClass;
 use serde_json::Value;
 
-use super::{Editor, now, rows};
+use super::{
+    Editor, now,
+    row_rules::{self, SavedRules},
+    rows,
+};
 use crate::models::tables::{
     DataTable, DataTableColumn, DataTableView,
     repository::{self, ColumnFields, TableFields, ViewFields},
@@ -158,6 +162,7 @@ pub(crate) async fn save_column(
             };
             editor.authorize(id.unwrap_or(table).to_string(), ActionClass::Structural)?;
             let column = repository::save_column(scope, table, id, edit(defaults)?, now()).await?;
+            prune_views(scope, table).await?;
             editor
                 .emit(
                     if id.is_some() {
@@ -182,6 +187,7 @@ pub(crate) async fn delete_column(editor: &Editor<'_>, table: Uuid, id: Uuid) ->
             repository::lock_table(scope, table).await?;
             editor.authorize(id.to_string(), ActionClass::Structural)?;
             repository::remove_column(scope, table, id).await?;
+            prune_views(scope, table).await?;
             editor
                 .emit(
                     "table.column.deleted",
@@ -192,6 +198,19 @@ pub(crate) async fn delete_column(editor: &Editor<'_>, table: Uuid, id: Uuid) ->
         })
     })
     .await
+}
+
+/// Keep every saved view usable after a column changed its type or is gone.
+async fn prune_views(scope: &WorkspaceScope, table: Uuid) -> Result<()> {
+    let columns = repository::columns(scope, table).await?;
+    for view in repository::views(scope, table).await? {
+        let id = view.id;
+        let mut fields = view_fields(view);
+        if row_rules::prune(&mut fields, &columns) {
+            repository::save_view(scope, table, Some(id), fields, now()).await?;
+        }
+    }
+    Ok(())
 }
 
 /// Reorder a complete command atomically so a missing column cannot yield
@@ -221,7 +240,8 @@ pub(crate) async fn reorder_columns(
     .await
 }
 
-/// Resolve every column reference before storing a new or patched saved view.
+/// Resolve every column reference before storing a new or patched saved view,
+/// and check that its filters and sorts fit the types of their columns.
 pub(crate) async fn save_view(
     editor: &Editor<'_>,
     table: Uuid,
@@ -249,6 +269,8 @@ pub(crate) async fn save_view(
             for id in columns {
                 repository::column(scope, table, id).await?;
             }
+            SavedRules::read(fields.filters.as_ref(), fields.sorts.as_ref())?
+                .check(&repository::columns(scope, table).await?)?;
             let view = repository::save_view(scope, table, id, fields, now()).await?;
             editor
                 .emit(

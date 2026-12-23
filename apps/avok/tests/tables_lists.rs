@@ -1,7 +1,7 @@
 //! Exercise every tables-lists operation through the same authenticated
 //! boundary the standalone SPA uses.
 
-use std::{cell::Cell, collections::BTreeMap};
+use std::{cell::Cell, collections::BTreeMap, rc::Rc};
 
 use laravel::{
     http::Method,
@@ -14,13 +14,15 @@ use serde_json::{Value, json};
 mod identity;
 #[path = "support/openapi.rs"]
 mod openapi;
+#[path = "tables_lists/row_rules.rs"]
+mod row_rules;
 #[path = "tables_lists/row_versions.rs"]
 mod row_versions;
 use openapi::assert_response as conforms;
 
 struct Browser {
     app: Application,
-    session: TestResponse,
+    session: Rc<TestResponse>,
     tenant: String,
     actor: String,
     sequence: Cell<u16>,
@@ -42,7 +44,7 @@ impl Browser {
         let document = session.json();
         Self {
             app,
-            session,
+            session: Rc::new(session),
             tenant: text(&document["workspace"], "id"),
             actor: text(&document["me"]["user"], "id"),
             sequence: Cell::new(0),
@@ -891,7 +893,7 @@ async fn all_routes_guard_workspace_before_child_resolution(app: Application) {
     let outsider = Uuid::new_v4();
     let anonymous = api.app.get("/api/v1/auth/csrf").await;
     let paths = area_paths();
-    assert_eq!(paths.len(), 57);
+    assert_eq!(paths.len(), 58);
     for (method, path) in paths {
         let joined = format!("/api/v1/workspaces/{outsider}{path}");
         let method = method.to_uppercase().parse::<Method>().unwrap();
