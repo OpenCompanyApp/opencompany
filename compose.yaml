@@ -31,7 +31,8 @@ services:
     restart: unless-stopped
 
   postgres:
-    image: pgvector/pgvector:pg18
+    # The Rust and SPA workflows test against this same image.
+    image: pgvector/pgvector:pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-avok}
       POSTGRES_USER: ${POSTGRES_USER:-avok}
