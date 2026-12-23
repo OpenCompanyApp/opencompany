@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use vfs_shell::{Content, Entry, FileKind, LiteralSearch, PageLimits, ShellError};
 
 use super::Binding;
+use crate::http::api_v1::{ApiError, ErrorCode, ErrorEnvelope};
 
 /// One VFS subtree. Implementations resolve a fresh visibility decision for
 /// each request, including requests using canonical IDs.
@@ -395,11 +396,25 @@ pub(super) fn domain_error(path: &str, error: laravel::Error) -> ShellError {
         return shell.clone();
     }
     match error.status().as_u16() {
-        403 => ShellError::new(
-            "permission_denied",
-            "VFS access denied.",
-            json!({"path": path}),
-        ),
+        // The policy engine explains a refusal in a fixed sentence about the
+        // rule. Mounts report a resource the caller may not see as missing, so
+        // the reason never confirms that a hidden resource exists.
+        403 => match error.downcast_ref::<ApiError>().map(|denied| &denied.body) {
+            Some(ErrorEnvelope {
+                code: ErrorCode::AuthorizationReason(reason),
+                message,
+                ..
+            }) => ShellError::new(
+                "permission_denied",
+                message.clone(),
+                json!({"path": path, "reason": reason}),
+            ),
+            _ => ShellError::new(
+                "permission_denied",
+                "VFS access denied.",
+                json!({"path": path}),
+            ),
+        },
         404 => not_found(path),
         409 | 412 | 428 => ShellError::new(
             "conflict",

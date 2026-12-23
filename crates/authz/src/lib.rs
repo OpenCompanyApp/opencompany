@@ -25,7 +25,7 @@ pub use facts::{Facts, Request};
 pub use policy::{actions, audit_mode, policy_hash};
 
 /// Policy version persisted with decisions. Bump when rules change.
-pub const VERSION: &str = "2026-12-23.1";
+pub const VERSION: &str = "2026-12-23.2";
 
 /// Whether the caller can proceed, must stop, or must obtain human approval.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]

@@ -60,6 +60,9 @@ checked like a direct tool call. The [Ruby engine guide](../guides/ruby-engine.m
    the meantime, the write stops with a `conflict` and does not overwrite.
 5. A delete moves the object to the trash.
 
+A new agent writes documents in the workspace's **Shared** folder, unless an admin gives it other folders or the
+workspace uses the Company preset. This limits writing, not reading. A refused write names the folders the agent may use.
+
 A dry run returns the changes and discards them. Supported writes of a run can be reverted.
 
 ## Untrusted files

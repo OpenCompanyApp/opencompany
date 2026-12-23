@@ -25,8 +25,8 @@ fn policy_version_names_one_fingerprint() -> Result<(), Box<dyn std::error::Erro
     assert_eq!(
         (VERSION, policy_hash()?.as_str()),
         (
-            "2026-12-23.1",
-            "1fb1a8fc26a0cbb3d154d47b3635ec2abd3719ef05d98125c63d2513f1d30ac0"
+            "2026-12-23.2",
+            "07994649ab81653278d09c0a1702f6d61efdd3b6abbe53a8141f46c7f2014e64"
         )
     );
     Ok(())

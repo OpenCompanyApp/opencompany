@@ -328,8 +328,29 @@ async fn insert_workspace(
                 VALUES ({member}, {channel}, {owner}, 'admin', timezone('UTC', now()),
                         timezone('UTC', now()), timezone('UTC', now()))")
         .insert().await?;
+    create_shared_document_folder(id, owner).await?;
     record_identity_event(id, "workspace.created", owner, &workspace.id).await?;
     Ok(workspace)
+}
+
+/// Give a new tenant the folder its agents may write to by default. People own
+/// it from then on: nothing recreates it after somebody deletes it.
+async fn create_shared_document_folder(workspace: Uuid, author: &str) -> laravel::Result<()> {
+    let folder = laravel::str::uuid().to_string();
+    db::query!(
+        "WITH folder AS (
+            INSERT INTO public.documents
+                (id, workspace_id, title, content, author_id, is_folder, created_at, updated_at)
+            VALUES ({folder}, {workspace}, 'Shared', '', {author}, true,
+                    timezone('UTC', now()), timezone('UTC', now()))
+            RETURNING id
+         )
+         UPDATE public.workspaces SET shared_document_folder_id = (SELECT id FROM folder)
+         WHERE id = {workspace}"
+    )
+    .update()
+    .await?;
+    Ok(())
 }
 
 /// Insert a membership during bootstrap or redemption of a locked invitation.
@@ -999,7 +1020,8 @@ pub(super) async fn inspect_document_snapshot<T>(
     .await
 }
 
-/// Resolve folder grants for an actor known to belong to the selected workspace.
+/// Resolve folder grants for an actor known to belong to the selected workspace,
+/// with the workspace folder that agents may write to by default.
 pub(super) async fn document_folder_grants(
     scope: &WorkspaceScope,
     actor: &str,
@@ -1023,9 +1045,16 @@ pub(super) async fn document_folder_grants(
             denied_folders.push(key);
         }
     }
+    let shared_folder = db::query!(
+        "SELECT shared_document_folder_id FROM public.workspaces WHERE id = {workspace}"
+    )
+    .scalar::<Option<String>>()
+    .await?
+    .flatten();
     Ok(opencompany_authz::facts::Context::DocumentRuntime {
         allowed_folders,
         denied_folders,
+        shared_folder,
     })
 }
 /// Maintenance enumerates only workspaces with table definitions past the

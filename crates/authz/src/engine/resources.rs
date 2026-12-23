@@ -6,7 +6,7 @@ use crate::{
         Actor, Channel, ChannelRole, ChannelType, Context, Document, Resource, ResourceKind,
         ShareRole,
     },
-    policy::{Capability::*, Role, Rule},
+    policy::{Capability::*, Preset, Role, Rule},
 };
 
 impl Evaluation<'_> {
@@ -199,9 +199,20 @@ impl Evaluation<'_> {
             && let Context::DocumentRuntime {
                 allowed_folders,
                 denied_folders,
+                shared_folder,
             } = &self.facts.context
         {
-            return self.runtime_document_rule(rule, allowed_folders, denied_folders, trace);
+            // A preset only sets the default. Explicit grants replace it.
+            let shared = shared_folder.as_deref().filter(|_| {
+                allowed_folders.is_empty() && self.facts.workspace.preset != Preset::Company
+            });
+            return self.runtime_document_rule(
+                rule,
+                allowed_folders,
+                denied_folders,
+                shared,
+                trace,
+            );
         }
         match rule {
             Rule::DocumentCreate => return self.document_create(trace),
@@ -241,11 +252,16 @@ impl Evaluation<'_> {
 
     /// Match the VFS folder policy after workspace membership. The engine's
     /// principal intersection runs afterward with the ordinary human rules.
+    ///
+    /// Granted folders limit both reads and writes. The shared folder is a
+    /// default for writes: it leaves reads alone, and it covers what is in the
+    /// folder but not the folder itself, so an agent cannot move or trash it.
     fn runtime_document_rule(
         &self,
         rule: Rule,
         allowed_folders: &[String],
         denied_folders: &[String],
+        shared_folder: Option<&str>,
         trace: &mut Vec<String>,
     ) -> RuleResult {
         let doc = match self.resource_kind() {
@@ -299,7 +315,11 @@ impl Evaluation<'_> {
                 "The actor can read this document.",
             ));
         }
-        if !covered {
+        let shared = shared_folder.is_some_and(|shared| {
+            let inside = usize::from(!matches!(rule, Rule::DocumentCreate));
+            doc.chain.iter().skip(inside).any(|node| node.id == shared)
+        });
+        if !covered && !shared {
             return Err(deny(
                 "document_folder_grant_required",
                 "Agent writes require a granted document folder.",
@@ -311,18 +331,32 @@ impl Evaluation<'_> {
                 "Documents can only be created inside a folder.",
             ));
         }
+        // Name the preset as the reason when only its default allows the write.
+        let allow_write = |code, message| {
+            if covered {
+                allow(code, message)
+            } else {
+                allow(
+                    "preset_shared_folder",
+                    "Agents may write in the workspace's shared folder.",
+                )
+            }
+        };
         if matches!(rule, Rule::DocumentComment) {
-            return Ok(allow(
+            return Ok(allow_write(
                 "document_commentable",
                 "The actor can comment in this folder.",
             ));
         }
         if matches!(self.resource_kind(), Some(ResourceKind::DocumentComment { owner_id: Some(owner), .. }) if owner == self.id)
         {
-            return Ok(allow("comment_owner", "The actor wrote this comment."));
+            return Ok(allow_write(
+                "comment_owner",
+                "The actor wrote this comment.",
+            ));
         }
         self.document_shares(doc, true, trace)?;
-        Ok(allow(
+        Ok(allow_write(
             "document_writable",
             "The actor can edit this document.",
         ))

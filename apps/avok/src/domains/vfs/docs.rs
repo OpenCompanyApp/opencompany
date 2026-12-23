@@ -287,18 +287,36 @@ impl Mount for DocsMount {
             return Err(not_writable(path));
         }
         let docs = service(actor, path).await?;
+        match Self::apply(actor, &docs, path, relative, write).await {
+            Err(error) if error.context["reason"] == "document_folder_grant_required" => {
+                Err(with_writable_folders(&docs, path, error).await?)
+            }
+            result => result,
+        }
+    }
+}
+
+impl DocsMount {
+    /// Apply one write to the Docs service, or refuse it with the rule's reason.
+    async fn apply(
+        actor: &Binding<'_>,
+        docs: &View<'_>,
+        path: &str,
+        relative: &str,
+        write: &Write,
+    ) -> Result<Changed, ShellError> {
         if relative.starts_with(".trash/") {
             let Write::Move { destination, .. } = write else {
                 return Err(not_writable(path));
             };
             actor.require_domain_tool("delete_document", path).await?;
-            let old = trash_doc(&docs, path, relative).await?;
+            let old = trash_doc(docs, path, relative).await?;
             let target = destination
                 .strip_prefix("/docs/")
                 .filter(|target| !target.starts_with(".trash"))
                 .ok_or_else(|| not_writable(destination))?;
-            let (parent, title) = target_parts(&docs, destination, target).await?;
-            match resolve(&docs, destination, target).await {
+            let (parent, title) = target_parts(docs, destination, target).await?;
+            match resolve(docs, destination, target).await {
                 Err(error) if error.code == "not_found" => {}
                 Err(error) => return Err(error),
                 Ok(_) => {
@@ -345,18 +363,18 @@ impl Mount for DocsMount {
                 }
                 prefix.push_str(part);
                 let full = format!("/docs/{prefix}");
-                last = Some(match resolve(&docs, &full, &prefix).await {
+                last = Some(match resolve(docs, &full, &prefix).await {
                     Ok(doc) if doc.is_folder => changed(&full, doc, "unchanged"),
                     Ok(_) => return Err(not_writable(&full)),
                     Err(error) if error.code == "not_found" => {
-                        create(actor, &docs, &full, &prefix, String::new(), true).await?
+                        create(actor, docs, &full, &prefix, String::new(), true).await?
                     }
                     Err(error) => return Err(error),
                 });
             }
             return last.ok_or_else(|| not_writable(path));
         }
-        match (write, resolve(&docs, path, relative).await) {
+        match (write, resolve(docs, path, relative).await) {
             (
                 Write::Overwrite {
                     bytes,
@@ -366,7 +384,7 @@ impl Mount for DocsMount {
             ) if error.code == "not_found" => {
                 let text = std::str::from_utf8(bytes)
                     .map_err(|_| ShellError::invalid("Documents require UTF-8 text."))?;
-                create(actor, &docs, path, relative, text.to_owned(), false).await
+                create(actor, docs, path, relative, text.to_owned(), false).await
             }
             (
                 Write::Content {
@@ -379,20 +397,20 @@ impl Mount for DocsMount {
                 if version.is_some() || matches!(mode, WriteMode::Overwrite) {
                     return Err(conflict(path));
                 }
-                create(actor, &docs, path, relative, text.clone(), false).await
+                create(actor, docs, path, relative, text.clone(), false).await
             }
             (Write::Create | Write::Touch, Err(error)) if error.code == "not_found" => {
-                create(actor, &docs, path, relative, String::new(), false).await
+                create(actor, docs, path, relative, String::new(), false).await
             }
             (Write::Copy { source }, Err(error)) if error.code == "not_found" => {
                 let source_relative = source
                     .strip_prefix("/docs/")
                     .ok_or_else(|| not_writable(source))?;
-                let source_doc = resolve(&docs, source, source_relative).await?;
+                let source_doc = resolve(docs, source, source_relative).await?;
                 if source_doc.is_folder {
                     return Err(not_readable(source));
                 }
-                create(actor, &docs, path, relative, source_doc.content, false).await
+                create(actor, docs, path, relative, source_doc.content, false).await
             }
             (
                 Write::Overwrite {
@@ -409,7 +427,7 @@ impl Mount for DocsMount {
                 actor.require_domain_tool("delete_document", path).await?;
                 if doc.is_folder
                     && !recursive
-                    && !headers(&docs, path, Some(&doc.id), false).await?.is_empty()
+                    && !headers(docs, path, Some(&doc.id), false).await?.is_empty()
                 {
                     return Err(ShellError::invalid("Directory is not empty."));
                 }
@@ -436,7 +454,7 @@ impl Mount for DocsMount {
                 let target = destination
                     .strip_prefix("/docs/")
                     .ok_or_else(|| not_writable(destination))?;
-                match resolve(&docs, destination, target).await {
+                match resolve(docs, destination, target).await {
                     Ok(other) if other.id == doc.id => return Ok(changed(path, doc, "unchanged")),
                     Ok(_) if *replace => {
                         return Err(ShellError::unsupported(
@@ -447,7 +465,7 @@ impl Mount for DocsMount {
                     Err(error) if error.code == "not_found" => {}
                     Err(error) => return Err(error),
                 }
-                let (parent, title) = target_parts(&docs, destination, target).await?;
+                let (parent, title) = target_parts(docs, destination, target).await?;
                 let token = version_token(&doc);
                 let edit = Edit {
                     title: Some(title),
@@ -467,7 +485,7 @@ impl Mount for DocsMount {
             (Write::Overwrite { bytes, version }, Ok(doc)) => {
                 let text = std::str::from_utf8(bytes)
                     .map_err(|_| ShellError::invalid("Documents require UTF-8 text."))?;
-                replace(actor, &docs, path, doc, text.to_owned(), version.as_deref()).await
+                replace(actor, docs, path, doc, text.to_owned(), version.as_deref()).await
             }
             (
                 Write::Content {
@@ -483,13 +501,13 @@ impl Mount for DocsMount {
                         Err(ShellError::invalid("The destination already exists."))
                     }
                     WriteMode::Overwrite => {
-                        replace(actor, &docs, path, doc, text.clone(), version.as_deref()).await
+                        replace(actor, docs, path, doc, text.clone(), version.as_deref()).await
                     }
                     WriteMode::Append => {
                         let combined = format!("{}{text}", doc.content);
                         replace(
                             actor,
-                            &docs,
+                            docs,
                             path,
                             doc,
                             combined,
@@ -506,19 +524,61 @@ impl Mount for DocsMount {
                     preview,
                 },
                 Ok(doc),
-            ) => edit_text(actor, &docs, path, doc, version.as_deref(), edits, *preview).await,
+            ) => edit_text(actor, docs, path, doc, version.as_deref(), edits, *preview).await,
             (Write::Patch { source, version }, Ok(doc)) => {
                 let new = apply_patch(path, &doc.content, source)?;
                 let token = version.clone().unwrap_or_else(|| version_token(&doc));
-                replace(actor, &docs, path, doc, new, Some(&token)).await
+                replace(actor, docs, path, doc, new, Some(&token)).await
             }
             (Write::Truncate, Ok(doc)) => {
                 let token = version_token(&doc);
-                replace(actor, &docs, path, doc, String::new(), Some(&token)).await
+                replace(actor, docs, path, doc, String::new(), Some(&token)).await
             }
             _ => Err(not_writable(path)),
         }
     }
+}
+
+/// Tell a refused writer which folders are open to it, so it can continue
+/// without a person. Only folders this caller can already see are named.
+async fn with_writable_folders(
+    docs: &View<'_>,
+    path: &str,
+    mut error: ShellError,
+) -> Result<ShellError, ShellError> {
+    let writable = docs
+        .docs
+        .writable_folders()
+        .await
+        .map_err(|error| domain_error(path, error))?;
+    let visible = headers(docs, path, None, true).await?;
+    let folders: Vec<_> = writable
+        .iter()
+        .filter_map(|id| friendly_path(&visible, id))
+        .take(5)
+        .collect();
+    error.message.push_str(&if folders.is_empty() {
+        " No folder is open to you. A workspace admin can grant one.".to_owned()
+    } else {
+        format!(" You can write in {}.", folders.join(", "))
+    });
+    error.context["writable_folders"] = json!(folders);
+    Ok(error)
+}
+
+/// The path of a document by title, or none when an ancestor is not visible.
+fn friendly_path(visible: &[DocumentHeader], id: &str) -> Option<String> {
+    let doc = visible.iter().find(|doc| doc.id == id)?;
+    let siblings: Vec<_> = visible
+        .iter()
+        .filter(|other| other.parent_id == doc.parent_id)
+        .collect();
+    let position = siblings.iter().position(|other| other.id == id)?;
+    let name = tokens(siblings).swap_remove(position);
+    Some(match &doc.parent_id {
+        Some(parent) => format!("{}/{name}", friendly_path(visible, parent)?),
+        None => format!("/docs/{name}"),
+    })
 }
 
 async fn service<'a>(actor: &'a Binding<'_>, path: &str) -> Result<View<'a>, ShellError> {

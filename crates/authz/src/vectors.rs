@@ -56,6 +56,7 @@ fn decode_context(action: &str, value: Value) -> serde_json::Result<Context> {
         operation: GatewayOperation,
         allowed_folders: Option<Vec<String>>,
         denied_folders: Option<Vec<String>>,
+        shared_folder: Option<String>,
     }
 
     let value = if value.is_null() {
@@ -85,6 +86,7 @@ fn decode_context(action: &str, value: Value) -> serde_json::Result<Context> {
             Context::DocumentRuntime {
                 allowed_folders: fields.allowed_folders.unwrap_or_default(),
                 denied_folders: fields.denied_folders.unwrap_or_default(),
+                shared_folder: fields.shared_folder,
             }
         }
         _ => Context::None,
