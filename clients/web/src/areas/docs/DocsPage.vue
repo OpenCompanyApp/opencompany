@@ -380,7 +380,13 @@ watch(selectedId, () => {
   showDiffViewer.value = false
 })
 
-onBeforeRouteLeave(async () => { await autosave.flushAll() })
+// Leaving drops a draft that could not be saved, so ask first. A guest page follows a session
+// that ended, and staying cannot save the draft then.
+onBeforeRouteLeave(async to => {
+  if (await autosave.flushAll() || to.meta.guest) return
+  if (!confirm('Some changes are not saved. Leave this page and lose them?')) return false
+  autosave.discardAll()
+})
 onBeforeRouteUpdate(async (to, from) => {
   if (to.params.ws !== from.params.ws || to.query.document !== from.query.document) await autosave.flushAll()
 })

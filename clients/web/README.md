@@ -30,6 +30,7 @@ permanently with their query string.
 - `src/api/` owns credential strategy, CSRF replay, typed errors and browser forms. Import the generated types for resource data and obtain the API from `useRuntime()`.
 - Global queries use a resource prefix such as `['session', 'me']` or `['client-config']`. Workspace resources use `['workspace', id, resource, …]`. Use the membership's workspace **ID** and include any detail ID and normalized filters after the resource name. Define keys once so mutations and subscriptions can update the relevant scope.
 - `src/session/` resolves users and memberships and gates navigation. Route parameters carry the workspace slug. `/w/:ws` redirects to the workspace Chat route.
+- When a page's script does not load, the router loads that page once in full if the server answers, and shows the error page otherwise. A page with unsaved work uses `onBeforeRouteLeave` to save it or ask first, as Docs does.
 - `src/shell/` owns the rail, main view, optional named context view and command palette.
 
 ## Realtime

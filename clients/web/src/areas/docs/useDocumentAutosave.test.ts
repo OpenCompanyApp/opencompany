@@ -71,4 +71,21 @@ describe('document autosave', () => {
     expect(write).toHaveBeenCalledTimes(1)
     scope.stop()
   })
+
+  it('reports a draft that could not be saved until it is discarded', async () => {
+    const scope = effectScope()
+    const write = vi.fn().mockResolvedValueOnce(record('v2')).mockRejectedValue(new ApiError('Offline', 'network_error', 0))
+    const save = scope.run(() => useDocumentAutosave(write))!
+
+    save.edit(target, 'v1', '<p>Saved</p>')
+    expect(await save.flushAll()).toBe(true)
+    save.edit(target, 'v2', '<p>Lost</p>')
+    expect(await save.flushAll()).toBe(false)
+    expect(save.draft(target)?.html).toBe('<p>Lost</p>')
+
+    save.discardAll()
+    expect(save.draft(target)).toBeUndefined()
+    expect(await save.flushAll()).toBe(true)
+    scope.stop()
+  })
 })

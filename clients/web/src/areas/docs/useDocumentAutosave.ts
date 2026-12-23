@@ -107,6 +107,16 @@ export function useDocumentAutosave(write: (save: PendingSave) => Promise<Docume
     drafts.delete(id)
   }
 
+  /** Save every draft. False when text is left that exists only here. */
+  async function flushAll() {
+    await Promise.all([...drafts.values()].map(draft => flush(draft.target)))
+    return [...drafts.values()].every(draft => draft.html === null)
+  }
+
+  function discardAll() {
+    for (const { target } of [...drafts.values()]) discard(target)
+  }
+
   onScopeDispose(() => {
     disposed = true
     for (const id of drafts.keys()) {
@@ -119,8 +129,9 @@ export function useDocumentAutosave(write: (save: PendingSave) => Promise<Docume
   return {
     edit,
     flush,
-    flushAll: () => Promise.all([...drafts.values()].map(draft => flush(draft.target))),
+    flushAll,
     discard,
+    discardAll,
     draft: (target: DocumentTarget) => drafts.get(key(target)),
   }
 }

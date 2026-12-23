@@ -1,4 +1,6 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { createRouter, createWebHistory, loadRouteLocation, START_LOCATION, type RouteLocationNormalized, type RouteRecordRaw } from 'vue-router'
+// Part of the first script: a page that reports failed scripts cannot need one of its own.
+import NavigationError from '@/pages/NavigationError.vue'
 import AppShell from '@/shell/AppShell.vue'
 import { areaRoutes } from '@/shell/nav'
 import { configQuery, sessionQuery } from '@/session/queries'
@@ -6,7 +8,7 @@ import { guardSession, interrupt, sessionLanding } from '@/session/guards'
 import type { createRuntime } from '@/session/runtime'
 
 const routes: RouteRecordRaw[] = [
-    { path: '/', name: 'home', component: () => import('@/pages/NavigationError.vue') },
+    { path: '/', name: 'home', component: NavigationError },
     { path: '/login', name: 'login', meta: { guest: true, title: 'Log in' }, component: () => import('@/pages/auth/Login.vue') },
     { path: '/register', name: 'register', meta: { guest: true, title: 'Create account' }, component: () => import('@/pages/auth/Register.vue') },
     { path: '/forgot-password', name: 'forgot-password', meta: { guest: true, title: 'Forgot Password' }, component: () => import('@/pages/auth/ForgotPassword.vue') },
@@ -17,7 +19,7 @@ const routes: RouteRecordRaw[] = [
     { path: '/setup', name: 'setup', meta: { title: 'Setup' }, component: () => import('@/pages/workspace/Setup.vue') },
     { path: '/create-workspace', name: 'create-workspace', meta: { auth: true, title: 'Create Workspace' }, component: () => import('@/pages/workspace/Create.vue') },
     { path: '/invite/:token', name: 'invite', meta: { title: 'Invitation' }, component: () => import('@/pages/workspace/Invite.vue') },
-    { path: '/unavailable', name: 'unavailable', component: () => import('@/pages/NavigationError.vue') },
+    { path: '/unavailable', name: 'unavailable', component: NavigationError },
     {
         path: '/w/:ws',
         component: AppShell,
@@ -36,8 +38,16 @@ const routes: RouteRecordRaw[] = [
             ...areaRoutes,
         ],
     },
-    { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/pages/NavigationError.vue') },
+    { path: '/:pathMatch(.*)*', name: 'not-found', component: NavigationError },
 ]
+
+/**
+ * Whether the server sends the page at `href`. Its answer also replaces an older copy in the
+ * browser's cache, which would ask for the same missing script again.
+ */
+function serverSends(href: string) {
+    return fetch(href, { cache: 'reload' }).then(response => response.ok, () => false)
+}
 
 export async function createAppRouter(runtime: ReturnType<typeof createRuntime>) {
     const { api, queries } = runtime
@@ -45,7 +55,9 @@ export async function createAppRouter(runtime: ReturnType<typeof createRuntime>)
     const router = createRouter({ history: createWebHistory(config.spa_base_path), routes })
     runtime.bindRouter(router)
 
-    router.beforeEach(async to => {
+    let latest: RouteLocationNormalized | undefined
+    router.beforeEach(async (to, from) => {
+        latest = to
         if (to.name === 'unavailable') return
         try {
             const settings = await queries.fetchQuery(configQuery(api))
@@ -55,9 +67,25 @@ export async function createAppRouter(runtime: ReturnType<typeof createRuntime>)
             const redirect = guardSession(to, settings, me)
             if (redirect) return redirect
             if (to.name === 'home') return me ? sessionLanding(me) : { name: 'login' }
-
         } catch {
             return interrupt('unavailable', to)
+        }
+
+        try {
+            await loadRouteLocation(to)
+        } catch (error) {
+            console.error(error)
+            // A new build no longer has the old script, and some browsers never ask again for a
+            // script that failed. A full page load solves both. The first page after a full load
+            // never starts another one, so this cannot loop.
+            const { href } = router.resolve(to.fullPath)
+            const reload = from !== START_LOCATION && await serverSends(href)
+            // The person opened another page in the meantime.
+            if (latest !== to) return
+            if (!reload) return interrupt('unavailable', to)
+            window.location.assign(href)
+            // Keep the open page until the browser replaces it.
+            return new Promise<never>(() => {})
         }
     })
     router.afterEach((to, _, failure) => {
