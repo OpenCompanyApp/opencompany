@@ -1,0 +1,5 @@
+# Commits that only change the layout of code. GitHub skips them in its blame view. For your own checkout, run:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format Rust code at 120 columns like the starter (GIN-5672)
+8f8e15af9c25876fdaace785fcfc1b079884bd90
