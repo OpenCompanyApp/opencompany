@@ -122,7 +122,7 @@ let views = scope.query::<DataTableView>()
   box prefix heavy commands with `nice -n 10` and run one Cargo command at a time. Put Ruby and
   Rake on PATH and run `bash scripts/prepare-ruby-engine.sh` before the first build.
 - CI runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`
-  and `cargo test --workspace --all-targets --locked`. Tests read the process `DATABASE_URL`
+  and `cargo test --workspace --all-targets --locked --no-fail-fast`. Tests read the process `DATABASE_URL`
   first, then `.env.testing` and `.env` in `apps/avok`. Use a separate test database ending in
   `_test` and serialize database-heavy runs on a shared dev box.
 - In production supervise `avok serve`, the desired number of `avok queue:work` processes, and one
