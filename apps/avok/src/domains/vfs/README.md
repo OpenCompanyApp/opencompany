@@ -11,6 +11,10 @@ resolving IDs as well as friendly names. Mounts own virtual paths, formats,
 and record boundaries. The host owns encrypted continuations and operation
 events. Keep area storage queries in the existing repository.
 
+`reach` names the area's own tools: the reads and writes that check a tool rule
+next to the shared `vfs_*` tools. The agent's settings page builds its list of
+paths and its list of tool rules from it, so add each new tool there.
+
 `/routines` shows generated routine definitions. The routine read permission
 controls access to source and results, and edits use the Routines domain.
 `/approvals` and `/me/pending` show the requesting agent's visible Work records.

@@ -33,11 +33,7 @@ pub fn register(
     events: EventLog,
     encryption: Encrypter,
 ) -> Result<()> {
-    for operation in [
-        Operation::Execute,
-        Operation::ReadDoc,
-        Operation::SearchDocs,
-    ] {
+    for operation in Operation::ALL {
         registry.register(Arc::new(CodeTool {
             operation,
             events,

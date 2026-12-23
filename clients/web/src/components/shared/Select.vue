@@ -1,6 +1,7 @@
 <template>
   <SelectRoot v-model="selectedValue" :disabled="disabled">
     <SelectTrigger
+      :aria-label="label"
       :class="[
         'inline-flex items-center justify-between gap-2',
         'bg-olympus-elevated border border-neutral-200 dark:border-neutral-700 rounded-lg',
@@ -96,6 +97,8 @@ const props = withDefaults(defineProps<{
   valueKey?: string
   labelKey?: string
   placeholder?: string
+  /** Accessible name, for a select without a visible label. */
+  label?: string
   icon?: string
   size?: SelectSize
   disabled?: boolean

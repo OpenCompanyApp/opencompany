@@ -5,7 +5,7 @@
       <h3 class="text-sm font-medium text-neutral-900 dark:text-white mb-1">Approval Policy</h3>
       <div class="bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 p-4">
         <p class="text-xs text-neutral-500 dark:text-neutral-400">
-          Reads run directly. Writes and external actions need human approval unless an admin grants this agent an exception for that exact tool.
+          Reads and edits that can be undone run directly. Other actions follow the workspace's approval policy. A rule below can change this for one tool.
         </p>
       </div>
     </section>
@@ -52,61 +52,40 @@
     <!-- Capabilities -->
     <section>
       <h3 class="text-sm font-medium text-neutral-900 dark:text-white mb-1">Capabilities</h3>
-      <p class="text-xs text-neutral-500 dark:text-neutral-400 mb-3">Manage integrations and tool access for this agent</p>
-      <div class="space-y-2">
-        <template v-for="(group, idx) in groupedTools" :key="group.name">
-          <!-- Separator between integration and built-in tools -->
-          <div
-            v-if="!group.is_integration && idx > 0 && groupedTools[idx - 1].is_integration"
-            class="flex items-center gap-3 pt-2 pb-1"
-          >
-            <div class="flex-1 border-t border-neutral-200 dark:border-neutral-700" />
-            <span class="text-[10px] uppercase tracking-wider text-neutral-400 dark:text-neutral-500 font-medium">Built-in</span>
-            <div class="flex-1 border-t border-neutral-200 dark:border-neutral-700" />
-          </div>
-
-          <div
-            :class="[
-              'bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 overflow-hidden',
-              group.is_integration && !isIntegrationEnabled(group.name) ? 'opacity-50' : ''
-            ]"
-          >
+      <p class="text-xs text-neutral-500 dark:text-neutral-400 mb-3">
+        A tool on Default follows the workspace's approval policy. Any other choice is a rule for this agent only.
+      </p>
+      <div class="border-y border-neutral-200 dark:border-neutral-700 divide-y divide-neutral-200 dark:divide-neutral-700">
+        <div
+          v-for="group in groupedTools"
+          :key="group.name"
+          :class="group.is_integration && !isIntegrationEnabled(group.name) ? 'opacity-50' : ''"
+        >
           <!-- Group header -->
           <div class="flex items-center">
             <button
               type="button"
-              class="flex-1 px-4 py-3 flex items-center gap-3 hover:bg-neutral-100 dark:hover:bg-neutral-700/50 transition-colors"
-              @click="group.is_integration && !isIntegrationEnabled(group.name) ? undefined : toggleGroup(group.name)"
+              class="flex-1 min-w-0 py-3 flex items-center gap-3 text-left"
+              :aria-expanded="isOpen(group)"
+              :disabled="group.is_integration && !isIntegrationEnabled(group.name)"
+              @click="toggleGroup(group.name)"
             >
-              <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-neutral-200 dark:bg-neutral-700/50">
-                <Icon
-                  :name="group.logo_url || group.icon"
-                  :class="[
-                    group.logo_url ? 'w-5 h-5' : 'w-4 h-4 text-neutral-600 dark:text-neutral-300'
-                  ]"
-                />
-              </div>
-              <div class="flex-1 min-w-0 text-left">
-                <p class="text-sm font-medium text-neutral-900 dark:text-white capitalize">
-                  {{ group.name }}
-                </p>
-                <p class="text-xs text-neutral-500 dark:text-neutral-400">
-                  {{ group.description }}
-                </p>
-              </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <span class="text-xs text-neutral-400 dark:text-neutral-500">
-                  {{ group.tools.filter(t => t.enabled).length }}/{{ group.tools.length }}
-                </span>
-                <Icon
-                  v-if="!group.is_integration || isIntegrationEnabled(group.name)"
-                  name="ph:caret-right"
-                  :class="[
-                    'w-4 h-4 text-neutral-400 dark:text-neutral-500 transition-transform',
-                    expandedGroups[group.name] ? 'rotate-90' : ''
-                  ]"
-                />
-              </div>
+              <Icon
+                :name="group.logo_url || group.icon"
+                class="w-4 h-4 shrink-0 text-neutral-500 dark:text-neutral-400"
+              />
+              <span class="flex-1 min-w-0">
+                <span class="block text-sm font-medium text-neutral-900 dark:text-white">{{ group.name }}</span>
+                <span class="block text-xs text-neutral-500 dark:text-neutral-400">{{ group.description }}</span>
+              </span>
+              <span class="shrink-0 text-xs text-neutral-500 dark:text-neutral-400">{{ ruleCount(group.tools) }}</span>
+              <Icon
+                name="ph:caret-right"
+                :class="[
+                  'w-4 h-4 shrink-0 text-neutral-400 dark:text-neutral-500 transition-transform',
+                  isOpen(group) ? 'rotate-90' : ''
+                ]"
+              />
             </button>
 
             <!-- Integration master toggle -->
@@ -117,7 +96,7 @@
               :aria-checked="isIntegrationEnabled(group.name)"
               :aria-label="`Use ${group.name}`"
               :class="[
-                'relative inline-flex h-5 w-9 items-center rounded-full transition-colors shrink-0 mr-4',
+                'relative inline-flex h-5 w-9 items-center rounded-full transition-colors shrink-0 ml-3',
                 isIntegrationEnabled(group.name)
                   ? 'bg-green-500'
                   : 'bg-neutral-300 dark:bg-neutral-600'
@@ -134,126 +113,47 @@
             </button>
           </div>
 
-          <!-- Group tools (collapsible) -->
-          <div v-if="expandedGroups[group.name] && (!group.is_integration || isIntegrationEnabled(group.name))" class="divide-y divide-neutral-200 dark:divide-neutral-700 border-t border-neutral-200 dark:border-neutral-700">
-            <div
-              v-for="tool in group.tools"
-              :key="tool.id"
-              class="px-4 py-3 flex items-center gap-3"
-            >
-              <div
-                :class="[
-                  'w-8 h-8 rounded-lg flex items-center justify-center shrink-0',
-                  tool.enabled
-                    ? 'bg-green-100 dark:bg-green-900/30'
-                    : 'bg-neutral-100 dark:bg-neutral-700'
-                ]"
-              >
-                <Icon
-                  :name="tool.icon || 'ph:wrench'"
-                  :class="[
-                    'w-4 h-4',
-                    tool.enabled
-                      ? 'text-green-600 dark:text-green-400'
-                      : 'text-neutral-400 dark:text-neutral-500'
-                  ]"
-                />
-              </div>
-
+          <!-- Group tools -->
+          <ul
+            v-if="isOpen(group)"
+            class="pl-7 border-t border-neutral-200 dark:border-neutral-700 divide-y divide-neutral-200 dark:divide-neutral-700"
+          >
+            <li v-for="tool in group.tools" :key="tool.id" class="py-3 flex items-center gap-3">
               <div class="flex-1 min-w-0">
-                <div class="flex items-center gap-2">
-                  <p class="text-sm font-medium text-neutral-900 dark:text-white">
-                    {{ tool.name }}
-                  </p>
-                  <span
-                    :class="[
-                      'px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider rounded',
-                      tool.type === 'write'
-                        ? 'bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400'
-                        : 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
-                    ]"
-                  >
-                    {{ tool.type }}
-                  </span>
-                  <span
-                    v-if="tool.enabled && tool.requires_approval"
-                    class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400"
-                  >
-                    Approval required
-                  </span>
-                </div>
-                <p v-if="tool.description" class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                <p class="text-sm text-neutral-900 dark:text-white break-words">
+                  {{ tool.name }}
+                  <span class="ml-1 text-xs text-neutral-500 dark:text-neutral-400">{{ tool.type }}</span>
+                </p>
+                <p
+                  v-if="tool.description"
+                  class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 line-clamp-2"
+                  :title="tool.description"
+                >
                   {{ tool.description }}
                 </p>
-              </div>
-
-              <div class="flex items-center gap-3 shrink-0">
-                <!-- Require Approval toggle (only for enabled write tools) -->
-                <label
-                  v-if="tool.enabled && tool.type === 'write'"
-                  class="flex items-center gap-1.5 cursor-pointer"
-                  title="Require approval before execution"
+                <p
+                  v-if="!(tool.id in toolChanges) && outcome(tool)"
+                  class="text-xs text-neutral-700 dark:text-neutral-200 mt-0.5"
                 >
-                  <span class="text-xs text-neutral-500 dark:text-neutral-400">Approval</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    :aria-checked="tool.requires_approval"
-                    :aria-label="`Require approval for ${tool.name}`"
-                    :class="[
-                      'relative inline-flex h-5 w-9 items-center rounded-full transition-colors',
-                      tool.requires_approval
-                        ? 'bg-amber-500'
-                        : 'bg-neutral-300 dark:bg-neutral-600'
-                    ]"
-
-          :disabled="!editable || saving"
-
-          @click="toggleApproval(tool)"
-                  >
-                    <span
-                      :class="[
-                        'inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform',
-                        tool.requires_approval ? 'translate-x-[18px]' : 'translate-x-[3px]'
-                      ]"
-                    />
-                  </button>
-                </label>
-
-                <!-- Enable/Disable toggle -->
-                <button
-                  type="button"
-                  role="switch"
-                  :aria-checked="tool.enabled"
-                  :aria-label="`Allow ${tool.name}`"
-                  :class="[
-                    'relative inline-flex h-5 w-9 items-center rounded-full transition-colors',
-                    tool.enabled
-                      ? 'bg-green-500'
-                      : 'bg-neutral-300 dark:bg-neutral-600'
-                  ]"
-
-          :disabled="!editable || saving"
-
-          @click="toggleTool(tool)"
-                >
-                  <span
-                    :class="[
-                      'inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform',
-                      tool.enabled ? 'translate-x-[18px]' : 'translate-x-[3px]'
-                    ]"
-                  />
-                </button>
+                  {{ outcome(tool) }}
+                </p>
               </div>
-            </div>
-          </div>
+              <Select
+                size="sm"
+                class="shrink-0"
+                :label="`Rule for ${tool.name}`"
+                :items="choices"
+                :model-value="choiceOf(tool.rule)"
+                :disabled="!editable || saving"
+                @update:model-value="setRule(tool.id, $event as Choice)"
+              />
+            </li>
+          </ul>
         </div>
-        </template>
 
-        <div v-if="localTools.length === 0" class="bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 p-6 text-center">
-          <Icon name="ph:wrench" class="w-8 h-8 text-neutral-300 dark:text-neutral-600 mx-auto mb-2" />
-          <p class="text-sm text-neutral-500 dark:text-neutral-400">No tools available</p>
-        </div>
+        <p v-if="tools.length === 0" class="py-6 text-sm text-center text-neutral-500 dark:text-neutral-400">
+          No tools available
+        </p>
       </div>
 
       <!-- Save button for tools -->
@@ -596,10 +496,10 @@
 <script setup lang="ts">
 import { ref, computed, reactive, watch } from 'vue'
 import Icon from '@/components/shared/Icon.vue'
+import Select from '@/components/shared/Select.vue'
 import type { AgentOverview } from './queries'
 import type { components } from '@/api/schema'
-
-type AgentCapability = components['schemas']['AgentToolDecision']
+import { choiceOf, choices, outcome, ruleFor, toolGrants, type Choice, type Tool } from './toolRules'
 
 type FileFolderNode = components['schemas']['AgentFileFolder']
 type FlatFileFolder = { id: string; name: string; depth: number }
@@ -607,7 +507,7 @@ type FlatFileFolder = { id: string; name: string; depth: number }
 const props = defineProps<{
   editable: boolean
   canManage: boolean
-  capabilities: AgentCapability[]
+  capabilities: Tool[]
   appGroups: AgentOverview['tool_groups']
   vfsPolicy?: AgentOverview['vfs_policy'] | null
   enabledIntegrations: string[]
@@ -629,7 +529,9 @@ const props = defineProps<{
 // Local state
 const saving = ref(false)
 const localMustWait = ref(props.mustWaitForApproval)
-const localTools = ref<AgentCapability[]>(props.capabilities.map(c => ({ ...c })))
+// Only the person's own changes are kept here, over the rules the server has now.
+// Another admin's rule that arrives before the save is part of it.
+const toolChanges = ref<Record<string, Tool['rule']>>({})
 const localChannelIds = ref<string[]>([...props.channelPermissions])
 const localFolderIds = ref<string[]>([...props.folderPermissions])
 const localIntegrations = ref<string[]>([...props.enabledIntegrations])
@@ -640,7 +542,7 @@ const fileFolderSectionOpen = ref(false)
 const expandedGroups = reactive<Record<string, boolean>>({})
 
 // Dirty tracking
-const toolsDirty = ref(false)
+const toolsDirty = computed(() => Object.keys(toolChanges.value).length > 0)
 const channelsDirty = ref(false)
 const foldersDirty = ref(false)
 const fileFoldersDirty = ref(false)
@@ -670,25 +572,28 @@ interface ToolGroup {
   icon: string
   logo_url?: string | null
   is_integration: boolean
-  tools: AgentCapability[]
+  tools: Tool[]
 }
 
+const tools = computed<Tool[]>(() => props.capabilities.map(tool =>
+  tool.id in toolChanges.value ? { ...tool, rule: toolChanges.value[tool.id] ?? null } : tool))
+
 // Group tools by app category
-// Integration apps first, then built-in apps (so the separator works correctly)
+// Integration apps first, then built-in apps
 const groupedTools = computed<ToolGroup[]>(() => {
   const builtIn: ToolGroup[] = []
   const integrations: ToolGroup[] = []
 
   for (const appGroup of props.appGroups) {
-    const tools = localTools.value.filter(t => t.app === appGroup.name)
-    if (tools.length > 0) {
+    const members = tools.value.filter(t => t.app === appGroup.name)
+    if (members.length > 0) {
       const group: ToolGroup = {
         name: appGroup.name,
         description: appGroup.description,
         icon: appGroup.icon,
         logo_url: appGroup.logo_url,
         is_integration: !!appGroup.is_integration,
-        tools,
+        tools: members,
       }
       if (appGroup.is_integration) {
         integrations.push(group)
@@ -700,11 +605,11 @@ const groupedTools = computed<ToolGroup[]>(() => {
 
   // Catch any tools not in a known app group
   const knownApps = new Set(props.appGroups.map(g => g.name))
-  const ungrouped = localTools.value.filter(t => !t.app || !knownApps.has(t.app))
+  const ungrouped = tools.value.filter(t => !knownApps.has(t.app))
   if (ungrouped.length > 0) {
     builtIn.push({
-      name: 'other',
-      description: 'Other tools',
+      name: 'Other tools',
+      description: 'Tools without a group.',
       icon: 'ph:puzzle-piece',
       is_integration: false,
       tools: ungrouped,
@@ -719,6 +624,9 @@ const vfsSummaryText = computed(() => {
   const summary = props.vfsPolicy?.summary ?? []
   return summary.length > 0 ? summary.join(' · ') : 'VFS access composes primitive VFS tools with the existing domain permissions shown above'
 })
+
+const isOpen = (group: ToolGroup) =>
+  !!expandedGroups[group.name] && (!group.is_integration || isIntegrationEnabled(group.name))
 
 const toggleGroup = (name: string) => {
   expandedGroups[name] = !expandedGroups[name]
@@ -749,10 +657,6 @@ const toggleIntegration = (name: string) => {
 }
 
 // Watch for prop changes
-watch(() => props.capabilities, (newCaps) => {
-  if (!toolsDirty.value) localTools.value = newCaps.map(c => ({ ...c }))
-}, { deep: true })
-
 watch(() => props.enabledIntegrations, (newIntegrations) => {
   localIntegrations.value = [...newIntegrations]
 })
@@ -773,29 +677,21 @@ watch(() => props.mustWaitForApproval, (newVal) => {
   localMustWait.value = newVal
 })
 
-// Behavior mode
-// Tool toggles
-const toggleTool = (tool: AgentCapability) => {
-  tool.enabled = !tool.enabled
-  if (!tool.enabled) tool.requires_approval = false
-  toolsDirty.value = true
+// Tool rules
+const setRule = (id: string, choice: Choice) => {
+  const { [id]: _, ...others } = toolChanges.value
+  const stored = props.capabilities.find(tool => tool.id === id)?.rule ?? null
+  toolChanges.value = choice === choiceOf(stored) ? others : { ...others, [id]: ruleFor(choice) }
 }
 
-const toggleApproval = (tool: AgentCapability) => {
-  tool.requires_approval = !tool.requires_approval
-  toolsDirty.value = true
+const ruleCount = (members: Tool[]) => {
+  const count = members.filter(tool => tool.rule).length
+  if (count === 0) return ''
+  return count === 1 ? '1 rule' : `${count} rules`
 }
 
 const saveToolPermissions = () => {
-  const tools = localTools.value.map(t => ({
-    scope_key: t.id,
-    permission: t.enabled ? 'allow' as const : 'deny' as const,
-    requires_approval: t.requires_approval,
-  }))
-  void saveChange(() => props.onToolGrantsChange(tools), () => {
-    toolsDirty.value = false
-    localTools.value = props.capabilities.map(tool => ({ ...tool }))
-  })
+  void saveChange(() => props.onToolGrantsChange(toolGrants(tools.value)), () => { toolChanges.value = {} })
 }
 
 // Channel toggles

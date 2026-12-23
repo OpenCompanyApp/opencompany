@@ -33,6 +33,7 @@ impl Mount for ChannelsMount {
         Reach {
             label: "Channels",
             scope: "Messages in the channels the agent may read.",
+            reads: &[],
             writes: Vec::new(),
         }
     }

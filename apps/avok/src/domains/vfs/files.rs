@@ -520,6 +520,7 @@ impl Mount for FilesMount {
         Reach {
             label: "Files",
             scope: "The file folders the agent has access to, and its own folder.",
+            reads: &[],
             writes: vec![
                 ReachWrite::edit("create", "vfs_write"),
                 ReachWrite::edit("edit", "vfs_write"),

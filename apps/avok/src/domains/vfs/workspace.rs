@@ -30,6 +30,7 @@ impl Mount for WorkspaceMount {
         Reach {
             label: "Workspace",
             scope: "Members, settings and recent changes.",
+            reads: &[],
             writes: Vec::new(),
         }
     }

@@ -138,6 +138,7 @@ impl Mount for RoutinesMount {
         Reach {
             label: "Routines",
             scope: "Routine definitions and results.",
+            reads: &["get_routine"],
             writes: Vec::new(),
         }
     }

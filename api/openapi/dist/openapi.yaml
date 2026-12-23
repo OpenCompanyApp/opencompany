@@ -14643,6 +14643,20 @@ components:
           type:
             - string
             - 'null'
+    AgentToolRule:
+      type: object
+      additionalProperties: false
+      required:
+        - permission
+        - requires_approval
+      properties:
+        permission:
+          type: string
+          enum:
+            - allow
+            - deny
+        requires_approval:
+          type: boolean
     AgentToolDecision:
       type: object
       additionalProperties: false
@@ -14654,27 +14668,42 @@ components:
         - icon
         - app
         - is_integration
+        - rule
         - enabled
         - requires_approval
       properties:
         id:
           type: string
+          description: The tool's name in a rule, sent as `scope_key` in a tool grant.
         name:
           type: string
         description:
           type: string
         type:
           type: string
+          enum:
+            - read
+            - write
         icon:
           type: string
         app:
           type: string
+          description: Name of the tool's group in `tool_groups`.
         is_integration:
           type: boolean
+        rule:
+          description: |
+            The rule stored for this agent. Null means that no rule exists, which differs from an explicit allow because an allow can lift an approval that the workspace asks for.
+          anyOf:
+            - $ref: '#/components/schemas/AgentToolRule'
+            - type: 'null'
         enabled:
           type: boolean
+          description: |
+            Whether a call can run or be proposed now, under all the agent's rules and the workspace's approval policy. Another tool's rule can deny it too.
         requires_approval:
           type: boolean
+          description: Whether an enabled call asks for approval first.
     AgentToolGroup:
       type: object
       additionalProperties: false
@@ -14851,6 +14880,8 @@ components:
             $ref: '#/components/schemas/AgentParticipant'
         tools:
           type: array
+          description: |
+            Every built-in tool that a rule can apply to, and every other tool that has a stored rule.
           items:
             $ref: '#/components/schemas/AgentToolDecision'
         tool_groups:
@@ -15004,7 +15035,8 @@ components:
       properties:
         grants:
           type: array
-          description: One override per scope key. An empty set restores default tool decisions.
+          description: |
+            One rule per tool. The set replaces every stored tool rule, so send back each rule from the agent overview that has to stay. A tool left out has no rule and follows the workspace's approval policy.
           items:
             $ref: '#/components/schemas/AgentToolGrant'
     AgentAccessGrantSet:

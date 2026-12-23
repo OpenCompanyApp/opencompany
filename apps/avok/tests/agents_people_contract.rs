@@ -4,7 +4,7 @@ use laravel::{
     foundation::Application,
     testing::{MakesHttpRequests, TestRequest},
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 #[path = "support/identity.rs"]
@@ -432,6 +432,147 @@ const VERSION: &str = "/workspaces/{workspace}/documents/{document}/versions/{ve
 const ATTACHMENTS: &str = "/workspaces/{workspace}/documents/{document}/attachments";
 const ATTACHMENT: &str = "/workspaces/{workspace}/documents/{document}/attachments/{attachment}";
 const PALETTE: &str = "/workspaces/{workspace}/search";
+
+/// The settings page sends back the whole rule set, so everything the server
+/// stored has to be on it. A lost denial would quietly give a tool back.
+#[laravel::test]
+async fn saving_one_tool_rule_keeps_every_other_rule(app: Application) {
+    let workspace = Uuid::new_v4();
+    actor_in_workspace("admin", workspace, "admin")
+        .await
+        .unwrap();
+    let agent = Uuid::new_v4().to_string();
+    laravel::db::query!(
+        "INSERT INTO users (id, name, type, workspace_id) VALUES ({agent}, 'Clerk', 'agent', {workspace})"
+    )
+    .insert()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "UPDATE workspaces SET governance_preset = 'company' WHERE id = {workspace}"
+    )
+    .update()
+    .await
+    .unwrap();
+    let url = format!("/api/v1/workspaces/{workspace}/agents/{agent}");
+    let overview = async || {
+        let overview = acting(app.get(format!("{url}/overview")), "admin").await;
+        assert_response(&overview, "get", OVERVIEW, 200);
+        overview.json()
+    };
+    let save = async |grants: &[Value]| {
+        let saved = acting(app.put(format!("{url}/grants/tools")), "admin")
+            .json(json!({"grants": grants}))
+            .await;
+        assert_response(&saved, "put", TOOLS, 204);
+    };
+    let tool = |overview: &Value, id: &str| {
+        let listed = overview["tools"].as_array().unwrap();
+        let mut found = listed.iter().filter(|tool| tool["id"] == id);
+        let tool = found.next().unwrap_or_else(|| panic!("{id} is missing"));
+        assert!(found.next().is_none(), "{id} is listed twice");
+        tool.clone()
+    };
+    let docs = |overview: &Value| {
+        let rows = overview["vfs_policy"]["rows"].as_array().unwrap();
+        rows.iter()
+            .find(|row| row["path"] == "/docs")
+            .unwrap()
+            .clone()
+    };
+    // What the page sends: the stored rules and nothing for the other tools.
+    let rules = |overview: &Value| {
+        let tools = overview["tools"].as_array().unwrap();
+        tools
+            .iter()
+            .filter(|tool| !tool["rule"].is_null())
+            .map(|tool| {
+                json!({
+                    "scope_key": tool["id"], "permission": tool["rule"]["permission"],
+                    "requires_approval": tool["rule"]["requires_approval"],
+                })
+            })
+            .collect::<Vec<_>>()
+    };
+
+    let fresh = overview().await;
+    assert!(rules(&fresh).is_empty());
+    for (area, tools) in [
+        ("Chat", &["read_channel", "send_message"][..]),
+        ("Memory", &["recall_memory", "save_memory"]),
+        ("Code", &["code_exec"]),
+        (
+            "Shared tools",
+            &["vfs_exec", "vfs_read", "vfs_write", "vfs_patch", "vfs_rm"],
+        ),
+        ("Agents", &["update_agent_identity_file"]),
+        (
+            "Documents",
+            &[
+                "search_documents",
+                "create_document",
+                "update_document",
+                "delete_document",
+            ],
+        ),
+        ("Files", &["delete_file"]),
+        (
+            "Lists",
+            &["create_list_item", "update_list_item", "delete_list_item"],
+        ),
+        ("Routines", &["get_routine"]),
+        (
+            "Tables",
+            &["add_table_row", "update_table_row", "delete_table_row"],
+        ),
+    ] {
+        let groups = fresh["tool_groups"].as_array().unwrap();
+        assert!(groups.iter().any(|group| group["name"] == area), "{area}");
+        for id in tools {
+            assert_eq!(tool(&fresh, id)["app"], area, "{id}");
+        }
+    }
+    // The Company preset asks before a delete. That is an outcome, not a rule.
+    let delete = tool(&fresh, "delete_document");
+    assert_eq!(delete["enabled"], true);
+    assert_eq!(delete["requires_approval"], true);
+    assert_eq!(docs(&fresh)["approval"], "To delete");
+
+    let grant = |id: &str, permission: &str, asks: bool| json!({"scope_key": id, "permission": permission, "requires_approval": asks});
+    let denied = grant("delete_document", "deny", false);
+    let retired = grant("retired_tool", "allow", true);
+    save(&[denied.clone(), retired.clone()]).await;
+    let stored = overview().await;
+    assert_eq!(tool(&stored, "delete_document")["enabled"], false);
+    assert_eq!(tool(&stored, "retired_tool")["app"], "Other rules");
+
+    let mut page = rules(&stored);
+    page.push(grant("send_message", "allow", true));
+    save(&page).await;
+    let kept = overview().await;
+    let mut expected = vec![denied, retired, grant("send_message", "allow", true)];
+    let mut actual = rules(&kept);
+    for rules in [&mut expected, &mut actual] {
+        rules.sort_by_key(|rule| rule["scope_key"].as_str().unwrap().to_owned());
+    }
+    assert_eq!(actual, expected);
+    assert_eq!(tool(&kept, "send_message")["requires_approval"], true);
+    assert_eq!(
+        docs(&kept)["actions"],
+        json!(["read", "create", "edit"]),
+        "the path list follows the same rules"
+    );
+
+    // A shared tool decides for the areas behind it, in both lists.
+    save(&[grant("vfs_write", "deny", false)]).await;
+    let closed = overview().await;
+    let create = tool(&closed, "create_document");
+    assert_eq!(
+        (&create["rule"], &create["enabled"]),
+        (&json!(null), &json!(false))
+    );
+    assert_eq!(docs(&closed)["actions"], json!(["read"]));
+}
 
 /// The IDs on the first page of a collection.
 fn ids(response: &laravel::testing::TestResponse) -> Vec<String> {

@@ -94,15 +94,19 @@ pub(super) trait Mount: Send + Sync {
 pub(super) struct Reach {
     pub label: &'static str,
     pub scope: &'static str,
+    /// Domain read tools with a grant of their own, next to the shared read tools.
+    pub reads: &'static [&'static str],
     /// Empty for a read-only mount.
     pub writes: Vec<ReachWrite>,
 }
 
-/// One kind of write that a mount supports.
+/// One kind of write that a mount supports. Two grants decide it.
 pub(super) struct ReachWrite {
     pub action: &'static str,
+    /// Decided with `class`. This is `vfs_write`, unless the area has its own gate.
+    pub gate: &'static str,
     pub class: ActionClass,
-    /// Domain tool whose grant also applies, next to the shared `vfs_write` gate.
+    /// Decided as a reversible edit, so only a rule can restrict it.
     pub tool: &'static str,
 }
 
@@ -110,6 +114,7 @@ impl ReachWrite {
     pub(super) fn edit(action: &'static str, tool: &'static str) -> Self {
         Self {
             action,
+            gate: "vfs_write",
             class: ActionClass::ReversibleEdit,
             tool,
         }
@@ -119,6 +124,7 @@ impl ReachWrite {
     pub(super) fn trash(tool: &'static str) -> Self {
         Self {
             action: "delete",
+            gate: "vfs_write",
             class: ActionClass::Delete,
             tool,
         }

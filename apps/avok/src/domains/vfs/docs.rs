@@ -33,6 +33,7 @@ impl Mount for DocsMount {
         Reach {
             label: "Documents",
             scope: "Documents the agent may read. It writes only in the folders it has access to.",
+            reads: &["search_documents"],
             writes: vec![
                 ReachWrite::edit("create", "create_document"),
                 ReachWrite::edit("edit", "update_document"),
