@@ -2,7 +2,7 @@
 //! and VFS commands. A registry is assembled for one workspace and never cached
 //! across tenants.
 
-use std::{collections::BTreeMap, sync::Arc, time::Duration};
+use std::{collections::BTreeMap, sync::Arc};
 
 use async_trait::async_trait;
 use laravel::{crypt::Encrypter, str::Uuid, time::Timestamp};
@@ -14,8 +14,8 @@ use opencompany_authz::{
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use tokio::time::{self, MissedTickBehavior};
 
+use super::lease::{RENEWAL, while_renewed};
 use crate::{
     http::auth::runtime_facts,
     models::{
@@ -1126,23 +1126,10 @@ impl ToolRegistry {
                 stages_approval,
             },
         );
-        tokio::pin!(execute);
-        let mut tick = time::interval_at(
-            time::Instant::now() + Duration::from_secs(5),
-            Duration::from_secs(5),
-        );
-        tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
-        loop {
-            tokio::select! {
-                biased;
-                output = &mut execute => return Ok(Some(output)),
-                _ = tick.tick() => {
-                    if !Box::pin(runtime::heartbeat_tool(context.scope, context.lease)).await? {
-                        return Ok(None);
-                    }
-                }
-            }
-        }
+        while_renewed(RENEWAL, execute, || {
+            Box::pin(runtime::heartbeat_tool(context.scope, context.lease))
+        })
+        .await
     }
 }
 
