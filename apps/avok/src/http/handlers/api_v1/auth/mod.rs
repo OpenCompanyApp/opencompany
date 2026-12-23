@@ -1,5 +1,7 @@
 //! Browser sign-in, registration, password recovery and email verification.
 
+pub(crate) mod device;
+
 use axum::extract::Extension;
 use laravel::{
     auth::Auth,

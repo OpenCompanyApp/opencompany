@@ -1,7 +1,7 @@
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { describe, expect, it } from 'vitest'
 import type { components } from '@/api/schema'
-import { guardSession, safeRedirect } from './guards'
+import { guardSession, interrupt, interrupted, safeRedirect } from './guards'
 
 const component = { template: '<div />' }
 const router = createRouter({
@@ -34,11 +34,24 @@ describe('session guard', () => {
 
     it('routes guests to login and remembers the intended internal page', () => {
         expect(guardSession(router.resolve('/w/friendly/chat'), config, null))
-            .toEqual({ name: 'login', query: { redirect: '/w/friendly/chat' } })
+            .toEqual({ name: 'login', query: { redirect: '/w/friendly/chat' }, hash: '' })
         expect(guardSession(router.resolve('/register'), config, null)).toEqual({ name: 'login' })
         expect(safeRedirect('//other.example/path')).toBeUndefined()
         expect(safeRedirect('/\\other.example/path')).toBeUndefined()
         expect(safeRedirect('/w/friendly/chat?tab=one')).toBe('/w/friendly/chat?tab=one')
+    })
+
+    it('keeps the hash of an interrupted visit out of the query', () => {
+        const login = router.resolve(guardSession(router.resolve('/w/friendly/chat?tab=one#BCDF-GHJK'), config, null)!)
+        expect(login.fullPath).toBe('/login?redirect=/w/friendly/chat?tab=one#BCDF-GHJK')
+
+        const nested = `#${new URLSearchParams({ data: new URLSearchParams({ user: '{"id":1}', date: '2' }).toString() })}`
+        for (const page of ['/w/friendly/chat?tab=one#BCDF-GHJK', `/w/friendly/chat${nested}`, '/w/friendly/chat']) {
+            const visit = router.resolve(interrupt('login', router.resolve(page)))
+            expect(interrupted(visit)).toBe(page)
+            expect(interrupted(router.resolve(visit.fullPath))).toBe(page)
+        }
+        expect(interrupted(router.resolve('/login?redirect=//other.example#BCDF-GHJK'))).toBeUndefined()
     })
 
     it('requires verification and only resolves member workspaces by slug', () => {

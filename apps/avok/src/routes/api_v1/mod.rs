@@ -42,8 +42,9 @@ areas!(
     workspaces
 );
 
-/// Unsafe operations that modify only the authenticated caller's read state.
-/// The workspace read check and the operation's resource policy still apply.
+/// Unsafe operations that modify only the authenticated caller's read state or
+/// answer a device that asks to act as them. The workspace read check and the
+/// operation's resource policy still apply.
 const VIEWER_ALLOWED_OPERATIONS: &[(Method, &str)] = &[
     (
         Method::PUT,
@@ -62,6 +63,11 @@ const VIEWER_ALLOWED_OPERATIONS: &[(Method, &str)] = &[
         Method::POST,
         "/workspaces/{workspace}/notifications/mark-all-read",
     ),
+    (
+        Method::POST,
+        "/workspaces/{workspace}/device-sign-ins/approve",
+    ),
+    (Method::POST, "/workspaces/{workspace}/device-sign-ins/deny"),
 ];
 
 /// Check the router's matched template and the actual HTTP method. Missing
@@ -98,6 +104,7 @@ pub(crate) fn register(router: &mut Router, throttle: ApiThrottle) {
     );
     router.prefix("/v1").group(|router| {
         telegram_mini_app::register_telegram(router);
+        auth::register_device(router);
         router
             .middleware(EncryptCookies::except(["XSRF-TOKEN"]))
             .middleware(StartSession)

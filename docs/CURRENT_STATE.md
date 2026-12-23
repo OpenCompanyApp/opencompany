@@ -20,7 +20,7 @@ and no command-line client yet. The API is in beta and can change.
 
 | Area | Today |
 |---|---|
-| Accounts | Sign-up, sign-in, password reset, email verification, invitations and several workspaces. Personal access tokens through the API |
+| Accounts | Sign-up, sign-in, password reset, email verification, invitations and several workspaces. Personal access tokens through the API, and device sign-in for apps with an approval page |
 | Chat | Direct messages, channels, attachments, reactions, typing and presence, with live updates. Telegram, with a Mini App |
 | Agents | Profile, identity files, memory, permissions and a manager. Runs are queued, streamed, retried without repeating a completed change, and can be paused, cancelled or undone ([runtime](architecture/agent-runtime.md)) |
 | Work | Tasks, tables, lists, documents with versions and comments, files, and a calendar with feeds |

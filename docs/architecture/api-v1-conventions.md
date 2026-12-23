@@ -67,6 +67,14 @@ For SPA queries that need a complete snapshot, use the shared cursor collector. 
 
 Other clients send a personal access token as `Authorization: Bearer oc_pat_…`. An explicit bearer never falls back to a session. A token is valid in one workspace, and its scopes narrow its owner's permissions.
 
+An app gets such a token through device sign-in, the device authorization grant of [RFC 8628](https://www.rfc-editor.org/rfc/rfc8628):
+
+1. The app calls `POST /auth/device-sign-ins` with a name for itself and the scopes it wants. It gets a secret `device_code` and a short `user_code`, and shows the person the code and the address of the page `{spa}/device`.
+2. The person opens that page, signs in if needed, checks the code, chooses a workspace and approves or denies. Only a browser session can answer, never a token.
+3. The app polls `POST /auth/device-sign-ins/token` at the given `interval` until it receives the token or an error that ends the sign-in.
+
+Names and meanings follow the RFC. The form follows this API: requests are JSON, starting returns `201`, `scopes` is an array, and an error is the usual envelope with status `400` and the RFC's value in `code`: `authorization_pending`, `slow_down`, `access_denied` or `expired_token`. A generic OAuth library therefore needs a small adapter. The codes last ten minutes and work once. A `429` is the address limit, not a polling answer.
+
 Same-origin clients bootstrap with `GET /api/v1/auth/csrf`. Use credentials on requests, send `Accept: application/json`, and send `X-XSRF-TOKEN` with the URL-decoded `XSRF-TOKEN` cookie on unsafe requests. The session cookie is HTTP-only. Read the XSRF cookie again after login or logout because the server rotates it. Send browser writes from the installation origin. `CORS_ALLOWED_ORIGINS` is a comma-separated allowlist defaulting to empty. CORS applies only to v1 and does not permit credentials.
 
 Forgot-password requests with valid email syntax always return an empty 202 whether an address exists or has recently requested mail. Direct registration is open only while the installation has no workspace. Setup creates the first human and workspace together and closes as soon as a human exists. An active invitation is single-use, expires seven days after issuance, and a signed-in human must match the invited address. Guests with an existing account sign in before accepting.

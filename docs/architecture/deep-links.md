@@ -38,6 +38,7 @@ covers these routes.
 | Telegram bot `/link` | Signed server `GET /telegram/link/{token}`, then workspace Integrations from `SpaLinks` with `linked=1` or a stable `link_error` code. The server validates the signature and workspace membership before claiming the token. |
 | Password reset email | `/reset-password/:token?email=…`. The reset action validates the token and shows the API's error for invalid tokens. |
 | Email verification mail | Signed server `GET /email/verify/{id}/{hash}`, then `/?verified=1`. The SPA refreshes the session before navigating to the account's landing page. |
+| Device sign-in response | `/device`, or `/device#XXXX-XXXX` with the code filled in. The browser keeps the part after `#` to itself, so the code stays out of access logs. The person still has to approve. |
 | Workspace invitation email and create-invitation response | `/invite/:token`. The invitation API owns token validity and the page has an unavailable state. |
 
 ## Compatibility redirects

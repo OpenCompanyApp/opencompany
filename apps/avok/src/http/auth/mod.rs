@@ -1,7 +1,7 @@
 //! Authentication and path-workspace authorization shared by API areas.
 
 pub(crate) mod browser;
-pub mod device;
+pub(crate) mod device;
 mod facts;
 mod ledger;
 pub use facts::{AuthorizationScopes, runtime_facts};

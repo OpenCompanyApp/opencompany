@@ -15,10 +15,10 @@ Two rules hold in every phase: the product works fully for agents without a comp
 ## Phase 0: foundation
 
 The policy engine, fixed roles and presets, the event log, the run control system, the governed VFS, Ruby Code Mode,
-workspace trash, scoped access tokens and CI are in place. Left:
+workspace trash, scoped access tokens, device sign-in and CI are in place. Left:
 
 - security review and hardening;
-- sign-in for devices and hosts through the API ([CLI and hosts](planning/oc-cli-and-hosts.md));
+- sign-in for hosts through the API ([CLI and hosts](planning/oc-cli-and-hosts.md));
 - settings screens for member roles, the governance preset and personal access tokens;
 - the design of the `.ocarchive` format, and a CI check that blocks telemetry and remote switches
   ([data sovereignty](planning/data-sovereignty.md));

@@ -15,7 +15,7 @@ tags:
   - name: Client config
     description: Public application boot settings.
   - name: Auth
-    description: Browser sessions, password recovery and verification.
+    description: Browser sessions, device sign-in, password recovery and verification.
   - name: Me
     description: Current account, profile and memberships.
   - name: Setup
