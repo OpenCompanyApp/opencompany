@@ -93,6 +93,7 @@ pub(crate) async fn run_script(
         lease,
         RunBudgets {
             max_steps: 100,
+            max_tool_calls: 100,
             max_output_tokens: 0,
             max_delegation_depth: 0,
         },

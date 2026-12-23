@@ -22,6 +22,7 @@ use crate::{
 };
 
 use super::{
+    failure::{self, Failure},
     realtime::ReplyStream,
     tools::{ApprovalHook, RunBudgets, ToolPolicy, ToolRegistry},
     turns::{DeltaSink, TurnFailure, TurnLoop, TurnOutcome, TurnProvider},
@@ -210,14 +211,9 @@ impl ProcessAgentRun {
         }
         let prepared = match host.prepare(&scope, &run).await {
             Ok(prepared) => prepared,
-            Err(_) => {
-                runtime::settle(
-                    &scope,
-                    lease,
-                    RunState::Failed,
-                    Some("Run preparation failed."),
-                )
-                .await?;
+            Err(error) => {
+                tracing::error!(run.id = %run.id, %error, "Agent run could not be prepared");
+                failure::finish(&scope, lease, &run, host, failure::PREPARATION).await?;
                 return Ok(());
             }
         };
@@ -262,7 +258,8 @@ impl ProcessAgentRun {
                         runtime::settle(&scope, lease, RunState::Waiting, None).await?;
                         reply.close(true);
                     }
-                    Err(_) => {
+                    Err(error) => {
+                        tracing::error!(run.id = %run.id, %error, "Agent reply could not be delivered");
                         let state = if lease.attempt() < run.max_attempts {
                             RunState::Retrying
                         } else {
@@ -299,31 +296,29 @@ impl ProcessAgentRun {
                 reply.close(true);
             }
             Err(TurnFailure::Provider(error)) => {
-                let retry = error.is_retryable() && lease.attempt() < run.max_attempts;
-                let state = if retry {
-                    RunState::Retrying
+                let record = error.to_string();
+                if error.is_retryable() && lease.attempt() < run.max_attempts {
+                    tracing::warn!(run.id = %run.id, %error, "Agent run will retry its AI provider");
+                    if runtime::settle(&scope, lease, RunState::Retrying, Some(&record)).await? {
+                        let delay = error.retry_after().unwrap_or(Duration::from_secs(15));
+                        attempt.release(
+                            i64::try_from(delay.as_secs().clamp(1, 900))
+                                .unwrap_or(900)
+                                .seconds(),
+                        );
+                    }
                 } else {
-                    RunState::Failed
-                };
-                let recorded =
-                    runtime::settle(&scope, lease, state, Some(&error.to_string())).await?;
-                if recorded && retry {
-                    let delay = error.retry_after().unwrap_or(Duration::from_secs(15));
-                    attempt.release(
-                        i64::try_from(delay.as_secs().clamp(1, 900))
-                            .unwrap_or(900)
-                            .seconds(),
-                    );
+                    tracing::error!(run.id = %run.id, %error, "Agent run failed at its AI provider");
+                    let failure = Failure {
+                        record: &record,
+                        reply: failure::provider_reply(&error),
+                    };
+                    failure::finish(&scope, lease, &run, host, failure).await?;
                 }
             }
-            Err(TurnFailure::Runtime(_)) => {
-                runtime::settle(
-                    &scope,
-                    lease,
-                    RunState::Failed,
-                    Some("Run failed before completion."),
-                )
-                .await?;
+            Err(TurnFailure::Runtime(error)) => {
+                tracing::error!(run.id = %run.id, %error, "Agent run failed");
+                failure::finish(&scope, lease, &run, host, failure::RUNTIME).await?;
             }
         }
         Ok(())

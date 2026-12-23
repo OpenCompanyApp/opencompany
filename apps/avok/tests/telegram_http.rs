@@ -135,6 +135,7 @@ impl RuntimeHost for EchoHost {
             frame: ChatRequest::new("fixture", vec![Message::user(row.content)]),
             budgets: RunBudgets {
                 max_steps: 2,
+                max_tool_calls: 2,
                 max_output_tokens: 512,
                 max_delegation_depth: 1,
             },

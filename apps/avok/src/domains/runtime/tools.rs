@@ -28,7 +28,10 @@ use crate::{
 /// Run-level limits passed to tools and enforced by the caller.
 #[derive(Clone, Copy, Debug)]
 pub struct RunBudgets {
+    /// Model turns. A run that uses them all gets one more turn to report back.
     pub max_steps: u32,
+    /// Tool calls across all turns.
+    pub max_tool_calls: u32,
     pub max_output_tokens: u32,
     pub max_delegation_depth: u16,
 }

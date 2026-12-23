@@ -54,7 +54,8 @@ impl RuntimeDefaults {
         Self {
             providers: ProviderDefaults::from_env(env),
             limits: RunBudgets {
-                max_steps: env.get::<u32>("AGENT_MAX_STEPS").unwrap_or(20).max(1),
+                max_steps: env.get::<u32>("AGENT_MAX_STEPS").unwrap_or(40).max(1),
+                max_tool_calls: env.get::<u32>("AGENT_MAX_TOOL_CALLS").unwrap_or(100).max(1),
                 max_output_tokens: env
                     .get::<u32>("AGENT_MAX_OUTPUT_TOKENS")
                     .unwrap_or(4096)

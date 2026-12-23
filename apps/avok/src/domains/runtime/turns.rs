@@ -138,6 +138,39 @@ pub struct TurnLoop<'a> {
     pub budgets: RunBudgets,
 }
 
+/// Asks for a last reply once a run has used up a limit. It goes out with that
+/// one request and is never stored in the journal or the conversation.
+const CLOSING_INSTRUCTION: &str = "You have reached the limit for this run. Do not call any more \
+tools. Reply now with what you finished and what is still open. The person sees a note about the \
+limit under your reply, so do not explain it.";
+
+/// Result for a tool call that did not fit in the run's remaining allowance.
+const CALL_NOT_RUN: &str = "Not run. This run has reached its limit of tool calls.";
+
+/// The limit that ended a run early. The person reads it under the reply.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ReachedLimit {
+    Steps(u32),
+    ToolCalls(u32),
+}
+
+impl ReachedLimit {
+    /// Finish the model's closing reply, or replace one it did not write.
+    fn close(self, reply: &str) -> String {
+        let limit = match self {
+            Self::Steps(count) => format!("{count} steps"),
+            Self::ToolCalls(count) => format!("{count} tool calls"),
+        };
+        let note = format!(
+            "I stopped here because one run is limited to {limit}. Reply if you want me to continue."
+        );
+        match reply.trim() {
+            "" => format!("I could not finish this.\n\n{note}"),
+            reply => format!("{reply}\n\n{note}"),
+        }
+    }
+}
+
 #[derive(Deserialize, Serialize)]
 struct Journal {
     provider: String,
@@ -154,6 +187,25 @@ struct Journal {
 struct PendingTurn {
     response: ChatResponse,
     results: Vec<Option<ToolResult>>,
+}
+
+impl Journal {
+    /// Tool calls settled so far, including those answered without running.
+    fn tool_calls(&self) -> u32 {
+        u32::try_from(self.next_sequence.saturating_sub(1)).unwrap_or(u32::MAX)
+    }
+
+    /// The limit this run has used up, if any. Derived from the checkpoint, so a
+    /// retry of the closing turn reaches the same answer.
+    fn reached_limit(&self, budgets: RunBudgets) -> Option<ReachedLimit> {
+        if self.tool_calls() >= budgets.max_tool_calls {
+            Some(ReachedLimit::ToolCalls(budgets.max_tool_calls))
+        } else if self.turns >= budgets.max_steps {
+            Some(ReachedLimit::Steps(budgets.max_steps))
+        } else {
+            None
+        }
+    }
 }
 
 impl TurnLoop<'_> {
@@ -243,15 +295,21 @@ impl TurnLoop<'_> {
                 }
                 continue;
             }
-            if journal.turns >= self.budgets.max_steps || output_cap == 0 {
-                return Err(
-                    laravel::Error::msg("Run reached its model step or output budget.").into(),
-                );
+            if output_cap == 0 {
+                return Err(laravel::Error::msg("Run has no output budget.").into());
             }
 
+            // A run that used up a limit gets one more turn to report back.
+            // Its tools stay declared, because providers require the
+            // definitions behind earlier calls, but no further call runs.
+            let limit = journal.reached_limit(self.budgets);
+            let mut messages = journal.messages.clone();
+            if limit.is_some() {
+                messages.push(Message::user(CLOSING_INSTRUCTION));
+            }
             let request = ChatRequest {
                 model: journal.model.clone(),
-                messages: journal.messages.clone(),
+                messages,
                 tools: if self.provider.supports_tools() {
                     self.tools.model_definitions()
                 } else {
@@ -282,24 +340,36 @@ impl TurnLoop<'_> {
 
             // A partial or interrupted assistant reply never reaches this
             // branch. Checkpoint the full assistant turn before entering tools.
-            let mut invalid_calls = false;
-            match response.stop_reason {
-                StopReason::ToolCalls => {
-                    let already =
-                        u32::try_from(journal.next_sequence.saturating_sub(1)).unwrap_or(u32::MAX);
-                    invalid_calls = calls == 0
-                        || !self.provider.supports_tools()
-                        || u32::try_from(calls).is_err()
-                        || already.saturating_add(u32::try_from(calls).unwrap_or(u32::MAX))
-                            > self.budgets.max_steps;
-                    if !invalid_calls {
+            let mut failure = None;
+            match (&response.stop_reason, limit) {
+                (StopReason::ToolCalls | StopReason::Stop | StopReason::MaxTokens, Some(limit)) => {
+                    journal.final_text = Some(limit.close(&response.text()));
+                }
+                (StopReason::ToolCalls, None) => {
+                    if calls == 0 || !self.provider.supports_tools() {
+                        failure = Some(TurnFailure::Runtime(laravel::Error::msg(
+                            "Provider stopped for tool calls the run cannot make.",
+                        )));
+                    } else {
+                        let remaining = self.budgets.max_tool_calls - journal.tool_calls();
                         journal.pending = Some(PendingTurn {
+                            results: calls_in(&response)
+                                .enumerate()
+                                .map(|(index, call)| {
+                                    let fits = u32::try_from(index).is_ok_and(|i| i < remaining);
+                                    (!fits).then(|| ToolResult {
+                                        call_id: call.id.clone(),
+                                        name: call.name.clone(),
+                                        output: CALL_NOT_RUN.into(),
+                                        is_error: true,
+                                    })
+                                })
+                                .collect(),
                             response: response.clone(),
-                            results: vec![None; calls],
                         });
                     }
                 }
-                StopReason::Stop | StopReason::MaxTokens => {
+                (StopReason::Stop | StopReason::MaxTokens, None) => {
                     let text = response.text();
                     journal.final_text = Some(if text.trim().is_empty() {
                         "I processed your request but didn't generate a text response.".into()
@@ -307,8 +377,13 @@ impl TurnLoop<'_> {
                         text
                     });
                 }
-                StopReason::Pause | StopReason::ContentFilter | StopReason::Unknown(_) => {
-                    invalid_calls = true;
+                (StopReason::ContentFilter, _) => {
+                    failure = Some(TurnFailure::Provider(AiError::ContentFilter));
+                }
+                (StopReason::Pause | StopReason::Unknown(_), _) => {
+                    failure = Some(TurnFailure::Runtime(laravel::Error::msg(
+                        "Provider stopped for an unsupported reason.",
+                    )));
                 }
             }
             if !self
@@ -317,11 +392,8 @@ impl TurnLoop<'_> {
             {
                 return Ok(TurnOutcome::Fenced);
             }
-            if invalid_calls {
-                return Err(laravel::Error::msg(
-                    "Provider stopped outside the supported run or tool budget.",
-                )
-                .into());
+            if let Some(failure) = failure {
+                return Err(failure);
             }
         }
     }

@@ -589,6 +589,7 @@ dependencies = [
  "tokio-tungstenite",
  "tower",
  "tower-http 0.6.11",
+ "tracing",
  "url",
  "uuid",
  "vfs-shell",

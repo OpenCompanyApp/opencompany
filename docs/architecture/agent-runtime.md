@@ -68,11 +68,16 @@ get more capacity.
 
 | Environment variable | Default | Meaning |
 |---|---|---|
-| `AGENT_MAX_STEPS` | 20 | Model turns, and tool calls, per run |
+| `AGENT_MAX_STEPS` | 40 | Model turns per run |
+| `AGENT_MAX_TOOL_CALLS` | 100 | Tool calls per run |
 | `AGENT_MAX_OUTPUT_TOKENS` | 4096 | Output tokens per turn, capped by the model |
 | `AGENT_MAX_INPUT_BYTES` | 131072 | Prompt size |
 | `AGENT_MAX_MEMORY_BYTES` | 16384 | Memory added to the prompt |
 | `AI_REQUEST_TIMEOUT` | 300 | Seconds per provider request |
+
+A run that reaches its limit of turns or tool calls gets one more turn without tools, to say what it finished. The
+reply ends with a note that names the limit. A run that fails posts a plain explanation in the conversation, and the
+server logs the cause.
 
 ## Providers and models
 

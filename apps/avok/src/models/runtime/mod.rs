@@ -12,7 +12,7 @@ pub(crate) use runs::{
 
 pub use runs::{
     Admission, AgentRun, ChatTrigger, Lease, RunKind, RunState, RunTask, admit, cancel,
-    cancel_response_task, checkpoint, complete, ensure_run, find_run, pause, reconcile,
+    cancel_response_task, checkpoint, complete, ensure_run, fail, find_run, pause, reconcile,
     response_tasks, resume, resume_approval, settle,
 };
 
