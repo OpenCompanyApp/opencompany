@@ -24,9 +24,11 @@
   inside the framework, and no sqlx. `apps/avok` enables `serde_json/arbitrary_precision` for the
   application graph, and exact decimals in the API depend on it. Test JSON parsing crates with
   their normal features and with that feature.
-- `src/app.rs` assembles the application. Put HTTP adapters in `src/http/handlers`, middleware in
-  `src/http/middleware`, domain services in `src/domains`, persistence in `src/models`, typed config
-  in `src/config`, and commands and schedules in `src/console`. The SPA lives in `clients/web`.
+- `src/app.rs` assembles the application and `src/services.rs` registers its services. Put HTTP
+  adapters in `src/http/handlers`, middleware in `src/http/middleware`, domain services in
+  `src/domains` and persistence in `src/models`. Routes outside the API go in `src/routes/web.rs`.
+  Give each framework section its own `#[config::section]` file in `src/config` and each command its
+  own file in `src/console`; the schedule is in `src/console/mod.rs`. The SPA lives in `clients/web`.
   Document module ownership, public contracts, non-trivial functions, and invariants in rustdoc.
   Propagate input-dependent failures and keep secrets out of errors and logs.
 
@@ -53,7 +55,7 @@
   It rejects native constructors, raw drivers, raw SQL and unscoped relation loads in area code.
   Call `WorkspaceScope::create`, `WorkspaceScope::update` and `WorkspaceScope::delete` using
   associated-function syntax in repositories so the audit can distinguish the scope helpers
-  from generated model methods. Keep global access in `models/global_tables.rs`,
+  from generated model methods. Keep global access in `models/global_tables/`,
   with a reason and a fixed operation for each reviewed table. Migrations and test fixture setup
   may use raw SQL. Copy the two-workspace test pattern in `tests/workspace_scope.rs` for new repositories.
 - Laravel repeats a query once when the connection drops outside a transaction, writes included.
@@ -149,6 +151,7 @@ file wins where they disagree:
 | Routes and typed bodies come first | The OpenAPI contract comes first |
 | Inertia and React pages | A separate Vue client that uses only the API |
 | Sparse comments | Rustdoc for ownership, contracts and invariants |
+| `mimalloc` allocator | The system allocator, because the file sandbox limits memory and system calls |
 
 ## Workspace events and realtime
 
