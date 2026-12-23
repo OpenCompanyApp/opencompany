@@ -20,9 +20,12 @@ use crate::{
     config::code::Code,
     domains::{
         routines::ruby,
-        runtime::tools::{
-            Approval, ApprovalHook, CallPin, CallSlot, Invocation, RunBudgets, Surface, Tool,
-            ToolContext, ToolGuard, ToolPolicy, ToolRegistry, ToolSource, ToolSpec,
+        runtime::{
+            lease::while_renewed,
+            tools::{
+                Approval, ApprovalHook, CallPin, CallSlot, Invocation, RunBudgets, Surface, Tool,
+                ToolContext, ToolGuard, ToolPolicy, ToolRegistry, ToolSource, ToolSpec,
+            },
         },
     },
     models::{
@@ -111,27 +114,27 @@ pub(crate) async fn run_script(
         sequence: AtomicI32::new(0),
     };
     let execution = ruby::execute(&client, request, &host);
-    tokio::pin!(execution);
+    let still_wanted = || async {
+        Ok(runtime::checkpoint(scope, lease).await?
+            && live_definition(scope, run, &task)
+                .await?
+                .is_some_and(|current| {
+                    current.script_digest == routine.script_digest
+                        && current.script_engine_digest == routine.script_engine_digest
+                        && current.script_runtime == routine.script_runtime
+                }))
+    };
 
-    // Poll even while the guest is computing. Dropping the client future
+    // Check even while the guest is computing. Dropping the client future
     // closes its control channel and lets the watchdog stop and reap it.
-    let mut heartbeat = tokio::time::interval(Duration::from_secs(2));
-    let outcome = loop {
-        tokio::select! {
-            result = &mut execution => break result,
-            _ = heartbeat.tick() => {
-                if !runtime::checkpoint(scope, lease).await?
-                    || live_definition(scope, run, &task).await?.is_none_or(|current| {
-                        current.script_digest != routine.script_digest
-                            || current.script_engine_digest != routine.script_engine_digest
-                            || current.script_runtime != routine.script_runtime
-                    })
-                {
-                    runtime::settle(scope, lease, RunState::Cancelled, None).await?;
-                    return Ok(());
-                }
-            }
-        }
+    let outcome = if still_wanted().await? {
+        while_renewed(Duration::from_secs(2), execution, still_wanted).await?
+    } else {
+        None
+    };
+    let Some(outcome) = outcome else {
+        runtime::settle(scope, lease, RunState::Cancelled, None).await?;
+        return Ok(());
     };
 
     let output = outcome.summary();

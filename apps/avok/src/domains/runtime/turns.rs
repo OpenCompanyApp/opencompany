@@ -2,10 +2,7 @@
 //! across retries. The transport owns a single request; this module owns the
 //! durable checkpoint between that request and any tool side effects.
 
-use std::{
-    future::Future,
-    time::{Duration, Instant},
-};
+use std::{future::Future, time::Instant};
 
 use async_trait::async_trait;
 use futures_util::{StreamExt, future::BoxFuture};
@@ -15,7 +12,6 @@ use opencompany_ai::{
     ResponseCollector, StopReason, ToolCall, ToolResult,
 };
 use serde::{Deserialize, Serialize};
-use tokio::time::{self, MissedTickBehavior};
 
 use crate::models::{
     runtime::{self, AgentRun, Lease, TurnUsage},
@@ -23,6 +19,7 @@ use crate::models::{
 };
 
 use super::{
+    lease::{RENEWAL, while_renewed},
     providers::ResolvedProvider,
     tools::{
         ApprovalHook, CallSlot, Invocation, RunBudgets, Surface, ToolContext, ToolGuard,
@@ -479,20 +476,13 @@ impl TurnLoop<'_> {
         lease: Lease,
         operation: impl Future<Output = Result<T, AiError>>,
     ) -> Result<Option<T>, TurnFailure> {
-        tokio::pin!(operation);
-        let mut tick = time::interval(Duration::from_secs(5));
-        tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
-        loop {
-            tokio::select! {
-                biased;
-                _ = tick.tick() => {
-                    if !runtime::checkpoint(scope, lease).await? {
-                        return Ok(None);
-                    }
-                }
-                output = &mut operation => return output.map(Some).map_err(TurnFailure::Provider),
-            }
+        if !runtime::checkpoint(scope, lease).await? {
+            return Ok(None);
         }
+        while_renewed(RENEWAL, operation, || runtime::checkpoint(scope, lease))
+            .await?
+            .transpose()
+            .map_err(TurnFailure::Provider)
     }
 
     /// Collect all provider blocks in their original order, publishing only

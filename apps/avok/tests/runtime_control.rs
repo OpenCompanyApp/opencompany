@@ -2158,6 +2158,92 @@ mod loop_tests {
         approval_roundtrip(true).await
     }
 
+    /// The lease is renewed every 5 seconds, and the renewal needs the workspace lock that this
+    /// tool holds. The tool must go on in the meantime, or neither ever finishes.
+    #[laravel::test]
+    async fn a_slow_workspace_transaction_survives_a_lease_renewal(
+        _app: Application,
+    ) -> laravel::Result<()> {
+        let (scope, _, task, _) = fixtures().await?;
+        let id = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
+        let Admission::Acquired(lease) = runtime::admit(&scope, id).await? else {
+            panic!("admission");
+        };
+        let provider = FakeProvider {
+            calls: AtomicUsize::new(0),
+            nested: false,
+        };
+        let mut registry = ToolRegistry::new(scope);
+        registry.register(Arc::new(SlowTransaction))?;
+        registry.register(Arc::new(FakeTool {
+            name: "read_only",
+            class: ActionClass::Read,
+            calls: AtomicUsize::new(0),
+        }))?;
+        let key = Encrypter::from_config(&App {
+            key: Some(Encrypter::generate_key(Cipher::Aes256Cbc)),
+            ..App::default()
+        })?;
+        let runner = TurnLoop {
+            provider: &provider,
+            tools: &registry,
+            policy: &FakeGovernance,
+            approvals: &WorkApprovalHook,
+            deltas: &CaptureDeltas::default(),
+            encrypter: &key,
+            budgets: RunBudgets {
+                max_steps: 4,
+                max_tool_calls: 4,
+                max_output_tokens: 500,
+                max_delegation_depth: 2,
+            },
+        };
+        let frame = ChatRequest::new("fake-model", vec![Message::user("Take your time.")]);
+        let outcome = runner
+            .execute(&scope, lease, frame)
+            .await
+            .map_err(failure)?;
+        assert!(matches!(outcome, TurnOutcome::Ready(text) if text == "Done."));
+        Ok(())
+    }
+
+    /// Holds the workspace row for longer than the time between two renewals.
+    struct SlowTransaction;
+
+    #[async_trait]
+    impl Tool for SlowTransaction {
+        fn spec(&self) -> ToolSpec {
+            ToolSpec {
+                definition: ToolDefinition {
+                    // `FakeProvider` calls a tool by this name.
+                    name: "needs_approval".into(),
+                    description: "Hold a workspace transaction".into(),
+                    parameters: json!({"type": "object", "additionalProperties": false}),
+                },
+                action_class: ActionClass::Read,
+                source: ToolSource::BuiltIn,
+                model_visible: true,
+                definition_revision: None,
+            }
+        }
+
+        async fn execute(&self, context: &ToolContext<'_>, _: Value) -> laravel::Result<Value> {
+            let workspace = context.scope.id();
+            laravel::db::transaction(async |tx| {
+                laravel::db::query!(
+                    tx,
+                    "SELECT id FROM public.workspaces WHERE id = {workspace} FOR NO KEY UPDATE"
+                )
+                .select_one()
+                .await?;
+                tokio::time::sleep(std::time::Duration::from_secs(6)).await;
+                Ok(())
+            })
+            .await?;
+            Ok(json!("saved"))
+        }
+    }
+
     async fn approval_roundtrip(nested: bool) -> laravel::Result<()> {
         let (scope, foreign, task, _) = fixtures().await?;
         let id = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
