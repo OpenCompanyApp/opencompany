@@ -8,8 +8,10 @@ use laravel::config::Env;
 use url::Url;
 
 mod api_throttle;
+mod legacy_storage;
 mod matched_route;
 pub(crate) use api_throttle::ApiThrottle;
+pub(crate) use legacy_storage::{RefuseLegacyStorage, names_storage};
 pub(crate) use matched_route::MatchedRoute;
 
 /// Exact permitted HTTP hosts and the directly connected peers trusted to forward headers.

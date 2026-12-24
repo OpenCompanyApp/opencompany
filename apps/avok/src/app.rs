@@ -11,7 +11,7 @@ use crate::{
     config,
     http::{
         self,
-        middleware::{ApiThrottle, Ingress, gateway::Authenticate},
+        middleware::{ApiThrottle, Ingress, RefuseLegacyStorage, gateway::Authenticate},
     },
     models::user::Accounts,
     routes, services,
@@ -66,6 +66,7 @@ pub fn configure(env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
             middleware.trust_hosts(ingress.hosts);
             // The identical IP/CIDR list was checked before constructing the builder.
             let _ = middleware.try_trust_proxies(ingress.proxies);
+            middleware.append(RefuseLegacyStorage);
         })
         .with_errors(|errors, _| {
             http::api_v1::register_errors(errors);

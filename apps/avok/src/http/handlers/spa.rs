@@ -1,20 +1,16 @@
 //! Serve the compiled SPA distribution with an HTML fallback for navigation.
 
-use std::{
-    io,
-    path::{Path, PathBuf},
-};
+use std::{io, path::PathBuf};
 
 use laravel::{
     config::{Env, app::App},
     container::Inject,
     http::{File, Redirect, Request, Response, StatusCode, header},
 };
-use percent_encoding::percent_decode_str;
 use tower::ServiceExt;
 use tower_http::services::ServeDir;
 
-use crate::domains::agents::avatar;
+use crate::{domains::agents::avatar, http::middleware::names_storage};
 
 /// The SPA build root and the path prefix configured when building its assets.
 pub(crate) struct Spa {
@@ -113,16 +109,8 @@ pub(crate) async fn serve(spa: Inject<Spa>, request: Request) -> laravel::Result
         ));
     }
     let path = spa.relative_path(path).ok_or_else(|| laravel::abort(404))?;
-    // A checkout upgraded in place can still have the old public storage
-    // symlink. Historical avatars use the dedicated storage route.
-    let decoded = percent_decode_str(path)
-        .decode_utf8()
-        .map_err(|_| laravel::abort(404))?;
-    if Path::new(decoded.as_ref())
-        .components()
-        .nth(1)
-        .is_some_and(|component| component.as_os_str() == "storage")
-    {
+    // The client can be built outside `public/`, so its own folder needs the same check.
+    if names_storage(path) {
         return Err(laravel::abort(404));
     }
     // Telegram has its own Vite entry and establishes a signed launch before

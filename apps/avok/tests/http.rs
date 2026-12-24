@@ -198,6 +198,23 @@ async fn the_root_spa_serves_bookmark_redirects_and_avatar_assets() {
         .assert_ok()
         .assert_header_missing("cache-control");
 
+    // The fixture has the public storage folder of an installation upgraded in place.
+    for path in [
+        "/storage",
+        "/storage/",
+        "/storage/legacy.txt",
+        "//storage/legacy.txt",
+        "/./storage/legacy.txt",
+        "/%73torage/legacy.txt",
+        "/%2Fstorage/legacy.txt",
+        "/Storage/legacy.txt",
+    ] {
+        app.get(path)
+            .await
+            .assert_status(404)
+            .assert_dont_see("Legacy static file fixture");
+    }
+
     // Retired bookmarks preserve encoded and repeated query values. A
     // double slash belongs to the existing host, even if it looks like a URL.
     for (path, target) in [
