@@ -15,7 +15,7 @@ encoding_rs.workspace = true
 image = { workspace = true, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
 # pdf-extract takes a lopdf 0.42 document, so both move together. The worker disallows
 # thread creation. Keep lopdf's optional Rayon pool off.
-lopdf = { version = "0.42", default-features = false }
+lopdf = { version = "0.48", default-features = false }
 opencompany-sandbox = { path = "../sandbox" }
 pdf-extract = "0.12"
 # The release calamine uses. 0.43 refuses namespace declarations that Office files open with today.
