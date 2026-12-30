@@ -24,7 +24,7 @@ calendar = { path = "../../crates/calendar" }
 jiff.workspace = true
 deunicode = "1"
 # 0.3 refuses domains with an underscore, which would lock out an existing account.
-email_address = { version = "0.2", default-features = false }
+email_address = { version = "0.3", default-features = false }
 futures-util = { workspace = true, features = ["default", "sink"] }
 hex.workspace = true
 ipnet.workspace = true
