@@ -19,7 +19,7 @@ lopdf = { version = "0.42", default-features = false }
 opencompany-sandbox = { path = "../sandbox" }
 pdf-extract = "0.12"
 # The release calamine uses. 0.43 refuses namespace declarations that Office files open with today.
-quick-xml = "0.42"
+quick-xml = "0.43"
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
